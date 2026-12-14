@@ -1831,6 +1831,73 @@
       ],
       "type": "string"
     },
+    "CustomPostPassSchema": {
+      "additionalProperties": false,
+      "description": "Schema for `post.passes[]` (WGSL full-screen bodies).",
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order": {
+          "default": 0,
+          "format": "int32",
+          "type": "integer"
+        },
+        "wgsl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "wgsl"
+      ],
+      "type": "object"
+    },
+    "CustomShaderSchema": {
+      "additionalProperties": false,
+      "description": "Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).",
+      "properties": {
+        "alpha": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "color": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "displace": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "emissive": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "normal": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transmission": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
     "Dof": {
       "additionalProperties": false,
       "description": "Depth of field. Blur grows with distance from the focus plane, with a\nlonger lens (narrower `fov`) and a wider aperture (smaller f-number).",
@@ -5641,6 +5708,17 @@
           ],
           "description": "Base color (albedo)."
         },
+        "custom_shader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CustomShaderSchema"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Raw WGSL hook slots for three.js TSL-style ports (`displace`,\n`color`, `normal`, `emissive`, `transmission`, `alpha`). The engine\nkeeps lighting, shadows, fog and tonemap. Authoring / outdoor /\nWebGL bundles only — see `custom_shader` / `@motion-sdk/shader`."
+        },
         "double_sided": {
           "description": "Draw the back of each triangle too (glTF `doubleSided`), for\nsingle-sheet geometry such as leaf cards, flags and signs. Opaque\nsurfaces otherwise skip back faces; see-through ones always draw\nboth sides.",
           "type": [
@@ -7792,6 +7870,13 @@
           "maximum": 255,
           "minimum": 0,
           "type": "integer"
+        },
+        "passes": {
+          "description": "Opt-in full-screen WGSL passes (authoring / outdoor / WebGL), sorted\nby `order`, run after bloom and before the final composite. Each\nentry is `{ name?, order?, wgsl }` where `wgsl` assigns `color`.",
+          "items": {
+            "$ref": "#/$defs/CustomPostPassSchema"
+          },
+          "type": "array"
         },
         "pixel_art": {
           "anyOf": [

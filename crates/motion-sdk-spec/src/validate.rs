@@ -1266,6 +1266,21 @@ fn check_post(cx: &mut Ctx) {
             "{\"op\":\"replace\",\"path\":\"/post/msaa\",\"value\":4}",
         );
     }
+    #[cfg(feature = "shader-graph")]
+    if !p.passes.is_empty() {
+        let raw = serde_json::to_value(&p.passes).unwrap_or(serde_json::Value::Null);
+        match crate::custom_shader::read_post_passes(&raw) {
+            Ok(_) => {}
+            Err((path, msg)) => {
+                cx.report.error(
+                    "custom_post_invalid",
+                    format!("/post/passes{path}"),
+                    msg,
+                    "each pass needs a WGSL string assigning `color` (see docs/features/custom-shaders)",
+                );
+            }
+        }
+    }
 }
 
 fn check_materials(cx: &mut Ctx) {
@@ -1425,6 +1440,29 @@ fn check_materials(cx: &mut Ctx) {
                 &format!("{base}/shader_graph"),
                 &mut cx.report,
             );
+        }
+        #[cfg(feature = "shader-graph-validate")]
+        if let Some(raw) = &m.custom_shader {
+            match crate::custom_shader::read_custom_shader(raw) {
+                Ok(cs) => {
+                    if let Err(msg) = crate::custom_shader::validate_custom_shader(&cs) {
+                        cx.report.error(
+                            "custom_shader_invalid",
+                            format!("{base}/custom_shader"),
+                            msg,
+                            "assign the slot target (base, n, emissive, sg_t, opacity, disp)",
+                        );
+                    }
+                }
+                Err((path, msg)) => {
+                    cx.report.error(
+                        "custom_shader_invalid",
+                        format!("{base}/custom_shader{path}"),
+                        msg,
+                        "use WGSL strings on displace, color, normal, emissive, transmission, alpha",
+                    );
+                }
+            }
         }
         if cx.mode == Mode::Final
             && !cx

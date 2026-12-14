@@ -265,7 +265,13 @@ fn vs_mesh(v: VsIn) -> VsOut {
     /*#endif*/
     // #endif
     // #if outdoor
+    // #if shader-graph
+    var local_pos = wind_pos(v);
+    /*CS_DISPLACE*/
+    let world = model * vec4<f32>(local_pos, 1.0);
+    // #else
     let world = model * vec4<f32>(wind_pos(v), 1.0);
+    // #endif
     // #else
     let world = model * vec4<f32>(v.position, 1.0);
     // #endif
@@ -912,6 +918,11 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         let fl = normalize(face);
         n = select(-fl, fl, dot(fl, v) >= 0.0);
     }
+    // #if outdoor
+    // #if shader-graph
+    /*CS_FRAG*/
+    // #endif
+    // #endif
     let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
     // Additive: premultiplied colour with zero coverage adds light.
     return vec4<f32>(o.rgb, o.a * coverage(mat.tex.z));
@@ -1064,6 +1075,11 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         n = normalize(mix(n, gn, 0.9 * w));
     }
 // #endif
+    // #if outdoor
+    // #if shader-graph
+    /*CS_FRAG*/
+    // #endif
+    // #endif
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);

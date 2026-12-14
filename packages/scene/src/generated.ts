@@ -1347,6 +1347,31 @@ export interface Cue {
 export type Curve = "linear" | "smooth";
 
 /**
+ * Schema for `post.passes[]` (WGSL full-screen bodies).
+ */
+export interface CustomPostPassSchema {
+  name?: string | null;
+  /**
+   * Integer.
+   * @default 0
+   */
+  order?: number;
+  wgsl: string;
+}
+
+/**
+ * Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
+ */
+export interface CustomShaderSchema {
+  alpha?: string | null;
+  color?: string | null;
+  displace?: string | null;
+  emissive?: string | null;
+  normal?: string | null;
+  transmission?: string | null;
+}
+
+/**
  * Depth of field. Blur grows with distance from the focus plane, with a
  * longer lens (narrower `fov`) and a wider aperture (smaller f-number).
  */
@@ -4059,6 +4084,13 @@ export interface Material {
    */
   color?: Color | null;
   /**
+   * Raw WGSL hook slots for three.js TSL-style ports (`displace`,
+   * `color`, `normal`, `emissive`, `transmission`, `alpha`). The engine
+   * keeps lighting, shadows, fog and tonemap. Authoring / outdoor /
+   * WebGL bundles only — see `custom_shader` / `@motion-sdk/shader`.
+   */
+  custom_shader?: CustomShaderSchema | null;
+  /**
    * Draw the back of each triangle too (glTF `doubleSided`), for
    * single-sheet geometry such as leaf cards, flags and signs. Opaque
    * surfaces otherwise skip back faces; see-through ones always draw
@@ -5525,6 +5557,12 @@ export interface PostFx {
    * @default 4
    */
   msaa?: number;
+  /**
+   * Opt-in full-screen WGSL passes (authoring / outdoor / WebGL), sorted
+   * by `order`, run after bloom and before the final composite. Each
+   * entry is `{ name?, order?, wgsl }` where `wgsl` assigns `color`.
+   */
+  passes?: CustomPostPassSchema[];
   /**
    * Pixel-art look: low-resolution rendering drawn as crisp squares,
    * with palette snapping, ordered dither and outlines.

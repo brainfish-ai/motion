@@ -255,6 +255,30 @@ fn splice_graphs(src: &str, graphs: &str) -> String {
         + crate::shader!("graph.wgsl")
 }
 
+/// Outdoor-only: splice `custom_shader` displace / fragment hooks and builtins.
+#[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+fn splice_custom(src: &str, displace: &str, custom_frag: &str) -> String {
+    let mut out = if displace.is_empty() {
+        src.replace("/*CS_DISPLACE*/", "")
+    } else {
+        src.replace("/*CS_DISPLACE*/", displace)
+    };
+    out = if custom_frag.is_empty() {
+        out.replace("/*CS_FRAG*/", "")
+    } else {
+        // Ensure emissive is writable for late fragment hooks.
+        let out = out.replace(
+            "let emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
+            "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
+        );
+        out.replace("/*CS_FRAG*/", custom_frag)
+    };
+    if !displace.is_empty() || !custom_frag.is_empty() {
+        out.push_str(motion_sdk_spec::custom_shader::CUSTOM_BUILTINS);
+    }
+    out
+}
+
 /// A model's previous clip, fading out over `anim.fade` seconds of scene
 /// time from `start` after its `clip` changed. Its weight depends only on
 /// the time (none before `start` or after the fade), so seeking is
@@ -913,6 +937,16 @@ pub(crate) struct MeshPass {
     graphs: String,
     #[cfg(feature = "shader-graph")]
     graphs_built: String,
+    /// Vertex `custom_shader.displace` blocks (outdoor + shader-graph).
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    displaces: String,
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    displaces_built: String,
+    /// Fragment `custom_shader` blocks after normals (outdoor + shader-graph).
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    customs: String,
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    customs_built: String,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
@@ -1373,6 +1407,14 @@ impl MeshPass {
             graphs: String::new(),
             #[cfg(feature = "shader-graph")]
             graphs_built: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            displaces: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            displaces_built: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            customs: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            customs_built: String::new(),
             instance_data: Vec::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
@@ -1738,7 +1780,12 @@ impl MeshPass {
         #[cfg(not(feature = "shader-graph"))]
         let changed = features != self.features;
         #[cfg(feature = "shader-graph")]
+        #[cfg(not(feature = "outdoor"))]
         let graphs = self.graphs != self.graphs_built;
+        #[cfg(feature = "outdoor")]
+        let graphs = self.graphs != self.graphs_built
+            || self.displaces != self.displaces_built
+            || self.customs != self.customs_built;
         #[cfg(feature = "shader-graph")]
         if samples == self.samples && features == self.features && !graphs {
             return;
@@ -1757,11 +1804,29 @@ impl MeshPass {
             {
                 let src = specialized(&mesh_source(), features);
                 self.graphs_built.clone_from(&self.graphs);
+                #[cfg(feature = "outdoor")]
+                self.displaces_built.clone_from(&self.displaces);
+                #[cfg(feature = "outdoor")]
+                self.customs_built.clone_from(&self.customs);
                 let src = if self.graphs.is_empty() {
                     src
                 } else {
                     splice_graphs(&src, &self.graphs)
                 };
+                #[cfg(feature = "outdoor")]
+                let src = {
+                    let src = if self.displaces.is_empty() && self.customs.is_empty() {
+                        src.replace("/*CS_DISPLACE*/", "")
+                            .replace("/*CS_FRAG*/", "")
+                    } else {
+                        splice_custom(&src, &self.displaces, &self.customs)
+                    };
+                    src
+                };
+                #[cfg(not(feature = "outdoor"))]
+                let src = src
+                    .replace("/*CS_DISPLACE*/", "")
+                    .replace("/*CS_FRAG*/", "");
                 self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("mesh"),
                     source: wgpu::ShaderSource::Wgsl(src.into()),
@@ -1830,6 +1895,10 @@ impl MeshPass {
         self.materials.clear();
         #[cfg(feature = "shader-graph")]
         self.graphs.clear();
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        self.displaces.clear();
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        self.customs.clear();
         self.surfaces.clear();
         self.slots.clear();
         self.wanted.clear();
@@ -1844,6 +1913,10 @@ impl MeshPass {
         let surfaces = &mut self.surfaces;
         #[cfg(feature = "shader-graph")]
         let graphs = &mut self.graphs;
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        let displaces = &mut self.displaces;
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        let customs = &mut self.customs;
         #[cfg(feature = "face")]
         let skins = &mut self.skins;
         let (slots, wanted, textures, large) = (
@@ -2014,31 +2087,51 @@ impl MeshPass {
             let transparent =
                 cutoff.is_none() && (r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add);
             #[cfg(feature = "shader-graph")]
-            let transparent = match m.shader_graph.as_ref().and_then(|g| {
-                let is = |map: &Option<motion_sdk_spec::TextureMap>, name: &str| {
-                    map.as_ref().is_some_and(|t| t.texture == name)
-                };
-                // A graph samples the textures the material maps.
-                let tex = |name: &str| {
-                    if is(&m.map, name) {
-                        "mat.tex.x"
-                    } else if is(&m.emissive_map, name) {
-                        "mat.tex.y"
-                    } else {
-                        "-1.0"
+            let transparent = {
+                let idx = materials.len();
+                let mut t = transparent;
+                if let Some(g) = m.shader_graph.as_ref() {
+                    let is = |map: &Option<motion_sdk_spec::TextureMap>, name: &str| {
+                        map.as_ref().is_some_and(|t| t.texture == name)
+                    };
+                    let tex = |name: &str| {
+                        if is(&m.map, name) {
+                            "mat.tex.x"
+                        } else if is(&m.emissive_map, name) {
+                            "mat.tex.y"
+                        } else {
+                            "-1.0"
+                        }
+                    };
+                    if let Some(code) =
+                        motion_sdk_spec::shader_graph_compiler::compile_wgsl_json(g, &tex)
+                    {
+                        graphs.push_str("if(sg_i==");
+                        graphs.push_str(&idx.to_string());
+                        graphs.push_str("u){\n");
+                        graphs.push_str(&code);
+                        graphs.push_str("}\n");
+                        t = t || (cutoff.is_none() && code.contains("opacity="));
                     }
-                };
-                motion_sdk_spec::shader_graph_compiler::compile_wgsl_json(g, &tex)
-            }) {
-                Some(code) => {
-                    graphs.push_str("if(sg_i==");
-                    graphs.push_str(&materials.len().to_string());
-                    graphs.push_str("u){\n");
-                    graphs.push_str(&code);
-                    graphs.push_str("}\n");
-                    transparent || (cutoff.is_none() && code.contains("opacity="))
                 }
-                None => transparent,
+                // Runtime custom_shader splice is outdoor-only so authoring /
+                // WebGL stay under their size caps; outdoor bundles include it.
+                #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+                if let Some(raw) = m.custom_shader.as_ref() {
+                    if let Ok(cs) = motion_sdk_spec::custom_shader::read_custom_shader(raw) {
+                        let frag = motion_sdk_spec::custom_shader::compile_fragment(idx, &cs);
+                        if !frag.is_empty() {
+                            // Late splice after normals so glitter / rim can use `n`.
+                            customs.push_str(&frag);
+                            t = t || (cutoff.is_none() && frag.contains("opacity="));
+                        }
+                        let disp = motion_sdk_spec::custom_shader::compile_displace(idx, &cs);
+                        if !disp.is_empty() {
+                            displaces.push_str(&disp);
+                        }
+                    }
+                }
+                t
             };
             let two_sided = m.double_sided == Some(true) && !transparent;
             let variant = if m.water.is_some() {

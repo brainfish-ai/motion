@@ -24,6 +24,16 @@ test("a path collider loads the authoring bundle", () => {
 test("a material shader graph loads the authoring bundle", () => {
   const graph = { nodes: { t: { input: "time" }, out: { output: { roughness: "t" } } } };
   assert.equal(needsAuthoring(JSON.stringify({ materials: { m: { shader_graph: graph } } })), true);
+  assert.equal(needsAuthoring(JSON.stringify({ post: { passes: [{ wgsl: "color=vec3(1.0)" }] } })), true);
+  // custom_shader is outdoor-only at runtime (size caps).
+  assert.equal(
+    needsOutdoor(JSON.stringify({ materials: { m: { custom_shader: { color: "base=vec3(1.0)" } } } })),
+    true,
+  );
+  assert.equal(
+    needsAuthoring(JSON.stringify({ materials: { m: { custom_shader: { color: "base=vec3(1.0)" } } } })),
+    false,
+  );
 });
 
 test("key and click machines stay on the lean player", () => {

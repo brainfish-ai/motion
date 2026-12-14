@@ -97,7 +97,10 @@ fn height_fog_pools_denser_near_the_floor() {
         return;
     };
     let (high, low) = ((S / 2, 4), (S / 2, S - 5));
-    let (top, bottom) = (valley.pixel(high.0, high.1)[0], valley.pixel(low.0, low.1)[0]);
+    let (top, bottom) = (
+        valley.pixel(high.0, high.1)[0],
+        valley.pixel(low.0, low.1)[0],
+    );
     assert!(
         bottom > top + 25,
         "valley mist denser at floor: top={top} bottom={bottom}"

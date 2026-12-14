@@ -684,6 +684,24 @@ pub struct PostFx {
     #[cfg(feature = "stylise")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pixel_art: Option<crate::PixelArt>,
+    /// Opt-in full-screen WGSL passes (authoring / outdoor / WebGL), sorted
+    /// by `order`, run after bloom and before the final composite. Each
+    /// entry is `{ name?, order?, wgsl }` where `wgsl` assigns `color`.
+    #[cfg(feature = "shader-graph")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passes: Vec<CustomPostPassSchema>,
+}
+
+/// Schema for `post.passes[]` (WGSL full-screen bodies).
+#[cfg(feature = "shader-graph")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CustomPostPassSchema {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub order: i32,
+    pub wgsl: String,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -806,6 +824,8 @@ impl Default for PostFx {
             rays: None,
             #[cfg(feature = "stylise")]
             pixel_art: None,
+            #[cfg(feature = "shader-graph")]
+            passes: Vec::new(),
         }
     }
 }

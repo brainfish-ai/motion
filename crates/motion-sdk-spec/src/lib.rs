@@ -15,6 +15,8 @@ pub mod audio;
 pub mod beats;
 pub mod camera;
 pub mod color;
+#[cfg(feature = "shader-graph")]
+pub mod custom_shader;
 pub mod easing;
 pub mod export;
 pub mod expr;
