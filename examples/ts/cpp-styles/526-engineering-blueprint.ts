@@ -10,7 +10,7 @@
  * slider-crank kinematics.
  */
 import { pathToFileURL } from "node:url";
-import { blueprintMaterial, defineScene, inkLines, key, mesh, track, type Node } from "@motion-sdk/scene";
+import { blueprintMaterial, colorGrade, defineScene, inkLines, key, mesh, track, type Node } from "@motion-sdk/scene";
 import { blueprintGridPost } from "@motion-sdk/shader";
 
 const nodes: Record<string, Node> = {};
@@ -188,7 +188,7 @@ for (let i = 0; i <= STEPS; i++) {
 }
 
 const scene = defineScene({
-  environment: { background: { solid: "#0d4a8e" } },
+  environment: { background: { solid: "#134d92" } },
   camera: {
     projection: "orthographic",
     ortho_height: 7.4,
@@ -201,45 +201,50 @@ const scene = defineScene({
   materials: {
     bpMain: blueprintMaterial({
       mode: "edges",
-      color: "#ffffff",
-      fill: "#0d4a8e",
-      back_color: "#8cc2f8",
-      width: 1.4,
-      glow: 0.9,
+      color: "#eef6ff",
+      fill: "#134d92",
+      back_color: "#7eb8f0",
+      width: 1.25,
+      glow: 0.55,
       dash: [7, 5],
     }),
     bpFine: blueprintMaterial({
       mode: "edges",
-      color: "#e6f3ff",
-      fill: "#0d4a8e",
-      back_color: "#7db8f5",
-      width: 1.15,
-      glow: 0.8,
+      color: "#d8ecff",
+      fill: "#134d92",
+      back_color: "#6ca8ee",
+      width: 1.0,
+      glow: 0.45,
       dash: [6, 5],
     }),
-    dimLine: { color: "#b6dcff", unlit: true },
+    dimLine: { color: "#9ecbf8", unlit: true },
   },
   nodes,
   post: {
-    bloom: 0.06,
-    vignette: 0.08,
+    bloom: 0.03,
+    vignette: 0.0,
+    exposure: 1.04,
     tone_mapping: "none",
+    grade: colorGrade({
+      contrast: 1.0,
+      saturation: 1.0,
+    }),
     stylise: inkLines({
       mode: "depth_normal",
-      color: "#ffffff",
-      creaseColor: "#bfe0ff",
-      width: 1.35,
-      depthThreshold: 0.018,
-      normalThreshold: 0.28,
-      crease: 0.78,
+      color: "#f2f8ff",
+      creaseColor: "#a8d2f8",
+      width: 1.15,
+      depthThreshold: 0.02,
+      normalThreshold: 0.3,
+      crease: 0.68,
       objectId: true,
     }),
     passes: [
       blueprintGridPost({
         minorPx: 24,
         majorStride: 4,
-        gridOpacity: 0.14,
-        marginPx: 18,
+        gridOpacity: 0.07,
+        marginPx: 0,
       }),
     ],
   },

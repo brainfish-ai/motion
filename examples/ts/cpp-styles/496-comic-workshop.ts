@@ -1,11 +1,14 @@
 import {
-  defineScene,
-  mesh,
-  track,
-  key,
+  ambientOcclusion,
   cel,
-  inkLines,
+  colorGrade,
+  defineScene,
   halftone,
+  inkLines,
+  key,
+  mesh,
+  softShadows,
+  track,
   type Node,
 } from "@motion-sdk/scene";
 
@@ -283,32 +286,33 @@ export default defineScene({
     fov: 38,
   },
   environment: {
-    background: { solid: "#e5a630" },
+    background: { solid: "#d69234" },
   },
   lighting: {
-    rig: "three_point",
-    rig_intensity: 0.55,
+    rig: null,
+    shadows: softShadows({ lightSize: 1.8, softness: 1.3, strength: 0.88 }),
     lights: {
+      amb: { ambient: { color: "#a89476", intensity: 0.48 } },
       key: {
         directional: {
           direction: [-0.35, -0.75, -0.55],
-          color: "#fff2cf",
-          intensity: 1.75,
+          color: "#ffeec6",
+          intensity: 2.35,
           cast_shadows: true,
         },
       },
       fill: {
         directional: {
           direction: [0.55, -0.2, -0.6],
-          color: "#88c2dc",
-          intensity: 0.45,
+          color: "#72a6c4",
+          intensity: 0.42,
         },
       },
     },
   },
   materials: {
-    amberWall: { color: "#e5a630", roughness: 0.92 },
-    tealFloor: { color: "#3d7488", roughness: 0.85 },
+    amberWall: { color: "#e4aa48", roughness: 0.92 },
+    tealFloor: { color: "#4a768e", roughness: 0.86 },
     gearBronze: {
       ...cel({ color: "#9c6d2c", thresholds: [0.35, 0.7], shadow_color: "#5e3e18" }),
     },
@@ -339,6 +343,20 @@ export default defineScene({
   },
   nodes,
   post: {
+    exposure: 0.62,
+    vignette: 0.14,
+    tone_mapping: "filmic",
+    ao: ambientOcclusion({ strength: 1.32, radius: 0.95, bias: 0.03, power: 1.55, contactShadows: 0.84, contactLength: 0.65 }),
+    grade: colorGrade({
+      contrast: 1.18,
+      saturation: 1.05,
+      temperature: 0.06,
+      shadows: "#161e30",
+      highlights: "#ffe8b4",
+      split: 0.26,
+      lut: "kodak_warm",
+      lutStrength: 0.42,
+    }),
     stylise: {
       ...inkLines({
         mode: "depth_normal",
@@ -361,7 +379,6 @@ export default defineScene({
       hatch_threshold: 0.42,
       paper: 0.18,
     },
-    exposure: 1.06,
   },
   timeline: {
     duration: 6,

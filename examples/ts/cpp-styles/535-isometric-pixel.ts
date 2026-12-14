@@ -11,7 +11,9 @@
  */
 import { pathToFileURL } from "node:url";
 import {
+  ambientOcclusion,
   cel,
+  colorGrade,
   defineScene,
   isometricPixelCam,
   key,
@@ -487,7 +489,7 @@ const scene = defineScene({
     elevation: 28,
   }),
   environment: {
-    background: { solid: "#f3e2ce" },
+    background: { solid: "#f5dbca" },
   },
   lighting: {
     rig: "studio_soft",
@@ -543,6 +545,11 @@ const scene = defineScene({
     bloom: 0,
     vignette: 0,
     tone_mapping: "none",
+    ao: ambientOcclusion({ strength: 0.5, radius: 0.85, bias: 0.03, power: 1.3, contactShadows: 0.4, contactLength: 0.5 }),
+    grade: colorGrade({
+      contrast: 1.0,
+      saturation: 1.04,
+    }),
     pixel_art: pixelArtPost({
       size: 5,
       supersample: 1,

@@ -1,8 +1,11 @@
 import {
+  ambientOcclusion,
+  colorGrade,
   defineScene,
-  mesh,
-  track,
   key,
+  mesh,
+  softShadows,
+  track,
   type Node,
 } from "@motion-sdk/scene";
 import { glitchPost } from "@motion-sdk/shader";
@@ -144,47 +147,55 @@ export default defineScene({
   },
   environment: {
     background: {
-      linear_gradient: { from: "#c6cfd8", to: "#e4eaef", angle: 180 },
+      linear_gradient: { from: "#aabcc8", to: "#d6e0e8", angle: 180 },
     },
   },
   lighting: {
-    rig: "studio_soft",
-    rig_intensity: 0.45,
+    rig: null,
+    shadows: softShadows({ lightSize: 1.5, softness: 1.2, strength: 0.78 }),
     lights: {
+      amb: { ambient: { color: "#cedae6", intensity: 0.78 } },
       sun: {
         directional: {
           direction: [-0.45, -0.68, -0.58],
           color: "#ffffff",
-          intensity: 1.9,
+          intensity: 2.35,
           cast_shadows: true,
         },
       },
       fill: {
         directional: {
           direction: [0.6, -0.2, 0.7],
-          color: "#dce8f5",
-          intensity: 0.55,
+          color: "#d8e6f2",
+          intensity: 0.58,
         },
       },
     },
   },
   materials: {
-    courtFloor: { color: "#b6c2cf", roughness: 0.78 },
+    courtFloor: { color: "#c2ceda", roughness: 0.78 },
     lineWhite: { color: "#f6f8fa", roughness: 0.5 },
-    wallBase: { color: "#cfd8e1", roughness: 0.88 },
-    wallSun: { color: "#e6edf3", roughness: 0.85 },
-    gateBlack: { color: "#12151a", roughness: 0.42, metalness: 0.3 },
-    gateSlat: { color: "#282e38", roughness: 0.36, metalness: 0.45 },
-    basketball: { color: "#e64810", roughness: 0.62 },
-    seamBlack: { color: "#121214", roughness: 0.55 },
-    sliceGrey: { color: "#5e6874", roughness: 0.35, metalness: 0.55 },
-    glitchRed: { color: "#ff1630", emissive: "#ff1028", emissive_intensity: 2.0, unlit: true },
+    wallBase: { color: "#c8d4df", roughness: 0.88 },
+    wallSun: { color: "#e0e8ef", roughness: 0.85 },
+    gateBlack: { color: "#0c0f14", roughness: 0.42, metalness: 0.3 },
+    gateSlat: { color: "#1e242e", roughness: 0.36, metalness: 0.45 },
+    basketball: { color: "#e22c14", roughness: 0.58 },
+    seamBlack: { color: "#0e0e10", roughness: 0.55 },
+    sliceGrey: { color: "#56606c", roughness: 0.35, metalness: 0.55 },
+    glitchRed: { color: "#ff142c", emissive: "#ff1028", emissive_intensity: 2.0, unlit: true },
     glitchCyan: { color: "#08f0ff", emissive: "#00e8ff", emissive_intensity: 2.0, unlit: true },
   },
   nodes,
   post: {
-    exposure: 0.94,
-    bloom: 0.12,
+    exposure: 0.58,
+    bloom: 0.08,
+    tone_mapping: "filmic",
+    ao: ambientOcclusion({ strength: 0.65, radius: 0.85, bias: 0.03, power: 1.3, contactShadows: 0.6, contactLength: 0.55 }),
+    grade: colorGrade({
+      contrast: 1.04,
+      saturation: 1.1,
+      temperature: -0.05,
+    }),
     passes: [
       glitchPost({
         amount: 0.75,
