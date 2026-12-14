@@ -249,16 +249,22 @@ pub struct Material {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CustomShaderSchema {
+    /// Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub displace: Option<String>,
+    /// Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Fragment: WGSL that assigns `n` (`vec3`, world space).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub normal: Option<String>,
+    /// Fragment: WGSL that assigns `emissive` (`vec3`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive: Option<String>,
+    /// Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transmission: Option<String>,
+    /// Fragment: WGSL that assigns `opacity` (`f32`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alpha: Option<String>,
 }

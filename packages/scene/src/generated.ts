@@ -1350,12 +1350,20 @@ export type Curve = "linear" | "smooth";
  * Schema for `post.passes[]` (WGSL full-screen bodies).
  */
 export interface CustomPostPassSchema {
+  /**
+   * Optional debug label for the pass.
+   */
   name?: string | null;
   /**
+   * Sort key; lower runs earlier (after bloom, before composite).
+   *
    * Integer.
    * @default 0
    */
   order?: number;
+  /**
+   * Full-screen WGSL body that assigns `color` from the previous HDR buffer.
+   */
   wgsl: string;
 }
 
@@ -1363,11 +1371,29 @@ export interface CustomPostPassSchema {
  * Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
  */
 export interface CustomShaderSchema {
+  /**
+   * Fragment: WGSL that assigns `opacity` (`f32`).
+   */
   alpha?: string | null;
+  /**
+   * Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
+   */
   color?: string | null;
+  /**
+   * Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
+   */
   displace?: string | null;
+  /**
+   * Fragment: WGSL that assigns `emissive` (`vec3`).
+   */
   emissive?: string | null;
+  /**
+   * Fragment: WGSL that assigns `n` (`vec3`, world space).
+   */
   normal?: string | null;
+  /**
+   * Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
+   */
   transmission?: string | null;
 }
 

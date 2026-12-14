@@ -1836,6 +1836,7 @@
       "description": "Schema for `post.passes[]` (WGSL full-screen bodies).",
       "properties": {
         "name": {
+          "description": "Optional debug label for the pass.",
           "type": [
             "string",
             "null"
@@ -1843,10 +1844,12 @@
         },
         "order": {
           "default": 0,
+          "description": "Sort key; lower runs earlier (after bloom, before composite).",
           "format": "int32",
           "type": "integer"
         },
         "wgsl": {
+          "description": "Full-screen WGSL body that assigns `color` from the previous HDR buffer.",
           "type": "string"
         }
       },
@@ -1860,36 +1863,42 @@
       "description": "Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).",
       "properties": {
         "alpha": {
+          "description": "Fragment: WGSL that assigns `opacity` (`f32`).",
           "type": [
             "string",
             "null"
           ]
         },
         "color": {
+          "description": "Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.",
           "type": [
             "string",
             "null"
           ]
         },
         "displace": {
+          "description": "Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.",
           "type": [
             "string",
             "null"
           ]
         },
         "emissive": {
+          "description": "Fragment: WGSL that assigns `emissive` (`vec3`).",
           "type": [
             "string",
             "null"
           ]
         },
         "normal": {
+          "description": "Fragment: WGSL that assigns `n` (`vec3`, world space).",
           "type": [
             "string",
             "null"
           ]
         },
         "transmission": {
+          "description": "Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.",
           "type": [
             "string",
             "null"

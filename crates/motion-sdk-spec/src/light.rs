@@ -697,10 +697,13 @@ pub struct PostFx {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CustomPostPassSchema {
+    /// Optional debug label for the pass.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Sort key; lower runs earlier (after bloom, before composite).
     #[serde(default)]
     pub order: i32,
+    /// Full-screen WGSL body that assigns `color` from the previous HDR buffer.
     pub wgsl: String,
 }
 
