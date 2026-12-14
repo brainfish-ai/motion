@@ -89,6 +89,42 @@ against Motion SDK. world-taste is under the MIT License:
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## cpp-3d-styles
+
+The 16 visual-language examples (`examples/ts/cpp-styles/*.ts`) and the visual
+language design for ink lines, cel ramps, object/light-space halftone,
+Risograph spot-colour overprint, 1-bit/ordered Bayer dither, isometric
+pixel-art contours, tilt-shift DOF, hidden-line/blueprint wireframes, wet
+street reflections, glitch/ASCII/ink-wash post passes, and animate-on-twos
+timing are based on [cpp-3d-styles](https://github.com/petergpt/cpp-3d-styles)
+by Peter Gostev ([@petergostev](https://x.com/petergostev)). No C++ renderer
+code or recipe catalogue format was ported; every primitive is implemented
+natively in Motion SDK's WGSL renderer and TypeScript packages.
+`cpp-3d-styles` is under the MIT License (a copy also lives at
+`examples/ts/cpp-styles/LICENSE`):
+
+> MIT License
+>
+> Copyright (c) 2026 Peter Gostev
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## Assets
 
 - **Littlest Tokyo** by [Glen Fox](https://artstation.com/artwork/1AGwX),

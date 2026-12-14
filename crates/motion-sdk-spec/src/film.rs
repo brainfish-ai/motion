@@ -295,6 +295,22 @@ fn mix_dof(a: &Option<Dof>, b: &Option<Dof>, k: f32) -> Option<Dof> {
         aperture: mix(da.aperture, db.aperture, k),
         max_blur: mix(da.max_blur, db.max_blur, k),
         range: mix(da.range, db.range, k),
+        #[cfg(feature = "print")]
+        tilt: [
+            mix(da.tilt[0], db.tilt[0], k),
+            mix(da.tilt[1], db.tilt[1], k),
+        ],
+        #[cfg(feature = "print")]
+        tilt_center: [
+            mix(da.tilt_center[0], db.tilt_center[0], k),
+            mix(da.tilt_center[1], db.tilt_center[1], k),
+        ],
+        #[cfg(feature = "print")]
+        plane_normal: if k < 0.5 {
+            da.plane_normal
+        } else {
+            db.plane_normal
+        },
     })
 }
 
@@ -1153,6 +1169,8 @@ fn pulses(scene: &mut Scene) {
                 wiggle: None,
                 curve: Default::default(),
                 spring: None,
+                #[cfg(feature = "print")]
+                hold_fps: None,
             },
         );
     }

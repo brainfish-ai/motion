@@ -32,6 +32,13 @@ pub struct Timeline {
     #[cfg(feature = "face")]
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub lipsync: BTreeMap<String, crate::LipSync>,
+    /// Animate-on-twos / stepped playback rate in frames per second (e.g. `12`
+    /// for animating on twos at 24 fps, or `8` for claymation threes). `None`
+    /// evaluates smoothly at every render frame.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.5, max = 120.0))]
+    pub hold_fps: Option<f32>,
 }
 
 impl Default for Timeline {
@@ -45,6 +52,8 @@ impl Default for Timeline {
             beats: None,
             #[cfg(feature = "face")]
             lipsync: BTreeMap::new(),
+            #[cfg(feature = "print")]
+            hold_fps: None,
         }
     }
 }
@@ -62,13 +71,14 @@ pub enum LoopMode {
 }
 
 impl Timeline {
-    /// Map a global time in seconds to local timeline time, honoring the loop mode.
+    /// Map a global time in seconds to local timeline time, honoring the loop mode
+    /// and optional `hold_fps` stepped playback.
     pub fn local_time(&self, t: f64) -> f64 {
         let d = self.duration;
         if d <= 0.0 || t <= 0.0 {
             return 0.0;
         }
-        match self.loop_mode {
+        let lt = match self.loop_mode {
             LoopMode::Once => t.min(d),
             LoopMode::Loop => t.rem_euclid(d),
             LoopMode::PingPong => {
@@ -79,7 +89,15 @@ impl Timeline {
                     2.0 * d - p
                 }
             }
+        };
+        #[cfg(feature = "print")]
+        if let Some(fps) = self.hold_fps {
+            if fps.is_finite() && fps > 0.0 {
+                let f = fps as f64;
+                return ((lt * f + 1e-9).floor() / f).clamp(0.0, d);
+            }
         }
+        lt
     }
 }
 
@@ -118,6 +136,12 @@ pub struct Track {
     /// mass)). The spring starts at rest on the first key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spring: Option<Spring>,
+    /// Per-track stepped playback rate in frames per second (e.g. `12` to
+    /// animate this node on twos while the camera moves smoothly on ones).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.5, max = 120.0))]
+    pub hold_fps: Option<f32>,
 }
 
 /// Interpolation between keyframes.
@@ -328,6 +352,14 @@ impl Track {
     /// Sample the track at local time `t`. Holds the first/last value outside
     /// the keyframe range. Returns `None` if there are no keyframes.
     pub fn sample(&self, t: f64) -> Option<AnimValue> {
+        #[cfg(feature = "print")]
+        let t = match self.hold_fps {
+            Some(fps) if fps.is_finite() && fps > 0.0 => {
+                let f = fps as f64;
+                ((t * f + 1e-9).floor() / f).max(0.0)
+            }
+            _ => t,
+        };
         match &self.spring {
             Some(s) => self.sample_spring(s, t),
             None => self.sample_curve(t),

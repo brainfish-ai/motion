@@ -1034,6 +1034,98 @@
       },
       "type": "object"
     },
+    "Cel": {
+      "additionalProperties": false,
+      "description": "Explicit cel/toon shading controls: hard diffuse band thresholds, custom\ncolour ramp or shadow tint, sharp specular cutoff, and rim highlight.",
+      "properties": {
+        "ramp": {
+          "description": "Explicit band colours from shadow to highlight (2 to 4 colours). When\nset, each band takes its exact colour instead of darkening `color`.",
+          "items": {
+            "$ref": "#/$defs/Color"
+          },
+          "type": "array"
+        },
+        "rim": {
+          "default": 0.0,
+          "description": "Rim highlight strength at grazing view angles (0..2, default 0).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "rim_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Rim highlight colour (defaults to white)."
+        },
+        "rim_threshold": {
+          "default": 0.6499999761581421,
+          "description": "Grazing threshold `(1 - N·V)` where the rim band kicks in (0..1, default 0.65).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "shadow_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Shadow band tint when `ramp` is empty (defaults to a darker `color`)."
+        },
+        "softness": {
+          "default": 0.019999999552965164,
+          "description": "Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).",
+          "format": "float",
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "specular_cutoff": {
+          "default": 0.0,
+          "description": "Hard-edged Blinn-Phong specular cutoff in `(0, 1]` (0 = off, e.g. `0.588`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "specular_power": {
+          "default": 32.0,
+          "description": "Blinn-Phong exponent for the cel specular lobe (2..256, default 32).",
+          "format": "float",
+          "maximum": 256.0,
+          "minimum": 2.0,
+          "type": "number"
+        },
+        "specular_strength": {
+          "default": 0.3499999940395355,
+          "description": "Brightness of the cel specular spot (0..2, default 0.35).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "thresholds": {
+          "description": "Explicit diffuse light cutoffs in `[0, 1]` (up to 3, ascending, e.g.\n`[0.184, 0.689]` for a 3-band anime/duel look). Empty uses `bands`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
     "Clip": {
       "additionalProperties": false,
       "description": "A rectangular (optionally rounded) 2D clip region.",
@@ -1842,14 +1934,37 @@
             "null"
           ]
         },
+        "needs_gbuf": {
+          "description": "Request the G-buffer (`gbuf_norm`: world normal + object ID,\n`gbuf_local`: local position + linear depth) for this pass.",
+          "type": "boolean"
+        },
         "order": {
           "default": 0,
-          "description": "Sort key; lower runs earlier (after bloom, before composite).",
+          "description": "Sort key; lower runs earlier.",
           "format": "int32",
           "type": "integer"
         },
+        "params": {
+          "description": "Up to 8 user parameters passed to the shader as `post_u.p0` and `post_u.p1`.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "stage": {
+          "$ref": "#/$defs/CustomPostStage",
+          "description": "Pipeline stage: `hdr` (default, before composite) or `post` (after\ntone-mapping and composite, including background)."
+        },
+        "texture": {
+          "description": "Optional texture name from `scene.textures` bound as `extra_tex`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "wgsl": {
-          "description": "Full-screen WGSL body that assigns `color` from the previous HDR buffer.",
+          "description": "Full-screen WGSL body that assigns `color` from the previous buffer.",
           "type": "string"
         }
       },
@@ -1857,6 +1972,21 @@
         "wgsl"
       ],
       "type": "object"
+    },
+    "CustomPostStage": {
+      "description": "Stage in the post-processing pipeline where a `post.passes[]` shader runs.",
+      "oneOf": [
+        {
+          "const": "hdr",
+          "description": "Before tone-mapping and composite, reading the linear HDR buffer (default).",
+          "type": "string"
+        },
+        {
+          "const": "post",
+          "description": "After composite and tone-mapping, reading the final display-referred frame.",
+          "type": "string"
+        }
+      ]
     },
     "CustomShaderSchema": {
       "additionalProperties": false,
@@ -1907,6 +2037,36 @@
       },
       "type": "object"
     },
+    "DitherMode": {
+      "description": "Dithering pattern for `Stylise::dither`.",
+      "oneOf": [
+        {
+          "const": "noise",
+          "description": "Blue-ish white-noise speckle around posterize steps (default).",
+          "type": "string"
+        },
+        {
+          "const": "bayer4",
+          "description": "Ordered 4x4 Bayer matrix dither preserving scene palette / posterize steps.",
+          "type": "string"
+        },
+        {
+          "const": "bayer8",
+          "description": "Ordered 8x8 Bayer matrix dither preserving scene palette / posterize steps.",
+          "type": "string"
+        },
+        {
+          "const": "one_bit_bayer4",
+          "description": "Strictly 1-bit (two-colour) 4x4 Bayer dither mapped to `dither_ink` and `dither_paper`.",
+          "type": "string"
+        },
+        {
+          "const": "one_bit_bayer8",
+          "description": "Strictly 1-bit (two-colour) 8x8 Bayer dither mapped to `dither_ink` and `dither_paper`.",
+          "type": "string"
+        }
+      ]
+    },
     "Dof": {
       "additionalProperties": false,
       "description": "Depth of field. Blur grows with distance from the focus plane, with a\nlonger lens (narrower `fov`) and a wider aperture (smaller f-number).",
@@ -1941,11 +2101,44 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "plane_normal": {
+          "description": "World-space normal of a tilted Scheimpflug focus plane passing through\nthe focus point (overrides screen-space `tilt` with true 3D plane distance).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "range": {
           "description": "Depth around the focus that stays fully sharp, in world units. For\n2D (orthographic) scenes: a drawing's layers stack up to 10 units\ntoward the camera, so focus on the drawing with a `range` that covers\nit and push the background back (`transform.position` z) to blur it.",
           "format": "float",
           "minimum": 0.0,
           "type": "number"
+        },
+        "tilt": {
+          "description": "Tilt-shift focus plane gradient `[tx, ty]` in screen space: blur grows\nwith distance from the tilted sharp band passing through `tilt_center`\n(e.g. `[0.08, 0.6]` for miniature dioramas). `[0, 0]` = standard depth DOF.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "tilt_center": {
+          "description": "UV point on the sharp focus band for screen-space `tilt` (default `[0.5, 0.5]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
         }
       },
       "type": "object"
@@ -4105,6 +4298,31 @@
       ],
       "type": "object"
     },
+    "HalftoneMode": {
+      "description": "Coordinate space for `Stylise::halftone` dot screening.",
+      "oneOf": [
+        {
+          "const": "screen",
+          "description": "Fixed 2D screen-space dot grid (default).",
+          "type": "string"
+        },
+        {
+          "const": "object",
+          "description": "Object-space triplanar dots anchored to moving 3D surfaces.",
+          "type": "string"
+        },
+        {
+          "const": "light",
+          "description": "Light-aligned dots modulated by shading luminance and surface orientation.",
+          "type": "string"
+        },
+        {
+          "const": "cmyk",
+          "description": "Angled 4-plate CMYK rosette halftone screening.",
+          "type": "string"
+        }
+      ]
+    },
     "Head": {
       "additionalProperties": false,
       "description": "Head look-at, shared with the neck and clamped.",
@@ -4154,6 +4372,103 @@
         "look_at"
       ],
       "type": "object"
+    },
+    "HiddenLine": {
+      "additionalProperties": false,
+      "description": "Depth-tested hidden-line wireframe or engineering blueprint material.",
+      "properties": {
+        "back_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional colour for depth-occluded hidden lines (rendered dashed behind\nfront geometry, ideal for engineering blueprints)."
+        },
+        "color": {
+          "$ref": "#/$defs/Color",
+          "default": "#7ef0d6",
+          "description": "Visible line colour (e.g. luminous mint `#7ef0d6` or crisp white `#ffffff`)."
+        },
+        "dash": {
+          "default": [
+            6.0,
+            4.0
+          ],
+          "description": "`[dash_px, gap_px]` screen-space dash cadence for occluded `back_color` lines.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "divisions": {
+          "default": [
+            24.0,
+            12.0
+          ],
+          "description": "`[u_divisions, v_divisions]` for `grid` meridians and parallels.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "fill": {
+          "$ref": "#/$defs/Color",
+          "default": "#030b0e",
+          "description": "Opaque interior fill colour that occludes rear geometry."
+        },
+        "glow": {
+          "default": 1.2000000476837158,
+          "description": "Emissive intensity boost for the lines (0..6, default 1.2).",
+          "format": "float",
+          "maximum": 6.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "mode": {
+          "$ref": "#/$defs/HiddenLineMode",
+          "default": "grid",
+          "description": "Line pattern (`grid`, `edges`, or `blueprint`)."
+        },
+        "width": {
+          "default": 1.2000000476837158,
+          "description": "Line thickness in pixels (0.3..8, default 1.2).",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": 0.3,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "HiddenLineMode": {
+      "description": "Line pattern for hidden-line / blueprint materials.",
+      "oneOf": [
+        {
+          "const": "grid",
+          "description": "Depth-tested meridian/parallel grid lines on opaque dark fill.",
+          "type": "string"
+        },
+        {
+          "const": "edges",
+          "description": "Feature silhouette and crease edge lines on opaque fill.",
+          "type": "string"
+        },
+        {
+          "const": "blueprint",
+          "description": "Engineering blueprint: bright visible outlines + fainter dashed occluded bores.",
+          "type": "string"
+        }
+      ]
     },
     "HorizonGlow": {
       "additionalProperties": false,
@@ -4314,6 +4629,36 @@
         "target"
       ],
       "type": "object"
+    },
+    "InkMode": {
+      "description": "Edge source for `Stylise::ink` outlines.",
+      "oneOf": [
+        {
+          "const": "luma",
+          "description": "Sobel edge detection on screen luminance (default, works without G-buffer).",
+          "type": "string"
+        },
+        {
+          "const": "depth_normal",
+          "description": "Depth + world-normal + object-ID discontinuity lines from the G-buffer.",
+          "type": "string"
+        },
+        {
+          "const": "silhouette",
+          "description": "Outer silhouettes only (depth + object-ID jumps).",
+          "type": "string"
+        },
+        {
+          "const": "crease",
+          "description": "Interior surface creases only (world-normal discontinuities).",
+          "type": "string"
+        },
+        {
+          "const": "all",
+          "description": "Combine depth/normal/ID discontinuities with luminance detail lines.",
+          "type": "string"
+        }
+      ]
     },
     "InputKind": {
       "description": "Built-in input types.",
@@ -5686,6 +6031,17 @@
           ],
           "description": "How the surface combines with what is behind it: `normal` (default)\nor `add` (light: glows, flames, shafts and sparks brighten what they\ncover and never darken it)."
         },
+        "cel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Cel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Detailed cel/toon controls: explicit diffuse thresholds or tone ramp,\nhard specular cutoff, and rim lighting (opt-in `print` feature)."
+        },
         "clearcoat": {
           "description": "Clear lacquer layer strength, 0..1.",
           "format": "float",
@@ -5810,6 +6166,17 @@
             }
           ],
           "description": "Hair fibre shading from melanin, with the primary, transmitted and\nsecondary highlights and light scattered between fibres (see\n`HairMaterial`). For `hair` strand geometry and hair cards; drawn\nwith soft, sorted-free edges (`alpha_to_coverage`). Native renders."
+        },
+        "hidden_line": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HiddenLine"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hidden-line wireframe / engineering blueprint shading (opt-in `print` feature)."
         },
         "ior": {
           "description": "Index of refraction used with transmission.",
@@ -7711,6 +8078,31 @@
       "additionalProperties": false,
       "description": "Pixel-art look: the scene is drawn at a low resolution (`size` screen\npixels per art pixel) and every art pixel is drawn as a crisp square.\nColours can snap to a fixed palette (nearest in OKLab, the majority of\nthe samples in a pixel wins) or to `levels` steps per channel, with an\nordered 4x4 Bayer dither and an ink outline on silhouettes.\n\nThe low-resolution grid belongs to the frame, not the scene: moving the\ncamera changes what is in each pixel, never how big a pixel is.",
       "properties": {
+        "contour_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional explicit ink colour for `depth_contour` (defaults to darkening\nthe pixel's own colour)."
+        },
+        "depth_contour": {
+          "description": "Internal depth-discontinuity contours (0..1): draws crisp 1-art-pixel\nlines along near-side depth jumps between overlapping 3D objects,\nmatching isometric pixel-art dioramas.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "depth_threshold": {
+          "description": "Relative linear-depth threshold for internal `depth_contour` lines.",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.001,
+          "type": "number"
+        },
         "dither": {
           "default": 0.0,
           "description": "Ordered dither between the two nearest colours, 0..1 (0 = off).\nUses a 4x4 Bayer pattern fixed to the art grid.",
@@ -8548,6 +8940,97 @@
           "maxItems": 3,
           "minItems": 3,
           "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Riso": {
+      "additionalProperties": false,
+      "description": "Two- or three-drum Risograph spot-colour separation with plate misregistration\nand multiplicative ink overprint on textured paper.",
+      "properties": {
+        "grain": {
+          "default": 0.3499999940395355,
+          "description": "Soy-ink stencil grain / tooth (0..1, default 0.35).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ink_a": {
+          "$ref": "#/$defs/Color",
+          "default": "#3a5ed7",
+          "description": "Primary spot ink drum (e.g. cobalt `#3a5ed7`)."
+        },
+        "ink_b": {
+          "$ref": "#/$defs/Color",
+          "default": "#c43585",
+          "description": "Secondary spot ink drum (e.g. fluorescent pink `#c43585`)."
+        },
+        "ink_c": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional third spot ink drum (e.g. yellow or black)."
+        },
+        "offset_a": {
+          "default": [
+            -1.5,
+            0.5
+          ],
+          "description": "Plate A misregistration offset in pixels at 1080p height.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "offset_b": {
+          "default": [
+            1.5,
+            -1.0
+          ],
+          "description": "Plate B misregistration offset in pixels at 1080p height.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "offset_c": {
+          "default": [
+            0.0,
+            1.5
+          ],
+          "description": "Plate C misregistration offset in pixels at 1080p height.",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "overprint": {
+          "default": 1.0,
+          "description": "Multiplicative overprint richness (0..2, default 1.0).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "paper": {
+          "$ref": "#/$defs/Color",
+          "default": "#faf5db",
+          "description": "Paper stock base colour (e.g. warm cream `#faf5db`)."
         }
       },
       "type": "object"
@@ -10975,6 +11458,32 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "dither_bias": {
+          "description": "Luminance threshold bias for ordered dithering (-0.5..0.5).",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "type": "number"
+        },
+        "dither_ink": {
+          "$ref": "#/$defs/Color",
+          "description": "Dark ink colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`)."
+        },
+        "dither_mode": {
+          "$ref": "#/$defs/DitherMode",
+          "description": "Dithering pattern: `noise`, `bayer4`, `bayer8`, `one_bit_bayer4`, `one_bit_bayer8`."
+        },
+        "dither_paper": {
+          "$ref": "#/$defs/Color",
+          "description": "Light paper colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`)."
+        },
+        "dither_scale": {
+          "description": "Dot/cell pitch in output pixels for Bayer/1-bit dithering (1..16).",
+          "format": "float",
+          "maximum": 16.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
         "halftone": {
           "default": 0.0,
           "description": "Halftone dots in the mid tones and shadows, 0..1.",
@@ -10982,6 +11491,37 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "halftone_angle": {
+          "description": "Halftone screen rotation angle in degrees (default 45).",
+          "format": "float",
+          "type": "number"
+        },
+        "halftone_dot_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional dot colour for `halftone` (defaults to `ink_color`)."
+        },
+        "halftone_mode": {
+          "$ref": "#/$defs/HalftoneMode",
+          "description": "Coordinate space for `halftone`: `screen`, `object`, `light`, or `cmyk`."
+        },
+        "halftone_paper_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional paper tint beneath `halftone` dots."
         },
         "halftone_scale": {
           "default": 8.0,
@@ -11042,6 +11582,53 @@
           "default": "#120b14",
           "description": "Ink color for strokes, outlines and halftone dots."
         },
+        "ink_color_crease": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional separate ink colour for interior creases (defaults to `ink_color`)."
+        },
+        "ink_crease": {
+          "description": "Strength of interior crease lines relative to outer silhouettes (0..1).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ink_depth_threshold": {
+          "description": "Relative linear-depth jump threshold for silhouette ink lines (0.001..2).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.001,
+          "type": "number"
+        },
+        "ink_id": {
+          "description": "Draw lines at object-ID boundaries when using G-buffer ink modes.",
+          "type": "boolean"
+        },
+        "ink_mode": {
+          "$ref": "#/$defs/InkMode",
+          "description": "Edge source for `ink`: `luma` (default), `depth_normal`, `silhouette`,\n`crease`, or `all`."
+        },
+        "ink_normal_threshold": {
+          "description": "Normal dot-product discontinuity threshold for crease ink lines (0.05..2).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "ink_pressure": {
+          "description": "Variable nib pressure (0..1): thickens downward/shadow-facing edges\nand thins sunlit top edges like hand-inked animation cels.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "ink_width": {
           "default": 1.5,
           "description": "Outline width in pixels at 1080p height.",
@@ -11093,6 +11680,17 @@
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "riso": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Riso"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Risograph spot-colour ink separation with plate misregistration."
         }
       },
       "type": "object"
@@ -12048,6 +12646,16 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "hold_fps": {
+          "description": "Animate-on-twos / stepped playback rate in frames per second (e.g. `12`\nfor animating on twos at 24 fps, or `8` for claymation threes). `None`\nevaluates smoothly at every render frame.",
+          "format": "float",
+          "maximum": 120.0,
+          "minimum": 0.5,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "lipsync": {
           "additionalProperties": {
             "$ref": "#/$defs/LipSync"
@@ -12102,6 +12710,16 @@
         "curve": {
           "$ref": "#/$defs/Curve",
           "description": "How the value travels between keys. `linear` (default) goes from key to key, each key's\n`easing` shaping the timing. `smooth` draws one flowing curve through every key with no\ncorners or stops in between (it eases in at the first key and out at the last; when the\nfirst and last values match it loops seamlessly). Keys' easings are ignored."
+        },
+        "hold_fps": {
+          "description": "Per-track stepped playback rate in frames per second (e.g. `12` to\nanimate this node on twos while the camera moves smoothly on ones).",
+          "format": "float",
+          "maximum": 120.0,
+          "minimum": 0.5,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "in_beats": {
           "description": "Keyframe `t` counts beats of `timeline.beats` instead of seconds.",
@@ -12545,11 +13163,32 @@
       "additionalProperties": false,
       "description": "Waves and reflections for a water (or wet, mirror-like) surface.",
       "properties": {
+        "puddles": {
+          "description": "World-space wet puddle mask (0 = uniform wet sheet, 1 = glossy puddles\nsurrounded by damp coarse tarmac).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "reflect": {
           "default": 1.0,
           "description": "Reflection strength (0 to 1).",
           "format": "float",
           "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ripples": {
+          "description": "Concentric animated raindrop ripple normals on the wet surface (0..2).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "roughness_stretch": {
+          "description": "Vertical anisotropic stretch on planar reflections (0..4), giving wet\nasphalt / night rain streets elongated neon light columns.",
+          "format": "float",
+          "maximum": 4.0,
           "minimum": 0.0,
           "type": "number"
         },

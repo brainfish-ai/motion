@@ -2,6 +2,23 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: native visual language (ink, cel, print, dither, tilt-shift, hidden-line, wet-street, timing & post presets)
+
+- **Ink lines from G-buffer discontinuities (`inkLines`):** single-sample world-normal + object-ID + linear-depth G-buffer powering `stylise.ink_mode` (`luma`, `depth_normal`, `silhouette`, `object_id`) with independent `ink_depth_threshold`, `ink_normal_threshold`, `ink_crease`, and variable-width `ink_pressure`.
+- **Cel / toon shading (`cel`, `celPost`, `threeToneRamp`, `pixelRamp`):** explicit diffuse band `thresholds` or colour `ramp`, `shadow_color`, hard `specular_cutoff` / `specular_strength` / `specular_power`, grazing `rim` / `rim_threshold` / `rim_color`, and `softness`.
+- **Object/light-space halftone & Risograph overprint (`halftone`, `riso`):** triplanar object-space (`mode: "object"`), editorial light-space (`mode: "light"`), CMYK (`mode: "cmyk"`), and screen halftone; 2- or 3-drum `stylise.riso` spot-colour separation with independent plate misregistration offsets, multiply overprint darkening, and Risograph grain.
+- **1-bit & ordered Bayer dithering (`oneBitDither`, `bayerDither`):** 4×4 and 8×8 Bayer matrices with explicit `dither_ink`, `dither_paper`, `dither_scale`, and `dither_bias`.
+- **Isometric pixel-art camera & internal depth contours (`isometricPixelCam`, `pixelArtPost`):** orthographic 2:1 dimetric / true-isometric camera helper plus near-side depth-contour ink inside `post.pixel_art` (`depth_contour`, `depth_threshold`, `contour_color`).
+- **Tilt-shift depth of field (`tiltShift`):** screen-space tilt gradient (`dof.tilt`, `dof.tilt_center`) and world-space `dof.plane_normal` blur from distance to a tilted focus plane.
+- **Hidden-line & engineering blueprint materials (`hiddenLine`, `blueprintMaterial`):** depth-occluded wireframe/grid/edge shading (`material.hidden_line`) with dashed back-face lines and glow.
+- **Zero-wasm post presets (`@motion-sdk/shader`):** extended `post.passes` with `stage: "hdr" | "post"`, `params` uniforms, `texture` bindings, and optional `needs_gbuf` access (`pp_norm`, `pp_local`), plus pure-TS WGSL presets `glitchPost`, `asciiPost`, `blueprintGridPost`, and `inkWashPost`.
+- **Wet-street helper (`wetStreet`):** extended `material.water` with `roughness_stretch`, concentric raindrop `ripples`, and `puddles`.
+- **Timing helpers (`onTwos`, `lineBoil`):** `timeline.hold_fps` and per-track `hold_fps` for stepped stop-motion / animate-on-twos playback.
+- **Opt-in `print` WASM bundles:** gated behind the `print` Cargo feature with dedicated `webgpu-print` and `webgl-print` browser bundles auto-selected by `needsPrint` in `@motion-sdk/core` — zero bytes added to any existing lean, authoring, outdoor, or XR bundle and no existing `size-limit.json` cap raised.
+- **16 Visual Language examples & demos:** `examples/ts/cpp-styles/` and `/demos` (12 core + 4 stretch looks), based on [cpp-3d-styles](https://github.com/petergpt/cpp-3d-styles) by Peter Gostev ([@petergostev](https://x.com/petergostev)), MIT licensed.
+
 ## 0.3.1 (2026-12-14)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.3.1 on npm (plus `@motion-sdk/shader` 0.3.1 in the workspace). A patch release delivering major CPU and GPU performance wins for dense outdoor scenes without growing any lean or XR bundle.

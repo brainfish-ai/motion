@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "html", "stylise", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film", "assets"]
+default = ["authoring", "svg", "html", "stylise", "print", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film", "assets"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -25,6 +25,10 @@ html = ["authoring", "dep:taffy"]
 # Screen-space stylise pass and light shafts (`post.stylise`, `post.rays`).
 # Native tools keep it; browser bundles opt in.
 stylise = []
+# Print, ink, cel, halftone, dithering, tilt-shift, hidden-line, wet-street,
+# timing hold, and rich post passes (visual language). Native tools keep it;
+# browser bundles opt in via `webgpu-print` / `webgl-print`.
+print = ["stylise"]
 # Material shader graphs (`shader_graph`) and their WGSL compiler. Native
 # tools and the authoring browser bundles keep it; the lean player leaves
 # it out (the loader sends graph scenes to the authoring bundle).

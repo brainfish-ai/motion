@@ -20,6 +20,7 @@ import type { Engine } from "../wasm/webgpu/motion_sdk.js";
 import type { AudioSync } from "./audio";
 import { needsAuthoring } from "./needs-authoring";
 import { needsOutdoor } from "./needs-outdoor";
+import { needsPrint } from "./needs-print";
 
 export type { PatchOp, Scene };
 
@@ -60,6 +61,13 @@ export interface PlayerOptions {
    * fields. Priority when several opt-ins match: splats > outdoor > physics.
    */
   outdoor?: boolean | "auto";
+  /**
+   * Load the print/visual-language bundle (G-buffer ink, cel, halftone/riso,
+   * 1-bit/Bayer dither, tilt-shift DOF, hidden-line wireframes, wet streets,
+   * on-twos hold, post-stage shaders). `"auto"` (default) picks it when the
+   * scene uses those fields.
+   */
+  print?: boolean | "auto";
   /** Base URL that relative texture and model `src` paths resolve against (default: the page). */
   textureBase?: string;
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
@@ -160,6 +168,7 @@ async function decodeImage(url: string, n: number) {
 
 export { needsAuthoring } from "./needs-authoring";
 export { needsOutdoor } from "./needs-outdoor";
+export { needsPrint } from "./needs-print";
 
 /** Whether a scene has Gaussian splats (cheap, may over-report). */
 export function needsSplats(json: string): boolean {
@@ -191,27 +200,32 @@ async function loadBundle(
   splats = false,
   physics = false,
   outdoor = false,
+  print = false,
 ) {
   // Literal imports so bundlers emit one chunk each; only one is fetched.
-  // Priority: splats > outdoor > physics > authoring > lean.
+  // Priority: splats > outdoor > print > physics > authoring > lean.
   const mod =
     backend === "webgl2"
       ? splats
         ? await import("../wasm/webgl-splat/motion_sdk.js")
         : outdoor
           ? await import("../wasm/webgl-outdoor/motion_sdk.js")
-          : physics
-            ? await import("../wasm/webgl-physics/motion_sdk.js")
-            : await import("../wasm/webgl/motion_sdk.js")
+          : print
+            ? await import("../wasm/webgl-print/motion_sdk.js")
+            : physics
+              ? await import("../wasm/webgl-physics/motion_sdk.js")
+              : await import("../wasm/webgl/motion_sdk.js")
       : splats
         ? await import("../wasm/webgpu-splat/motion_sdk.js")
         : outdoor
           ? await import("../wasm/webgpu-outdoor/motion_sdk.js")
-          : physics
-            ? await import("../wasm/webgpu-physics/motion_sdk.js")
-            : authoring
-              ? await import("../wasm/webgpu-authoring/motion_sdk.js")
-              : await import("../wasm/webgpu/motion_sdk.js");
+          : print
+            ? await import("../wasm/webgpu-print/motion_sdk.js")
+            : physics
+              ? await import("../wasm/webgpu-physics/motion_sdk.js")
+              : authoring
+                ? await import("../wasm/webgpu-authoring/motion_sdk.js")
+                : await import("../wasm/webgpu/motion_sdk.js");
   const wasm = await mod.default();
   return { Engine: mod.Engine, memory: wasm.memory };
 }
@@ -256,16 +270,15 @@ async function startEngine(
   options: PlayerOptions,
 ): Promise<Started> {
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
-  const wanted = options.authoring ?? "auto";
-  const splats = options.splats ?? "auto";
-  const physics = options.physics ?? "auto";
-  const outdoor = options.outdoor ?? "auto";
+  const pick = (v: boolean | "auto" | undefined, fn: (s: string) => boolean) =>
+    v === "auto" || v === undefined ? fn(json) : v;
   const bundle = await loadBundle(
     backend,
-    wanted === "auto" ? needsAuthoring(json) : wanted,
-    splats === "auto" ? needsSplats(json) : splats,
-    physics === "auto" ? needsPhysics(json) : physics,
-    outdoor === "auto" ? needsOutdoor(json) : outdoor,
+    pick(options.authoring, needsAuthoring),
+    pick(options.splats, needsSplats),
+    pick(options.physics, needsPhysics),
+    pick(options.outdoor, needsOutdoor),
+    pick(options.print, needsPrint),
   );
   return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }

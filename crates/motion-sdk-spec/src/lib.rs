@@ -134,6 +134,8 @@ pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShap
 #[cfg(feature = "film")]
 pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
 pub use state_machine::*;
+#[cfg(feature = "print")]
+pub use stylise::{DitherMode, HalftoneMode, InkMode, Riso};
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};
 #[cfg(feature = "svg")]

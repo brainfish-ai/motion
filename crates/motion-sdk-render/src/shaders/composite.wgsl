@@ -26,6 +26,10 @@ struct Post {
     // levels, dither), (palette length, vote, outline, _), then per palette
     // colour its OKLab and its linear rgb.
     pix: array<vec4<f32>, 66>,
+    // #if print
+    // Print/visual-language extensions (see renderer.rs `print_uniform`).
+    prt: array<vec4<f32>, 15>,
+    // #endif
 };
 
 @group(0) @binding(0) var<uniform> post: Post;
@@ -38,6 +42,10 @@ struct Post {
 @group(0) @binding(6) var overlay_tex: texture_2d<f32>;
 // #endif
 @group(0) @binding(7) var light_tex: texture_2d<f32>;
+// #if print
+@group(0) @binding(8) var gbuf_norm: texture_2d<f32>;
+@group(0) @binding(9) var gbuf_local: texture_2d<f32>;
+// #endif
 
 fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
@@ -351,20 +359,134 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
         lp = sqrt(max(luma(c), 0.0));
     }
     let levels = post.sty[2].w;
-    if (levels >= 2.0) {
+    // #if print
+    let dmode = i32(post.prt[3].x + 0.5);
+    // #else
+    let dmode = 0;
+    // #endif
+    if (levels >= 2.0 && dmode == 0) {
         let e = pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.2));
         let dn = (hash2(floor(px / max(k * 1.5, 1.0)) + s * 5.0) - 0.5) * post.sty[7].w;
         c = pow(floor(e * (levels - 1.0) + 0.5 + dn) / (levels - 1.0), vec3<f32>(2.2));
     }
+    // #if print
+    if (post.prt[6].w > 0.5) {
+        // Risograph spot-colour ink separation with plate misregistration & overprint.
+        let r_paper = post.prt[7].rgb;
+        let r_over = post.prt[7].w;
+        let r_ink_a = post.prt[8].rgb;
+        let r_grain = post.prt[8].w;
+        let r_ink_b = post.prt[9].rgb;
+        let has_c = post.prt[9].w > 0.5;
+        let r_ink_c = post.prt[10].rgb;
+        let off_a = post.prt[11].xy * k * post.size.zw;
+        let off_b = post.prt[11].zw * k * post.size.zw;
+        let off_c = post.prt[12].xy * k * post.size.zw;
+        let ca = shade(clamp(uv + off_a, vec2<f32>(0.001), vec2<f32>(0.999)), uv).rgb;
+        let cb = shade(clamp(uv + off_b, vec2<f32>(0.001), vec2<f32>(0.999)), uv).rgb;
+        // Project each plate sample's colour affinity against paper vs spot inks.
+        let da_raw = max(vec3<f32>(0.0), r_paper - ca);
+        let db_raw = max(vec3<f32>(0.0), r_paper - cb);
+        let ka = max(vec3<f32>(1e-4), r_paper - r_ink_a);
+        let kb = max(vec3<f32>(1e-4), r_paper - r_ink_b);
+        var dens_a = clamp(dot(da_raw, ka) / max(dot(ka, ka), 1e-4), 0.0, 1.0);
+        var dens_b = clamp(dot(db_raw, kb) / max(dot(kb, kb), 1e-4), 0.0, 1.0);
+        // Separate hues cleanly so blue-ish tones feed plate A and warm/pink tones feed plate B.
+        let gr_a = (hash2(floor(px / max(k * 1.1, 1.0)) + vec2<f32>(11.3, 7.1) + s) - 0.5) * r_grain * 0.45;
+        let gr_b = (hash2(floor(px / max(k * 1.1, 1.0)) + vec2<f32>(29.7, 19.3) + s) - 0.5) * r_grain * 0.45;
+        dens_a = clamp(dens_a + gr_a * smoothstep(0.02, 0.25, dens_a), 0.0, 1.0);
+        dens_b = clamp(dens_b + gr_b * smoothstep(0.02, 0.25, dens_b), 0.0, 1.0);
+        var r_out = r_paper;
+        r_out = r_out * mix(vec3<f32>(1.0), clamp(r_ink_a / max(r_paper, vec3<f32>(0.05)), vec3<f32>(0.0), vec3<f32>(1.0)), clamp(dens_a * r_over, 0.0, 1.0));
+        r_out = r_out * mix(vec3<f32>(1.0), clamp(r_ink_b / max(r_paper, vec3<f32>(0.05)), vec3<f32>(0.0), vec3<f32>(1.0)), clamp(dens_b * r_over, 0.0, 1.0));
+        if (has_c) {
+            let cc = shade(clamp(uv + off_c, vec2<f32>(0.001), vec2<f32>(0.999)), uv).rgb;
+            let dc_raw = max(vec3<f32>(0.0), r_paper - cc);
+            let kc = max(vec3<f32>(1e-4), r_paper - r_ink_c);
+            let gr_c = (hash2(floor(px / max(k * 1.1, 1.0)) + vec2<f32>(53.1, 41.9) + s) - 0.5) * r_grain * 0.45;
+            let dens_c = clamp(dot(dc_raw, kc) / max(dot(kc, kc), 1e-4) + gr_c, 0.0, 1.0);
+            r_out = r_out * mix(vec3<f32>(1.0), clamp(r_ink_c / max(r_paper, vec3<f32>(0.05)), vec3<f32>(0.0), vec3<f32>(1.0)), clamp(dens_c * r_over, 0.0, 1.0));
+        }
+        c = r_out;
+        lp = sqrt(max(luma(c), 0.0));
+    }
+    // #endif
     let ht = post.sty[2].y;
     if (ht > 0.0) {
         let cell = post.sty[2].z * k;
+        // #if print
+        let ht_mode = i32(post.prt[1].z + 0.5);
+        let ht_ang = post.prt[1].w;
+        let ht_ca = cos(ht_ang);
+        let ht_sa = sin(ht_ang);
+        let ht_dot_col = select(c * 0.45, post.prt[13].rgb, post.prt[12].z > 0.5);
+        let ht_pap_col = select(c, post.prt[14].rgb, post.prt[12].w > 0.5);
+        if (ht_mode == 1) {
+            // Object-space triplanar halftone dots anchored to moving 3D geometry.
+            let gl = textureSampleLevel(gbuf_local, samp, uv, 0.0);
+            let gn = textureSampleLevel(gbuf_norm, samp, uv, 0.0);
+            if (gl.w > 0.0) {
+                let nw = pow(abs(normalize(gn.xyz + vec3<f32>(1e-5))), vec3<f32>(4.0));
+                let wt = nw / max(nw.x + nw.y + nw.z, 1e-4);
+                let freq = max(24.0 / max(post.sty[2].z, 1.0), 0.5);
+                let p_xy = fract(gl.xy * freq) - 0.5;
+                let p_yz = fract(gl.yz * freq) - 0.5;
+                let p_xz = fract(gl.xz * freq) - 0.5;
+                let d_obj = length(p_xy) * wt.z + length(p_yz) * wt.x + length(p_xz) * wt.y;
+                let r_obj = sqrt(clamp(1.0 - lp, 0.0, 1.0)) * 0.55 * smoothstep(0.92, 0.45, lp);
+                let fw_obj = max(fwidth(d_obj) * 0.75, 0.04);
+                let dot_obj = 1.0 - smoothstep(r_obj - fw_obj, r_obj + fw_obj, d_obj);
+                c = mix(ht_pap_col, ht_dot_col, dot_obj * ht);
+            }
+        } else if (ht_mode == 2) {
+            // Editorial light-space halftone with custom angle & ink/paper tones.
+            let q = vec2<f32>(px.x * ht_ca - px.y * ht_sa, px.x * ht_sa + px.y * ht_ca) / cell;
+            let f = fract(q) - 0.5;
+            let r = sqrt(clamp(1.0 - lp, 0.0, 1.0)) * 0.66;
+            let fw = 0.85 / max(cell, 1.0);
+            let dot_ = 1.0 - smoothstep(r - fw, r + fw, length(f));
+            c = mix(ht_pap_col, ht_dot_col, dot_ * ht);
+        } else if (ht_mode == 3) {
+            // Subtractive 4-plate CMYK halftone rosette (15, 75, 0, 45 deg).
+            let srgb_c = pow(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+            let kk = 1.0 - max(srgb_c.r, max(srgb_c.g, srgb_c.b));
+            let inv_k = 1.0 / max(1.0 - kk, 1e-4);
+            let cc_ = clamp((1.0 - srgb_c.r - kk) * inv_k, 0.0, 1.0);
+            let mm_ = clamp((1.0 - srgb_c.g - kk) * inv_k, 0.0, 1.0);
+            let yy_ = clamp((1.0 - srgb_c.b - kk) * inv_k, 0.0, 1.0);
+            let fw = 0.85 / max(cell, 1.0);
+            let a_c = 0.261799; let a_m = 1.308997; let a_y = 0.0; let a_k = 0.785398;
+            let q_c = fract(vec2<f32>(px.x * cos(a_c) - px.y * sin(a_c), px.x * sin(a_c) + px.y * cos(a_c)) / cell) - 0.5;
+            let q_m = fract(vec2<f32>(px.x * cos(a_m) - px.y * sin(a_m), px.x * sin(a_m) + px.y * cos(a_m)) / cell) - 0.5;
+            let q_y = fract(vec2<f32>(px.x * cos(a_y) - px.y * sin(a_y), px.x * sin(a_y) + px.y * cos(a_y)) / cell) - 0.5;
+            let q_k = fract(vec2<f32>(px.x * cos(a_k) - px.y * sin(a_k), px.x * sin(a_k) + px.y * cos(a_k)) / cell) - 0.5;
+            let dc = 1.0 - smoothstep(sqrt(cc_) * 0.62 - fw, sqrt(cc_) * 0.62 + fw, length(q_c));
+            let dm = 1.0 - smoothstep(sqrt(mm_) * 0.62 - fw, sqrt(mm_) * 0.62 + fw, length(q_m));
+            let dy_ = 1.0 - smoothstep(sqrt(yy_) * 0.62 - fw, sqrt(yy_) * 0.62 + fw, length(q_y));
+            let dk = 1.0 - smoothstep(sqrt(kk) * 0.62 - fw, sqrt(kk) * 0.62 + fw, length(q_k));
+            let pap = select(vec3<f32>(0.96, 0.94, 0.89), post.prt[14].rgb, post.prt[12].w > 0.5);
+            var out_cmyk = pap;
+            out_cmyk = out_cmyk * mix(vec3<f32>(1.0), vec3<f32>(0.08, 0.72, 0.92), dc);
+            out_cmyk = out_cmyk * mix(vec3<f32>(1.0), vec3<f32>(0.92, 0.14, 0.56), dm);
+            out_cmyk = out_cmyk * mix(vec3<f32>(1.0), vec3<f32>(0.98, 0.90, 0.10), dy_);
+            out_cmyk = out_cmyk * mix(vec3<f32>(1.0), vec3<f32>(0.08, 0.08, 0.10), dk);
+            c = mix(c, out_cmyk, ht);
+        } else {
+            let q = vec2<f32>(px.x * ht_ca - px.y * ht_sa, px.x * ht_sa + px.y * ht_ca) / cell;
+            let f = fract(q) - 0.5;
+            let r = sqrt(clamp(1.0 - lp, 0.0, 1.0)) * 0.62 * smoothstep(0.95, 0.6, lp);
+            let fw = 0.9 / max(cell, 1.0);
+            let dot_ = 1.0 - smoothstep(r - fw, r + fw, length(f));
+            c = mix(ht_pap_col, ht_dot_col, dot_ * ht);
+        }
+        // #else
         let r45 = vec2<f32>(px.x + px.y, px.y - px.x) * 0.70710678 / cell;
         let f = fract(r45) - 0.5;
         let r = sqrt(clamp(1.0 - lp, 0.0, 1.0)) * 0.62 * smoothstep(0.95, 0.6, lp);
         let fw = 0.9 / cell;
         let dot_ = 1.0 - smoothstep(r - fw, r + fw, length(f));
         c = mix(c, c * 0.45, dot_ * ht);
+        // #endif
     }
     let hatch = post.sty[0].x;
     if (hatch > 0.0) {
@@ -403,12 +525,128 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
     }
     let edge = post.sty[1].y;
     if (edge > 0.0) {
+        // #if print
+        let imode = i32(post.prt[0].x + 0.5);
+        if (imode >= 1) {
+            let gn0 = textureSampleLevel(gbuf_norm, samp, uv, 0.0);
+            let gl0 = textureSampleLevel(gbuf_local, samp, uv, 0.0);
+            let d0 = gl0.w;
+            let n0 = normalize(gn0.xyz + vec3<f32>(1e-5));
+            let id0 = gn0.w;
+            let press = post.prt[1].y;
+            let nib = select(1.0, mix(1.65, 0.52, clamp(n0.y * 0.5 + 0.5, 0.0, 1.0)), press > 0.001 && d0 > 0.0);
+            let w_px = max(post.sty[1].z * k * mix(1.0, nib, press), 1.0);
+            let w = w_px * post.size.zw;
+            var max_dz = 0.0;
+            var max_dn = 0.0;
+            var id_hit = 0.0;
+            let use_id = post.prt[1].x > 0.5;
+            var offs = array<vec2<f32>, 8>(
+                vec2<f32>(1.0, 0.0), vec2<f32>(-1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(0.0, -1.0),
+                vec2<f32>(0.707, 0.707), vec2<f32>(-0.707, 0.707), vec2<f32>(0.707, -0.707), vec2<f32>(-0.707, -0.707)
+            );
+            for (var oi = 0; oi < 8; oi = oi + 1) {
+                let quv = clamp(uv + offs[oi] * w, vec2<f32>(0.0005), vec2<f32>(0.9995));
+                let gni = textureSampleLevel(gbuf_norm, samp, quv, 0.0);
+                let gli = textureSampleLevel(gbuf_local, samp, quv, 0.0);
+                let di = gli.w;
+                if ((d0 > 0.0 && di <= 0.0) || (d0 <= 0.0 && di > 0.0)) {
+                    max_dz = max(max_dz, 10.0);
+                } else if (d0 > 0.0 && di > 0.0) {
+                    let dz = (di - d0) / max(d0, 0.25);
+                    if (dz > 0.0) {
+                        max_dz = max(max_dz, dz);
+                    }
+                    if (use_id && abs(gni.w - id0) > 0.25 && d0 <= di + 0.03) {
+                        id_hit = 1.0;
+                    }
+                    let ni = normalize(gni.xyz + vec3<f32>(1e-5));
+                    max_dn = max(max_dn, 1.0 - dot(n0, ni));
+                }
+            }
+            let d_thr = max(post.prt[0].y, 0.001);
+            let n_thr = max(post.prt[0].z, 0.05);
+            let sil = max(smoothstep(d_thr * 0.55, d_thr * 1.35, max_dz), id_hit);
+            let cre = smoothstep(n_thr * 0.55, n_thr * 1.35, max_dn) * post.prt[0].w;
+            let cre_col = select(ink, post.prt[2].rgb, post.prt[2].w > 0.5);
+            if (imode == 2) {
+                c = mix(c, ink, sil * edge);
+            } else if (imode == 3) {
+                c = mix(c, cre_col, cre * edge);
+            } else {
+                // depth_normal (1) or all (4)
+                c = mix(c, cre_col, cre * edge);
+                c = mix(c, ink, sil * edge);
+                if (imode == 4) {
+                    let gx = sty_l(uv + vec2<f32>(w.x, 0.0)) - sty_l(uv - vec2<f32>(w.x, 0.0));
+                    let gy = sty_l(uv + vec2<f32>(0.0, w.y)) - sty_l(uv - vec2<f32>(0.0, w.y));
+                    let g = length(vec2<f32>(gx, gy));
+                    c = mix(c, cre_col, smoothstep(0.14, 0.34, g) * edge * 0.65);
+                }
+            }
+        } else {
+            let w = post.sty[1].z * k * post.size.zw;
+            let gx = sty_l(uv + vec2<f32>(w.x, 0.0)) - sty_l(uv - vec2<f32>(w.x, 0.0));
+            let gy = sty_l(uv + vec2<f32>(0.0, w.y)) - sty_l(uv - vec2<f32>(0.0, w.y));
+            let g = length(vec2<f32>(gx, gy)) * (0.75 + 0.5 * vnoise(px / (k * 9.0) + s));
+            c = mix(c, ink, smoothstep(0.1, 0.3, g) * edge);
+        }
+        // #else
         let w = post.sty[1].z * k * post.size.zw;
         let gx = sty_l(uv + vec2<f32>(w.x, 0.0)) - sty_l(uv - vec2<f32>(w.x, 0.0));
         let gy = sty_l(uv + vec2<f32>(0.0, w.y)) - sty_l(uv - vec2<f32>(0.0, w.y));
         let g = length(vec2<f32>(gx, gy)) * (0.75 + 0.5 * vnoise(px / (k * 9.0) + s));
         c = mix(c, ink, smoothstep(0.1, 0.3, g) * edge);
+        // #endif
     }
+    // #if print
+    if (dmode >= 1) {
+        // Ordered 4x4 / 8x8 Bayer dithering & 1-bit ink/paper dithering.
+        let dscale = max(post.prt[3].y, 1.0);
+        let dbias = post.prt[3].z;
+        let cell_xy = vec2<u32>(floor(px / dscale));
+        var thr = 0.5;
+        if (dmode == 1 || dmode == 3) {
+            let x4 = cell_xy.x & 3u;
+            let y4 = cell_xy.y & 3u;
+            var m4 = array<f32, 16>(
+                0.0, 8.0, 2.0, 10.0,
+                12.0, 4.0, 14.0, 6.0,
+                3.0, 11.0, 1.0, 9.0,
+                15.0, 7.0, 13.0, 5.0
+            );
+            thr = (m4[y4 * 4u + x4] + 0.5) / 16.0;
+        } else {
+            // Recursive 8x8 Bayer from 4x4 + 2x2 sub-quadrant (exact standard matrix).
+            let x8 = cell_xy.x & 7u;
+            let y8 = cell_xy.y & 7u;
+            var m4 = array<u32, 16>(
+                0u, 8u, 2u, 10u,
+                12u, 4u, 14u, 6u,
+                3u, 11u, 1u, 9u,
+                15u, 7u, 13u, 5u
+            );
+            let qx = x8 & 1u;
+            let qy = y8 & 1u;
+            let qv = select(select(0u, 2u, qx == 1u), select(3u, 1u, qx == 1u), qy == 1u);
+            let b64 = m4[(y8 >> 1u) * 4u + (x8 >> 1u)] * 4u + qv;
+            thr = (f32(b64) + 0.5) / 64.0;
+        }
+        let d_amt = select(1.0, post.sty[7].w, post.sty[7].w > 0.001);
+        if (dmode == 3 || dmode == 4) {
+            // Strictly 1-bit ink / paper dither.
+            let lum_s = clamp(pow(max(luma(c), 0.0), 1.0 / 2.2) + dbias, 0.0, 1.0);
+            let bit_c = select(post.prt[4].rgb, post.prt[5].rgb, lum_s > thr);
+            c = mix(c, bit_c, d_amt);
+        } else {
+            // Multi-level ordered Bayer dither.
+            let lv = select(max(levels, 2.0), 4.0, levels < 2.0);
+            let e = pow(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(1.0 / 2.2));
+            let q = floor(e * (lv - 1.0) + thr + dbias) / (lv - 1.0);
+            c = mix(c, pow(clamp(q, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2)), d_amt);
+        }
+    }
+    // #endif
     let paper = post.sty[1].w;
     if (paper > 0.0) {
         let ps = post.sty[2].x * k;
@@ -635,6 +873,42 @@ fn pixel_art(pos: vec2<f32>, cen: vec2<f32>) -> vec4<f32> {
             color = mix(color, ink, outline);
         }
     }
+    // #if print
+    let dc = post.prt[3].w;
+    if (dc > 0.0) {
+        let d0 = textureSampleLevel(gbuf_local, samp, cen, 0.0).w;
+        if (d0 > 0.0) {
+            let gn0 = textureSampleLevel(gbuf_norm, samp, cen, 0.0);
+            let n0 = normalize(gn0.xyz + vec3<f32>(1e-5));
+            let id0 = gn0.w;
+            let h = 1.0 / g;
+            let dthr = max(post.prt[4].w, 0.001);
+            var hit_sil = false;
+            var hit_cre = false;
+            for (var i = 0; i < 4; i = i + 1) {
+                let step_ = select(vec2<f32>(h.x, 0.0), vec2<f32>(0.0, h.y), i >= 2) * select(1.0, -1.0, (i & 1) == 1);
+                let q = cen + step_;
+                if (all(q > vec2<f32>(0.0)) && all(q < vec2<f32>(1.0))) {
+                    let dn = textureSampleLevel(gbuf_local, samp, q, 0.0).w;
+                    let gnn = textureSampleLevel(gbuf_norm, samp, q, 0.0);
+                    if (dn <= 0.0 || (dn - d0) / max(d0, 0.25) > dthr) {
+                        hit_sil = true;
+                    } else if (d0 <= dn + 0.06) {
+                        let nn = normalize(gnn.xyz + vec3<f32>(1e-5));
+                        if (1.0 - dot(n0, nn) > 0.42 || abs(gnn.w - id0) > 0.25) {
+                            hit_cre = true;
+                        }
+                    }
+                }
+            }
+            if (hit_sil || hit_cre) {
+                let c_ink = select(max(color * 0.32, vec3<f32>(0.015)), post.prt[6].rgb, post.prt[5].w > 0.5);
+                let str_ = select(dc * 0.62, dc, hit_sil);
+                color = mix(color, c_ink, str_);
+            }
+        }
+    }
+    // #endif
     return vec4<f32>(color, cover);
 }
 // #endif

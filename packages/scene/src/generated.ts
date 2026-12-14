@@ -797,6 +797,73 @@ export interface Cavity {
 }
 
 /**
+ * Explicit cel/toon shading controls: hard diffuse band thresholds, custom
+ * colour ramp or shadow tint, sharp specular cutoff, and rim highlight.
+ */
+export interface Cel {
+  /**
+   * Explicit band colours from shadow to highlight (2 to 4 colours). When
+   * set, each band takes its exact colour instead of darkening `color`.
+   */
+  ramp?: Color[];
+  /**
+   * Rim highlight strength at grazing view angles (0..2, default 0).
+   *
+   * Range: min 0, max 2.
+   * @default 0
+   */
+  rim?: number;
+  /**
+   * Rim highlight colour (defaults to white).
+   */
+  rim_color?: Color | null;
+  /**
+   * Grazing threshold `(1 - N·V)` where the rim band kicks in (0..1, default 0.65).
+   *
+   * Range: min 0, max 1.
+   * @default 0.65
+   */
+  rim_threshold?: number;
+  /**
+   * Shadow band tint when `ramp` is empty (defaults to a darker `color`).
+   */
+  shadow_color?: Color | null;
+  /**
+   * Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).
+   *
+   * Range: min 0, max 0.25.
+   * @default 0.02
+   */
+  softness?: number;
+  /**
+   * Hard-edged Blinn-Phong specular cutoff in `(0, 1]` (0 = off, e.g. `0.588`).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  specular_cutoff?: number;
+  /**
+   * Blinn-Phong exponent for the cel specular lobe (2..256, default 32).
+   *
+   * Range: min 2, max 256.
+   * @default 32
+   */
+  specular_power?: number;
+  /**
+   * Brightness of the cel specular spot (0..2, default 0.35).
+   *
+   * Range: min 0, max 2.
+   * @default 0.35
+   */
+  specular_strength?: number;
+  /**
+   * Explicit diffuse light cutoffs in `[0, 1]` (up to 3, ascending, e.g.
+   * `[0.184, 0.689]` for a 3-band anime/duel look). Empty uses `bands`.
+   */
+  thresholds?: number[];
+}
+
+/**
  * A rectangular (optionally rounded) 2D clip region.
  */
 export interface Clip {
@@ -1355,17 +1422,43 @@ export interface CustomPostPassSchema {
    */
   name?: string | null;
   /**
-   * Sort key; lower runs earlier (after bloom, before composite).
+   * Request the G-buffer (`gbuf_norm`: world normal + object ID,
+   * `gbuf_local`: local position + linear depth) for this pass.
+   */
+  needs_gbuf?: boolean;
+  /**
+   * Sort key; lower runs earlier.
    *
    * Integer.
    * @default 0
    */
   order?: number;
   /**
-   * Full-screen WGSL body that assigns `color` from the previous HDR buffer.
+   * Up to 8 user parameters passed to the shader as `post_u.p0` and `post_u.p1`.
+   */
+  params?: number[];
+  /**
+   * Pipeline stage: `hdr` (default, before composite) or `post` (after
+   * tone-mapping and composite, including background).
+   */
+  stage?: CustomPostStage;
+  /**
+   * Optional texture name from `scene.textures` bound as `extra_tex`.
+   */
+  texture?: string | null;
+  /**
+   * Full-screen WGSL body that assigns `color` from the previous buffer.
    */
   wgsl: string;
 }
+
+/**
+ * Stage in the post-processing pipeline where a `post.passes[]` shader runs.
+ *
+ * - `"hdr"`: Before tone-mapping and composite, reading the linear HDR buffer (default).
+ * - `"post"`: After composite and tone-mapping, reading the final display-referred frame.
+ */
+export type CustomPostStage = "hdr" | "post";
 
 /**
  * Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
@@ -1396,6 +1489,17 @@ export interface CustomShaderSchema {
    */
   transmission?: string | null;
 }
+
+/**
+ * Dithering pattern for `Stylise::dither`.
+ *
+ * - `"noise"`: Blue-ish white-noise speckle around posterize steps (default).
+ * - `"bayer4"`: Ordered 4x4 Bayer matrix dither preserving scene palette / posterize steps.
+ * - `"bayer8"`: Ordered 8x8 Bayer matrix dither preserving scene palette / posterize steps.
+ * - `"one_bit_bayer4"`: Strictly 1-bit (two-colour) 4x4 Bayer dither mapped to `dither_ink` and `dither_paper`.
+ * - `"one_bit_bayer8"`: Strictly 1-bit (two-colour) 8x8 Bayer dither mapped to `dither_ink` and `dither_paper`.
+ */
+export type DitherMode = "noise" | "bayer4" | "bayer8" | "one_bit_bayer4" | "one_bit_bayer8";
 
 /**
  * Depth of field. Blur grows with distance from the focus plane, with a
@@ -1429,6 +1533,11 @@ export interface Dof {
    */
   max_blur?: number;
   /**
+   * World-space normal of a tilted Scheimpflug focus plane passing through
+   * the focus point (overrides screen-space `tilt` with true 3D plane distance).
+   */
+  plane_normal?: Vec3 | null;
+  /**
    * Depth around the focus that stays fully sharp, in world units. For
    * 2D (orthographic) scenes: a drawing's layers stack up to 10 units
    * toward the camera, so focus on the drawing with a `range` that covers
@@ -1437,6 +1546,16 @@ export interface Dof {
    * Range: min 0.
    */
   range?: number;
+  /**
+   * Tilt-shift focus plane gradient `[tx, ty]` in screen space: blur grows
+   * with distance from the tilted sharp band passing through `tilt_center`
+   * (e.g. `[0.08, 0.6]` for miniature dioramas). `[0, 0]` = standard depth DOF.
+   */
+  tilt?: Vec2;
+  /**
+   * UV point on the sharp focus band for screen-space `tilt` (default `[0.5, 0.5]`).
+   */
+  tilt_center?: Vec2;
 }
 
 /**
@@ -3015,6 +3134,16 @@ export interface HairStrand {
 }
 
 /**
+ * Coordinate space for `Stylise::halftone` dot screening.
+ *
+ * - `"screen"`: Fixed 2D screen-space dot grid (default).
+ * - `"object"`: Object-space triplanar dots anchored to moving 3D surfaces.
+ * - `"light"`: Light-aligned dots modulated by shading luminance and surface orientation.
+ * - `"cmyk"`: Angled 4-plate CMYK rosette halftone screening.
+ */
+export type HalftoneMode = "screen" | "object" | "light" | "cmyk";
+
+/**
  * Head look-at, shared with the neck and clamped.
  */
 export interface Head {
@@ -3048,6 +3177,65 @@ export interface Head {
    */
   share?: number;
 }
+
+/**
+ * Depth-tested hidden-line wireframe or engineering blueprint material.
+ */
+export interface HiddenLine {
+  /**
+   * Optional colour for depth-occluded hidden lines (rendered dashed behind
+   * front geometry, ideal for engineering blueprints).
+   */
+  back_color?: Color | null;
+  /**
+   * Visible line colour (e.g. luminous mint `#7ef0d6` or crisp white `#ffffff`).
+   * @default "#7ef0d6"
+   */
+  color?: Color;
+  /**
+   * `[dash_px, gap_px]` screen-space dash cadence for occluded `back_color` lines.
+   * @default [6, 4]
+   */
+  dash?: Vec2;
+  /**
+   * `[u_divisions, v_divisions]` for `grid` meridians and parallels.
+   * @default [24, 12]
+   */
+  divisions?: Vec2;
+  /**
+   * Opaque interior fill colour that occludes rear geometry.
+   * @default "#030b0e"
+   */
+  fill?: Color;
+  /**
+   * Emissive intensity boost for the lines (0..6, default 1.2).
+   *
+   * Range: min 0, max 6.
+   * @default 1.2
+   */
+  glow?: number;
+  /**
+   * Line pattern (`grid`, `edges`, or `blueprint`).
+   * @default "grid"
+   */
+  mode?: HiddenLineMode;
+  /**
+   * Line thickness in pixels (0.3..8, default 1.2).
+   *
+   * Range: min 0.3, max 8.
+   * @default 1.2
+   */
+  width?: number;
+}
+
+/**
+ * Line pattern for hidden-line / blueprint materials.
+ *
+ * - `"grid"`: Depth-tested meridian/parallel grid lines on opaque dark fill.
+ * - `"edges"`: Feature silhouette and crease edge lines on opaque fill.
+ * - `"blueprint"`: Engineering blueprint: bright visible outlines + fainter dashed occluded bores.
+ */
+export type HiddenLineMode = "grid" | "edges" | "blueprint";
 
 /**
  * Emissive light hugging the horizon, brightest at `azimuth`.
@@ -3185,6 +3373,17 @@ export interface Ik {
    */
   target: string;
 }
+
+/**
+ * Edge source for `Stylise::ink` outlines.
+ *
+ * - `"luma"`: Sobel edge detection on screen luminance (default, works without G-buffer).
+ * - `"depth_normal"`: Depth + world-normal + object-ID discontinuity lines from the G-buffer.
+ * - `"silhouette"`: Outer silhouettes only (depth + object-ID jumps).
+ * - `"crease"`: Interior surface creases only (world-normal discontinuities).
+ * - `"all"`: Combine depth/normal/ID discontinuities with luminance detail lines.
+ */
+export type InkMode = "luma" | "depth_normal" | "silhouette" | "crease" | "all";
 
 /**
  * Built-in input types.
@@ -4093,6 +4292,11 @@ export interface Material {
    */
   blend?: Blend | null;
   /**
+   * Detailed cel/toon controls: explicit diffuse thresholds or tone ramp,
+   * hard specular cutoff, and rim lighting (opt-in `print` feature).
+   */
+  cel?: Cel | null;
+  /**
    * Clear lacquer layer strength, 0..1.
    *
    * Range: min 0, max 1.
@@ -4164,6 +4368,10 @@ export interface Material {
    * with soft, sorted-free edges (`alpha_to_coverage`). Native renders.
    */
   hair?: HairMaterial | null;
+  /**
+   * Hidden-line wireframe / engineering blueprint shading (opt-in `print` feature).
+   */
+  hidden_line?: HiddenLine | null;
   /**
    * Index of refraction used with transmission.
    *
@@ -5424,6 +5632,25 @@ export interface Physics {
  */
 export interface PixelArt {
   /**
+   * Optional explicit ink colour for `depth_contour` (defaults to darkening
+   * the pixel's own colour).
+   */
+  contour_color?: Color | null;
+  /**
+   * Internal depth-discontinuity contours (0..1): draws crisp 1-art-pixel
+   * lines along near-side depth jumps between overlapping 3D objects,
+   * matching isometric pixel-art dioramas.
+   *
+   * Range: min 0, max 1.
+   */
+  depth_contour?: number;
+  /**
+   * Relative linear-depth threshold for internal `depth_contour` lines.
+   *
+   * Range: min 0.001, max 2.
+   */
+  depth_threshold?: number;
+  /**
    * Ordered dither between the two nearest colours, 0..1 (0 = off).
    * Uses a 4x4 Bayer pattern fixed to the art grid.
    *
@@ -5994,6 +6221,61 @@ export interface Repeat {
    * Position offset per copy for `count` and `each`.
    */
   step?: Vec3;
+}
+
+/**
+ * Two- or three-drum Risograph spot-colour separation with plate misregistration
+ * and multiplicative ink overprint on textured paper.
+ */
+export interface Riso {
+  /**
+   * Soy-ink stencil grain / tooth (0..1, default 0.35).
+   *
+   * Range: min 0, max 1.
+   * @default 0.35
+   */
+  grain?: number;
+  /**
+   * Primary spot ink drum (e.g. cobalt `#3a5ed7`).
+   * @default "#3a5ed7"
+   */
+  ink_a?: Color;
+  /**
+   * Secondary spot ink drum (e.g. fluorescent pink `#c43585`).
+   * @default "#c43585"
+   */
+  ink_b?: Color;
+  /**
+   * Optional third spot ink drum (e.g. yellow or black).
+   */
+  ink_c?: Color | null;
+  /**
+   * Plate A misregistration offset in pixels at 1080p height.
+   * @default [-1.5, 0.5]
+   */
+  offset_a?: Vec2;
+  /**
+   * Plate B misregistration offset in pixels at 1080p height.
+   * @default [1.5, -1]
+   */
+  offset_b?: Vec2;
+  /**
+   * Plate C misregistration offset in pixels at 1080p height.
+   * @default [0, 1.5]
+   */
+  offset_c?: Vec2;
+  /**
+   * Multiplicative overprint richness (0..2, default 1.0).
+   *
+   * Range: min 0, max 2.
+   * @default 1
+   */
+  overprint?: number;
+  /**
+   * Paper stock base colour (e.g. warm cream `#faf5db`).
+   * @default "#faf5db"
+   */
+  paper?: Color;
 }
 
 /**
@@ -7643,12 +7925,52 @@ export interface Stylise {
    */
   dither?: number;
   /**
+   * Luminance threshold bias for ordered dithering (-0.5..0.5).
+   *
+   * Range: min -0.5, max 0.5.
+   */
+  dither_bias?: number;
+  /**
+   * Dark ink colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`).
+   */
+  dither_ink?: Color;
+  /**
+   * Dithering pattern: `noise`, `bayer4`, `bayer8`, `one_bit_bayer4`, `one_bit_bayer8`.
+   */
+  dither_mode?: DitherMode;
+  /**
+   * Light paper colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`).
+   */
+  dither_paper?: Color;
+  /**
+   * Dot/cell pitch in output pixels for Bayer/1-bit dithering (1..16).
+   *
+   * Range: min 1, max 16.
+   */
+  dither_scale?: number;
+  /**
    * Halftone dots in the mid tones and shadows, 0..1.
    *
    * Range: min 0, max 1.
    * @default 0
    */
   halftone?: number;
+  /**
+   * Halftone screen rotation angle in degrees (default 45).
+   */
+  halftone_angle?: number;
+  /**
+   * Optional dot colour for `halftone` (defaults to `ink_color`).
+   */
+  halftone_dot_color?: Color | null;
+  /**
+   * Coordinate space for `halftone`: `screen`, `object`, `light`, or `cmyk`.
+   */
+  halftone_mode?: HalftoneMode;
+  /**
+   * Optional paper tint beneath `halftone` dots.
+   */
+  halftone_paper_color?: Color | null;
   /**
    * Dot grid spacing in pixels at 1080p height.
    *
@@ -7705,6 +8027,44 @@ export interface Stylise {
    */
   ink_color?: Color;
   /**
+   * Optional separate ink colour for interior creases (defaults to `ink_color`).
+   */
+  ink_color_crease?: Color | null;
+  /**
+   * Strength of interior crease lines relative to outer silhouettes (0..1).
+   *
+   * Range: min 0, max 1.
+   */
+  ink_crease?: number;
+  /**
+   * Relative linear-depth jump threshold for silhouette ink lines (0.001..2).
+   *
+   * Range: min 0.001, max 2.
+   */
+  ink_depth_threshold?: number;
+  /**
+   * Draw lines at object-ID boundaries when using G-buffer ink modes.
+   */
+  ink_id?: boolean;
+  /**
+   * Edge source for `ink`: `luma` (default), `depth_normal`, `silhouette`,
+   * `crease`, or `all`.
+   */
+  ink_mode?: InkMode;
+  /**
+   * Normal dot-product discontinuity threshold for crease ink lines (0.05..2).
+   *
+   * Range: min 0.05, max 2.
+   */
+  ink_normal_threshold?: number;
+  /**
+   * Variable nib pressure (0..1): thickens downward/shadow-facing edges
+   * and thins sunlit top edges like hand-inked animation cels.
+   *
+   * Range: min 0, max 1.
+   */
+  ink_pressure?: number;
+  /**
    * Outline width in pixels at 1080p height.
    *
    * Range: min 0.5, max 8.
@@ -7746,6 +8106,10 @@ export interface Stylise {
    * @default 1
    */
   ramp_amount?: number;
+  /**
+   * Risograph spot-colour ink separation with plate misregistration.
+   */
+  riso?: Riso | null;
 }
 
 /**
@@ -8392,6 +8756,14 @@ export interface Timeline {
    */
   duration?: number;
   /**
+   * Animate-on-twos / stepped playback rate in frames per second (e.g. `12`
+   * for animating on twos at 24 fps, or `8` for claymation threes). `None`
+   * evaluates smoothly at every render frame.
+   *
+   * Range: min 0.5, max 120.
+   */
+  hold_fps?: number | null;
+  /**
    * Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
    */
   lipsync?: { [id: string]: LipSync };
@@ -8426,6 +8798,13 @@ export interface Track {
    * first and last values match it loops seamlessly). Keys' easings are ignored.
    */
   curve?: Curve;
+  /**
+   * Per-track stepped playback rate in frames per second (e.g. `12` to
+   * animate this node on twos while the camera moves smoothly on ones).
+   *
+   * Range: min 0.5, max 120.
+   */
+  hold_fps?: number | null;
   /**
    * Keyframe `t` counts beats of `timeline.beats` instead of seconds.
    */
@@ -8703,12 +9082,32 @@ export type Viseme = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "X";
  */
 export interface Water {
   /**
+   * World-space wet puddle mask (0 = uniform wet sheet, 1 = glossy puddles
+   * surrounded by damp coarse tarmac).
+   *
+   * Range: min 0, max 1.
+   */
+  puddles?: number;
+  /**
    * Reflection strength (0 to 1).
    *
    * Range: min 0, max 1.
    * @default 1
    */
   reflect?: number;
+  /**
+   * Concentric animated raindrop ripple normals on the wet surface (0..2).
+   *
+   * Range: min 0, max 2.
+   */
+  ripples?: number;
+  /**
+   * Vertical anisotropic stretch on planar reflections (0..4), giving wet
+   * asphalt / night rain streets elongated neon light columns.
+   *
+   * Range: min 0, max 4.
+   */
+  roughness_stretch?: number;
   /**
    * Wavelength of the biggest waves, in world units.
    *

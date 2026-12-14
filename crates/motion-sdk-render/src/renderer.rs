@@ -89,6 +89,9 @@ struct PostUniform {
     sty: [[f32; 4]; 9],
     /// Pixel-art pass (see `pixel_uniform`).
     pix: [[f32; 4]; 66],
+    /// Print/visual-language extensions (see `print_uniform`).
+    #[cfg(feature = "print")]
+    prt: [[f32; 4]; 15],
 }
 
 /// The pixel-art grid for a frame: art pixels across and down, and the
@@ -205,6 +208,115 @@ fn stylise_uniform(
         u[5] = [r.from[0], r.from[1], r.strength, r.length];
         let [cr, cg, cb] = rgb(r.color);
         u[6] = [cr, cg, cb, r.threshold];
+    }
+    u
+}
+
+/// Pack `print` extensions on `post.stylise` and `post.pixel_art` for composite.wgsl.
+#[cfg(feature = "print")]
+fn print_uniform(
+    p: &motion_sdk_spec::PostFx,
+    shots: &[motion_sdk_spec::Shot],
+    t: f64,
+    legacy: bool,
+) -> [[f32; 4]; 15] {
+    let mut u = [[0.0; 4]; 15];
+    let shot = motion_sdk_spec::shot::shot_at(shots, t).and_then(|(i, _)| shots.get(i));
+    let stylise = shot.and_then(|s| s.stylise.as_ref()).or(p.stylise.as_ref());
+    let rgb = |c: motion_sdk_spec::Color| {
+        let [r, g, b, _] = crate::working(c, legacy);
+        [r, g, b]
+    };
+    if let Some(s) = stylise {
+        let imode = match s.ink_mode {
+            motion_sdk_spec::InkMode::Luma => 0.0,
+            motion_sdk_spec::InkMode::DepthNormal => 1.0,
+            motion_sdk_spec::InkMode::Silhouette => 2.0,
+            motion_sdk_spec::InkMode::Crease => 3.0,
+            motion_sdk_spec::InkMode::All => 4.0,
+        };
+        let ht_mode = match s.halftone_mode {
+            motion_sdk_spec::HalftoneMode::Screen => 0.0,
+            motion_sdk_spec::HalftoneMode::Object => 1.0,
+            motion_sdk_spec::HalftoneMode::Light => 2.0,
+            motion_sdk_spec::HalftoneMode::Cmyk => 3.0,
+        };
+        let d_mode = match s.dither_mode {
+            motion_sdk_spec::DitherMode::Noise => 0.0,
+            motion_sdk_spec::DitherMode::Bayer4 => 1.0,
+            motion_sdk_spec::DitherMode::Bayer8 => 2.0,
+            motion_sdk_spec::DitherMode::OneBitBayer4 => 3.0,
+            motion_sdk_spec::DitherMode::OneBitBayer8 => 4.0,
+        };
+        u[0] = [
+            imode,
+            s.ink_depth_threshold.clamp(0.001, 2.0),
+            s.ink_normal_threshold.clamp(0.05, 2.0),
+            s.ink_crease.clamp(0.0, 1.0),
+        ];
+        u[1] = [
+            if s.ink_id { 1.0 } else { 0.0 },
+            s.ink_pressure.clamp(0.0, 1.0),
+            ht_mode,
+            s.halftone_angle.to_radians(),
+        ];
+        if let Some(cc) = s.ink_color_crease {
+            let [r, g, b] = rgb(cc);
+            u[2] = [r, g, b, 1.0];
+        }
+        u[3][0] = d_mode;
+        u[3][1] = s.dither_scale.clamp(1.0, 16.0);
+        u[3][2] = s.dither_bias.clamp(-0.5, 0.5);
+        let [ir, ig, ib] = rgb(s.dither_ink);
+        u[4][0] = ir;
+        u[4][1] = ig;
+        u[4][2] = ib;
+        let [pr, pg, pb] = rgb(s.dither_paper);
+        u[5][0] = pr;
+        u[5][1] = pg;
+        u[5][2] = pb;
+        if let Some(riso) = &s.riso {
+            u[6][3] = 1.0;
+            let [rr, rg, rb] = rgb(riso.paper);
+            u[7] = [rr, rg, rb, riso.overprint.clamp(0.0, 2.0)];
+            let [ar, ag, ab] = rgb(riso.ink_a);
+            u[8] = [ar, ag, ab, riso.grain.clamp(0.0, 1.0)];
+            let [br, bg, bb] = rgb(riso.ink_b);
+            u[9] = [br, bg, bb, if riso.ink_c.is_some() { 1.0 } else { 0.0 }];
+            if let Some(ic) = riso.ink_c {
+                let [cr, cg, cb] = rgb(ic);
+                u[10] = [cr, cg, cb, 0.0];
+            }
+            u[11] = [
+                riso.offset_a[0],
+                riso.offset_a[1],
+                riso.offset_b[0],
+                riso.offset_b[1],
+            ];
+            u[12][0] = riso.offset_c[0];
+            u[12][1] = riso.offset_c[1];
+        }
+        if let Some(dc) = s.halftone_dot_color {
+            let [r, g, b] = rgb(dc);
+            u[12][2] = 1.0;
+            u[13] = [r, g, b, 0.0];
+        }
+        if let Some(pc) = s.halftone_paper_color {
+            let [r, g, b] = rgb(pc);
+            u[12][3] = 1.0;
+            u[14] = [r, g, b, 0.0];
+        }
+    }
+    if let Some(px) = &p.pixel_art {
+        u[3][3] = px.depth_contour.clamp(0.0, 1.0);
+        u[4][3] = px.depth_threshold.clamp(0.001, 2.0);
+        if let Some(cc) = px.contour_color {
+            let [r, g, b] = rgb(cc);
+            u[5][3] = 1.0;
+            u[6][0] = r;
+            u[6][1] = g;
+            u[6][2] = b;
+        }
     }
     u
 }
@@ -433,6 +545,10 @@ impl CompositePass {
                 #[cfg(feature = "stylise")]
                 tex_entry(6),
                 tex_entry(7),
+                #[cfg(feature = "print")]
+                tex_entry(8),
+                #[cfg(feature = "print")]
+                tex_entry(9),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -522,6 +638,7 @@ impl CompositePass {
         &self.pipelines[self.current].1
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn bind_group(
         &self,
         device: &wgpu::Device,
@@ -530,7 +647,10 @@ impl CompositePass {
         dof: Option<&DofTargets>,
         #[cfg(feature = "stylise")] overlay: Option<&wgpu::TextureView>,
         light: Option<&wgpu::TextureView>,
+        #[cfg(feature = "print")] gbuf: Option<(&wgpu::TextureView, &wgpu::TextureView)>,
     ) -> wgpu::BindGroup {
+        #[cfg(feature = "print")]
+        let (gn, gl) = gbuf.unwrap_or((&self.black, &self.black));
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("composite"),
             layout: &self.layout,
@@ -571,6 +691,16 @@ impl CompositePass {
                 wgpu::BindGroupEntry {
                     binding: 7,
                     resource: wgpu::BindingResource::TextureView(light.unwrap_or(&self.black)),
+                },
+                #[cfg(feature = "print")]
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(gn),
+                },
+                #[cfg(feature = "print")]
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(gl),
                 },
             ],
         })
@@ -682,7 +812,7 @@ impl Renderer {
             s
         };
         #[cfg(feature = "shader-graph")]
-        let mut custom_post = CustomPostPassGpu::new(&gpu.device);
+        let mut custom_post = CustomPostPassGpu::new(&gpu.device, composite.format);
         #[cfg(feature = "shader-graph")]
         {
             let passes = read_scene_post_passes(scene);
@@ -911,6 +1041,18 @@ impl Renderer {
             })?;
         self.meshes
             .insert_texture(&self.gpu.device, &self.gpu.queue, name, src, image)?;
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if self.custom_post.wants_texture(name) {
+            self.custom_post.set_extra_texture(
+                &self.gpu.device,
+                &self.gpu.queue,
+                name,
+                image.width,
+                image.height,
+                &image.data,
+            );
+            self.sized = None;
+        }
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
@@ -1187,6 +1329,47 @@ impl Renderer {
             #[cfg(feature = "splat")]
             self.splats.ensure_samples(&self.gpu.device, samples);
             let dof_on = self.dof_enabled(samples);
+            #[cfg(feature = "print")]
+            let gbuf_on = {
+                let p = &self.settings.post;
+                let sty_needs = |s: &motion_sdk_spec::Stylise| {
+                    (s.ink > 0.0 && s.ink_mode != motion_sdk_spec::InkMode::Luma)
+                        || (s.halftone > 0.0
+                            && s.halftone_mode == motion_sdk_spec::HalftoneMode::Object)
+                };
+                let sty = p.stylise.as_ref().is_some_and(sty_needs)
+                    || self
+                        .settings
+                        .shots
+                        .iter()
+                        .any(|sh| sh.stylise.as_ref().is_some_and(sty_needs));
+                let pix = p
+                    .pixel_art
+                    .as_ref()
+                    .is_some_and(|pa| pa.depth_contour > 0.0);
+                #[cfg(feature = "shader-graph")]
+                let cp = self.custom_post.needs_gbuf();
+                #[cfg(not(feature = "shader-graph"))]
+                let cp = false;
+                sty || pix || cp
+            };
+            #[cfg(feature = "print")]
+            if gbuf_on {
+                self.meshes.ensure_gbuf(&self.gpu.device);
+            }
+            #[cfg(feature = "print")]
+            let post_stage_fmt = {
+                #[cfg(feature = "shader-graph")]
+                {
+                    self.custom_post
+                        .has_post_stage()
+                        .then_some(self.composite.format)
+                }
+                #[cfg(not(feature = "shader-graph"))]
+                {
+                    None
+                }
+            };
             #[cfg(feature = "stylise")]
             if grid.is_some() && self.composite.blit.is_none() {
                 self.composite.blit = Some(BlitPass::new(&self.gpu.device, self.composite.format));
@@ -1204,18 +1387,35 @@ impl Renderer {
                     overlay,
                     #[cfg(feature = "stylise")]
                     art: grid.map(|(gx, gy, _)| ((gx, gy), self.composite.format)),
+                    #[cfg(feature = "print")]
+                    gbuf: gbuf_on,
+                    #[cfg(feature = "print")]
+                    post_stage: post_stage_fmt,
                 },
             );
             let p = &self.settings.post;
             let bloom = (p.bloom > 0.0 || p.mist > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, sw, sh));
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
+            #[cfg(feature = "print")]
+            let gbuf_views = targets.gbuf.as_ref().map(|(gn, gl, _)| (gn, gl));
             #[cfg(feature = "shader-graph")]
-            let custom_post = self
-                .custom_post
-                .targets(&self.gpu.device, &targets.hdr, sw, sh);
+            let custom_post = self.custom_post.targets(
+                &self.gpu.device,
+                &targets.hdr,
+                (sw, sh),
+                #[cfg(feature = "print")]
+                targets.post_stage.as_ref(),
+                #[cfg(feature = "print")]
+                (w, h),
+                #[cfg(feature = "print")]
+                gbuf_views,
+            );
             #[cfg(feature = "shader-graph")]
-            let hdr_for_composite = custom_post.as_ref().map(|c| &c.out).unwrap_or(&targets.hdr);
+            let hdr_for_composite = custom_post
+                .as_ref()
+                .and_then(|c| c.hdr_out.as_ref())
+                .unwrap_or(&targets.hdr);
             #[cfg(not(feature = "shader-graph"))]
             let hdr_for_composite = &targets.hdr;
             let dof = dof_on.then(|| {
@@ -1239,6 +1439,8 @@ impl Renderer {
                 #[cfg(feature = "stylise")]
                 targets.overlay.as_ref().map(|o| &o.1),
                 targets.light.as_ref().map(|o| &o.1),
+                #[cfg(feature = "print")]
+                gbuf_views,
             );
             #[cfg(feature = "stylise")]
             let blit_group = match (&targets.art, &self.composite.blit) {
@@ -1415,6 +1617,24 @@ impl Renderer {
             } else {
                 h / cam.ortho_height.max(1e-3) / (2.0 * d.aperture.max(0.1))
             };
+            #[cfg(feature = "print")]
+            let (tilt_mode, tilt_c, tilt_d, focus_world) = if let Some(pn) = d.plane_normal {
+                let n = glam::Vec3::from_array(pn).normalize_or(glam::Vec3::Y);
+                let fp = self
+                    .dof_focus
+                    .and_then(|i| self.frame.world.get(i as usize))
+                    .map_or(cam.position + forward * focus, |m| m.w_axis.truncate());
+                (2.0, [0.0; 4], [n.x, n.y, n.z, 0.0], [fp.x, fp.y, fp.z, 0.0])
+            } else if d.tilt[0] != 0.0 || d.tilt[1] != 0.0 {
+                (
+                    1.0,
+                    [d.tilt[0], d.tilt[1], d.tilt_center[0], d.tilt_center[1]],
+                    [0.0; 4],
+                    [0.0; 4],
+                )
+            } else {
+                (0.0, [0.0; 4], [0.0; 4], [0.0; 4])
+            };
             self.dof_params = DofParams {
                 a: [
                     cam.depth_near(),
@@ -1422,7 +1642,24 @@ impl Renderer {
                     if perspective { 1.0 } else { 0.0 },
                     scale,
                 ],
-                b: [focus, (d.max_blur * h).max(0.0), d.range.max(0.0), 0.0],
+                b: [focus, (d.max_blur * h).max(0.0), d.range.max(0.0), {
+                    #[cfg(feature = "print")]
+                    {
+                        tilt_mode
+                    }
+                    #[cfg(not(feature = "print"))]
+                    {
+                        0.0
+                    }
+                }],
+                #[cfg(feature = "print")]
+                c: tilt_c,
+                #[cfg(feature = "print")]
+                d: tilt_d,
+                #[cfg(feature = "print")]
+                focus_world,
+                #[cfg(feature = "print")]
+                inv_vp: view_proj.inverse().to_cols_array_2d(),
             };
         }
         let (draw_calls, instances, culled) = self.meshes.build(
@@ -1490,6 +1727,18 @@ impl Renderer {
         q.write_buffer(&self.bloom.params, 0, bytemuck::bytes_of(&bloom));
         if let Some(dof) = &self.dof {
             q.write_buffer(&dof.params, 0, bytemuck::bytes_of(&self.dof_params));
+        }
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if let Some(s) = &self.sized {
+            let (sw, sh) = self.scene_size(s.targets.width, s.targets.height);
+            self.custom_post.update_uniforms(
+                q,
+                self.post.cam[3],
+                self.post.fx[2],
+                self.post.fx[1],
+                (sw, sh),
+                (s.targets.width, s.targets.height),
+            );
         }
         self.meshes.upload(q);
         self.sprites.upload(q);
@@ -1568,6 +1817,8 @@ impl Renderer {
             pix: pixel_uniform(p, legacy),
             #[cfg(not(feature = "stylise"))]
             pix: [[0.0; 4]; 66],
+            #[cfg(feature = "print")]
+            prt: print_uniform(p, &self.settings.shots, t, legacy),
             trans,
             trans_color,
             grade,
@@ -1670,6 +1921,44 @@ impl Renderer {
         self.meshes.encode_skin(enc);
         self.meshes.encode_shadow(enc);
         self.meshes.encode_reflection(enc);
+        #[cfg(feature = "print")]
+        if let Some((gn, gl, gd)) = &t.gbuf {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("gbuf"),
+                color_attachments: &[
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: gn,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    }),
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: gl,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    }),
+                ],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: gd,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.meshes.draw_gbuf(&mut pass);
+        }
         {
             let (view, resolve) = match &t.msaa {
                 Some(msaa) => (msaa, Some(&t.hdr)),
@@ -1821,8 +2110,12 @@ impl Renderer {
         }
         #[cfg(feature = "shader-graph")]
         if let Some(post) = &sized.custom_post {
-            self.custom_post.encode(enc, post);
+            self.custom_post.encode_hdr(enc, post);
         }
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        let output_target = target;
+        #[cfg(feature = "print")]
+        let target = t.post_stage.as_ref().unwrap_or(target);
         #[cfg(feature = "stylise")]
         let final_target = target;
         #[cfg(feature = "stylise")]
@@ -1872,6 +2165,12 @@ impl Renderer {
             pass.set_pipeline(&blit.pipeline);
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
+        }
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if t.post_stage.is_some() {
+            if let Some(post) = &sized.custom_post {
+                self.custom_post.encode_post(enc, post, output_target);
+            }
         }
     }
 
@@ -1930,10 +2229,26 @@ fn read_scene_post_passes(scene: &Scene) -> Vec<motion_sdk_spec::custom_shader::
         .post
         .passes
         .iter()
-        .map(|p| motion_sdk_spec::custom_shader::CustomPostPass {
-            name: p.name.clone().unwrap_or_else(|| "pass".into()),
-            order: p.order,
-            wgsl: p.wgsl.clone(),
+        .map(|p| {
+            #[cfg(feature = "print")]
+            let mut params = [0.0f32; 8];
+            #[cfg(feature = "print")]
+            for (k, &v) in p.params.iter().take(8).enumerate() {
+                params[k] = v;
+            }
+            motion_sdk_spec::custom_shader::CustomPostPass {
+                name: p.name.clone().unwrap_or_else(|| "pass".into()),
+                order: p.order,
+                wgsl: p.wgsl.clone(),
+                #[cfg(feature = "print")]
+                stage: p.stage,
+                #[cfg(feature = "print")]
+                params,
+                #[cfg(feature = "print")]
+                texture: p.texture.clone(),
+                #[cfg(feature = "print")]
+                needs_gbuf: p.needs_gbuf,
+            }
         })
         .collect();
     passes.sort_by_key(|p| p.order);

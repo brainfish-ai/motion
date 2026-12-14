@@ -8,8 +8,20 @@ use crate::HDR_FORMAT;
 pub(crate) struct DofParams {
     /// Near, far, perspective flag, CoC pixels per `|z - s| / z`.
     pub a: [f32; 4],
-    /// Focus distance, max CoC pixels, _, _.
+    /// Focus distance, max CoC pixels, sharp range, tilt mode (0 off, 1 screen, 2 plane).
     pub b: [f32; 4],
+    /// Tilt-shift screen gradient `[tx, ty]` and focus center `[cx, cy]`.
+    #[cfg(feature = "print")]
+    pub c: [f32; 4],
+    /// World-space Scheimpflug focus plane unit normal `[nx, ny, nz, _]`.
+    #[cfg(feature = "print")]
+    pub d: [f32; 4],
+    /// World-space focus anchor `[fx, fy, fz, _]`.
+    #[cfg(feature = "print")]
+    pub focus_world: [f32; 4],
+    /// Inverse view-projection matrix for world-plane tilt-shift reconstruction.
+    #[cfg(feature = "print")]
+    pub inv_vp: [[f32; 4]; 4],
 }
 
 const BLEND_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;

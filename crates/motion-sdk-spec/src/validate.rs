@@ -1186,12 +1186,26 @@ fn check_post(cx: &mut Ctx) {
             0.5,
             32.0,
         );
+        let max_blur_cap = {
+            #[cfg(feature = "print")]
+            {
+                if d.tilt[0] != 0.0 || d.tilt[1] != 0.0 || d.plane_normal.is_some() {
+                    0.08
+                } else {
+                    0.05
+                }
+            }
+            #[cfg(not(feature = "print"))]
+            {
+                0.05
+            }
+        };
         cx.range(
             "/post/dof/max_blur".into(),
             "max_blur",
             d.max_blur as f64,
             0.0,
-            0.05,
+            max_blur_cap,
         );
         if let Some(id) = &d.focus {
             if !cx.scene.nodes.contains_key(id) {
