@@ -15,7 +15,7 @@
 //   zones    `skin.zones`: red the oilier fingertip pads, alpha thin flesh that glows when backlit
 //
 // The nails get a box of the same maps (`flat.reserved`): a soft lunula, the pink bed seen through
-// the plate and a thin whitish free edge, with their roughness.
+// the plate, the band where the plate leaves the skin and an ivory free edge, with their roughness.
 import type { V3 } from "../../model/vec.ts";
 import type { NailMesh } from "./nails.ts";
 import type { HandShape } from "./shape.ts";
@@ -99,8 +99,8 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] 
 const DORSAL = L(0.8, 0.585, 0.49);
 const PALM = L(0.87, 0.655, 0.575);
 const FLUSH = L(0.86, 0.46, 0.41);
-const VEIN = L(0.38, 0.48, 0.5);
-const CREASE = L(0.62, 0.36, 0.3);
+const VEIN = L(0.36, 0.44, 0.5);
+const CREASE = L(0.6, 0.34, 0.31);
 const KERATIN = L(0.88, 0.71, 0.53);
 const FRECKLE = L(0.6, 0.4, 0.3);
 
@@ -242,14 +242,14 @@ class Detail {
         const l = len * (0.55 + 0.8 * h(4));
         const mid: [number, number] = [s0 + Math.cos(ang) * l * 0.5 + (h(5) - 0.5) * 1.2, a0 + Math.sin(ang) * l * 0.5 + (h(6) - 0.5) * 1.2];
         const end: [number, number] = [s0 + Math.cos(ang + (h(7) - 0.5) * 0.5) * l, a0 + Math.sin(ang + (h(7) - 0.5) * 0.5) * l];
-        out.push({ pts: wander([[s0, a0], mid, end], seed * 3 + salt + i, 0.35), depth: depth * (0.6 + 0.6 * h(8)), width: 0.45 + 0.15 * h(9) });
+        out.push({ pts: wander([[s0, a0], mid, end], seed * 3 + salt + i, 0.35), depth: depth * (0.6 + 0.6 * h(8)), width: 0.3 + 0.12 * h(9) });
       }
     };
     const branches: Crease[] = [];
-    this.palmLines.forEach((l, i) => branch(l.pts, 7, 100 + i, 0.06, 8, branches));
-    PALM_LINES.slice(3).forEach((l, i) => branch(l.pts, 2, 120 + i, 0.045, 5, branches));
+    this.palmLines.forEach((l, i) => branch(l.pts, 7, 100 + i, 0.11, 8, branches));
+    PALM_LINES.slice(3).forEach((l, i) => branch(l.pts, 2, 120 + i, 0.07, 5, branches));
     const twigs: Crease[] = [];
-    branches.forEach((b, i) => branch(b.pts, 2, 200 + i, 0.02, 3.2, twigs));
+    branches.forEach((b, i) => branch(b.pts, 2, 200 + i, 0.03, 3.2, twigs));
     minor.push(...branches, ...twigs);
     for (let i = 0; i < 150; i++) {
       const s = 22 + hash3(i, 1, 0, seed) * 60;
@@ -690,13 +690,14 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         col = mix(col, KERATIN, pads * (0.2 + 0.06 * m2));
         const bright = 1 + m1 * 0.09 + m2 * 0.04 + m3 * 0.025;
         col = [col[0] * bright * (1 + hue * 0.05), col[1] * bright * (1 - hue * 0.02), col[2] * bright * (1 - hue * 0.05)];
+        // Veins show bluish through the back of the hand and the wrist.
         // Veins tint the skin blue-green only along their own course.
         let vein = 0;
         if (ctx.dorsal > 0 && hs < 92) vein = shape.veinAt(hs, ha) * sstep(1, 9, hh - backMid(hs, ha)) * ctx.dorsal;
-        col = mix(col, VEIN, vein * 0.12);
-        // Creases warmer and a little darker (never grey); the wrinkled knuckle skin a touch darker.
+        col = mix(col, VEIN, vein * 0.2);
+        // Creases darker and redder; the wrinkled knuckle skin a little darker too.
         col = mix(col, CREASE, Math.min(1, crease * 0.5));
-        const dk = 1 - crease * 0.09 - knuckle * 0.04;
+        const dk = 1 - crease * 0.12 - knuckle * 0.05;
         col = [col[0] * dk, col[1] * dk, col[2] * dk];
         // A few faint freckles on the back.
         if (ctx.dorsal > 0.5) {
@@ -708,17 +709,14 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         albedo.data[pi * 4 + 2] = b8(srgb(Math.min(1, col[2])));
         albedo.data[pi * 4 + 3] = 255;
 
-        // Matte over the palm, the wrist and the creases (0.55 .. 0.68) and drier over the back of the
-        // hand, smoother where the skin is stretched over the knuckles and the fingertip pads (0.37).
+        // Matte over the palm, the wrist and the creases (0.55 .. 0.68), smoother where the skin is
+        // stretched over the knuckles and the fingertips (0.35 .. 0.45).
         const smooth = Math.min(1, Math.max(tip, knuck * 2.6 * ctx.dorsal, fold * 0.7));
         let rough = 0.54 + 0.05 * ctx.palmar + 0.03 * sstep(30, 0, hs) + 0.03 * pads;
-        rough += 0.06 * ctx.dorsal * (1 - smooth);
-        rough += (0.37 - rough) * smooth;
-        rough += (0.68 - rough) * Math.min(1, crease * 1.4 + knuckle * 0.5 * (1 - smooth));
+        rough += (0.41 - rough) * smooth;
+        rough += (0.66 - rough) * Math.min(1, crease * 1.4 + knuckle * 0.5 * (1 - smooth));
         rough += m2 * 0.025;
-        // The folds around a nail are lit through the plate and the thin skin: no dark ring.
-        const nearNail = Math.min(1, Math.max(nm.inside, nm.fold, nm.side) * 1.3) * nailSide;
-        const occlusion = Math.max(ao * (1 - 0.3 * crease), nearNail * 0.92);
+        const occlusion = ao * (1 - 0.3 * crease);
         orm.data[pi * 4] = b8(occlusion);
         orm.data[pi * 4 + 1] = b8(Math.min(0.7, Math.max(0.35, rough)));
         orm.data[pi * 4 + 2] = 0;
@@ -752,12 +750,11 @@ function bakeNails(nails: NailMesh, o: BakeOptions, rect: [number, number, numbe
   const x1 = Math.floor((rect[0] + rect[2]) * size);
   const y1 = Math.floor((rect[1] + rect[3]) * size);
   // The plate is clear keratin: what shows is the pink bed under it, the paler lunula at the root
-  // and, past the bed, the thin whitish free edge, a little greyer at its very rim where it is
-  // thinnest and lets the light through.
-  const BED = L(0.87, 0.557, 0.573);
-  const LUNULA = L(0.94, 0.82, 0.8);
-  const FREE = L(0.89, 0.84, 0.8);
-  const RIM = L(0.8, 0.75, 0.74);
+  // and, past the bed, the ivory free edge.
+  const BED = L(0.85, 0.55, 0.53);
+  const LUNULA = L(0.93, 0.8, 0.77);
+  const BAND = L(0.84, 0.5, 0.48);
+  const FREE = L(0.91, 0.86, 0.76);
   // How far each lunula reaches along its nail, from the plate's hidden root.
   const lunula = [0.3, 0.23, 0.22, 0.2, 0.15];
   for (let py = y0; py < y1; py++)
@@ -771,10 +768,11 @@ function bakeNails(nails: NailMesh, o: BakeOptions, rect: [number, number, numbe
       let col = BED;
       // Lunula: a half disc out from the root, feathered into the bed.
       const e = Math.hypot(s / lunula[k], a / 0.82);
-      col = mix(col, LUNULA, (1 - sstep(0.3, 1.15, e)) * 0.45);
-      const free = sstep(fe - 0.015, fe + 0.03, s);
-      col = mix(col, FREE, free * 0.6);
-      col = mix(col, RIM, sstep(0.95, 1, s) * 0.6);
+      col = mix(col, LUNULA, (1 - sstep(0.6, 1.08, e)) * 0.75);
+      // A faint pinker band where the nail leaves the bed, then the free edge, ivory.
+      col = mix(col, BAND, Math.exp(-(((s - (fe - 0.03)) / 0.03) ** 2)) * 0.3);
+      const free = sstep(fe - 0.01, fe + 0.05, s);
+      col = mix(col, FREE, free * 0.9);
       // The bed reads a touch deeper toward the lateral folds; a whisper of low-frequency variation.
       const n = noise3(a * 1.5, s * 2.5, k * 5, o.seed + 13);
       const b = (1 + n * 0.012) * (1 - sstep(0.7, 1, Math.abs(a)) * 0.05 * (1 - free));
@@ -791,7 +789,7 @@ function bakeNails(nails: NailMesh, o: BakeOptions, rect: [number, number, numbe
       normal.data[i + 2] = 255;
       normal.data[i + 3] = 255;
       orm.data[i] = 255;
-      orm.data[i + 1] = b8(0.14 + 0.06 * free);
+      orm.data[i + 1] = b8(0.3 + 0.12 * free);
       orm.data[i + 2] = 0;
       orm.data[i + 3] = 255;
       // The skin shader never shades the nails; neutral values keep filtering at the box's edge calm.
