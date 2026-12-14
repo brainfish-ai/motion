@@ -128,6 +128,99 @@ fn pack_pair(hi: f32, lo: f32) -> f32 {
     ((q(hi) << 12) | q(lo)) as f32
 }
 
+#[cfg(feature = "print")]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
+struct PrintMatRaw {
+    cel_a: [f32; 4],
+    cel_b: [f32; 4],
+    cel_c: [f32; 4],
+    cel_col: [f32; 4],
+    hl_a: [f32; 4],
+    hl_b: [f32; 4],
+    hl_col: [f32; 4],
+}
+
+#[cfg(feature = "print")]
+fn pack_print_mat(m: &Material, legacy: bool) -> (PrintMatRaw, bool) {
+    let rgb = |c: motion_sdk_spec::Color| {
+        let w = working(c, legacy);
+        [w[0], w[1], w[2]]
+    };
+    let mut pm = PrintMatRaw {
+        cel_a: [0.0, 0.02, -1.0, -1.0],
+        cel_b: [-1.0, 0.0, 0.35, 32.0],
+        ..Default::default()
+    };
+    let mut has_back = false;
+    let mut rim_rgb = [1.0f32; 3];
+    if let Some(cel) = &m.cel {
+        pm.cel_a[0] = 1.0;
+        pm.cel_a[1] = cel.softness.clamp(0.0, 0.25);
+        if let Some(&t0) = cel.thresholds.first() {
+            pm.cel_a[2] = t0.clamp(0.0, 1.0);
+        }
+        if let Some(&t1) = cel.thresholds.get(1) {
+            pm.cel_a[3] = t1.clamp(0.0, 1.0);
+        }
+        if let Some(&t2) = cel.thresholds.get(2) {
+            pm.cel_b[0] = t2.clamp(0.0, 1.0);
+        }
+        pm.cel_b[1] = cel.specular_cutoff.clamp(0.0, 1.0);
+        pm.cel_b[2] = cel.specular_strength.clamp(0.0, 2.0);
+        pm.cel_b[3] = cel.specular_power.clamp(2.0, 256.0);
+        pm.cel_c[0] = cel.rim.clamp(0.0, 2.0);
+        pm.cel_c[1] = cel.rim_threshold.clamp(0.0, 1.0);
+        if cel.ramp.len() >= 2 {
+            let n = cel.ramp.len().min(4);
+            pm.cel_c[2] = n as f32;
+            for (k, c) in cel.ramp.iter().take(4).enumerate() {
+                pm.cel_col[k] = pack_rgb(rgb(*c));
+            }
+        } else if let Some(sh) = cel.shadow_color {
+            pm.cel_c[3] = 1.0;
+            pm.cel_col[0] = pack_rgb(rgb(sh));
+        }
+        if let Some(rc) = cel.rim_color {
+            rim_rgb = rgb(rc);
+        }
+    }
+    if let Some(w) = &m.water {
+        pm.hl_a = [
+            w.roughness_stretch.clamp(0.0, 4.0),
+            w.ripples.clamp(0.0, 2.0),
+            w.puddles.clamp(0.0, 1.0),
+            0.0,
+        ];
+    } else if let Some(hl) = &m.hidden_line {
+        let mode = match hl.mode {
+            motion_sdk_spec::HiddenLineMode::Grid => 1.0,
+            motion_sdk_spec::HiddenLineMode::Edges => 2.0,
+            motion_sdk_spec::HiddenLineMode::Blueprint => 3.0,
+        };
+        has_back = hl.back_color.is_some();
+        pm.hl_a = [
+            mode,
+            hl.width.clamp(0.3, 8.0),
+            hl.glow.clamp(0.0, 6.0),
+            if has_back { 1.0 } else { 0.0 },
+        ];
+        pm.hl_b = [
+            hl.divisions[0].max(0.0),
+            hl.divisions[1].max(0.0),
+            hl.dash[0].max(1.0),
+            hl.dash[1].max(1.0),
+        ];
+        pm.hl_col[0] = pack_rgb(rgb(hl.color));
+        pm.hl_col[1] = pack_rgb(rgb(hl.fill));
+        if let Some(bc) = hl.back_color {
+            pm.hl_col[2] = pack_rgb(rgb(bc));
+        }
+    }
+    pm.hl_col[3] = pack_rgb(rim_rgb);
+    (pm, has_back)
+}
+
 /// Procedural surface parameters (surface.wgsl `SurfaceParams`), indexed
 /// like the material table.
 #[repr(C)]
@@ -907,10 +1000,23 @@ pub(crate) struct MeshPass {
     shadow_sampler: wgpu::Sampler,
     /// Some material has an outline: run the outline pass.
     has_outline: bool,
+    /// Some material uses `hidden_line.back_color`: run occluded dashed back-line pass.
+    #[cfg(feature = "print")]
+    has_hidden_back: bool,
+    /// Single-sample G-buffer pipeline (`vs_gbuf` / `fs_gbuf`), created lazily.
+    #[cfg(feature = "print")]
+    gbuf_pipeline: Option<wgpu::RenderPipeline>,
+    /// Occluded dashed back-line pipeline (`fs_hidden_back`), created lazily.
+    #[cfg(feature = "print")]
+    hidden_back_pipeline: Option<wgpu::RenderPipeline>,
     /// Legacy color management: colors are used as-is.
     legacy: bool,
     pub frame_buf: wgpu::Buffer,
     material_buf: wgpu::Buffer,
+    #[cfg(feature = "print")]
+    print_mat_buf: wgpu::Buffer,
+    #[cfg(feature = "print")]
+    print_mats: Vec<PrintMatRaw>,
     pub bind_group: wgpu::BindGroup,
     /// The mirrored pass above water: its frame uniform and bind group.
     mirror_buf: wgpu::Buffer,
@@ -1048,7 +1154,10 @@ fn upload_buffer(
 
 /// The mesh pass bind group: frame, materials, surfaces and texture slots
 /// (uniforms), the shadow map and the texture array.
-#[cfg_attr(feature = "face", allow(clippy::too_many_arguments))]
+#[cfg_attr(
+    any(feature = "face", feature = "print"),
+    allow(clippy::too_many_arguments)
+)]
 fn mesh_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -1058,6 +1167,7 @@ fn mesh_bind_group(
     textures: &Textures,
     reflection: &wgpu::TextureView,
     #[cfg(feature = "face")] skin: &crate::skin::Skins,
+    #[cfg(feature = "print")] print_mats: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mesh"),
@@ -1115,6 +1225,11 @@ fn mesh_bind_group(
             skin.entry(13),
             #[cfg(feature = "face")]
             skin.entry(14),
+            #[cfg(feature = "print")]
+            wgpu::BindGroupEntry {
+                binding: 15,
+                resource: print_mats.as_entire_binding(),
+            },
         ],
     })
 }
@@ -1228,6 +1343,8 @@ impl MeshPass {
                 crate::skin::layout_entry(13),
                 #[cfg(feature = "face")]
                 crate::skin::layout_entry(14),
+                #[cfg(feature = "print")]
+                uniform_entry(15),
             ],
         });
         let shadow_view = device
@@ -1263,6 +1380,13 @@ impl MeshPass {
         let material_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("materials"),
             size: (MAX_MATERIALS * std::mem::size_of::<MaterialRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        #[cfg(feature = "print")]
+        let print_mat_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("print-materials"),
+            size: (MAX_MATERIALS * std::mem::size_of::<PrintMatRaw>()) as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1307,6 +1431,8 @@ impl MeshPass {
             &refl_dummy,
             #[cfg(feature = "face")]
             &skins,
+            #[cfg(feature = "print")]
+            &print_mat_buf,
         );
         let mirror_group = mesh_bind_group(
             device,
@@ -1318,6 +1444,8 @@ impl MeshPass {
             &refl_dummy,
             #[cfg(feature = "face")]
             &skins,
+            #[cfg(feature = "print")]
+            &print_mat_buf,
         );
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh"),
@@ -1404,9 +1532,19 @@ impl MeshPass {
             bind_layout: layout,
             shadow_sampler,
             has_outline: false,
+            #[cfg(feature = "print")]
+            has_hidden_back: false,
+            #[cfg(feature = "print")]
+            gbuf_pipeline: None,
+            #[cfg(feature = "print")]
+            hidden_back_pipeline: None,
             legacy: false,
             frame_buf,
             material_buf,
+            #[cfg(feature = "print")]
+            print_mat_buf,
+            #[cfg(feature = "print")]
+            print_mats: Vec::new(),
             bind_group,
             mirror_buf,
             mirror_group,
@@ -1591,6 +1729,8 @@ impl MeshPass {
                 refl,
                 #[cfg(feature = "face")]
                 &self.skins,
+                #[cfg(feature = "print")]
+                &self.print_mat_buf,
             )
         };
         self.bind_group = group(&self.frame_buf, refl);
@@ -1624,6 +1764,8 @@ impl MeshPass {
             &self.refl_dummy,
             #[cfg(feature = "face")]
             &self.skins,
+            #[cfg(feature = "print")]
+            &self.print_mat_buf,
         )
     }
 
@@ -1801,6 +1943,22 @@ impl MeshPass {
     /// uses, when they changed (after `rebuild` / `set_lighting`).
     pub fn ensure_specialized(&mut self, device: &wgpu::Device) {
         self.rebuild_pipelines(device, self.samples, self.scene_features());
+        #[cfg(feature = "print")]
+        if self.has_hidden_back && self.hidden_back_pipeline.is_none() {
+            self.hidden_back_pipeline = Some(build_hidden_back_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
+    }
+
+    #[cfg(feature = "print")]
+    pub fn ensure_gbuf(&mut self, device: &wgpu::Device) {
+        if self.gbuf_pipeline.is_none() {
+            self.gbuf_pipeline = Some(build_gbuf_pipeline(device, &self.module, &self.layout));
+        }
     }
 
     /// Recreate pipelines when the MSAA sample count changes.
@@ -1899,6 +2057,19 @@ impl MeshPass {
                 samples,
             ));
         }
+        #[cfg(feature = "print")]
+        if self.gbuf_pipeline.is_some() {
+            self.gbuf_pipeline = Some(build_gbuf_pipeline(device, &self.module, &self.layout));
+        }
+        #[cfg(feature = "print")]
+        if self.hidden_back_pipeline.is_some() {
+            self.hidden_back_pipeline = Some(build_hidden_back_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
         #[cfg(feature = "face")]
         {
             self.frame.style[3] = samples as f32;
@@ -1927,6 +2098,8 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        #[cfg(feature = "print")]
+        self.print_mats.clear();
         #[cfg(feature = "shader-graph")]
         self.graphs.clear();
         #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
@@ -1941,10 +2114,14 @@ impl MeshPass {
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         self.legacy = legacy;
         let mut has_outline = false;
+        #[cfg(feature = "print")]
+        let mut has_hidden_back = false;
         let mut has_matte = false;
         let mut has_cutout = false;
         let mut has_flipbook = false;
         let surfaces = &mut self.surfaces;
+        #[cfg(feature = "print")]
+        let print_mats = &mut self.print_mats;
         #[cfg(feature = "shader-graph")]
         let graphs = &mut self.graphs;
         #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
@@ -2104,10 +2281,26 @@ impl MeshPass {
             });
             has_outline |= outline[3] > 0.0;
             let shading = match r.shading {
-                Shading::Pbr => 0.0,
+                Shading::Pbr => {
+                    #[cfg(feature = "print")]
+                    if m.cel.is_some() {
+                        r.bands.clamp(2, 8) as f32
+                    } else {
+                        0.0
+                    }
+                    #[cfg(not(feature = "print"))]
+                    {
+                        0.0
+                    }
+                }
                 Shading::Flat => 1.0,
                 Shading::Toon => r.bands.clamp(2, 8) as f32,
             };
+            #[cfg(feature = "print")]
+            let matte = (r.shading != Shading::Pbr || m.cel.is_some() || m.hidden_line.is_some())
+                && !r.unlit
+                && surface.is_none();
+            #[cfg(not(feature = "print"))]
             let matte = r.shading != Shading::Pbr && !r.unlit && surface.is_none();
             has_matte |= matte;
             // Cut-outs draw opaque: depth-tested and depth-writing, so they
@@ -2250,6 +2443,12 @@ impl MeshPass {
             if let Some(raw) = materials.last_mut() {
                 film::pack(raw, m);
             }
+            #[cfg(feature = "print")]
+            {
+                let (pm, hb) = pack_print_mat(m, legacy);
+                has_hidden_back |= hb;
+                print_mats.push(pm);
+            }
         };
         push(String::new(), &Material::default(), &mut self.materials);
         for p in MaterialPreset::ALL {
@@ -2278,12 +2477,24 @@ impl MeshPass {
         }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
+        #[cfg(feature = "print")]
+        if !self.print_mats.is_empty() {
+            queue.write_buffer(
+                &self.print_mat_buf,
+                0,
+                bytemuck::cast_slice(&self.print_mats),
+            );
+        }
         #[cfg(feature = "face")]
         self.skins.write(queue);
         if !self.slots.is_empty() {
             queue.write_buffer(&self.slot_buf, 0, bytemuck::cast_slice(&self.slots));
         }
         self.has_outline = has_outline;
+        #[cfg(feature = "print")]
+        {
+            self.has_hidden_back = has_hidden_back;
+        }
         self.has_matte = has_matte;
         self.has_cutout = has_cutout;
         self.has_flipbook = has_flipbook;
@@ -5026,12 +5237,35 @@ impl MeshPass {
 
     pub fn draw_opaque<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         self.draw_range(pass, self.pipes(0), &self.bind_group, 0..self.opaque_draws);
+        #[cfg(feature = "print")]
+        if self.has_hidden_back {
+            if let Some(p) = &self.hidden_back_pipeline {
+                self.draw_range(
+                    pass,
+                    [Some(p); VARIANTS],
+                    &self.bind_group,
+                    0..self.opaque_draws,
+                );
+            }
+        }
         if self.has_outline {
             // Inverted hulls: back faces pushed outward, so only the rim
             // around each silhouette survives the depth test.
             self.draw_range(
                 pass,
                 [Some(&self.outline_pipeline); VARIANTS],
+                &self.bind_group,
+                0..self.opaque_draws,
+            );
+        }
+    }
+
+    #[cfg(feature = "print")]
+    pub fn draw_gbuf<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if let Some(p) = &self.gbuf_pipeline {
+            self.draw_range(
+                pass,
+                [Some(p); VARIANTS],
                 &self.bind_group,
                 0..self.opaque_draws,
             );
@@ -5279,6 +5513,125 @@ fn build_matte_pipelines(
         mesh_pipeline::<false>(device, module, pl, samples, false, false, true, false),
         mesh_pipeline::<false>(device, module, pl, samples, true, false, true, false),
     )
+}
+
+#[cfg(feature = "print")]
+fn build_gbuf_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("mesh-gbuf"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_gbuf"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_gbuf"),
+            compilation_options: Default::default(),
+            targets: &[
+                Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                }),
+                Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                }),
+            ],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+#[cfg(feature = "print")]
+fn build_hidden_back_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("mesh-hidden-back"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_mesh"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: samples,
+            ..Default::default()
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_hidden_back"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: HDR_FORMAT,
+                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 /// Opaque and blended pipelines for procedural surfaces (`fs_mesh` from

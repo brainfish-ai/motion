@@ -26,15 +26,21 @@ import type {
   Attach,
   AudioClip,
   Camera,
+  Cel,
   Check,
   Checks,
   Color,
+  DitherMode,
+  Dof,
   Easing,
   Constraint,
   Flipbook,
   Geometry,
+  HalftoneMode,
+  HiddenLine,
   Html,
   Ik,
+  InkMode,
   Keyframe,
   Light,
   Limit,
@@ -46,6 +52,7 @@ import type {
   NodeTraceData,
   PatchOp,
   Property,
+  Riso,
   RotationAxis,
   Scene,
   Shape,
@@ -1549,3 +1556,414 @@ export async function runCustomChecks(doc: Checks, trace: Trace | TraceData): Pr
   }
   return failures;
 }
+
+// --------------------------------------------------- visual-language styles
+// Line, shading, print, camera, surface and timing helpers inspired by
+// Peter Gostev's `cpp-3d-styles` (MIT). All return plain JSON fragments.
+
+export interface InkLinesOptions {
+  /** Edge detector (`"depth_normal"` default, `"silhouette"`, `"crease"`, `"all"`, `"luma"`). */
+  mode?: InkMode;
+  /** Stroke opacity 0..1 (default `1`). */
+  strength?: number;
+  /** Stroke width in reference pixels at 1080p (default `2.0`). */
+  width?: number;
+  /** Silhouette & primary ink colour (default `"#141114"`). */
+  color?: Color;
+  /** Optional lighter/tinted colour for interior normal creases. */
+  creaseColor?: Color;
+  /** Relative depth jump threshold (default `0.06`). */
+  depthThreshold?: number;
+  /** Normal discontinuity threshold `1 - dot(n0, n1)` (default `0.38`). */
+  normalThreshold?: number;
+  /** Weight on interior creases relative to silhouettes 0..1 (default `0.7`). */
+  crease?: number;
+  /** Also outline where two distinct objects meet (default `true`). */
+  objectId?: boolean;
+  /** Nib pressure width modulation 0..1: thicker on underside, finer on top (default `0`). */
+  pressure?: number;
+}
+
+/** Depth + normal + object-ID ink contours for `post.stylise`. */
+export function inkLines(options: InkLinesOptions = {}): Stylise {
+  const out: Stylise = {
+    ink: options.strength ?? 1,
+    ink_mode: options.mode ?? "depth_normal",
+    ink_width: options.width ?? 2.0,
+    ink_color: options.color ?? "#141114",
+    ink_depth_threshold: options.depthThreshold ?? 0.06,
+    ink_normal_threshold: options.normalThreshold ?? 0.38,
+    ink_crease: options.crease ?? 0.7,
+    ink_id: options.objectId ?? true,
+    ink_pressure: options.pressure ?? 0,
+  };
+  if (options.creaseColor !== undefined) out.ink_color_crease = options.creaseColor;
+  return out;
+}
+
+export interface CelOptions extends Cel {
+  /** Base surface colour. */
+  color?: Color;
+  /** Inverted-hull outline thickness in world units (optional). */
+  outline?: number;
+  /** Inverted-hull outline colour (optional). */
+  outlineColor?: Color;
+  /** Flat-shaded per-triangle normals (great for low-poly cel). */
+  flat?: boolean;
+  /** Emissive colour & intensity (optional). */
+  emissive?: Color;
+  emissiveIntensity?: number;
+  /** Roughness (default `0.9` for matte cel surfaces). */
+  roughness?: number;
+}
+
+/**
+ * Cel-shaded material combining explicit diffuse band thresholds / colour ramp,
+ * hard specular cutoff, grazing rim light, and optional inverted-hull outline.
+ */
+export function cel(options: CelOptions = {}): Material {
+  const {
+    color,
+    outline,
+    outlineColor,
+    flat,
+    emissive,
+    emissiveIntensity,
+    roughness,
+    ...celSpec
+  } = options;
+  const mat: Material = {
+    shading: flat ? "flat" : "toon",
+    roughness: roughness ?? 0.9,
+    metalness: 0,
+    cel: {
+      thresholds: celSpec.thresholds ?? [0.184, 0.689],
+      softness: celSpec.softness ?? 0.025,
+      ...celSpec,
+    },
+  };
+  if (color !== undefined) mat.color = color;
+  if (outline !== undefined) {
+    mat.outline = { width: outline, ...(outlineColor !== undefined ? { color: outlineColor } : {}) };
+  }
+  if (emissive !== undefined) mat.emissive = emissive;
+  if (emissiveIntensity !== undefined) mat.emissive_intensity = emissiveIntensity;
+  return mat;
+}
+
+/** Post-process stylisation preset for inked cel / anime / comic looks. */
+export function celPost(
+  options: InkLinesOptions & { boil?: number; boilFps?: number; paper?: number } = {},
+): Stylise {
+  const { boil, boilFps, paper, ...ink } = options;
+  return {
+    ...inkLines({ width: 2.2, pressure: 0.35, ...ink }),
+    ...(boil !== undefined ? { boil } : {}),
+    ...(boilFps !== undefined ? { boil_fps: boilFps } : {}),
+    ...(paper !== undefined ? { paper } : {}),
+  };
+}
+
+export interface HalftoneOptions {
+  /** `"object"` (triplanar anchored to 3D forms), `"light"` (editorial angled dot screen), `"cmyk"`, or `"screen"`. */
+  mode?: HalftoneMode;
+  /** Blend strength 0..1 (default `0.85`). */
+  strength?: number;
+  /** Cell size in reference pixels (or inverse object frequency in `"object"` mode; default `6`). */
+  scale?: number;
+  /** Screen rotation in degrees (default `45`). */
+  angle?: number;
+  /** Explicit dot ink colour (default: darkened surface). */
+  dotColor?: Color;
+  /** Explicit paper background colour (default: surface colour). */
+  paperColor?: Color;
+}
+
+/** Object-space, light-space, CMYK, or screen-space halftone for `post.stylise`. */
+export function halftone(options: HalftoneOptions = {}): Stylise {
+  const out: Stylise = {
+    halftone: options.strength ?? 0.85,
+    halftone_mode: options.mode ?? "light",
+    halftone_scale: options.scale ?? 6,
+    halftone_angle: options.angle ?? 45,
+  };
+  if (options.dotColor !== undefined) out.halftone_dot_color = options.dotColor;
+  if (options.paperColor !== undefined) out.halftone_paper_color = options.paperColor;
+  return out;
+}
+
+/** Risograph 2- or 3-drum spot-colour overprint with plate misregistration for `post.stylise`. */
+export function riso(options: Partial<Riso> & { paperTexture?: number } = {}): Stylise {
+  const { paperTexture, ...spec } = options;
+  return {
+    paper: paperTexture ?? 0.35,
+    riso: {
+      paper: spec.paper ?? "#faf5db",
+      ink_a: spec.ink_a ?? "#2a52be",
+      offset_a: spec.offset_a ?? [-2.2, 1.1],
+      ink_b: spec.ink_b ?? "#d93678",
+      offset_b: spec.offset_b ?? [2.4, -1.2],
+      overprint: spec.overprint ?? 1.08,
+      grain: spec.grain ?? 0.38,
+      ...(spec.ink_c !== undefined ? { ink_c: spec.ink_c } : {}),
+      ...(spec.offset_c !== undefined ? { offset_c: spec.offset_c } : {}),
+    },
+  };
+}
+
+export interface OneBitDitherOptions {
+  /** Ink colour for dark dots (default `"#0c1218"`). */
+  ink?: Color;
+  /** Paper colour for lit dots (default `"#f4f1e6"`). */
+  paper?: Color;
+  /** Dither cell pixel size (default `2`). */
+  scale?: number;
+  /** 4×4 or 8×8 Bayer matrix (default `8`). */
+  matrix?: 4 | 8;
+  /** Luminance bias `-0.5..0.5` (default `0`). */
+  bias?: number;
+  /** Strength 0..1 (default `1`). */
+  strength?: number;
+}
+
+/** Strictly 2-colour ordered Bayer dithering (classic Macintosh / lighthouse style). */
+export function oneBitDither(options: OneBitDitherOptions = {}): Stylise {
+  const mode: DitherMode = options.matrix === 4 ? "one_bit_bayer4" : "one_bit_bayer8";
+  return {
+    dither: options.strength ?? 1,
+    dither_mode: mode,
+    dither_scale: options.scale ?? 2,
+    dither_ink: options.ink ?? "#0c1218",
+    dither_paper: options.paper ?? "#f4f1e6",
+    dither_bias: options.bias ?? 0,
+  };
+}
+
+export interface BayerDitherOptions {
+  /** Number of quantisation levels per channel (default `5`). */
+  levels?: number;
+  /** Dither cell pixel size (default `2`). */
+  scale?: number;
+  /** 4×4 or 8×8 Bayer matrix (default `4`). */
+  matrix?: 4 | 8;
+  /** Luminance bias `-0.5..0.5` (default `0`). */
+  bias?: number;
+  /** Strength 0..1 (default `1`). */
+  strength?: number;
+}
+
+/** Multi-level ordered Bayer dithering for retro indexed-colour looks. */
+export function bayerDither(options: BayerDitherOptions = {}): Stylise {
+  const mode: DitherMode = options.matrix === 8 ? "bayer8" : "bayer4";
+  return {
+    posterize: options.levels ?? 5,
+    dither: options.strength ?? 1,
+    dither_mode: mode,
+    dither_scale: options.scale ?? 2,
+    dither_bias: options.bias ?? 0,
+  };
+}
+
+export interface IsometricPixelCamOptions {
+  /** World point framed at the centre of the viewport (default `[0, 0, 0]`). */
+  target?: Vec3;
+  /** Vertical world span visible in the viewport (default `12`). */
+  height?: number;
+  /** Distance from `target` along the isometric ray (default `40`). */
+  distance?: number;
+  /** Horizontal azimuth in degrees (default `45`, classic 3/4 isometric). */
+  azimuth?: number;
+  /** Elevation angle in degrees (default `35.264` true isometric; use `30` for 2:1 dimetric pixel art). */
+  elevation?: number;
+  near?: number;
+  far?: number;
+}
+
+/** Orthographic isometric / 2:1 dimetric pixel-art camera. */
+export function isometricPixelCam(options: IsometricPixelCamOptions = {}): Camera {
+  const target = options.target ?? [0, 0, 0];
+  const dist = options.distance ?? 40;
+  const az = ((options.azimuth ?? 45) * Math.PI) / 180;
+  const el = ((options.elevation ?? 35.264) * Math.PI) / 180;
+  const ce = Math.cos(el);
+  const pos: Vec3 = [
+    target[0] + dist * ce * Math.sin(az),
+    target[1] + dist * Math.sin(el),
+    target[2] + dist * ce * Math.cos(az),
+  ];
+  return {
+    projection: "orthographic",
+    ortho_height: options.height ?? 12,
+    position: pos,
+    target,
+    near: options.near ?? 0.5,
+    far: options.far ?? dist * 4,
+  };
+}
+
+export interface PixelArtPostOptions {
+  /** Pixel block size in output pixels (default `3`). */
+  size?: number;
+  /** Supersamples per virtual pixel (default `1` for crisp pixel art). */
+  supersample?: number;
+  /** Internal depth-contour ink strength 0..1 (default `0.85`). */
+  depthContour?: number;
+  /** Relative depth jump threshold for internal contours (default `0.035`). */
+  depthThreshold?: number;
+  /** Contour ink colour (default `"#241918"`). */
+  contourColor?: Color;
+  /** Optional explicit palette of hex colours. */
+  palette?: Color[];
+}
+
+/** Crisp pixel-art post pass with internal near-side depth contours. */
+export function pixelArtPost(options: PixelArtPostOptions = {}): PixelArt {
+  const out: PixelArt = {
+    size: options.size ?? 3,
+    supersample: options.supersample ?? 1,
+    depth_contour: options.depthContour ?? 0.85,
+    depth_threshold: options.depthThreshold ?? 0.035,
+    contour_color: options.contourColor ?? "#241918",
+  };
+  if (options.palette !== undefined) out.palette = options.palette;
+  return out;
+}
+
+/** Explicit 3-tone colour ramp `[shadow, mid, highlight]` for `cel({ ramp })`. */
+export function threeToneRamp(shadow: Color, mid: Color, highlight: Color): Color[] {
+  return [shadow, mid, highlight];
+}
+
+/** Hue-shifted pixel-art colour ramp `[shadow, mid, highlight]` from a base hex `#rrggbb`. */
+export function pixelRamp(
+  baseHex: Color,
+  options: { shadow?: number; highlight?: number } = {},
+): [Color, Color, Color] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(baseHex.trim());
+  if (!m) return [baseHex, baseHex, baseHex];
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const sAmt = options.shadow ?? 0.42;
+  const hAmt = options.highlight ?? 0.34;
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const hex = (rr: number, gg: number, bb: number): Color =>
+    `#${[clamp(rr), clamp(gg), clamp(bb)]
+      .map((x) => x.toString(16).padStart(2, "0"))
+      .join("")}`;
+  const shadow = hex(r * (1 - sAmt) + 18 * sAmt, g * (1 - sAmt) + 16 * sAmt, b * (1 - sAmt * 0.72) + 46 * sAmt);
+  const highlight = hex(r + (255 - r) * hAmt, g + (248 - g) * hAmt * 0.92, b + (222 - b) * hAmt * 0.72);
+  return [shadow, `#${m[1].toLowerCase()}` as Color, highlight];
+}
+
+export interface TiltShiftOptions {
+  /** `[tx, ty]` screen-space tilt gradient (default `[0.06, 0.85]`). */
+  tilt?: Vec2;
+  /** `[cx, cy]` focus-band centre in UV `0..1` (default `[0.5, 0.52]`). */
+  center?: Vec2;
+  /** World-space focus plane normal (overrides screen-space tilt if given). */
+  planeNormal?: Vec3;
+  /** Focus distance along camera forward axis (default `12`). */
+  distance?: number;
+  /** Sharp in-focus half-band width `0..1` (default `0.09`). */
+  range?: number;
+  /** Aperture intensity (default `2.2`). */
+  aperture?: number;
+  /** Maximum bokeh blur radius as fraction of screen height `0..0.08` (default `0.042`). */
+  maxBlur?: number;
+}
+
+/** Miniature tilt-shift depth of field for `post.dof`. */
+export function tiltShift(options: TiltShiftOptions = {}): Dof {
+  const out: Dof = {
+    distance: options.distance ?? 12,
+    aperture: options.aperture ?? 2.2,
+    range: options.range ?? 0.09,
+    max_blur: options.maxBlur ?? 0.042,
+    tilt: options.tilt ?? [0.06, 0.85],
+    tilt_center: options.center ?? [0.5, 0.52],
+  };
+  if (options.planeNormal !== undefined) out.plane_normal = options.planeNormal;
+  return out;
+}
+
+/** Depth-occluded hidden-line wireframe or engineering blueprint material. */
+export function hiddenLine(options: Partial<HiddenLine> = {}): Material {
+  return {
+    hidden_line: {
+      mode: options.mode ?? "grid",
+      color: options.color ?? "#1a1715",
+      fill: options.fill ?? "#f7f4ec",
+      divisions: options.divisions ?? [16, 10],
+      width: options.width ?? 1.35,
+      glow: options.glow ?? 0,
+      ...(options.back_color !== undefined ? { back_color: options.back_color } : {}),
+      ...(options.dash !== undefined ? { dash: options.dash } : {}),
+    },
+  };
+}
+
+/** Engineering blueprint material: white surface lines + dashed ice-blue occluded back lines on cobalt blue. */
+export function blueprintMaterial(options: Partial<HiddenLine> = {}): Material {
+  return hiddenLine({
+    mode: "blueprint",
+    color: "#ffffff",
+    fill: "#0d4a8e",
+    back_color: "#8cc2f8",
+    divisions: [16, 8],
+    width: 1.45,
+    glow: 1.0,
+    dash: [7, 5],
+    ...options,
+  });
+}
+
+export interface WetStreetOptions {
+  /** Base wet asphalt colour (default `"#11151d"`). */
+  color?: Color;
+  /** Surface roughness (default `0.14`). */
+  roughness?: number;
+  /** Vertical anisotropy stretch of streetlamp/neon reflections (default `1.9`). */
+  roughnessStretch?: number;
+  /** Raindrop concentric ripple intensity `0..2` (default `1.0`). */
+  ripples?: number;
+  /** Puddle coverage `0..1` (default `0.65`). */
+  puddles?: number;
+  /** Base wave chop `0..1` (default `0.06`). */
+  waves?: number;
+  /** Planar reflection strength `0..1` (default `1.0`). */
+  reflect?: number;
+  /** Ripple/wave animation speed (default `1.0`). */
+  speed?: number;
+}
+
+/** Wet nocturnal street material with roughness-stretched planar reflections & raindrop ripples. */
+export function wetStreet(options: WetStreetOptions = {}): Material {
+  return {
+    color: options.color ?? "#11151d",
+    roughness: options.roughness ?? 0.14,
+    metalness: 0.05,
+    water: {
+      waves: options.waves ?? 0.06,
+      scale: 1.4,
+      speed: options.speed ?? 1.0,
+      reflect: options.reflect ?? 1.0,
+      roughness_stretch: options.roughnessStretch ?? 1.9,
+      ripples: options.ripples ?? 1.0,
+      puddles: options.puddles ?? 0.65,
+    },
+  };
+}
+
+/** Spread onto `Timeline` or `Track` to step playback at `fps` (default 12 fps = on twos at 24 fps). */
+export function onTwos(fps = 12): { hold_fps: number } {
+  return { hold_fps: fps };
+}
+
+/** Spread onto `Stylise` for hand-drawn line boil at `fps` (default 8 fps). */
+export function lineBoil(fps = 8, amount = 0.35): Pick<Stylise, "boil" | "boil_fps"> {
+  return { boil: amount, boil_fps: fps };
+}
+
+

@@ -258,10 +258,22 @@ pub fn validate_custom_shader(cs: &CustomShader) -> Result<(), String> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CustomPostPass {
     pub name: String,
-    /// Sort key; lower runs earlier (before composite).
+    /// Sort key; lower runs earlier.
     pub order: i32,
     /// Fragment body assigning `color` (`vec3`) from `uv` / `tex`.
     pub wgsl: String,
+    /// Pipeline stage (`Hdr` before composite, `Post` after composite).
+    #[cfg(feature = "print")]
+    pub stage: crate::CustomPostStage,
+    /// Up to 8 user parameters (`post_u.p0`, `post_u.p1`).
+    #[cfg(feature = "print")]
+    pub params: [f32; 8],
+    /// Optional named scene texture bound as `extra_tex`.
+    #[cfg(feature = "print")]
+    pub texture: Option<String>,
+    /// Whether this pass reads `gbuf_norm` / `gbuf_local`.
+    #[cfg(feature = "print")]
+    pub needs_gbuf: bool,
 }
 
 pub fn read_post_passes(v: &Value) -> Result<Vec<CustomPostPass>, ReadError> {
@@ -286,7 +298,48 @@ pub fn read_post_passes(v: &Value) -> Result<Vec<CustomPostPass>, ReadError> {
             .trim()
             .to_string();
         lint_snippet(&wgsl, "wgsl")?;
-        out.push(CustomPostPass { name, order, wgsl });
+        #[cfg(feature = "print")]
+        let stage = match m.get("stage").and_then(|x| x.as_str()) {
+            None | Some("hdr") => crate::CustomPostStage::Hdr,
+            Some("post") => crate::CustomPostStage::Post,
+            Some(other) => {
+                return Err((
+                    format!("/{i}/stage"),
+                    format!("unknown post pass stage `{other}`; expected `hdr` or `post`"),
+                ));
+            }
+        };
+        #[cfg(feature = "print")]
+        let mut params = [0.0f32; 8];
+        #[cfg(feature = "print")]
+        if let Some(arr_p) = m.get("params").and_then(|x| x.as_array()) {
+            for (k, val) in arr_p.iter().take(8).enumerate() {
+                params[k] = val.as_f64().unwrap_or(0.0) as f32;
+            }
+        }
+        #[cfg(feature = "print")]
+        let texture = m
+            .get("texture")
+            .and_then(|x| x.as_str())
+            .map(|s| s.to_string());
+        #[cfg(feature = "print")]
+        let needs_gbuf = m
+            .get("needs_gbuf")
+            .and_then(|x| x.as_bool())
+            .unwrap_or(false);
+        out.push(CustomPostPass {
+            name,
+            order,
+            wgsl,
+            #[cfg(feature = "print")]
+            stage,
+            #[cfg(feature = "print")]
+            params,
+            #[cfg(feature = "print")]
+            texture,
+            #[cfg(feature = "print")]
+            needs_gbuf,
+        });
     }
     out.sort_by_key(|p| p.order);
     Ok(out)

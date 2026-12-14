@@ -194,3 +194,246 @@ function bin(op: string, a: ShaderNode | number, b: ShaderNode | number): Shader
   const ty = widen(A.type, B.type);
   return atom(ty, `(${castEmit(A, ty)}${op}${castEmit(B, ty)})`);
 }
+
+// ------------------------------------------------ zero-wasm post presets
+
+export interface PostPassPreset {
+  name: string;
+  order: number;
+  stage: "hdr" | "post";
+  params?: number[];
+  texture?: string;
+  needs_gbuf?: boolean;
+  wgsl: string;
+}
+
+export interface GlitchPostOptions {
+  /** Overall glitch intensity 0..1 (default `0.85`). */
+  amount?: number;
+  /** Horizontal RGB chromatic shift in UV units (default `0.022`). */
+  chromaShift?: number;
+  /** Number of horizontal glitch bands / rows (default `36`). */
+  bands?: number;
+  /** Subtle CRT scanline darkness 0..1 (default `0.18`). */
+  scanlines?: number;
+  /** Glitch jump rate in Hz (default `12`). */
+  rate?: number;
+  /** Optional pass order (default `10`). */
+  order?: number;
+}
+
+/** Time-driven digital glitch post pass (`stage: "post"`, zero wasm bytes). */
+export function glitchPost(options: GlitchPostOptions = {}): PostPassPreset {
+  const amt = options.amount ?? 0.85;
+  const shift = options.chromaShift ?? 0.022;
+  const bands = options.bands ?? 36;
+  const scan = options.scanlines ?? 0.18;
+  const rate = options.rate ?? 12;
+  return {
+    name: "glitch",
+    order: options.order ?? 10,
+    stage: "post",
+    params: [amt, shift, bands, scan, rate],
+    wgsl: `
+let amt = post_u.p0.x;
+let chroma = post_u.p0.y * amt;
+let nbands = max(post_u.p0.z, 4.0);
+let scan = post_u.p0.w;
+let rate = max(post_u.p1.x, 1.0);
+let tstep = floor(post_u.timing.x * rate);
+let band = floor(uv.y * nbands);
+let row = floor(uv.y * post_u.size.y * 0.5);
+let h_band = fract(sin(band * 127.1 + tstep * 311.7) * 43758.5453);
+let h_fine = fract(sin(row * 269.5 + tstep * 183.3) * 43758.5453);
+let h_burst = fract(sin(floor(uv.y * 9.0) * 91.7 + tstep * 73.1) * 43758.5453);
+var dx = 0.0;
+if (h_band > 0.72) {
+  dx = dx + (h_band - 0.86) * 0.28 * amt;
+}
+if (h_burst > 0.84) {
+  dx = dx + (fract(h_burst * 17.3) - 0.5) * 0.16 * amt;
+}
+if (h_fine > 0.94) {
+  dx = dx + (h_fine - 0.97) * 0.45 * amt;
+}
+let uv_g = vec2<f32>(fract(uv.x + dx), uv.y);
+let split = chroma * (0.45 + 1.35 * step(0.66, h_band) + 0.9 * step(0.86, h_burst));
+let r_c = pp_sample(vec2<f32>(fract(uv_g.x + split), uv_g.y)).r;
+let g_c = pp_sample(uv_g).g;
+let b_c = pp_sample(vec2<f32>(fract(uv_g.x - split * 1.15), uv_g.y)).b;
+var out_c = vec3<f32>(r_c, g_c, b_c);
+if (h_band > 0.92 && fract(uv.x * 5.0 + h_band * 7.0) > 0.55) {
+  let tint = select(vec3<f32>(0.05, 0.95, 1.0), vec3<f32>(1.0, 0.08, 0.55), h_fine > 0.5);
+  out_c = mix(out_c, tint, 0.55 * amt);
+}
+let sl = 1.0 - scan * (0.5 + 0.5 * sin(uv.y * post_u.size.y * 3.14159));
+color = out_c * sl;
+`.trim(),
+  };
+}
+
+export interface AsciiPostOptions {
+  /** Character grid columns across the frame width (default `128`). */
+  cols?: number;
+  /** Colour saturation multiplier: `1.25` vivid full-colour ASCII, `0.0` monochrome (default `1.25`). */
+  color?: number;
+  /** Contrast / brightness boost for glyphs (default `1.35`). */
+  boost?: number;
+  /** Background darkness RGB `0..1` (default `[0.02, 0.03, 0.04]`). */
+  bg?: [number, number, number];
+  /** Monochrome tint RGB `0..1` used when `color === 0` (default `[0.25, 1.0, 0.55]`). */
+  tint?: [number, number, number];
+  /** Optional pass order (default `20`). */
+  order?: number;
+}
+
+/** Procedural 5×7 monospace bitmap ASCII renderer (`stage: "post"`, zero wasm bytes). */
+export function asciiPost(options: AsciiPostOptions = {}): PostPassPreset {
+  const cols = options.cols ?? 128;
+  const sat = options.color ?? 1.25;
+  const boost = options.boost ?? 1.35;
+  const bg = options.bg ?? [0.02, 0.03, 0.04];
+  const tint = options.tint ?? [0.25, 1.0, 0.55];
+  return {
+    name: "ascii",
+    order: options.order ?? 20,
+    stage: "post",
+    params: [cols, sat, boost, bg[0], bg[1], bg[2], tint[0], tint[1]],
+    wgsl: `
+let cols = max(post_u.p0.x, 24.0);
+let aspect = post_u.size.x / max(post_u.size.y, 1.0);
+let rows = max(floor(cols / aspect * 0.56), 12.0);
+let grid = vec2<f32>(cols, rows);
+let cell = floor(uv * grid);
+let sub = fract(uv * grid);
+let cuv = (cell + vec2<f32>(0.5)) / grid;
+let sample_c = pp_sample(cuv).rgb;
+let lum = clamp(dot(sample_c, vec3<f32>(0.2126, 0.7152, 0.0722)) * post_u.p0.z, 0.0, 1.0);
+let lvl = i32(clamp(floor(lum * 9.99), 0.0, 9.0));
+let gx = i32(floor(sub.x * 6.0));
+let gy = i32(floor(sub.y * 8.0));
+var bit = 0u;
+if (gx < 5 && gy < 7) {
+  let ry = min(gy, 5);
+  var mask = 0u;
+  if (lvl == 1) { mask = 0x00004000u; }
+  else if (lvl == 2) { mask = 0x00400400u; }
+  else if (lvl == 3) { mask = 0x0001c000u; }
+  else if (lvl == 4) { mask = 0x00380e00u; }
+  else if (lvl == 5) { mask = 0x0047c400u; }
+  else if (lvl == 6) { mask = 0x0151c540u; }
+  else if (lvl == 7) { mask = 0x0a7f5f4au; }
+  else if (lvl == 8) { mask = 0x1b5d775bu; }
+  else if (lvl >= 9) { mask = 0x1f5f7d5fu; }
+  let idx = u32(ry * 5 + gx);
+  bit = (mask >> idx) & 1u;
+}
+let bg_c = vec3<f32>(post_u.p0.w, post_u.p1.x, post_u.p1.y);
+let mono = vec3<f32>(post_u.p1.z, post_u.p1.w, 0.55) * (0.25 + 0.9 * lum);
+let l0 = dot(sample_c, vec3<f32>(0.299, 0.587, 0.114));
+let vivid = max(vec3<f32>(0.0), mix(vec3<f32>(l0), sample_c, post_u.p0.y)) * (0.35 + 0.95 * post_u.p0.z);
+let fg_c = mix(mono, vivid, clamp(post_u.p0.y, 0.0, 1.0));
+color = select(bg_c + fg_c * 0.04, fg_c, bit == 1u);
+`.trim(),
+  };
+}
+
+export interface BlueprintGridPostOptions {
+  /** Grid minor cell size in pixels (default `24`). */
+  minorPx?: number;
+  /** Major grid stride in minor cells (default `4`). */
+  majorStride?: number;
+  /** Grid line opacity 0..1 (default `0.26`). */
+  gridOpacity?: number;
+  /** Border margin in pixels (default `20`). */
+  marginPx?: number;
+  /** Optional pass order (default `15`). */
+  order?: number;
+}
+
+/** Technical engineering blueprint sheet overlay (`stage: "post"`, zero wasm bytes). */
+export function blueprintGridPost(options: BlueprintGridPostOptions = {}): PostPassPreset {
+  const minor = options.minorPx ?? 24;
+  const stride = options.majorStride ?? 4;
+  const opacity = options.gridOpacity ?? 0.26;
+  const margin = options.marginPx ?? 20;
+  return {
+    name: "blueprint-grid",
+    order: options.order ?? 15,
+    stage: "post",
+    needs_gbuf: true,
+    params: [minor, stride, opacity, margin],
+    wgsl: `
+let minor = max(post_u.p0.x, 8.0);
+let stride = max(post_u.p0.y, 2.0);
+let gop = post_u.p0.z;
+let margin = post_u.p0.w;
+let px = uv * post_u.size.xy;
+let depth = pp_local(uv).w;
+var out_c = color;
+let ink = vec3<f32>(0.78, 0.91, 1.0);
+if (depth <= 0.0001) {
+  let m0 = abs(fract(px / minor + 0.5) - 0.5) * minor;
+  let m1 = abs(fract(px / (minor * stride) + 0.5) - 0.5) * (minor * stride);
+  let g_min = 1.0 - smoothstep(0.45, 1.15, min(m0.x, m0.y));
+  let g_maj = 1.0 - smoothstep(0.65, 1.35, min(m1.x, m1.y));
+  out_c = mix(out_c, ink, max(g_min * gop * 0.55, g_maj * gop * 1.15));
+}
+let d_edge = min(min(px.x, post_u.size.x - px.x), min(px.y, post_u.size.y - px.y));
+let b_outer = 1.0 - smoothstep(0.5, 1.4, abs(d_edge - margin));
+let b_inner = 1.0 - smoothstep(0.5, 1.3, abs(d_edge - (margin + 5.0)));
+let in_frame = step(margin, px.x) * step(px.x, post_u.size.x - margin) * step(margin, px.y) * step(px.y, post_u.size.y - margin);
+let bx = post_u.size.x - margin - 180.0;
+let by = post_u.size.y - margin - 52.0;
+let tb_h = (1.0 - smoothstep(0.5, 1.3, abs(px.y - by))) * step(bx, px.x) * step(px.x, post_u.size.x - margin);
+let tb_v = (1.0 - smoothstep(0.5, 1.3, abs(px.x - bx))) * step(by, px.y) * step(px.y, post_u.size.y - margin);
+let tb_mid = (1.0 - smoothstep(0.5, 1.2, abs(px.y - (by + 24.0)))) * step(bx, px.x) * step(px.x, post_u.size.x - margin);
+let line_a = max(max(b_outer * 0.72, b_inner * 0.35 * in_frame), max(max(tb_h, tb_v), tb_mid * 0.6) * 0.7);
+color = mix(out_c, vec3<f32>(0.92, 0.97, 1.0), line_a);
+`.trim(),
+  };
+}
+
+export interface InkWashPostOptions {
+  /** Paper tooth strength 0..1 (default `0.45`). */
+  paper?: number;
+  /** Wet sumi-e bleed radius in pixels (default `1.8`). */
+  bleed?: number;
+  /** Optional pass order (default `18`). */
+  order?: number;
+}
+
+/** Xuan rice-paper fibre & soft sumi-e ink bleed post pass (`stage: "post"`, zero wasm bytes). */
+export function inkWashPost(options: InkWashPostOptions = {}): PostPassPreset {
+  const paper = options.paper ?? 0.45;
+  const bleed = options.bleed ?? 1.8;
+  return {
+    name: "ink-wash",
+    order: options.order ?? 18,
+    stage: "post",
+    params: [paper, bleed],
+    wgsl: `
+let paper = post_u.p0.x;
+let r = post_u.p0.y * post_u.size.zw;
+let c0 = color;
+let c1 = pp_sample(uv + vec2<f32>(r.x, 0.0)).rgb;
+let c2 = pp_sample(uv - vec2<f32>(r.x, 0.0)).rgb;
+let c3 = pp_sample(uv + vec2<f32>(0.0, r.y)).rgb;
+let c4 = pp_sample(uv - vec2<f32>(0.0, r.y)).rgb;
+let avg = (c0 * 2.0 + c1 + c2 + c3 + c4) / 6.0;
+let l0 = dot(c0, vec3<f32>(0.299, 0.587, 0.114));
+let la = dot(avg, vec3<f32>(0.299, 0.587, 0.114));
+let edge_pool = clamp((la - l0) * 1.4, 0.0, 0.25);
+let px = uv * post_u.size.xy;
+let f1 = fract(sin(dot(floor(px * vec2<f32>(0.25, 1.0)), vec2<f32>(127.1, 311.7))) * 43758.5453);
+let f2 = fract(sin(dot(floor(px * vec2<f32>(1.0, 0.2)), vec2<f32>(269.5, 183.3))) * 43758.5453);
+let tooth = ((f1 + f2) * 0.5 - 0.5) * 0.14 * paper;
+let warm = vec3<f32>(0.97, 0.945, 0.89);
+var out_c = mix(c0, avg, 0.35) * (1.0 - edge_pool);
+out_c = out_c * (1.0 + tooth) * mix(vec3<f32>(1.0), warm, paper * 0.4);
+color = max(out_c, vec3<f32>(0.0));
+`.trim(),
+  };
+}
+
+

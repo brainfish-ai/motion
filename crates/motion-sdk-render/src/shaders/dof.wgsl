@@ -6,7 +6,13 @@
 
 struct Dof {
     a: vec4<f32>, // near, far, perspective (1) or orthographic (0), CoC px per |z - s| / z (ortho: per |z - s|)
-    b: vec4<f32>, // focus distance, max CoC px (full resolution), sharp range, _
+    b: vec4<f32>, // focus distance, max CoC px (full resolution), sharp range, tilt mode (0 depth, 1 screen tilt, 2 world plane)
+    // #if print
+    c: vec4<f32>, // tilt_x, tilt_y, center_x, center_y
+    d: vec4<f32>, // plane_nx, plane_ny, plane_nz, _
+    focus_world: vec4<f32>,
+    inv_vp: mat4x4<f32>,
+    // #endif
 };
 
 @group(0) @binding(0) var<uniform> dof: Dof;
@@ -28,11 +34,31 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsOut {
 }
 
 // (CoC in full-resolution pixels, linear depth) at a pixel.
-fn coc_at(p: vec2<i32>) -> vec2<f32> {
+fn coc_at(p: vec2<i32>, full: vec2<f32>) -> vec2<f32> {
     let d = textureLoad(depth_tex, p, 0);
     let n = dof.a.x;
     let f = dof.a.y;
     let z = select(n + d * (f - n), n * f / (f - d * (f - n)), dof.a.z > 0.5);
+    // #if print
+    if (dof.b.w > 0.5 && dof.b.w < 1.5) {
+        // Screen-space tilt-shift: blur grows with perpendicular distance from
+        // the tilted sharp band passing through `tilt_center`.
+        let uv = (vec2<f32>(p) + 0.5) / full;
+        let band = max(abs(dot(uv - dof.c.zw, dof.c.xy)) - dof.b.z, 0.0);
+        let c = clamp(band * dof.b.y * 2.5, 0.0, dof.b.y);
+        return vec2<f32>(c, z);
+    }
+    if (dof.b.w >= 1.5) {
+        // World-space Scheimpflug tilted focus plane.
+        let uv = (vec2<f32>(p) + 0.5) / full;
+        let ndc = vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
+        let wp = dof.inv_vp * ndc;
+        let world = wp.xyz / max(abs(wp.w), 1e-5);
+        let gap = max(abs(dot(world - dof.focus_world.xyz, dof.d.xyz)) - dof.b.z, 0.0);
+        let c = clamp(dof.a.w * gap / select(1.0, max(z, 1e-4), dof.a.z > 0.5), 0.0, dof.b.y);
+        return vec2<f32>(c, z);
+    }
+    // #endif
     // Perspective CoC falls off with distance; orthographic is the plain gap.
     let gap = max(abs(z - dof.b.x) - dof.b.z, 0.0);
     let c = clamp(dof.a.w * gap / select(1.0, max(z, 1e-4), dof.a.z > 0.5), 0.0, dof.b.y);
@@ -49,7 +75,7 @@ fn fs_dof(in: VsOut) -> Out {
     let full = vec2<f32>(textureDimensions(depth_tex));
     let hi = vec2<i32>(full) - vec2<i32>(1);
     let p0 = clamp(vec2<i32>(in.uv * full), vec2<i32>(0), hi);
-    let c0 = coc_at(p0);
+    let c0 = coc_at(p0, full);
     // Point loads at the texel each CoC comes from: a filtered read would
     // mix a sharp foreground edge into the blurred background beside it.
     var sum = textureLoad(color_tex, p0, 0);
@@ -59,18 +85,20 @@ fn fs_dof(in: VsOut) -> Out {
     var own = c0.x;
     for (var j = 0; j < 16; j = j + 1) {
         let q = clamp(p0 + vec2<i32>(j % 4 - 1, j / 4 - 1), vec2<i32>(0), hi);
-        own = min(own, coc_at(q).x);
+        own = min(own, coc_at(q, full).x);
     }
     var spread = own;
     let radius = dof.b.y;
-    for (var i = 0; i < 24; i = i + 1) {
+    let taps = select(24, 32, dof.b.w > 0.5);
+    for (var i = 0; i < 32; i = i + 1) {
+        if (i >= taps) { break; }
         let fi = f32(i) + 0.5;
-        let r = sqrt(fi / 24.0) * radius;
+        let r = sqrt(fi / f32(taps)) * radius;
         let ang = fi * 2.39996323;
         let uv = in.uv + vec2<f32>(cos(ang), sin(ang)) * r / full;
         let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
-        let ci = coc_at(pi);
-        let nearer = ci.y < c0.y;
+        let ci = coc_at(pi, full);
+        let nearer = ci.y < c0.y || dof.b.w > 0.5;
         let coc = select(min(ci.x, c0.x), ci.x, nearer);
         let w = clamp(coc - r + 1.0, 0.0, 1.0);
         sum = sum + textureLoad(color_tex, pi, 0) * w;

@@ -100,6 +100,15 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 2, max = 8))]
     pub bands: Option<u32>,
+    /// Detailed cel/toon controls: explicit diffuse thresholds or tone ramp,
+    /// hard specular cutoff, and rim lighting (opt-in `print` feature).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cel: Option<Cel>,
+    /// Hidden-line wireframe / engineering blueprint shading (opt-in `print` feature).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_line: Option<HiddenLine>,
     /// Draw a solid silhouette outline around meshes using this material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<Outline>,
@@ -294,6 +303,23 @@ pub struct Water {
     /// Reflection strength (0 to 1).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub reflect: f32,
+    /// Vertical anisotropic stretch on planar reflections (0..4), giving wet
+    /// asphalt / night rain streets elongated neon light columns.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub roughness_stretch: f32,
+    /// Concentric animated raindrop ripple normals on the wet surface (0..2).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub ripples: f32,
+    /// World-space wet puddle mask (0 = uniform wet sheet, 1 = glossy puddles
+    /// surrounded by damp coarse tarmac).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub puddles: f32,
 }
 
 impl Default for Water {
@@ -303,6 +329,12 @@ impl Default for Water {
             scale: 3.0,
             speed: 1.0,
             reflect: 1.0,
+            #[cfg(feature = "print")]
+            roughness_stretch: 0.0,
+            #[cfg(feature = "print")]
+            ripples: 0.0,
+            #[cfg(feature = "print")]
+            puddles: 0.0,
         }
     }
 }
@@ -570,6 +602,121 @@ fn outline_color() -> Color {
 }
 fn outline_width() -> f32 {
     0.03
+}
+
+/// Explicit cel/toon shading controls: hard diffuse band thresholds, custom
+/// colour ramp or shadow tint, sharp specular cutoff, and rim highlight.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Cel {
+    /// Explicit diffuse light cutoffs in `[0, 1]` (up to 3, ascending, e.g.
+    /// `[0.184, 0.689]` for a 3-band anime/duel look). Empty uses `bands`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub thresholds: Vec<f32>,
+    /// Explicit band colours from shadow to highlight (2 to 4 colours). When
+    /// set, each band takes its exact colour instead of darkening `color`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ramp: Vec<Color>,
+    /// Shadow band tint when `ramp` is empty (defaults to a darker `color`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_color: Option<Color>,
+    /// Hard-edged Blinn-Phong specular cutoff in `(0, 1]` (0 = off, e.g. `0.588`).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub specular_cutoff: f32,
+    /// Brightness of the cel specular spot (0..2, default 0.35).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub specular_strength: f32,
+    /// Blinn-Phong exponent for the cel specular lobe (2..256, default 32).
+    #[schemars(range(min = 2.0, max = 256.0))]
+    pub specular_power: f32,
+    /// Rim highlight strength at grazing view angles (0..2, default 0).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub rim: f32,
+    /// Grazing threshold `(1 - N·V)` where the rim band kicks in (0..1, default 0.65).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub rim_threshold: f32,
+    /// Rim highlight colour (defaults to white).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rim_color: Option<Color>,
+    /// Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).
+    #[schemars(range(min = 0.0, max = 0.25))]
+    pub softness: f32,
+}
+
+#[cfg(feature = "print")]
+impl Default for Cel {
+    fn default() -> Self {
+        Self {
+            thresholds: Vec::new(),
+            ramp: Vec::new(),
+            shadow_color: None,
+            specular_cutoff: 0.0,
+            specular_strength: 0.35,
+            specular_power: 32.0,
+            rim: 0.0,
+            rim_threshold: 0.65,
+            rim_color: None,
+            softness: 0.02,
+        }
+    }
+}
+
+/// Line pattern for hidden-line / blueprint materials.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HiddenLineMode {
+    /// Depth-tested meridian/parallel grid lines on opaque dark fill.
+    #[default]
+    Grid,
+    /// Feature silhouette and crease edge lines on opaque fill.
+    Edges,
+    /// Engineering blueprint: bright visible outlines + fainter dashed occluded bores.
+    Blueprint,
+}
+
+/// Depth-tested hidden-line wireframe or engineering blueprint material.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct HiddenLine {
+    /// Line pattern (`grid`, `edges`, or `blueprint`).
+    pub mode: HiddenLineMode,
+    /// Visible line colour (e.g. luminous mint `#7ef0d6` or crisp white `#ffffff`).
+    pub color: Color,
+    /// Opaque interior fill colour that occludes rear geometry.
+    pub fill: Color,
+    /// `[u_divisions, v_divisions]` for `grid` meridians and parallels.
+    pub divisions: [f32; 2],
+    /// Line thickness in pixels (0.3..8, default 1.2).
+    #[schemars(range(min = 0.3, max = 8.0))]
+    pub width: f32,
+    /// Emissive intensity boost for the lines (0..6, default 1.2).
+    #[schemars(range(min = 0.0, max = 6.0))]
+    pub glow: f32,
+    /// Optional colour for depth-occluded hidden lines (rendered dashed behind
+    /// front geometry, ideal for engineering blueprints).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub back_color: Option<Color>,
+    /// `[dash_px, gap_px]` screen-space dash cadence for occluded `back_color` lines.
+    pub dash: [f32; 2],
+}
+
+#[cfg(feature = "print")]
+impl Default for HiddenLine {
+    fn default() -> Self {
+        Self {
+            mode: HiddenLineMode::Grid,
+            color: Color::from_rgb8(0x7e, 0xf0, 0xd6),
+            fill: Color::from_rgb8(0x03, 0x0b, 0x0e),
+            divisions: [24.0, 12.0],
+            width: 1.2,
+            glow: 1.2,
+            back_color: None,
+            dash: [6.0, 4.0],
+        }
+    }
 }
 
 /// Curated, tuned material looks.

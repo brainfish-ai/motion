@@ -67,6 +67,11 @@ splat = ["authoring", "motion-sdk-spec/splat", "motion-sdk-render/splat"]
 # Material shader graphs, compiled to WGSL in the browser: in the
 # authoring, WebGL2 and physics bundles, not the player, XR or splat ones.
 shader-graph = ["authoring", "motion-sdk-spec/shader-graph", "motion-sdk-render/shader-graph"]
+# Print/visual-language bundle (`webgpu-print`, `webgl-print`): G-buffer ink,
+# cel shading upgrades, object/light-space halftone, riso, Bayer/1-bit dither,
+# tilt-shift DOF, hidden-line wireframe, wet-street reflections, on-twos hold,
+# and rich custom post passes. Opt-in so existing browser bundles stay under caps.
+print = ["authoring", "stylise", "shader-graph", "motion-sdk-spec/print", "motion-sdk-render/print"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

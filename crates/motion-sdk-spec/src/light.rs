@@ -692,6 +692,39 @@ pub struct PostFx {
     pub passes: Vec<CustomPostPassSchema>,
 }
 
+/// Stage in the post-processing pipeline where a `post.passes[]` shader runs.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CustomPostStage {
+    /// Before tone-mapping and composite, reading the linear HDR buffer (default).
+    #[default]
+    Hdr,
+    /// After composite and tone-mapping, reading the final display-referred frame.
+    Post,
+}
+
+#[cfg(feature = "print")]
+fn is_default_post_stage(v: &CustomPostStage) -> bool {
+    *v == CustomPostStage::Hdr
+}
+#[cfg(feature = "print")]
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+#[cfg(feature = "print")]
+fn is_zero2(v: &[f32; 2]) -> bool {
+    *v == [0.0, 0.0]
+}
+#[cfg(feature = "print")]
+fn default_tilt_center() -> [f32; 2] {
+    [0.5, 0.5]
+}
+#[cfg(feature = "print")]
+fn is_default_tilt_center(v: &[f32; 2]) -> bool {
+    (*v)[0] == 0.5 && (*v)[1] == 0.5
+}
+
 /// Schema for `post.passes[]` (WGSL full-screen bodies).
 #[cfg(feature = "shader-graph")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -700,11 +733,29 @@ pub struct CustomPostPassSchema {
     /// Optional debug label for the pass.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// Sort key; lower runs earlier (after bloom, before composite).
+    /// Sort key; lower runs earlier.
     #[serde(default)]
     pub order: i32,
-    /// Full-screen WGSL body that assigns `color` from the previous HDR buffer.
+    /// Full-screen WGSL body that assigns `color` from the previous buffer.
     pub wgsl: String,
+    /// Pipeline stage: `hdr` (default, before composite) or `post` (after
+    /// tone-mapping and composite, including background).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_default_post_stage")]
+    pub stage: CustomPostStage,
+    /// Up to 8 user parameters passed to the shader as `post_u.p0` and `post_u.p1`.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub params: Vec<f32>,
+    /// Optional texture name from `scene.textures` bound as `extra_tex`.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texture: Option<String>,
+    /// Request the G-buffer (`gbuf_norm`: world normal + object ID,
+    /// `gbuf_local`: local position + linear depth) for this pass.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub needs_gbuf: bool,
 }
 
 fn is_zero(v: &f32) -> bool {
@@ -783,6 +834,24 @@ pub struct Dof {
     #[serde(skip_serializing_if = "is_zero_f32")]
     #[schemars(range(min = 0.0))]
     pub range: f32,
+    /// Tilt-shift focus plane gradient `[tx, ty]` in screen space: blur grows
+    /// with distance from the tilted sharp band passing through `tilt_center`
+    /// (e.g. `[0.08, 0.6]` for miniature dioramas). `[0, 0]` = standard depth DOF.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero2")]
+    pub tilt: [f32; 2],
+    /// UV point on the sharp focus band for screen-space `tilt` (default `[0.5, 0.5]`).
+    #[cfg(feature = "print")]
+    #[serde(
+        default = "default_tilt_center",
+        skip_serializing_if = "is_default_tilt_center"
+    )]
+    pub tilt_center: [f32; 2],
+    /// World-space normal of a tilted Scheimpflug focus plane passing through
+    /// the focus point (overrides screen-space `tilt` with true 3D plane distance).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plane_normal: Option<crate::Vec3>,
 }
 
 impl Default for Dof {
@@ -793,6 +862,12 @@ impl Default for Dof {
             aperture: 2.8,
             max_blur: 0.015,
             range: 0.0,
+            #[cfg(feature = "print")]
+            tilt: [0.0, 0.0],
+            #[cfg(feature = "print")]
+            tilt_center: [0.5, 0.5],
+            #[cfg(feature = "print")]
+            plane_normal: None,
         }
     }
 }

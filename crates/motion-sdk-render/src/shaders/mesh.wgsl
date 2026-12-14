@@ -72,6 +72,61 @@ struct Materials {
 @group(0) @binding(9) var tex_array_hi: texture_2d_array<f32>;
 // Anisotropic sampler for the large array (close-up atlases).
 @group(0) @binding(10) var tex_samp_hi: sampler;
+// #if print
+struct PrintMat {
+    // Cel: x = mode (0 off, 1 custom cel), y = softness, z = thr0 (<0 none), w = thr1 (<0 none)
+    cel_a: vec4<f32>,
+    // Cel: x = thr2 (<0 none), y = spec_cutoff, z = spec_strength, w = spec_power
+    cel_b: vec4<f32>,
+    // Cel: x = rim_strength, y = rim_threshold, z = ramp_count (0, 2..4), w = has_shadow_color
+    cel_c: vec4<f32>,
+    // Cel packed RGBs: x = ramp0/shadow, y = ramp1, z = ramp2, w = ramp3
+    cel_col: vec4<f32>,
+    // Non-water hidden-line: x = mode (0 off, 1 grid, 2 edges, 3 blueprint), y = width, z = glow, w = has_back
+    // Water wet-street:      x = roughness_stretch, y = ripples, z = puddles, w = 0
+    hl_a: vec4<f32>,
+    // Hidden-line: x = div_u, y = div_v, z = dash_on, w = dash_gap
+    hl_b: vec4<f32>,
+    // Packed RGBs: x = hl_color, y = hl_fill, z = hl_back_color, w = rim_color
+    hl_col: vec4<f32>,
+};
+struct PrintMaterials {
+    m: array<PrintMat, MAX_MATERIALS>,
+};
+@group(0) @binding(15) var<uniform> print_mats: PrintMaterials;
+
+// Concentric animated raindrop ripples on a horizontal XZ wet surface.
+fn rain_ripple_grad(p: vec2<f32>, t: f32) -> vec2<f32> {
+    let q = p * 1.45;
+    let base = floor(q);
+    var g = vec2<f32>(0.0);
+    for (var dy = -1; dy <= 1; dy = dy + 1) {
+        for (var dx = -1; dx <= 1; dx = dx + 1) {
+            let cell = base + vec2<f32>(f32(dx), f32(dy));
+            let h1 = fract(sin(dot(cell, vec2<f32>(127.1, 311.7))) * 43758.5453);
+            let h2 = fract(sin(dot(cell, vec2<f32>(269.5, 183.3))) * 43758.5453);
+            let h3 = fract(sin(dot(cell, vec2<f32>(419.2, 371.9))) * 43758.5453);
+            let age = fract(t * (0.65 + 0.45 * h3) + h1);
+            let center = cell + vec2<f32>(0.18 + 0.64 * h2, 0.18 + 0.64 * h3);
+            let d = q - center;
+            let dist = length(d);
+            let radius = age * 0.52;
+            let band = dist - radius;
+            let env = exp(-band * band * 160.0) * (1.0 - age) * (1.0 - age) * smoothstep(0.02, 0.08, dist);
+            let wave = cos(band * 46.0) * env;
+            g = g + (d / max(dist, 1e-4)) * wave;
+        }
+    }
+    return g;
+}
+
+fn wet_puddle_mask(p: vec2<f32>) -> f32 {
+    let q = p * 0.35;
+    let a = sin(q.x * 1.7 + cos(q.y * 1.3)) * 0.5 + 0.5;
+    let b = cos(q.y * 2.3 - sin(q.x * 2.1 + 1.4)) * 0.5 + 0.5;
+    return smoothstep(0.32, 0.68, a * 0.55 + b * 0.45);
+}
+// #endif
 
 // Water surface normal: four travelling waves, each shorter and faster.
 fn water_normal(p: vec2<f32>, w: vec4<f32>, dist: f32) -> vec3<f32> {
@@ -815,6 +870,91 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     /*#endif*/
     let shadow_light = u32(frame.shadow.y + 0.5);
     let bands = shading;
+    // #if print
+    let pm_idx = u32(in.params.x + 0.5);
+    let pm = print_mats.m[pm_idx];
+    if (pm.cel_a.x > 0.5) {
+        let view_p = normalize(frame.cam_pos.xyz - in.world_pos);
+        var ndotl_sum = 0.0;
+        var lit_col = vec3<f32>(0.0);
+        var lit_w = 0.0;
+        var spec_max = 0.0;
+        for (var i = 0u; i < count; i = i + 1u) {
+            let li = frame.lights[i];
+            // #if outdoor
+            if (li.pos_type.w > 3.5) { continue; }
+            // #endif
+            let la = light_at(li, in.world_pos);
+            var k = max(dot(n, la.xyz), 0.0) * la.w;
+            /*#if shadow*/
+            if (i == shadow_light) {
+                k = k * shadow;
+            }
+            /*#endif*/
+            let lum = max(luminance(li.color.rgb), 1e-4);
+            ndotl_sum = ndotl_sum + k * lum;
+            lit_col = lit_col + li.color.rgb * k;
+            lit_w = lit_w + lum;
+            if (pm.cel_b.y > 0.001 && k > 0.0) {
+                let h = normalize(la.xyz + view_p);
+                let sp = pow(max(dot(n, h), 0.0), max(pm.cel_b.w, 2.0)) * la.w * select(1.0, shadow, i == shadow_light);
+                spec_max = max(spec_max, sp);
+            }
+        }
+        let nd = clamp(ndotl_sum / max(lit_w, 1e-4), 0.0, 1.0);
+        let sf = max(pm.cel_a.y, 0.001);
+        let ramp_n = u32(pm.cel_c.z + 0.5);
+        var cel_rgb: vec3<f32>;
+        if (pm.cel_a.z >= 0.0) {
+            let b0 = smoothstep(pm.cel_a.z - sf, pm.cel_a.z + sf, nd);
+            let has1 = pm.cel_a.w >= 0.0;
+            let b1 = select(0.0, smoothstep(pm.cel_a.w - sf, pm.cel_a.w + sf, nd), has1);
+            let has2 = pm.cel_b.x >= 0.0;
+            let b2 = select(0.0, smoothstep(pm.cel_b.x - sf, pm.cel_b.x + sf, nd), has2);
+            if (ramp_n >= 2u) {
+                let c0 = unpack_rgb(pm.cel_col.x);
+                let c1 = unpack_rgb(pm.cel_col.y);
+                let c2 = select(c1, unpack_rgb(pm.cel_col.z), ramp_n >= 3u);
+                let c3 = select(c2, unpack_rgb(pm.cel_col.w), ramp_n >= 4u);
+                cel_rgb = mix(c0, c1, b0);
+                if (has1) { cel_rgb = mix(cel_rgb, c2, b1); }
+                if (has2) { cel_rgb = mix(cel_rgb, c3, b2); }
+            } else {
+                let sh_col = select(base * 0.36, unpack_rgb(pm.cel_col.x), pm.cel_c.w > 0.5);
+                let mid_col = select(base * 0.85, base, !has1);
+                let hi_col = base * 1.15;
+                cel_rgb = mix(sh_col, mid_col, b0);
+                if (has1) { cel_rgb = mix(cel_rgb, hi_col, b1); }
+                if (has2) { cel_rgb = mix(cel_rgb, base * 1.32, b2); }
+            }
+        } else {
+            let nb = max(bands, 2.0);
+            let q = min(floor(nd * nb) / (nb - 1.0), 1.0);
+            if (ramp_n >= 2u) {
+                let c0 = unpack_rgb(pm.cel_col.x);
+                let c1 = unpack_rgb(pm.cel_col.y);
+                let c2 = select(c1, unpack_rgb(pm.cel_col.z), ramp_n >= 3u);
+                cel_rgb = select(mix(c0, c1, q * 2.0), mix(c1, c2, (q - 0.5) * 2.0), q > 0.5);
+            } else {
+                let sh_col = select(base * 0.36, unpack_rgb(pm.cel_col.x), pm.cel_c.w > 0.5);
+                cel_rgb = mix(sh_col, base * 1.08, q);
+            }
+        }
+        let light_tint = select(vec3<f32>(1.0), lit_col / max(luminance(lit_col), 1e-4), luminance(lit_col) > 1e-4);
+        var c_out = cel_rgb * mix(vec3<f32>(1.0), light_tint, 0.35);
+        if (pm.cel_b.y > 0.001) {
+            let sp_band = smoothstep(pm.cel_b.y - sf, pm.cel_b.y + sf, spec_max) * pm.cel_b.z;
+            c_out = c_out + light_tint * sp_band;
+        }
+        if (pm.cel_c.x > 0.001) {
+            let fres = 1.0 - clamp(abs(dot(n, view_p)), 0.0, 1.0);
+            let rm_band = smoothstep(pm.cel_c.y - sf, pm.cel_c.y + sf, fres) * pm.cel_c.x;
+            c_out = c_out + unpack_rgb(pm.hl_col.w) * rm_band;
+        }
+        c_out = c_out + emissive * EMISSIVE_SCALE;
+        return vec4<f32>(apply_fog(c_out * opacity, opacity, in.world_pos), opacity);
+    }
+    // #endif
     var direct = vec3<f32>(0.0);
     // #if outdoor
     // Foliage thin lighting (`material.transmission`): sun shines through
@@ -929,10 +1069,136 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     // #endif
     // #endif
     opacity = cut(mat.tex.z, opacity);
+    // #if print
+    let pm_hl = print_mats.m[u32(in.params.x + 0.5)];
+    if (pm_hl.hl_a.x > 0.5) {
+        let mode = u32(pm_hl.hl_a.x + 0.5);
+        let w = max(pm_hl.hl_a.y, 0.3);
+        let line_col = unpack_rgb(pm_hl.hl_col.x) * max(pm_hl.hl_a.z, 0.1);
+        let fill_col = unpack_rgb(pm_hl.hl_col.y);
+        let nv_abs = abs(dot(n, v));
+        var edge = 0.0;
+        if (mode == 1u) {
+            // Meridian / parallel parametric wireframe grid + grazing silhouette rim.
+            let guv = in.uv * max(pm_hl.hl_b.xy, vec2<f32>(1.0));
+            let df = max(fwidth(guv), vec2<f32>(1e-4));
+            let d = abs(fract(guv + 0.5) - 0.5) / df;
+            let grid_l = 1.0 - smoothstep(w * 0.35, w * 0.9, min(d.x, d.y));
+            let sil_l = smoothstep(0.2 + w * 0.05, 0.04, nv_abs);
+            edge = max(grid_l, sil_l * 0.95);
+        } else {
+            // Feature silhouette + crease edges (edges / engineering blueprint).
+            let sil_l = smoothstep(0.24 + w * 0.06, 0.05, nv_abs);
+            let crease_l = smoothstep(0.18, 0.55, length(fwidth(n)) * (0.85 + 0.45 * w));
+            edge = clamp(max(sil_l, crease_l), 0.0, 1.0);
+            if (pm_hl.hl_b.x > 0.5 && pm_hl.hl_b.y > 0.5) {
+                let guv = in.uv * pm_hl.hl_b.xy;
+                let df = max(fwidth(guv), vec2<f32>(1e-4));
+                let d = abs(fract(guv + 0.5) - 0.5) / df;
+                let gl = 1.0 - smoothstep(w * 0.25, w * 0.65, min(d.x, d.y));
+                edge = max(edge, gl * 0.55);
+            }
+        }
+        let hl_rgb = mix(fill_col, line_col, edge);
+        return vec4<f32>(apply_fog(hl_rgb * opacity, opacity, in.world_pos), opacity * coverage(mat.tex.z));
+    }
+    // #endif
     let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
     // Additive: premultiplied colour with zero coverage adds light.
     return vec4<f32>(o.rgb, o.a * coverage(mat.tex.z));
 }
+
+// #if print
+// Occluded dashed back-line pass for engineering blueprints (`hidden_line.back_color`).
+@fragment
+fn fs_hidden_back(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let pm = print_mats.m[u32(in.params.x + 0.5)];
+    if (pm.hl_a.x < 0.5 || pm.hl_a.w < 0.5) {
+        discard;
+    }
+    let v = normalize(frame.cam_pos.xyz - in.world_pos);
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let w = max(pm.hl_a.y, 0.3);
+    let sil_l = smoothstep(0.24 + w * 0.06, 0.05, abs(dot(n, v)));
+    let crease_l = smoothstep(0.2, 0.58, length(fwidth(n)) * (0.85 + 0.45 * w));
+    let edge = clamp(max(sil_l, crease_l), 0.0, 1.0);
+    if (edge < 0.05) {
+        discard;
+    }
+    let dash_on = max(pm.hl_b.z, 2.0);
+    let dash_gap = max(pm.hl_b.w, 2.0);
+    let period = dash_on + dash_gap;
+    let phase = fract((in.clip.x + in.clip.y) / period);
+    if (phase > dash_on / period) {
+        discard;
+    }
+    let col = unpack_rgb(pm.hl_col.z) * max(pm.hl_a.z, 0.5);
+    let a = edge * 0.62;
+    return vec4<f32>(col * a, a);
+}
+
+// Single-sample G-buffer pass for `print` effects: world normal + object ID,
+// local position + linear depth (`0.0` = background).
+struct GbufOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) normal: vec3<f32>,
+    @location(1) local_pos: vec3<f32>,
+    @location(2) world_pos: vec3<f32>,
+    @location(3) uv: vec2<f32>,
+    @location(4) @interpolate(flat) ginfo: vec4<f32>, // mat_idx, obj_id, linear_depth_ortho_flag, flags
+};
+
+struct GbufFrag {
+    @location(0) norm_id: vec4<f32>,
+    @location(1) local_depth: vec4<f32>,
+};
+
+@vertex
+fn vs_gbuf(v: VsIn, @builtin(instance_index) inst_id: u32) -> GbufOut {
+    let model = inst_model(v);
+    // #if outdoor
+    let lpos = wind_pos(v);
+    // #else
+    let lpos = v.position;
+    // #endif
+    let world = model * vec4<f32>(lpos, 1.0);
+    let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
+    let n = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
+    var out: GbufOut;
+    out.clip = frame.view_proj * world;
+    out.normal = n;
+    out.local_pos = lpos;
+    out.world_pos = world.xyz;
+    out.uv = v.uv;
+    let oid = f32(inst_id + 1u) + fract(sin(dot(v.m3.xyz + vec3<f32>(v.params.x * 7.13, 1.37, 0.0), vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453) * 997.0;
+    let is_ortho = select(0.0, 1.0, abs(frame.view_proj[3][3] - 1.0) < 1e-4 && abs(frame.view_proj[0][3]) < 1e-4 && abs(frame.view_proj[1][3]) < 1e-4 && abs(frame.view_proj[2][3]) < 1e-4);
+    out.ginfo = vec4<f32>(v.params.x, oid, is_ortho, v.params.w);
+    return out;
+}
+
+@fragment
+fn fs_gbuf(in: GbufOut, @builtin(front_facing) front: bool) -> GbufFrag {
+    let face = cross(dpdx(in.world_pos), dpdy(in.world_pos));
+    let mat = materials.m[u32(in.ginfo.x + 0.5)];
+    let v = normalize(frame.cam_pos.xyz - in.world_pos);
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    if (mat.extra.w > 0.5 && mat.extra.w < 1.5) {
+        let fl = normalize(face);
+        n = select(-fl, fl, dot(fl, v) >= 0.0);
+    }
+    let lin_depth = select(1.0 / max(in.clip.w, 1e-5), 0.5 + in.clip.z * 100.0, in.ginfo.z > 0.5);
+    var out: GbufFrag;
+    out.norm_id = vec4<f32>(n, in.ginfo.y);
+    out.local_depth = vec4<f32>(in.local_pos, max(lin_depth, 1e-3));
+    return out;
+}
+// #endif
 
 @fragment
 fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
@@ -1269,7 +1535,28 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     if (is_water) {
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
         // is flipped in x), rippled by the waves.
-        let fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        var fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        // #if print
+        let pm_w = print_mats.m[u32(in.params.x + 0.5)];
+        let w_stretch = pm_w.hl_a.x;
+        let w_ripples = pm_w.hl_a.y;
+        let w_puddles = pm_w.hl_a.z;
+        var wet_k = 1.0;
+        var wn = n;
+        if (w_ripples > 0.001) {
+            let rg = rain_ripple_grad(in.world_pos.xz, frame.cam_pos.w);
+            wn = normalize(wn + vec3<f32>(rg.x, 0.0, rg.y) * w_ripples * 0.35);
+        }
+        if (w_puddles > 0.001) {
+            let pm_mask = wet_puddle_mask(in.world_pos.xz);
+            wet_k = mix(1.0, mix(0.28, 1.0, pm_mask), w_puddles);
+            let grit = sin(in.world_pos.x * 53.0) * cos(in.world_pos.z * 47.0) * (1.0 - pm_mask) * w_puddles * 0.08;
+            wn = normalize(wn + vec3<f32>(grit, 0.0, -grit));
+        }
+        if (w_stretch > 0.001) {
+            fres = mix(0.08, 0.96, pow(1.0 - nv, 2.8)) * mix(0.45, 1.0, wet_k);
+        }
+        // #endif
         // #if outdoor
         var refl = env_radiance(vec3<f32>(r.x, max(r.y, 0.002), r.z), rough) * env_k;
         // #else
@@ -1278,6 +1565,26 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         if (frame.water.z > 0.5 && frame.water.z < 1.5) {
             var uv = in.clip.xy * frame.water.xy;
             uv.x = 1.0 - uv.x;
+            // #if print
+            if (w_stretch > 0.001) {
+                let jitter = vec2<f32>(wn.x * 0.045, wn.z * 0.04);
+                let step_y = 0.011 * w_stretch * (1.0 + 0.9 * (1.0 - wet_k));
+                var rsum = vec3<f32>(0.0);
+                var asum = 0.0;
+                var wtot = 0.0;
+                for (var si = -3; si <= 3; si = si + 1) {
+                    let wt = exp(-f32(si * si) * 0.22);
+                    let suv = clamp(uv + jitter + vec2<f32>(0.0, f32(si) * step_y), vec2<f32>(0.002), vec2<f32>(0.998));
+                    let m = textureSampleLevel(refl_tex, tex_samp, suv, 0.0);
+                    rsum = rsum + m.rgb * wt;
+                    asum = asum + m.a * wt;
+                    wtot = wtot + wt;
+                }
+                let mrgb = rsum / wtot;
+                let ma = asum / wtot;
+                refl = mrgb + frame.fog_color.rgb * (1.0 - ma);
+            } else {
+            // #endif
             // #if outdoor
             uv = clamp(uv + vec2<f32>(n.x * 0.05, n.z * 0.24), vec2<f32>(0.002), vec2<f32>(0.998));
             let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
@@ -1290,6 +1597,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
             // horizon (the fog colour), not the studio environment.
             let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
             refl = m.rgb + frame.fog_color.rgb * (1.0 - m.a);
+            // #endif
+            // #if print
+            }
             // #endif
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
