@@ -98,14 +98,6 @@ Skin has two specular lobes: the broad one at the material's `roughness` (0.30 t
 "skin": { "gloss": 0.2, "zones": { "map": { "texture": "skin_zones" }, "nose_tip": 2.5 } }
 ```
 
-`micro` adds a finer surface under the pores, the same from every angle: two more scales of the pore tile (`scale` tiles per UV, the second 2.7 times finer and turned) and a faint diagonal crosshatch of skin lines (`hatch` depth, `hatch_scale` lines per UV). Keep `strength` low (0.2 to 0.4); like the pores, detail finer than a pixel turns into a slightly rougher highlight instead of shimmering.
-
-`warm_occlusion` (0 to 1) tints the ambient light the `occlusion_map` takes away so creases and folds go warm red-brown, as flesh does when light bounces inside it, instead of grey. `edge_translucency` (0 to 1) lets a key light glow through thin edges (the sides of fingers, the webs between them) where they turn away from the light, following `thickness` and `zones` alpha.
-
-```jsonc
-"skin": { "micro": { "strength": 0.3, "scale": 40, "hatch": 0.3, "hatch_scale": 900 }, "warm_occlusion": 0.6, "edge_translucency": 0.5 }
-```
-
 ## Lips
 
 Where `regions` red is set, `lips.roughness` replaces the material's and `lips.wet` adds a thin wet film with water's Fresnel and a highlight of its own. `lips.creases` are fine vertical creases, `crease_scale` per UV unit across the mouth, running across `angle` (the mouth line's direction in UV space, in degrees). `lips.edge` raises a rim where lip meets skin.
