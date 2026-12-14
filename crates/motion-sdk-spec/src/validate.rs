@@ -1077,6 +1077,31 @@ fn check_lighting(cx: &mut Ctx) {
             0.0,
             10.0,
         );
+        #[cfg(feature = "authoring")]
+        cx.range(
+            "/environment/fog/height_falloff".into(),
+            "fog height falloff",
+            f.height_falloff as f64,
+            0.0,
+            500.0,
+        );
+    }
+    #[cfg(feature = "authoring")]
+    if let Some(w) = &cx.scene.environment.wind {
+        cx.range(
+            "/environment/wind/amount".into(),
+            "wind amount",
+            w.amount as f64,
+            0.0,
+            4.0,
+        );
+        cx.range(
+            "/environment/wind/speed".into(),
+            "wind speed",
+            w.speed as f64,
+            0.0,
+            8.0,
+        );
     }
 }
 
@@ -1241,6 +1266,21 @@ fn check_post(cx: &mut Ctx) {
             "{\"op\":\"replace\",\"path\":\"/post/msaa\",\"value\":4}",
         );
     }
+    #[cfg(feature = "shader-graph")]
+    if !p.passes.is_empty() {
+        let raw = serde_json::to_value(&p.passes).unwrap_or(serde_json::Value::Null);
+        match crate::custom_shader::read_post_passes(&raw) {
+            Ok(_) => {}
+            Err((path, msg)) => {
+                cx.report.error(
+                    "custom_post_invalid",
+                    format!("/post/passes{path}"),
+                    msg,
+                    "each pass needs a WGSL string assigning `color` (see docs/features/custom-shaders)",
+                );
+            }
+        }
+    }
 }
 
 fn check_materials(cx: &mut Ctx) {
@@ -1400,6 +1440,29 @@ fn check_materials(cx: &mut Ctx) {
                 &format!("{base}/shader_graph"),
                 &mut cx.report,
             );
+        }
+        #[cfg(feature = "shader-graph-validate")]
+        if let Some(raw) = &m.custom_shader {
+            match crate::custom_shader::read_custom_shader(raw) {
+                Ok(cs) => {
+                    if let Err(msg) = crate::custom_shader::validate_custom_shader(&cs) {
+                        cx.report.error(
+                            "custom_shader_invalid",
+                            format!("{base}/custom_shader"),
+                            msg,
+                            "assign the slot target (base, n, emissive, sg_t, opacity, disp)",
+                        );
+                    }
+                }
+                Err((path, msg)) => {
+                    cx.report.error(
+                        "custom_shader_invalid",
+                        format!("{base}/custom_shader{path}"),
+                        msg,
+                        "use WGSL strings on displace, color, normal, emissive, transmission, alpha",
+                    );
+                }
+            }
         }
         if cx.mode == Mode::Final
             && !cx
@@ -3374,6 +3437,22 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 64.0,
             );
         }
+        #[cfg(feature = "authoring")]
+        Geometry::Blade {
+            width,
+            height,
+            segments,
+        } => {
+            pos(cx, "blade", "width", *width);
+            pos(cx, "blade", "height", *height);
+            cx.range(
+                format!("{base}/blade/segments"),
+                "segments",
+                *segments as f64,
+                1.0,
+                16.0,
+            );
+        }
         Geometry::Capsule { radius, length } => {
             pos(cx, "capsule", "radius", *radius);
             if *length < 0.0 {
@@ -3539,6 +3618,16 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                         "use e.g. 20",
                     );
                 }
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(v) = &t.valley {
+                pos(cx, "terrain/valley", "width", v.width);
+                pos(cx, "terrain/valley", "rise", v.rise);
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(bowl) = &t.bowl {
+                pos(cx, "terrain/bowl", "radius", bowl.radius);
+                pos(cx, "terrain/bowl", "depth", bowl.depth);
             }
         }
     }
@@ -6068,6 +6157,31 @@ mod tests {
             assert!(codes.contains(&want), "{want:?} not in {codes:?}");
         }
         assert!(bad.iter().all(|x| !x.suggested_fix.is_empty()));
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn outdoor_world_fields_validate() {
+        let v = json!({
+            "lighting": {"rig": null, "lights": {"fill": {"hemisphere": {}}}},
+            "environment": {
+                "fog": {"density": 0.01, "height": -4, "height_falloff": 12},
+                "wind": {"amount": 0.3, "speed": 0.9}
+            },
+            "nodes": {
+                "ground": {"mesh": {"geometry": {"terrain": {
+                    "valley": {"width": 10, "walls": 8, "rise": 12},
+                    "bowl": {"radius": 5, "depth": 3}
+                }}}},
+                "grass": {"parent": "ground", "mesh": {
+                    "geometry": {"blade": {}},
+                    "wind": true,
+                    "instances": {"on_terrain": {"terrain": "ground", "count": 10, "min_y": -1}}
+                }}
+            }
+        });
+        let i = issues(v, Mode::Final);
+        assert!(i.is_empty(), "{i:?}");
     }
 }
 

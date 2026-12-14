@@ -340,6 +340,10 @@ pub fn local_bounds(node: &Node) -> Option<[Vec3; 2]> {
             Geometry::Cylinder { radius, height, .. } | Geometry::Cone { radius, height, .. } => {
                 b(*radius, height / 2.0, *radius)
             }
+            Geometry::Blade { width, height, .. } => Some([
+                Vec3::new(-width / 2.0, 0.0, 0.0),
+                Vec3::new(*width / 2.0, *height, 0.0),
+            ]),
             Geometry::Capsule { radius, length } => b(*radius, length / 2.0 + radius, *radius),
             Geometry::Torus { radius, tube } => b(radius + tube, *tube, radius + tube),
             Geometry::TorusKnot { radius, tube, .. } => b(

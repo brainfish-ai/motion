@@ -1347,6 +1347,57 @@ export interface Cue {
 export type Curve = "linear" | "smooth";
 
 /**
+ * Schema for `post.passes[]` (WGSL full-screen bodies).
+ */
+export interface CustomPostPassSchema {
+  /**
+   * Optional debug label for the pass.
+   */
+  name?: string | null;
+  /**
+   * Sort key; lower runs earlier (after bloom, before composite).
+   *
+   * Integer.
+   * @default 0
+   */
+  order?: number;
+  /**
+   * Full-screen WGSL body that assigns `color` from the previous HDR buffer.
+   */
+  wgsl: string;
+}
+
+/**
+ * Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
+ */
+export interface CustomShaderSchema {
+  /**
+   * Fragment: WGSL that assigns `opacity` (`f32`).
+   */
+  alpha?: string | null;
+  /**
+   * Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
+   */
+  color?: string | null;
+  /**
+   * Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
+   */
+  displace?: string | null;
+  /**
+   * Fragment: WGSL that assigns `emissive` (`vec3`).
+   */
+  emissive?: string | null;
+  /**
+   * Fragment: WGSL that assigns `n` (`vec3`, world space).
+   */
+  normal?: string | null;
+  /**
+   * Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
+   */
+  transmission?: string | null;
+}
+
+/**
  * Depth of field. Blur grows with distance from the focus plane, with a
  * longer lens (narrower `fov`) and a wider aperture (smaller f-number).
  */
@@ -1496,6 +1547,10 @@ export interface Environment {
    * a golden-hour sky.
    */
   sky?: Sky | null;
+  /**
+   * Global wind that bends meshes with `mesh.wind`. Authoring builds.
+   */
+  wind?: Wind | null;
 }
 
 /**
@@ -2071,6 +2126,19 @@ export interface Fog {
    */
   density: number;
   /**
+   * World y where height fog is at full `density`. It fades out over
+   * `height_falloff` metres above (valley mist). Omit for uniform
+   * distance fog. Authoring builds.
+   */
+  height?: number | null;
+  /**
+   * Metres above `height` over which valley fog fades. 0 (default) is off.
+   * Authoring builds.
+   *
+   * Range: min 0, max 500.
+   */
+  height_falloff?: number;
+  /**
    * Light scattered by the fog: point and spot lights glow through it
    * and spots show their beams (headlights in snow, torches in mist).
    * 0 is off; 1 is a clear beam. Drawn by the authoring and WebGL
@@ -2199,6 +2267,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2223,6 +2292,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2249,6 +2319,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2269,6 +2340,7 @@ export type Geometry = {
   sphere?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2301,6 +2373,7 @@ export type Geometry = {
   sphere?: never;
   plane?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2333,6 +2406,46 @@ export type Geometry = {
   sphere?: never;
   plane?: never;
   cylinder?: never;
+  blade?: never;
+  capsule?: never;
+  torus?: never;
+  torus_knot?: never;
+  icosahedron?: never;
+  terrain?: never;
+  shape?: never;
+  model?: never;
+  hair?: never;
+} | {
+  /**
+   * A vertical card standing on y = 0, tapered to a point at the tip:
+   * grass blades, leaf cards. Face +z; pair with `double_sided` and
+   * `mesh.wind`. Authoring builds.
+   */
+  blade: {
+    /**
+     * Height in metres.
+     * @default 1
+     */
+    height?: number;
+    /**
+     * Cross-sections from root to tip (1..=16).
+     *
+     * Range: min 0.
+     * Integer.
+     */
+    segments?: number;
+    /**
+     * Root width in metres (tapers to a point at the tip).
+     * @default 0.08
+     */
+    width?: number;
+  };
+  box?: never;
+  rounded_box?: never;
+  sphere?: never;
+  plane?: never;
+  cylinder?: never;
+  cone?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2358,6 +2471,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   torus?: never;
   torus_knot?: never;
   icosahedron?: never;
@@ -2382,6 +2496,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus_knot?: never;
   icosahedron?: never;
@@ -2418,6 +2533,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   icosahedron?: never;
@@ -2446,6 +2562,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2466,6 +2583,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2486,6 +2604,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2505,6 +2624,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2525,6 +2645,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -3558,6 +3679,7 @@ export type Light = {
   directional?: never;
   point?: never;
   spot?: never;
+  hemisphere?: never;
 } | {
   /**
    * Sun-like parallel light shining along `direction`.
@@ -3583,6 +3705,7 @@ export type Light = {
   ambient?: never;
   point?: never;
   spot?: never;
+  hemisphere?: never;
 } | {
   /**
    * Omni light at `position`.
@@ -3611,6 +3734,7 @@ export type Light = {
   ambient?: never;
   directional?: never;
   spot?: never;
+  hemisphere?: never;
 } | {
   /**
    * Cone light at `position` aimed at `target`.
@@ -3652,6 +3776,34 @@ export type Light = {
   ambient?: never;
   directional?: never;
   point?: never;
+  hemisphere?: never;
+} | {
+  /**
+   * Sky/ground fill (three.js `HemisphereLight`): upward faces take
+   * `sky`, downward faces take `ground`, mixed by the world normal.
+   * Authoring builds.
+   */
+  hemisphere: {
+    /**
+     * Colour from below (downward-facing surfaces).
+     * @default "#6b5a3a"
+     */
+    ground?: Color;
+    /**
+     * Scales both `sky` and `ground`.
+     * @default 0.55
+     */
+    intensity?: number;
+    /**
+     * Colour from above (upward-facing surfaces).
+     * @default "#a3c3e6"
+     */
+    sky?: Color;
+  };
+  ambient?: never;
+  directional?: never;
+  point?: never;
+  spot?: never;
 };
 
 /**
@@ -3957,6 +4109,13 @@ export interface Material {
    * Base color (albedo).
    */
   color?: Color | null;
+  /**
+   * Raw WGSL hook slots for three.js TSL-style ports (`displace`,
+   * `color`, `normal`, `emissive`, `transmission`, `alpha`). The engine
+   * keeps lighting, shadows, fog and tonemap. Authoring / outdoor /
+   * WebGL bundles only — see `custom_shader` / `@motion-sdk/shader`.
+   */
+  custom_shader?: CustomShaderSchema | null;
   /**
    * Draw the back of each triangle too (glTF `doubleSided`), for
    * single-sheet geometry such as leaf cards, flags and signs. Opaque
@@ -4410,6 +4569,12 @@ export interface Mesh {
    * Bend the mesh with a procedural rig: other nodes act as bones.
    */
   skin?: Skin | null;
+  /**
+   * Bend this mesh in the global wind (`environment.wind`): grass blades,
+   * trees, flags. Vertices with local y > 0 tip along +x/+z; the root
+   * stays put. Off by default. Authoring builds.
+   */
+  wind?: boolean;
 }
 
 /**
@@ -5418,6 +5583,12 @@ export interface PostFx {
    * @default 4
    */
   msaa?: number;
+  /**
+   * Opt-in full-screen WGSL passes (authoring / outdoor / WebGL), sorted
+   * by `order`, run after bloom and before the final composite. Each
+   * entry is `{ name?, order?, wgsl }` where `wgsl` assigns `color`.
+   */
+  passes?: CustomPostPassSchema[];
   /**
    * Pixel-art look: low-resolution rendering drawn as crisp squares,
    * with palette snapping, ordered dither and outlines.
@@ -7806,6 +7977,11 @@ export interface TearFilm {
  */
 export interface Terrain {
   /**
+   * Lowers a circular basin: a lake bowl, a crater. Applied last.
+   * Authoring builds.
+   */
+  bowl?: TerrainBowl | null;
+  /**
    * Keeps a flat area around `flat.center` and ramps the noise up past
    * `radius` over `falloff`: a level lot with hills, or mountains only on
    * the horizon.
@@ -7853,6 +8029,35 @@ export interface Terrain {
    * @default [100, 100]
    */
   size?: Vec2;
+  /**
+   * Raises walls away from a wandering centreline along Z: a river valley
+   * or mountain pass. Applied after noise and `flat`. Authoring builds.
+   */
+  valley?: TerrainValley | null;
+}
+
+/**
+ * A circular basin cut into a [`Terrain`].
+ */
+export interface TerrainBowl {
+  /**
+   * Centre `[x, z]` in the terrain's local space.
+   * @default [0, 0]
+   */
+  center?: Vec2;
+  /**
+   * How far the floor drops at the centre, in metres.
+   */
+  depth: number;
+  /**
+   * Distance past `radius` over which the bowl fades (metres).
+   * @default 10
+   */
+  falloff?: number;
+  /**
+   * Basin radius in metres.
+   */
+  radius: number;
 }
 
 /**
@@ -7896,6 +8101,16 @@ export interface TerrainScatter {
    */
   max_slope?: number;
   /**
+   * Skip spots whose terrain height is above this (tree line, snow cap).
+   * Authoring builds.
+   */
+  max_y?: number | null;
+  /**
+   * Skip spots whose terrain height is below this (keep grass above a
+   * lake). Authoring builds.
+   */
+  min_y?: number | null;
+  /**
    * Uniform scale range `[min, max]`.
    * @default [0.7, 1.3]
    */
@@ -7926,6 +8141,29 @@ export interface TerrainScatter {
    * @default 0
    */
   tilt?: number;
+}
+
+/**
+ * Valley walls along Z in a [`Terrain`].
+ */
+export interface TerrainValley {
+  /**
+   * Distance past `width` over which walls reach `walls` (metres).
+   */
+  rise: number;
+  /**
+   * Extra height of the walls at full rise, in metres.
+   */
+  walls: number;
+  /**
+   * How far the centreline wanders left/right along Z (metres).
+   */
+  wander?: number;
+  /**
+   * Floor half-width in metres: ground stays at the noise height this far
+   * from the wandering centreline.
+   */
+  width: number;
 }
 
 /**
@@ -8573,6 +8811,26 @@ export interface Wiggle {
    * Wiggle only until this time (seconds).
    */
   to?: number | null;
+}
+
+/**
+ * Global wind for `mesh.wind` blades and cards.
+ */
+export interface Wind {
+  /**
+   * How far a metre-tall blade tips at the top (metres). Default 0.35.
+   *
+   * Range: min 0, max 4.
+   * @default 0.35
+   */
+  amount?: number;
+  /**
+   * Oscillation rate (cycles per second). Default 1.1.
+   *
+   * Range: min 0, max 8.
+   * @default 1.1
+   */
+  speed?: number;
 }
 
 /**

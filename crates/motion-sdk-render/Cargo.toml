@@ -28,7 +28,7 @@ jpeg-decoder = { version = "0.3", default-features = false }
 image-webp = "0.2"
 
 [features]
-default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film"]
+default = ["embedded-fonts", "models", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -58,6 +58,10 @@ stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
 # Meshes that turn to face the camera (`mesh.billboard`): in the authoring
 # and WebGL2 browser bundles, not the lean player.
 billboard = ["motion-sdk-spec/authoring"]
+# Outdoor worlds: `blade` geometry, `mesh.wind` with `environment.wind`,
+# hemisphere lights and height fog. In the authoring and WebGL2 browser
+# bundles, not the lean player.
+outdoor = ["motion-sdk-spec/authoring"]
 # `overlap` / `contact` state-machine triggers, tested by the core
 # evaluator. In the authoring and WebGL2 browser bundles, not the lean player.
 contact = ["motion-sdk-core/contact"]

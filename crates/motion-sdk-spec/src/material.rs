@@ -234,6 +234,39 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<ShaderGraph>")]
     pub shader_graph: Option<serde_json::Value>,
+    /// Raw WGSL hook slots for three.js TSL-style ports (`displace`,
+    /// `color`, `normal`, `emissive`, `transmission`, `alpha`). The engine
+    /// keeps lighting, shadows, fog and tonemap. Authoring / outdoor /
+    /// WebGL bundles only — see `custom_shader` / `@motion-sdk/shader`.
+    #[cfg(feature = "shader-graph")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<CustomShaderSchema>")]
+    pub custom_shader: Option<serde_json::Value>,
+}
+
+/// Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
+#[cfg(feature = "shader-graph")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CustomShaderSchema {
+    /// Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub displace: Option<String>,
+    /// Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Fragment: WGSL that assigns `n` (`vec3`, world space).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<String>,
+    /// Fragment: WGSL that assigns `emissive` (`vec3`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive: Option<String>,
+    /// Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transmission: Option<String>,
+    /// Fragment: WGSL that assigns `opacity` (`f32`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha: Option<String>,
 }
 
 /// Blend mode of a material.

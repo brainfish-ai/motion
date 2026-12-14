@@ -84,6 +84,21 @@ input[type="range"] { flex: 1; min-width: 80px; accent-color: var(--accent); }
   text-align: right;
 }
 .hint { color: var(--muted); margin: 0 0 8px; font-size: 12px; }
+.demo-credit { color: var(--muted); margin: 10px 0 0; font-size: 11px; line-height: 1.4; }
+.demo-credit a, .viewport-credit a { color: #a5b4fc; text-decoration: none; }
+.demo-credit a:hover, .viewport-credit a:hover { text-decoration: underline; }
+.viewport-credit {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  background: rgba(11, 13, 18, 0.72);
+  padding: 3px 8px;
+  border-radius: 5px;
+  backdrop-filter: blur(6px);
+  z-index: 2;
+}
 .patch {
   margin: 8px 0 0;
   padding: 8px;

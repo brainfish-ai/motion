@@ -15,6 +15,8 @@ pub mod audio;
 pub mod beats;
 pub mod camera;
 pub mod color;
+#[cfg(feature = "shader-graph")]
+pub mod custom_shader;
 pub mod easing;
 pub mod export;
 pub mod expr;
@@ -110,6 +112,8 @@ pub use light::*;
 pub use material::*;
 pub use node::*;
 pub use noise::{FlatArea, Terrain};
+#[cfg(feature = "authoring")]
+pub use noise::{TerrainBowl, TerrainValley};
 pub use patch::*;
 pub use path::*;
 #[cfg(feature = "authoring")]

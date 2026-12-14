@@ -33,11 +33,11 @@ A three.js app is a program: renderer, loaders, a render loop and mutation every
 | `MeshBasicMaterial` | `"unlit": true` |
 | `MeshToonMaterial`, outline pass | `"shading": "toon", "bands": 3`, `"outline": {"color", "width"}` |
 | `wireframe: true`, `side: DoubleSide`, `transparent` + `opacity` | `wireframe`, `double_sided`, `opacity` |
-| `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight` | `"lighting": {"lights": {"key": {"directional": {...}}, ...}}` (up to 8), or a tuned `rig`: `studio_soft`, `three_point`, `golden_hour`, `neon_rim`, ... |
+| `AmbientLight`, `DirectionalLight`, `PointLight`, `SpotLight`, `HemisphereLight` | `"lighting": {"lights": {"key": {"directional": {...}}, "fill": {"hemisphere": {"sky", "ground", "intensity"}}, ...}}` (up to 8), or a tuned `rig`: `studio_soft`, `three_point`, `golden_hour`, `neon_rim`, ... |
 | `castShadow` / `receiveShadow`, shadow map setup | on by default; `lighting.shadows` (`softness`, `strength`); `mesh.cast_shadows: false` to opt out |
 | `scene.background = new Color()` / gradient CSS | `"environment": {"background": {"solid": ...}}`, `linear_gradient`, `radial_gradient`, `sky`, `transparent` |
 | `scene.environment` (HDRI), drei `<Environment preset>` | `"environment": {"reflections": "studio"}` (`sunset`, `city`, `night`, `sky`), no HDR files |
-| `Fog`, `FogExp2` | `"environment": {"fog": {"density": 0.02}}` (colour defaults to the horizon) |
+| `Fog`, `FogExp2` | `"environment": {"fog": {"density": 0.02}}` (colour defaults to the horizon). Height fog: `height` + `height_falloff`. |
 | `Sky` addon | `"background": {"sky": {"sun": {...}, "clouds": {...}}}` |
 | `Water` addon / reflective plane | material `"water": {"waves", "scale", "speed", "reflect"}` on a plane |
 | `EffectComposer` + `UnrealBloomPass`, `toneMapping`, `BokehPass`, film/vignette passes | `"post": {"bloom", "bloom_threshold", "bloom_radius", "tone_mapping", "dof", "grain", "vignette", "chromatic_aberration"}` |

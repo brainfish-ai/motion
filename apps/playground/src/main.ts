@@ -1,4 +1,4 @@
-import { createPlayer, needsPhysics, needsSplats, type Player } from "@motion-sdk/core";
+import { createPlayer, needsOutdoor, needsPhysics, needsSplats, type Player } from "@motion-sdk/core";
 import { DEMO_BY_ID, DEMO_CATEGORIES, DEMOS, type DemoEntry } from "./demos";
 import { toPatches } from "./stream";
 
@@ -10,13 +10,20 @@ if (!DEMO_BY_ID.has(current)) current = "viral-x-loop";
 const getDemo = (id: string): DemoEntry => DEMO_BY_ID.get(id) ?? DEMOS[0];
 
 /**
- * The wasm bundle a demo needs: splat and physics scenes get their own opt-in
- * bundles, everything else the authoring one. A player keeps the bundle it
- * started with, so switching to a demo that needs another one reloads the page.
+ * The wasm bundle a demo needs: splat, outdoor and physics scenes get their
+ * own opt-in bundles; everything else the authoring one. A player keeps the
+ * bundle it started with, so switching to a demo that needs another one
+ * reloads the page.
  */
 const bundleKind = (demo: DemoEntry) => {
   const json = JSON.stringify(demo.scene);
-  return needsSplats(json) ? "splat" : needsPhysics(json) ? "physics" : "authoring";
+  return needsSplats(json)
+    ? "splat"
+    : needsOutdoor(json)
+      ? "outdoor"
+      : needsPhysics(json)
+        ? "physics"
+        : "authoring";
 };
 
 /** Exposed for the Playwright smoke test. */
@@ -193,6 +200,32 @@ async function main() {
   };
   if (params.get("code") === "1") setCodeOpen(true);
 
+  const renderCredit = (el: HTMLElement, credit: DemoEntry["credit"]) => {
+    if (!credit) {
+      el.hidden = true;
+      el.replaceChildren();
+      return;
+    }
+    const link = (text: string, href: string) => {
+      const a = document.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = text;
+      return a;
+    };
+    el.replaceChildren(
+      "Based on ",
+      link(credit.project, credit.projectHref),
+      ` by ${credit.author} (`,
+      link(credit.handle, credit.handleHref),
+      "), ",
+      link(credit.license, credit.licenseHref),
+      " licensed.",
+    );
+    el.hidden = false;
+  };
+
   const syncDemoUi = (demo: DemoEntry) => {
     for (const b of examples.querySelectorAll("button")) {
       b.classList.toggle("active", b.dataset.example === demo.id);
@@ -201,6 +234,8 @@ async function main() {
     scrub.max = String(demo.duration);
     scrub.value = "0";
     timeReadout.textContent = "0.0s";
+    renderCredit($("demo-credit"), demo.credit);
+    renderCredit($("viewport-credit"), demo.credit);
     renderCodePanel(demo);
   };
 

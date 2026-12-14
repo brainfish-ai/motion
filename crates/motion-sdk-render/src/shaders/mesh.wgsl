@@ -9,7 +9,7 @@ const EMISSIVE_SCALE: f32 = 0.22;
 const MAX_TEX_SLOTS: u32 = 64u;
 
 struct Light {
-    pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot)
+    pos_type: vec4<f32>,  // xyz position, w type (1 directional, 2 point, 3 spot, 4 hemisphere)
     dir_range: vec4<f32>, // xyz direction of travel, w range (0 = infinite)
     color: vec4<f32>,     // rgb linear * intensity
     cone: vec4<f32>,      // cos outer, cos inner
@@ -23,13 +23,16 @@ struct Frame {
     fog_color: vec4<f32>,
     shadow_mat: mat4x4<f32>,
     shadow: vec4<f32>,    // enabled, light index, texel size, depth bias
-    style: vec4<f32>,     // shadow softness, shadow strength, fog scatter, _
+    style: vec4<f32>,     // shadow softness, shadow strength, fog scatter, MSAA samples (face) | wind amount
     lights: array<Light, MAX_LIGHTS>,
     water: vec4<f32>,     // 1/width, 1/height, mode (1 reflect, 2 mirrored pass), level
     cascades: array<mat4x4<f32>, 3>, // shadow matrices of cascades 1..3
     cascade_texel: vec4<f32>,        // world size of a shadow texel per cascade
-    sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon, ground, sun dir + glow, sun colour
-    rim: array<vec4<f32>, 2>,        // open water: centre xz, x axis xz; 1/half size, on
+    sky: array<vec4<f32>, 5>,        // sky env: zenith, horizon + fog height, ground + fog falloff, sun dir + glow, sun colour
+    rim: array<vec4<f32>, 2>,        // open water: centre xz, x axis xz; 1/half size, on, wind speed
+    // #if face
+    aux: vec4<f32>,                  // wind amount
+    // #endif
 };
 
 struct Material {
@@ -237,6 +240,20 @@ fn inst_model(v: VsIn) -> mat4x4<f32> {
     return mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
 }
 
+// #if outdoor
+// Flag 32 (`mesh.wind`): bend vertices above the root in the global wind.
+fn wind_pos(v: VsIn) -> vec3<f32> {
+    let y = max(v.position.y, 0.0);
+    // #if face
+    let a = frame.aux.x;
+    // #else
+    let a = frame.style.w;
+    // #endif
+    let b = select(0.0, a * y * y * (0.55 + 0.45 * sin(frame.cam_pos.w * frame.rim[1].w + v.m3.x * 0.17 + v.m3.z * 0.13)), (u32(v.params.w + 0.5) & 32u) != 0u);
+    return v.position + vec3<f32>(b, 0.0, b * 0.45);
+}
+// #endif
+
 @vertex
 fn vs_mesh(v: VsIn) -> VsOut {
     let model = inst_model(v);
@@ -247,7 +264,17 @@ fn vs_mesh(v: VsIn) -> VsOut {
     }
     /*#endif*/
     // #endif
+    // #if outdoor
+    // #if shader-graph
+    var local_pos = wind_pos(v);
+    /*CS_DISPLACE*/
+    let world = model * vec4<f32>(local_pos, 1.0);
+    // #else
+    let world = model * vec4<f32>(wind_pos(v), 1.0);
+    // #endif
+    // #else
     let world = model * vec4<f32>(v.position, 1.0);
+    // #endif
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
     let n = mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12)));
@@ -325,7 +352,11 @@ fn vs_shadow(v: VsIn) -> @builtin(position) vec4<f32> {
     }
     /*#endif*/
     // #endif
+    // #if outdoor
+    return frame.shadow_mat * inst_model(v) * vec4<f32>(wind_pos(v), 1.0);
+    // #else
     return frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
+    // #endif
 }
 
 // Cut-out shadows (`alpha_cutoff`): depth only, with the material's holes.
@@ -340,7 +371,11 @@ fn vs_shadow_mask(v: VsIn) -> ShadowCut {
     var out: ShadowCut;
     out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
     if ((u32(v.params.w + 0.5) & 1u) != 0u) {
+        // #if outdoor
+        out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(wind_pos(v), 1.0);
+        // #else
         out.clip = frame.shadow_mat * inst_model(v) * vec4<f32>(v.position, 1.0);
+        // #endif
     }
     out.uv = v.uv;
     out.params = vec4<f32>(v.params.x, v.tint.a, 0.0, 0.0);
@@ -526,6 +561,39 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     }
     /*#if fog*/
     let dist = length(frame.cam_pos.xyz - world_pos);
+    // #if outdoor
+    // Height fog (`fog.height_falloff > 0`): world-taste spectral aerial +
+    // analytical valley mist. Plain uniform fog (`height_falloff == 0`) falls
+    // through to standard FogExp2 so non-valley scenes (slide_hero, films) stay
+    // unchanged. Non-outdoor bundles omit the outdoor branch entirely.
+    let f = frame.sky[2].w;
+    if (f > 0.0) {
+        let h = frame.sky[1].w;
+        let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
+        let air = max(dist - 35.0, 0.0);
+        let aerial = frame.env.z * air;
+        let k = 1.0 / max(f, 1e-3);
+        let x = clamp(k * rd.y * dist, -40.0, 40.0);
+        let e0 = min(-k * (frame.cam_pos.y - h), 2.2);
+        let e1 = min(e0 - x, 10.0);
+        let v_int = select(exp(e0) * (1.0 - 0.5 * x), (exp(e0) - exp(e1)) / x, abs(x) >= 1e-3);
+        let valley_opt = frame.env.z * 9.5 * max(v_int, 0.0) * dist * smoothstep(20.0, 220.0, dist);
+        let depth = aerial + valley_opt;
+        let T = exp(-vec3<f32>(0.9, 1.0, 1.16) * depth);
+        var haze = frame.fog_color.rgb;
+        if (frame.sky[4].w > 0.5) {
+            let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
+            let flat = normalize(rd.xz + vec2<f32>(1e-5, 0.0));
+            let sun_flat = normalize(sun.xz + vec2<f32>(1e-5, 0.0));
+            let side = pow(max(dot(flat, sun_flat), 0.0), 3.0);
+            haze = mix(frame.fog_color.rgb, frame.sky[1].rgb, side);
+            let mu = max(dot(rd, sun), 0.0);
+            haze = haze + frame.sky[4].rgb * (pow(mu, 14.0) * 0.14 + pow(mu, 48.0) * 0.45) * frame.sky[3].w;
+        }
+        let fog_rgb = haze * (vec3<f32>(1.0) - T);
+        return premul * T + fog_rgb * alpha;
+    }
+    // #endif
     // Squared exponential (like three.js FogExp2), starting at the
     // camera's focus distance (fog_color.w): crisp subject, soft horizon.
     let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
@@ -748,8 +816,23 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     let shadow_light = u32(frame.shadow.y + 0.5);
     let bands = shading;
     var direct = vec3<f32>(0.0);
+    // #if outdoor
+    // Foliage thin lighting (`material.transmission`): sun shines through
+    // blades/leaf cards when looking toward it; tips catch a warm rim.
+    let mat = materials.m[u32(in.params.x + 0.5)];
+    let thin = clamp(mat.pbr.z, 0.0, 1.0);
+    let blade_h = clamp(in.uv.y, 0.0, 1.0);
+    let view = normalize(frame.cam_pos.xyz - in.world_pos);
+    // #endif
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
+        // #if outdoor
+        // Hemisphere: sky colour (rgb) from above, ground (dir_range) from below.
+        if (li.pos_type.w > 3.5) {
+            direct += base / PI * mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5) * frame.env.w;
+            continue;
+        }
+        // #endif
         let la = light_at(li, in.world_pos);
         var k = max(dot(n, la.xyz), 0.0) * la.w;
         /*#if shadow*/
@@ -761,6 +844,21 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
             k = min(floor(k * bands) / (bands - 1.0), 1.0);
         }
         direct = direct + base / PI * li.color.rgb * k * frame.env.w;
+        // #if outdoor
+        if (thin > 0.001 && la.w > 0.0) {
+            let l = la.xyz;
+            let through = pow(clamp(dot(view, -l), 0.0, 1.0), 3.0);
+            let back = clamp(-dot(n, l) * 0.7 + 0.3, 0.0, 1.0);
+            let wrap = 0.24;
+            // Transmission + rim tuned to world-taste BladeMaterial / ThinMaterial.
+            let transmit = base * vec3<f32>(1.45, 1.18, 0.48) * (pow(blade_h, 2.0) * 0.85) * thin;
+            direct = direct + li.color.rgb * transmit * (through + back * wrap) * la.w * frame.env.w;
+            let into = pow(clamp(dot(normalize(in.world_pos - frame.cam_pos.xyz), l), 0.0, 1.0), 4.0);
+            let low_sun = 1.0 + 1.5 * smoothstep(0.2, 0.03, l.y);
+            let rim = base * vec3<f32>(1.85, 1.35, 0.5) * 0.85 * into * pow(blade_h, 2.4) * low_sun * thin;
+            direct = direct + li.color.rgb * rim * la.w * frame.env.w;
+        }
+        // #endif
     }
     var sky = env_radiance(n, 1.0);
     if (bands >= 2.0) {
@@ -769,7 +867,18 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
         sky = 0.5 * (env_radiance(vec3<f32>(0.0, 1.0, 0.0), 1.0) + env_radiance(vec3<f32>(0.0, -1.0, 0.0), 1.0));
     }
     let irradiance = sky * frame.env.x * 0.6 + frame.ambient.rgb;
+    // #if outdoor
+    // Roots sit in their own shade; tips stay brighter (world-taste AO).
+    let ao = select(1.0, mix(0.42, 1.0, smoothstep(0.0, 0.7, blade_h)), thin > 0.001);
+    // Tip fill like world-taste emissiveNode: soft warm lift toward the sun.
+    var tip = emissive * EMISSIVE_SCALE;
+    if (thin > 0.001) {
+        tip = tip + base * mix(sky, frame.sky[4].rgb, 0.45 * frame.sky[3].w) * (0.22 * blade_h + 0.05) * thin;
+    }
+    let color = (direct + base * irradiance) * ao + tip;
+    // #else
     let color = direct + base * irradiance + emissive * EMISSIVE_SCALE;
+    // #endif
     return vec4<f32>(apply_fog(color * opacity, opacity, in.world_pos), opacity);
 }
 
@@ -795,12 +904,13 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0));
+    // Writable so outdoor custom_shader.alpha can reshape coverage before cut.
+    var opacity = clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0);
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
+    var emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     var n = normalize(in.normal);
     if (!front) {
@@ -811,6 +921,14 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         let fl = normalize(face);
         n = select(-fl, fl, dot(fl, v) >= 0.0);
     }
+    // #if outdoor
+    // #if shader-graph
+    var sg_t = mat.pbr.z;
+    /*CS_FRAG*/
+    _ = sg_t;
+    // #endif
+    // #endif
+    opacity = cut(mat.tex.z, opacity);
     let o = matte(in, n, base, opacity, emissive, max(shading, 1.0));
     // Additive: premultiplied colour with zero coverage adds light.
     return vec4<f32>(o.rgb, o.a * coverage(mat.tex.z));
@@ -852,17 +970,21 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         base = base * in.tint.rgb;
     }
     base = base * map.rgb;
-    let opacity = cut(mat.tex.z, clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0));
+    // Writable so outdoor custom_shader.alpha can reshape coverage before cut.
+    var opacity = clamp(mat.base.a * in.tint.a * map.a * mask, 0.0, 1.0);
     var emissive_k = mat.emissive.w;
     if (in.params.y >= 0.0) {
         emissive_k = in.params.y;
     }
-    let emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
+    var emissive = mat.emissive.rgb * emissive_k * sample_map(mat.tex.y, in.uv, duv_dx, duv_dy, in.params.w).rgb;
     if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
         discard;
     }
 
     if (mat.extra.z > 0.5) {
+        // Unlit returns before the late `opacity = cut` (after CS_FRAG / normals).
+        // Apply the cut-out here so alpha_cutoff still punches holes.
+        opacity = cut(mat.tex.z, opacity);
         let c = base + emissive * EMISSIVE_SCALE;
         return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
     }
@@ -963,11 +1085,23 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         n = normalize(mix(n, gn, 0.9 * w));
     }
 // #endif
+    // #if outdoor
+    // Writable transmission target for custom_shader.transmission (`sg_t=`).
+    var sg_t = mat.pbr.z;
+    // #if shader-graph
+    /*CS_FRAG*/
+    // #endif
+    // #endif
+    opacity = cut(mat.tex.z, opacity);
     let nv = clamp(abs(dot(n, v)), 1e-4, 1.0);
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);
     let a = rough * rough;
+    // #if outdoor
+    let transmission = select(clamp(sg_t, 0.0, 1.0), 0.0, mat.pbr.z <= 0.001);
+    // #else
     let transmission = clamp(mat.pbr.z, 0.0, 1.0);
+    // #endif
     let ior = max(mat.pbr.w, 1.0);
     let clearcoat = clamp(mat.extra.x, 0.0, 1.0);
     let irid = clamp(mat.extra.y, 0.0, 1.0);
@@ -1020,6 +1154,12 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     /*#endif*/
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
+        // #if outdoor
+        if (li.pos_type.w > 3.5) {
+            direct += diffuse_color / PI * mix(li.dir_range.xyz, li.color.rgb, n.y * 0.5 + 0.5) * light_scale;
+            continue;
+        }
+        // #endif
         let la = light_at(li, in.world_pos);
         let l = la.xyz;
         var atten = la.w;
@@ -1041,6 +1181,21 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
             spec_sum = spec_sum + skin_wet(sk, sk_i, n, v, l) * ra * sh;
         }
         /*#endif*/
+        // #endif
+        // #if outdoor
+        if (mat.pbr.z <= 0.001 && atten > 0.0) {
+            if (sg_t > 0.001) {
+                let through = pow(max(dot(v, -l), 0.0), 3.0);
+                let back = clamp(-dot(n, l) * 0.7 + 0.3, 0.0, 1.0);
+                let thin_tint = base * vec3<f32>(1.45, 1.34, 0.52);
+                direct = direct + li.color.rgb * atten * light_scale * thin_tint * sg_t * (through + back * 0.24);
+            } else if (sg_t < -0.001 && i == shadow_light) {
+                let lift = -sg_t;
+                let extra = max(lift - max(dot(n, l), 0.0), 0.0) / PI;
+                let into = pow(max(dot(-v, l), 0.0), 5.0);
+                direct = direct + li.color.rgb * atten * light_scale * diffuse_color * (extra + into * lift * 0.16);
+            }
+        }
         // #endif
         let nl = dot(n, l);
         if (nl <= 0.0 || atten <= 0.0) {
@@ -1115,15 +1270,27 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
         // is flipped in x), rippled by the waves.
         let fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
+        // #if outdoor
+        var refl = env_radiance(vec3<f32>(r.x, max(r.y, 0.002), r.z), rough) * env_k;
+        // #else
         var refl = env_radiance(r, rough) * env_k;
+        // #endif
         if (frame.water.z > 0.5 && frame.water.z < 1.5) {
             var uv = in.clip.xy * frame.water.xy;
             uv.x = 1.0 - uv.x;
+            // #if outdoor
+            uv = clamp(uv + vec2<f32>(n.x * 0.05, n.z * 0.24), vec2<f32>(0.002), vec2<f32>(0.998));
+            let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
+            let sky_r = select(frame.fog_color.rgb, env_radiance(vec3<f32>(r.x, max(r.y, 0.002), r.z), 0.0), frame.ambient.w > 4.5);
+            refl = m.rgb + sky_r * (1.0 - m.a);
+            color = color * (1.0 - fres);
+            // #else
             uv = clamp(uv + n.xz * 0.05, vec2<f32>(0.002), vec2<f32>(0.998));
             // Where nothing is mirrored the water shows the sky near the
             // horizon (the fog colour), not the studio environment.
             let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
             refl = m.rgb + frame.fog_color.rgb * (1.0 - m.a);
+            // #endif
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
     }

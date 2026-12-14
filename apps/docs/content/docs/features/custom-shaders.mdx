@@ -1,0 +1,88 @@
+---
+title: Custom shader hooks
+description: WGSL material slots and a TSL-like TypeScript node API for three.js ports.
+---
+
+Custom shader hooks let you port three.js TSL / `NodeMaterial` graphs into Motion without growing the lean player. Scenes that use `custom_shader` load the **outdoor** wasm bundle (same family as `blade` / height fog). `post.passes` is detected with authoring. The TypeScript node package (`@motion-sdk/shader`) is pure TS and adds zero wasm bytes.
+
+## Material hooks
+
+Add WGSL snippets on a material. The engine still does lighting, shadows, fog and tonemap around them.
+
+```ts
+import { compileMaterial, mix, uv, float, vec3, swizzle } from "@motion-sdk/shader";
+
+const h = swizzle(uv(), "y");
+const grass = compileMaterial({
+  color: mix(vec3(0.17, 0.22, 0.08), vec3(0.76, 0.7, 0.41), h),
+  transmission: float(0.88),
+});
+
+materials: {
+  grass: {
+    shading: "flat",
+    double_sided: true,
+    ...grass, // custom_shader + transmission
+  }
+}
+```
+
+Equivalent JSON:
+
+```json
+{
+  "custom_shader": {
+    "color": "base=mix(vec3<f32>(0.17,0.22,0.08),vec3<f32>(0.76,0.7,0.41),cs_uv(in.uv).y)",
+    "transmission": "sg_t=0.88",
+    "displace": "disp=vec3<f32>(0.04,0.0,0.02)*in.uv.y",
+    "emissive": "emissive=base*0.1",
+    "normal": "n=normalize(n)",
+    "alpha": "opacity=1.0"
+  }
+}
+```
+
+### Built-ins
+
+| Helper | Meaning |
+| --- | --- |
+| `cs_time()` | Scene time (seconds) |
+| `cs_world(p)` / `in.world_pos` | World position |
+| `cs_uv(in.uv)` | UV |
+| `cs_normal(n)` | World normal |
+| `cs_view(world)` | View direction |
+| `cs_sun()` | Direction toward the sun |
+| `cs_cam()` | Camera position |
+| `cs_instance(v)` | Instance id (vertex) |
+
+Assign the slot target: `disp`, `base`, `n`, `emissive`, `sg_t`, or `opacity`.
+
+## TypeScript nodes (`@motion-sdk/shader`)
+
+Pure TypeScript — **zero wasm bytes**. Nodes (`mix`, `noise`, `uv`, `time`, `sin`, …) compile to WGSL strings for the slots above. Use it when porting TSL one-to-one, then drop the resulting `custom_shader` into the scene.
+
+## Post passes
+
+Ordered full-screen WGSL bodies on `post.passes` (authoring / outdoor / WebGL). Each entry assigns `color` from the previous HDR buffer:
+
+```ts
+import { compilePostPass, mix, vec3, float } from "@motion-sdk/shader";
+
+post: {
+  bloom: 0.4,
+  passes: [compilePostPass("warm", mix(vec3(1, 1, 1), vec3(1.05, 0.98, 0.9), float(0.15)), 10)]
+}
+```
+
+Passes are validated with the same snippet linter as material hooks (`custom_post.wgsl` is the splice target). Runtime encoding runs on the HDR buffer **after bloom and before composite** on authoring / outdoor / WebGL; pipelines are cached by WGSL hash. WebGL gets WGSL→GLSL through wgpu/naga automatically.
+
+## Validation and caching
+
+- Snippets are linted (no `@compute`, no `textureSample`, balanced braces).
+- Native `shader-graph-validate` checks slot targets.
+- Pipelines rebuild when the compiled graph / displace hash changes (same path as `shader_graph`).
+
+## Schema
+
+<SchemaTable def="CustomShaderSchema" />
+<SchemaTable def="CustomPostPassSchema" />

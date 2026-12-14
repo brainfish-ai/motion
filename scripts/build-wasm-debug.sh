@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
-# Build the browser bundles into packages/core/wasm/{webgpu,webgpu-authoring,webgl,webgpu-xr,webgl-xr,webgpu-splat,webgl-splat,webgpu-physics,webgl-physics}:
+# Build the browser bundles into packages/core/wasm/{webgpu,webgpu-authoring,webgl,webgpu-xr,webgl-xr,webgpu-splat,webgl-splat,webgpu-physics,webgl-physics,webgpu-outdoor,webgl-outdoor}:
 # cargo (wasm32, profile wasm-release) -> wasm-bindgen (--target web) -> wasm-opt.
 #
 # Pinned tools are downloaded into $MOTION_TOOLS (default target/web-tools)
 # unless matching versions are already on PATH.
 #
-#   scripts/build-wasm.sh            # all bundles (webgpu player, webgpu-authoring, webgl, and the
-#                                    # opt-in WebXR pair webgpu-xr / webgl-xr for @motion-sdk/core/xr, and the
-#                                    # opt-in Gaussian splat pair webgpu-splat / webgl-splat, and the
-#                                    # opt-in physics pair webgpu-physics / webgl-physics)
-#   scripts/build-wasm.sh webgpu     # one bundle
-#   PROFILE=dev scripts/build-wasm.sh webgpu   # fast debug build, no wasm-opt
+#   scripts/build-wasm-debug.sh      # all bundles including opt-in outdoor
+#   scripts/build-wasm-debug.sh webgpu     # one bundle
+#   PROFILE=dev scripts/build-wasm-debug.sh webgpu   # fast debug build, no wasm-opt
 set -euo pipefail
 
 WASM_BINDGEN_VERSION=0.2.130   # must equal the wasm-bindgen crate (Cargo.lock)
@@ -21,7 +18,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 tools="${MOTION_TOOLS:-$target_dir/web-tools}"
 profile="${PROFILE:-wasm-release}"
 out="$root/packages/core/wasm"
-bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics}")
+bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor}")
 read -r -a bundles <<<"${bundles[*]}"
 
 mkdir -p "$tools"
@@ -86,7 +83,9 @@ for bundle in "${bundles[@]}"; do
     # default ones stay physics-free and under their size caps.
     webgpu-physics) features=webgpu,authoring,svg,stylise,physics ;;
     webgl-physics) features=webgl,authoring,svg,stylise,physics ;;
-    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics)" >&2; exit 1 ;;
+    webgpu-outdoor) features=webgpu,authoring,svg,stylise,outdoor ;;
+    webgl-outdoor) features=webgl,authoring,svg,stylise,outdoor ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
   cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
@@ -107,7 +106,7 @@ for bundle in "${bundles[@]}"; do
     # -Oz repeated to a fixed point suits the player and the authoring
     # bundle; -Os repeated to a fixed point suits the larger WebGL2 bundle.
     level=(-Os --converge)
-    if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics ]]; then
+    if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics || "$bundle" == webgpu-outdoor ]]; then
       level=(-Oz --converge)
     fi
     "$wasm_opt" "${level[@]}" -ocimfs 20 --reorder-functions-by-name --low-memory-unused --zero-filled-memory -g --strip-producers \

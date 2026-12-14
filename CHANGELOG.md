@@ -2,6 +2,16 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: native custom shaders, outdoor bundles, scene kits and world-taste demos (#220)
+
+- **Native custom shaders:** material `custom_shader` WGSL slots (`displace`, `color`, `normal`, `emissive`, `transmission`, `alpha`), ordered HDR `post.passes` spliced into `custom_post.wgsl`, and the pure-TypeScript TSL-like node compiler `@motion-sdk/shader` (`compileMaterial`, `compilePostPass`, zero wasm bytes).
+- **Opt-in outdoor bundles:** `webgpu-outdoor` and `webgl-outdoor` loaded automatically via `needsOutdoor` for `blade` geometry, `mesh.wind` / `environment.wind`, `hemisphere` lights, height fog (`fog.height` + `height_falloff`), terrain `valley` / `bowl`, scatter `min_y` / `max_y`, and `custom_shader` hooks — keeping the lean player, authoring and XR bundles under their existing size caps.
+- **`@motion-sdk/scene/kits`:** `ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots` (mulberry32 seed-11 random cut director), `grassMesh` / `grassNodes` / `grassField`, and `treeStand` (near/mid leaf cards + far solid LOD).
+- **Demos:** `/demos/world-taste-valley` and `/demos/world-taste-meadow`, based on [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit ([@prasenx](https://x.com/prasenx)), MIT licensed. Procedural geometry and textures only.
+- **Rendering fixes:** preserve HDR alpha through `custom_post.wgsl` so `post.passes` never clobber procedural skies; overflow-safe analytical valley mist integral with `FogExp2` preserved when `height_falloff == 0`; opaque depth-writing thin foliage backlighting and `SunlitGroundMaterial` low-sun lift; unlit `alpha_cutoff` cutouts and updated `shader_graph` splice anchors; water vertical reflection streaks, procedural sky fallback and tighter CSM depth precision.
+
 ## 0.2.1 (2026-12-13)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.2.1 on npm. This release adds the GPT-6.3 Astra × Seven Wonders showcase to /demos, closer-up realism for native faces, and fixes since 0.2.0. New scene fields are optional, and the golden images and export frame signatures are unchanged. The new face shading is native only (`face` feature), so no browser bundle grew.

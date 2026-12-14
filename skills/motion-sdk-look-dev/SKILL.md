@@ -84,9 +84,9 @@ From `examples/viral-x-loop.json`: a dark gradient, a neon rim rig, an emissive 
 ## Outdoors
 
 - Sky: `{"sky": {}}` alone is a golden-hour sky. Set `zenith`, `horizon`, `sun` (`azimuth`, `elevation`), `clouds` and `haze`. `sky.glow` lights the horizon like a distant city.
-- Fog: `environment.fog`. Leave its `color` out and it takes the sky's horizon colour, so distance melts into the sky. `"scatter": 1` makes lights glow through it and spots throw beams.
+- Fog: `environment.fog`. Leave its `color` out and it takes the sky's horizon colour, so distance melts into the sky. `"scatter": 1` makes lights glow through it and spots throw beams. Valley mist: `height` + `height_falloff`.
 - Water: add `"water": {"waves": 0.35, "scale": 3}` to the material of a floor plane. Give it a dark `color` and `roughness` 0.2 to 0.4.
-- Ground: `terrain` with a `flat` area, and `on_terrain` instances to scatter rocks and grass in one draw.
+- Ground: `terrain` with a `flat` area, `valley` walls or a `bowl` lake, and `on_terrain` instances to scatter rocks and grass in one draw. Grass uses `blade` geometry, `mesh.wind` and `environment.wind`. A `hemisphere` light fills sky/ground like three.js `HemisphereLight`.
 - Film sets (CLI and export): a material `finish` generates the surface, tiled in world metres: `{"finish": {"brick": {}}}`, `stucco`, `stone`, `planks`, `bark` (`repeat` maps it with the mesh's UVs), `asphalt` (`puddles` 0.2 to 0.4 breaks a wet road's reflection), `snow`, `grass`, `water`. `dome: {}` on a set's root closes it off against the void; `contact_shadow: {}` grounds a character or prop; `practical: {"lamp": {}}` paints a lamp's light pool and `practical: {"glow": {}}` lets a glowing prop light its carrier. Rain `wet` soaks surfaces facing the sky and leaves walls dry. Keep `reflections` on a dark `sky` at night: the `night` map tints grazing surfaces magenta and cyan. Give each set one shadow-casting key (a low sun at dawn for long shadows, plus a rim). See [Making Films](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/guides/film-making.mdx).
 
 ## Post
