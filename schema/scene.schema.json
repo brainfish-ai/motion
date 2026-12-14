@@ -9566,6 +9566,14 @@
           "default": "#ff4026",
           "description": "Colour of that light after it has passed through flesh."
         },
+        "edge_translucency": {
+          "default": 0.0,
+          "description": "Light glowing through the edges of thin flesh (the sides of\nfingers, the webbing between them), 0..1: toward the silhouette,\nlight that entered elsewhere comes out tinted by `color`. Follows\n`thickness` (and `shape` red).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "gloss": {
           "default": 0.25,
           "description": "Weight of a second, sharper highlight (the skin's oil film) over the\nbroad one, 0..1 (0.15–0.3 is natural skin sheen).",
@@ -9611,6 +9619,17 @@
           "maximum": 2.0,
           "minimum": 0.1,
           "type": "number"
+        },
+        "micro": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkinMicro"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fine texture over the whole skin, beyond `pores`: two scales of\nfine pores and a faint diagonal crosshatch, kept at every viewing\nangle instead of blurring flat toward the silhouette."
         },
         "mouth": {
           "$ref": "#/$defs/Mouth",
@@ -9703,6 +9722,14 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "warm_occlusion": {
+          "default": 0.0,
+          "description": "Warms the baked occlusion (`occlusion_map`), 0..1: red light keeps\nmore of it than blue, as light bounced inside a crease passes\nthrough flesh, so creases and crevices shade warm instead of\ngrey-brown.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "wrinkles": {
           "anyOf": [
             {
@@ -9724,6 +9751,45 @@
             }
           ],
           "description": "Facial zones that carry more (or less) of the oil highlight than\nthe rest of the face: the T-zone, the nose tip and the lower lids."
+        }
+      },
+      "type": "object"
+    },
+    "SkinMicro": {
+      "additionalProperties": false,
+      "description": "Fine skin texture (`skin.micro`): a layer of fine pores, a second one\nfiner still and turned against the first so no tiling lines up, and a\nfaint diagonal crosshatch of skin lines. Its filtering follows the\nsharper axis of each pixel's footprint, so it stays as crisp toward the\nsilhouette as face on.",
+      "properties": {
+        "hatch": {
+          "default": 0.30000001192092896,
+          "description": "Depth of the crosshatch, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "hatch_scale": {
+          "default": 900.0,
+          "description": "Crosshatch lines per UV unit (in each direction).",
+          "format": "float",
+          "maximum": 10000.0,
+          "minimum": 10.0,
+          "type": "number"
+        },
+        "scale": {
+          "default": 40.0,
+          "description": "Tiles per UV unit of the coarser pore layer (each holds 32 by 32\npores); the finer one is 2.7 times as dense.",
+          "format": "float",
+          "maximum": 1000.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "strength": {
+          "default": 0.30000001192092896,
+          "description": "Depth, 0..2 (keep it low: 0.2–0.4 reads as skin, more as stucco).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "type": "object"

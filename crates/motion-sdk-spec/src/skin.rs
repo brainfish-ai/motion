@@ -99,6 +99,23 @@ pub struct SkinMaterial {
     /// weighted by `zones` alpha when that map is set.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub back_scatter: f32,
+    /// Fine texture over the whole skin, beyond `pores`: two scales of
+    /// fine pores and a faint diagonal crosshatch, kept at every viewing
+    /// angle instead of blurring flat toward the silhouette.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub micro: Option<SkinMicro>,
+    /// Warms the baked occlusion (`occlusion_map`), 0..1: red light keeps
+    /// more of it than blue, as light bounced inside a crease passes
+    /// through flesh, so creases and crevices shade warm instead of
+    /// grey-brown.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub warm_occlusion: f32,
+    /// Light glowing through the edges of thin flesh (the sides of
+    /// fingers, the webbing between them), 0..1: toward the silhouette,
+    /// light that entered elsewhere comes out tinted by `color`. Follows
+    /// `thickness` (and `shape` red).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub edge_translucency: f32,
 }
 
 impl Default for SkinMaterial {
@@ -124,6 +141,43 @@ impl Default for SkinMaterial {
             cavity: None,
             zones: None,
             back_scatter: 0.0,
+            micro: None,
+            warm_occlusion: 0.0,
+            edge_translucency: 0.0,
+        }
+    }
+}
+
+/// Fine skin texture (`skin.micro`): a layer of fine pores, a second one
+/// finer still and turned against the first so no tiling lines up, and a
+/// faint diagonal crosshatch of skin lines. Its filtering follows the
+/// sharper axis of each pixel's footprint, so it stays as crisp toward the
+/// silhouette as face on.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct SkinMicro {
+    /// Depth, 0..2 (keep it low: 0.2–0.4 reads as skin, more as stucco).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub strength: f32,
+    /// Tiles per UV unit of the coarser pore layer (each holds 32 by 32
+    /// pores); the finer one is 2.7 times as dense.
+    #[schemars(range(min = 1.0, max = 1000.0))]
+    pub scale: f32,
+    /// Depth of the crosshatch, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub hatch: f32,
+    /// Crosshatch lines per UV unit (in each direction).
+    #[schemars(range(min = 10.0, max = 10000.0))]
+    pub hatch_scale: f32,
+}
+
+impl Default for SkinMicro {
+    fn default() -> Self {
+        Self {
+            strength: 0.3,
+            scale: 40.0,
+            hatch: 0.3,
+            hatch_scale: 900.0,
         }
     }
 }
@@ -408,6 +462,10 @@ mod tests {
         let v = serde_json::to_value(&s).unwrap();
         assert!(v.get("cavity").is_none() && v.get("zones").is_none());
         assert!(v["mouth"].get("mucosa_roughness").is_none());
+        assert!(s.micro.is_none() && v.get("micro").is_none());
+        assert_eq!((s.warm_occlusion, s.edge_translucency), (0.0, 0.0));
+        let m: SkinMicro = serde_json::from_str("{}").unwrap();
+        assert_eq!(m, SkinMicro::default());
         let c: Cavity = serde_json::from_str("{}").unwrap();
         assert_eq!(c, Cavity::default());
         let z: SkinZones = serde_json::from_str("{}").unwrap();

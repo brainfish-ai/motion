@@ -50,8 +50,12 @@ pub(crate) struct SkinExtra {
     /// Skin: oil weight in the T-zone, nose tip, lower lids; teeth
     /// scatter. Eye: sclera tint.
     k: [f32; 4],
-    /// Skin: mucosa roughness (0 none), mouth aperture darkening.
+    /// Skin: mucosa roughness (0 none), mouth aperture darkening, edge
+    /// translucency, warm occlusion.
     l: [f32; 4],
+    /// Skin: micro detail strength, its tiles per UV, crosshatch depth,
+    /// crosshatch lines per UV.
+    m: [f32; 4],
 }
 
 impl SkinExtra {
@@ -86,7 +90,7 @@ impl SkinExtra {
                 eye_lash_width(e.lid.lash_distance),
             ],
             k: [tint[0], tint[1], tint[2], 0.0],
-            l: [0.0; 4],
+            ..Self::zeroed()
         }
     }
 
@@ -133,9 +137,17 @@ impl SkinExtra {
             l: [
                 s.mouth.mucosa_roughness.map_or(0.0, |r| r.clamp(0.05, 0.6)),
                 s.mouth.aperture.clamp(0.0, 1.0),
-                0.0,
-                0.0,
+                s.edge_translucency.clamp(0.0, 1.0),
+                s.warm_occlusion.clamp(0.0, 1.0),
             ],
+            m: s.micro.map_or([0.0; 4], |m| {
+                [
+                    m.strength.clamp(0.0, 2.0),
+                    m.scale.clamp(1.0, 1000.0),
+                    m.hatch.clamp(0.0, 1.0),
+                    m.hatch_scale.clamp(10.0, 10000.0),
+                ]
+            }),
         }
     }
 
@@ -149,6 +161,7 @@ impl SkinExtra {
             && self.j[3] == 0.0
             && self.k == [1.0, 1.0, 1.0, 0.0]
             && self.l == [0.0; 4]
+            && self.m == [0.0; 4]
     }
 }
 
@@ -891,6 +904,15 @@ mod tests {
         assert_eq!(on.i, [1.0, 1.0, 0.6, 0.25]);
         assert_eq!((on.j[0], on.j[1], on.j[2]), (-1.0, 4.0, 0.35));
         assert_eq!(on.k, [1.5, 2.0, 1.3, 0.0]);
+        let body: SkinMaterial = serde_json::from_value(serde_json::json!({
+            "micro": {"strength": 0.25, "scale": 30},
+            "warm_occlusion": 0.6,
+            "edge_translucency": 0.4
+        }))
+        .unwrap();
+        let b = SkinExtra::skin(&body, -1.0, -1.0);
+        assert_eq!(b.m, [0.25, 30.0, 0.3, 900.0]);
+        assert_eq!((b.l[2], b.l[3]), (0.4, 0.6));
 
         let e = SkinExtra::eye(&EyeMaterial::default(), false);
         assert_eq!(e.i, [0.0; 4], "no coat, shape or extent");
