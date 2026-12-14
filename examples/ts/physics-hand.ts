@@ -2,11 +2,10 @@
  * Physics-driven human hand: the procedural hand from `@motion-sdk/scene/kits`
  * (`humanHand`, baked by scripts/gen-human-hand.ts: a 44k-triangle skin, separate
  * nail plates and 2K skin maps on the 25 WebXR hand joints) skinned live by NVIDIA
- * SCA 2020 unified XPBD rigid-body phalanges with universal/hinge joints and
- * anatomical tendon coupling. The hand turns its palm to the camera, spreads,
- * curls into a fist (the thumb resting on the index finger) and opens, then grasps
- * and lifts a golden sphere with positional static friction. Native renders shade
- * the skin with subsurface scattering; browsers draw the same maps without it.
+ * SCA 2020 unified XPBD rigid-body phalanges with universal/hinge joints,
+ * anatomical tendon coupling (DIP = 0.72 * PIP), and positional static friction
+ * grasping and lifting a golden sphere. Native renders shade the skin with
+ * subsurface scattering; browsers draw the same maps without it.
  */
 import { defineScene, key, mesh, track, type Node, type Track } from "@motion-sdk/scene";
 
@@ -77,6 +76,22 @@ function cross(a: Vec3, b: Vec3): Vec3 {
 }
 
 /**
+ * Rotate vector `v` around unit axis `k` by `angleDeg` (Rodrigues' formula).
+ */
+function rotateAroundAxis(v: Vec3, k: Vec3, angleDeg: number): Vec3 {
+  const rad = (angleDeg * Math.PI) / 180;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const kv = cross(k, v);
+  const d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+  return [
+    v[0] * c + kv[0] * s + k[0] * d * (1 - c),
+    v[1] * c + kv[1] * s + k[1] * d * (1 - c),
+    v[2] * c + kv[2] * s + k[2] * d * (1 - c),
+  ];
+}
+
+/**
  * Build Euler XYZ degrees so a capsule's local +Y aligns with `yDir` (pStart -> pEnd)
  * and its local +X aligns as closely as possible with `xHint` (flexion hinge axis).
  */
@@ -91,39 +106,16 @@ function basisToEulerXYZ(yDir: Vec3, xHint: Vec3): Vec3 {
   return [rx * radToDeg, ry * radToDeg, rz * radToDeg];
 }
 
-type Mat3 = [Vec3, Vec3, Vec3]; // columns
-
-function mat(x: Vec3, y: Vec3, z: Vec3): Mat3 {
-  return [x, y, z];
-}
-function mulMV(m: Mat3, v: Vec3): Vec3 {
-  return [
-    m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
-    m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
-    m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
-  ];
-}
-function mulMM(a: Mat3, b: Mat3): Mat3 {
-  return [mulMV(a, b[0]), mulMV(a, b[1]), mulMV(a, b[2])];
-}
-/** Euler XYZ degrees (the scene's convention, Rx * Ry * Rz) as a matrix. */
-function eulerMat(e: Vec3): Mat3 {
-  const [a, b, c] = e.map((d) => (d * Math.PI) / 180);
-  const rx: Mat3 = [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]];
-  const ry: Mat3 = [[Math.cos(b), 0, -Math.sin(b)], [0, 1, 0], [Math.sin(b), 0, Math.cos(b)]];
-  const rz: Mat3 = [[Math.cos(c), Math.sin(c), 0], [-Math.sin(c), Math.cos(c), 0], [0, 0, 1]];
-  return mulMM(mulMM(rx, ry), rz);
-}
-function matEuler(m: Mat3): Vec3 {
-  return basisToEulerXYZ(m[1], m[0]);
-}
-/** A capsule's rest frame (local +Y along the bone, +X the flexion axis) turned by `spread`
- * degrees about its local Z (across the palm) and then flexed `curl` degrees about its X. */
-function boneFrame(yDir: Vec3, xHint: Vec3, curl: number, spread: number): Mat3 {
+/**
+ * Compute the world Euler XYZ rotation for a capsule rotated by `curlDeg`
+ * around its own local +X hinge axis relative to rest `(yDir, xHint)`.
+ */
+function curledEulerXYZ(yDir: Vec3, xHint: Vec3, curlDeg: number): Vec3 {
   const y = norm(yDir);
   const z = norm(cross(xHint, y));
   const x = norm(cross(y, z));
-  return mulMM(mulMM(mat(x, y, z), eulerMat([0, 0, spread])), eulerMat([curl, 0, 0]));
+  const yCurled = rotateAroundAxis(y, x, curlDeg);
+  return basisToEulerXYZ(yCurled, x);
 }
 
 const PALM_CENTER: Vec3 = [0.0, 1.24, -0.05];
@@ -132,75 +124,15 @@ type FingerDef = {
   id: string;
   prefix: "index-finger" | "middle-finger" | "ring-finger" | "pinky-finger";
   radius: number;
-  /** MCP flexion holding the sphere, degrees. */
   mcpTarget: number;
-  /** MCP flexion in the fist: each finger curls a little differently. */
-  fist: number;
-  /** Abduction when the hand spreads, and the slight convergence toward the middle finger in the fist. */
-  spread: number;
-  converge: number;
-  /** Tendon coupling of the PIP to the MCP and the DIP to the PIP. */
-  couple: [number, number];
 };
 
 const FINGERS: FingerDef[] = [
-  { id: "index", prefix: "index-finger", radius: 0.068, mcpTarget: 54, fist: 80, spread: -11, converge: 4, couple: [0.93, 0.7] },
-  { id: "middle", prefix: "middle-finger", radius: 0.072, mcpTarget: 56, fist: 86, spread: -2, converge: 0, couple: [0.97, 0.72] },
-  { id: "ring", prefix: "ring-finger", radius: 0.068, mcpTarget: 54, fist: 89, spread: 8, converge: -4, couple: [1.0, 0.74] },
-  { id: "pinky", prefix: "pinky-finger", radius: 0.058, mcpTarget: 50, fist: 91, spread: 16, converge: -8, couple: [1.03, 0.76] },
+  { id: "index", prefix: "index-finger", radius: 0.068, mcpTarget: 54 },
+  { id: "middle", prefix: "middle-finger", radius: 0.072, mcpTarget: 56 },
+  { id: "ring", prefix: "ring-finger", radius: 0.068, mcpTarget: 54 },
+  { id: "pinky", prefix: "pinky-finger", radius: 0.058, mcpTarget: 50 },
 ];
-
-// --- Choreography -------------------------------------------------------------------------------
-// The loop: the hand rises and turns its palm to the camera, spreads, curls into a fist and opens,
-// turns back over the sphere, then grasps it, lifts it and puts it down. Every driven body follows
-// one pose sampled densely: a finger's key is its world orientation, the palm's turn composed
-// with the finger's own curl, which only matches the palm's slerped turn when keyed often.
-const SHOW = 8.1;
-const DURATION = SHOW + 6.0;
-const KEY_STEP = 1 / 15;
-const PALM_SHOW: Vec3 = [0.1, 2.0, 1.1];
-const PALM_SHOW_ROT: Vec3 = [-90, 0, 0];
-
-const smooth = (a: number, b: number, t: number): number => {
-  const x = Math.min(1, Math.max(0, (t - a) / (b - a)));
-  return x * x * x * (x * (x * 6 - 15) + 10);
-};
-const lerp3 = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-
-type Pose = { palm: Vec3; turn: number; spread: number; fist: number; grasp: number };
-
-function poseAt(t: number): Pose {
-  if (t < SHOW) {
-    const up = smooth(0, 1.4, t) * (1 - smooth(6.9, SHOW, t));
-    return {
-      palm: lerp3(PALM_CENTER, PALM_SHOW, up),
-      turn: up,
-      spread: smooth(3.2, 3.9, t) * (1 - smooth(4.3, 4.8, t)),
-      fist: smooth(4.8, 5.6, t) * (1 - smooth(6.1, 6.9, t)),
-      grasp: 0,
-    };
-  }
-  const g = t - SHOW;
-  const y = g < 0.5 ? 1.24 + (1.15 - 1.24) * smooth(0, 0.5, g) : g < 4.3 ? 1.15 + (1.92 - 1.15) * smooth(1.3, 2.9, g) : 1.92 + (1.24 - 1.92) * smooth(4.3, 5.4, g);
-  return { palm: [PALM_CENTER[0], y, PALM_CENTER[2]], turn: 0, spread: 0, fist: 0, grasp: smooth(0, 1.1, g) * (1 - smooth(4.3, 5.4, g)) };
-}
-
-const KEY_TIMES: number[] = [];
-for (let i = 0; i * KEY_STEP < DURATION - 1e-6; i++) KEY_TIMES.push(i * KEY_STEP);
-KEY_TIMES.push(DURATION);
-
-const palmRot = (p: Pose): Mat3 => eulerMat([PALM_SHOW_ROT[0] * p.turn, PALM_SHOW_ROT[1] * p.turn, PALM_SHOW_ROT[2] * p.turn]);
-
-function boneTrack(id: string, frame: (p: Pose) => Mat3): Track {
-  return track(
-    id,
-    "rotation",
-    KEY_TIMES.map((t) => {
-      const p = poseAt(t);
-      return key(t, matEuler(mulMM(palmRot(p), frame(p))));
-    }),
-  );
-}
 
 const fingerNodes: Record<string, Node> = {};
 const fingerTracks: Record<string, Track> = {};
@@ -231,6 +163,7 @@ for (const f of FINGERS) {
   const distId = `${f.id}_dist`;
 
   const restProxRot = basisToEulerXYZ(vProx, [1, 0, 0]);
+  const graspProxRot = curledEulerXYZ(vProx, [1, 0, 0], f.mcpTarget);
 
   fingerNodes[proxId] = {
     visible: false,
@@ -245,17 +178,22 @@ for (const f of FINGERS) {
       anchor: [0, -proxSeg * 0.5, 0],
       axis: [1, 0, 0],
       axis2: [0, 0, 1],
-      limits: [-5, 92],
-      limits2: [-14, 18],
+      limits: [-5, 88],
+      limits2: [-6, 6],
       stiffness: 18,
       damping: 0.9,
       track_keyframes: true,
     },
   };
 
-  fingerTracks[`${proxId}_curl`] = boneTrack(proxId, (p) =>
-    boneFrame(vProx, [1, 0, 0], f.mcpTarget * p.grasp + f.fist * p.fist, f.spread * p.spread + f.converge * p.fist),
-  );
+  // Smoothly ramp curl from open (t=0) to gentle grasp (t=1.1s), hold during lift, release at end.
+  fingerTracks[`${proxId}_curl`] = track(proxId, "rotation", [
+    key(0.0, restProxRot),
+    key(1.1, graspProxRot, "ease_in_out_cubic"),
+    key(4.3, graspProxRot, "ease_in_out_cubic"),
+    key(5.4, restProxRot, "ease_in_out_cubic"),
+    key(6.0, restProxRot, "ease_in_out_cubic"),
+  ]);
 
   fingerNodes[midId] = {
     visible: false,
@@ -272,7 +210,7 @@ for (const f of FINGERS) {
       limits: [0, 102],
       stiffness: 20,
       damping: 0.9,
-      couple: { from: proxId, ratio: f.couple[0] },
+      couple: { from: proxId, ratio: 0.95 },
     },
   };
 
@@ -291,7 +229,7 @@ for (const f of FINGERS) {
       limits: [0, 82],
       stiffness: 18,
       damping: 0.9,
-      couple: { from: midId, ratio: f.couple[1] },
+      couple: { from: midId, ratio: 0.72 },
     },
   };
 
@@ -319,22 +257,7 @@ const thDistSeg = len(vThDist);
 
 const THUMB_AXIS_HINT: Vec3 = [-0.2, -0.85, 0.45];
 const restThumbRot = basisToEulerXYZ(vThMeta, THUMB_AXIS_HINT);
-// In the fist the thumb comes to rest against the side of the index finger.
-// The hinge sweeps the thumb toward the fingers (cradling the sphere); the second axis carries it
-// across toward the palm.
-const THUMB_GRASP = 20;
-const THUMB_FIST = 8;
-const THUMB_FIST_ACROSS = -15;
-// Its first joint bends with it while holding the sphere, and folds the tip in against the index.
-const THUMB_PROX_GRASP = 0.9 * THUMB_GRASP;
-const THUMB_PROX_FIST = 30;
-const thumbMetaFrame = (p: Pose): Mat3 => boneFrame(vThMeta, THUMB_AXIS_HINT, THUMB_GRASP * p.grasp + THUMB_FIST * p.fist, THUMB_FIST_ACROSS * p.fist);
-const restThumbMeta = boneFrame(vThMeta, THUMB_AXIS_HINT, 0, 0);
-const transpose = (m: Mat3): Mat3 => [
-  [m[0][0], m[1][0], m[2][0]],
-  [m[0][1], m[1][1], m[2][1]],
-  [m[0][2], m[1][2], m[2][2]],
-];
+const graspThumbRot = curledEulerXYZ(vThMeta, THUMB_AXIS_HINT, 20);
 
 fingerNodes.thumb_meta = {
   visible: false,
@@ -343,19 +266,23 @@ fingerNodes.thumb_meta = {
   body: { type: "dynamic", mass: 0.22, friction: 1.9, bounce: 0.01 },
   joint: {
     parent: "palm",
-    kind: "universal",
+    kind: "hinge",
     anchor: [0, -thMetaSeg * 0.5, 0],
     axis: [1, 0, 0],
-    axis2: [0, 0, 1],
     limits: [-5, 58],
-    limits2: [-45, 8],
     stiffness: 22,
     damping: 0.9,
     track_keyframes: true,
   },
 };
 
-fingerTracks.thumb_meta_curl = boneTrack("thumb_meta", (p) => thumbMetaFrame(p));
+fingerTracks.thumb_meta_curl = track("thumb_meta", "rotation", [
+  key(0.0, restThumbRot),
+  key(1.1, graspThumbRot, "ease_in_out_cubic"),
+  key(4.3, graspThumbRot, "ease_in_out_cubic"),
+  key(5.4, restThumbRot, "ease_in_out_cubic"),
+  key(6.0, restThumbRot, "ease_in_out_cubic"),
+]);
 
 fingerNodes.thumb_prox = {
   visible: false,
@@ -370,13 +297,9 @@ fingerNodes.thumb_prox = {
     limits: [-5, 62],
     stiffness: 22,
     damping: 0.9,
-    track_keyframes: true,
+    couple: { from: "thumb_meta", ratio: 0.9 },
   },
 };
-
-fingerTracks.thumb_prox_curl = boneTrack("thumb_prox", (p) =>
-  mulMM(mulMM(thumbMetaFrame(p), transpose(restThumbMeta)), boneFrame(vThProx, THUMB_AXIS_HINT, THUMB_PROX_GRASP * p.grasp + THUMB_PROX_FIST * p.fist, 0)),
-);
 
 fingerNodes.thumb_dist = {
   visible: false,
@@ -416,19 +339,12 @@ function handPart(part: "skin" | "nails", material: string): Node {
   };
 }
 
-const SHOW_TARGET: Vec3 = [0.1, 2.12, 1.1];
-const CAM_GRASP = { position: [1.3, 2.3, 3.6] as Vec3, target: [0.2, 1.4, 0.2] as Vec3, fov: 32 };
-const CAM_SHOW_LEFT = { position: [-1.65, 2.5, 4.55] as Vec3, target: SHOW_TARGET, fov: 32 };
-const CAM_SHOW_FRONT = { position: [0.25, 2.5, 5.1] as Vec3 };
-const CAM_SHOW_RIGHT = { position: [2.0, 2.5, 4.5] as Vec3, target: SHOW_TARGET, fov: 32 };
-const CAM_SHOW_CLOSE = { position: [1.4, 2.45, 4.1] as Vec3, target: SHOW_TARGET, fov: 30 };
-
 export const scene = defineScene({
   version: "0.1",
   meta: {
     title: "Articulated hand",
     description:
-      "Procedural human hand with subsurface-scattered skin and glossy nails, skinned live by 16 XPBD articulated physics bodies: it turns its palm to the camera, spreads, makes a fist and opens, then grasps and lifts a golden sphere.",
+      "Procedural human hand with subsurface-scattered skin and glossy nails, skinned live by 16 XPBD articulated physics bodies grasping and lifting a golden sphere.",
   },
   canvas: { width: 1280, height: 720, fps: 30 },
   environment: {
@@ -438,22 +354,20 @@ export const scene = defineScene({
   lighting: {
     rig: null,
     lights: {
-      // A warm key against a cool fill and rim.
       key: {
-        directional: { direction: [0.7, -0.5, -0.5], color: "#ffeedd", intensity: 1.8, cast_shadows: true },
+        directional: { direction: [-0.3, -0.72, -0.62], color: "#e9eef6", intensity: 2.0, cast_shadows: true },
       },
-      cool: { directional: { direction: [-0.8, -0.1, -0.55], color: "#c2d2ea", intensity: 0.5 } },
       rim: {
         spot: {
-          position: [-1.7, 3.0, -1.6],
-          target: [0.05, 1.9, 0.4],
-          color: "#dbe6ff",
-          intensity: 16,
-          angle: 18,
+          position: [-1.7, 2.7, -1.5],
+          target: [0.05, 1.5, 0.25],
+          color: "#ffc493",
+          intensity: 18,
+          angle: 16,
           penumbra: 0.8,
         },
       },
-      fill: { ambient: { color: "#b8c6da", intensity: 0.16 } },
+      fill: { ambient: { color: "#d5dae2", intensity: 0.2 } },
     },
     shadows: { softness: 3, strength: 0.7 },
   },
@@ -493,20 +407,16 @@ export const scene = defineScene({
         shape: { texture: "hand_shape" },
         zones: { map: { texture: "hand_zones" }, t_zone: 1.2 },
         pores: { strength: 0.14, scale: 16 },
-        micro: { strength: 0.3, scale: 40, hatch: 0.3, hatch_scale: 900 },
         cavity: { from_occlusion: 0.25 },
-        warm_occlusion: 0.6,
-        edge_translucency: 0.5,
       },
     },
     nail: {
-      // The maps hold the bed's own colour; under the key the bright plate would wash it out.
-      color: "#c8b4b6",
+      color: "#ffffff",
       roughness: 1,
       metalness: 0,
       ...MAPS,
-      clearcoat: 0.6,
-      clearcoat_roughness: 0.14,
+      clearcoat: 0.3,
+      clearcoat_roughness: 0.22,
     },
     orb: {
       preset: "gold",
@@ -523,15 +433,11 @@ export const scene = defineScene({
       metalness: 0,
     },
   },
-  camera: CAM_GRASP,
-  // One continuous move: shots that start where the last one ended never cut.
-  shots: [
-    { duration: 1.4, camera: CAM_GRASP, to: CAM_SHOW_LEFT, easing: "ease_in_out_cubic" },
-    { duration: 2.2, camera: CAM_SHOW_LEFT, via: [CAM_SHOW_FRONT], to: CAM_SHOW_RIGHT, easing: "ease_in_out_sine" },
-    { duration: 3.3, camera: CAM_SHOW_RIGHT, to: CAM_SHOW_CLOSE, easing: "ease_in_out_sine" },
-    { duration: SHOW - 6.9, camera: CAM_SHOW_CLOSE, to: CAM_GRASP, easing: "ease_in_out_cubic" },
-    { duration: DURATION - SHOW, camera: CAM_GRASP },
-  ],
+  camera: {
+    position: [1.3, 2.3, 3.6],
+    target: [0.2, 1.4, 0.2],
+    fov: 32,
+  },
   nodes: {
     floor: {
       transform: { position: [0, -0.02, 0] },
@@ -563,19 +469,18 @@ export const scene = defineScene({
     ...fingerNodes,
   },
   timeline: {
-    duration: DURATION,
+    duration: 6.0,
     loop: "loop",
     tracks: {
-      palm_move: track(
-        "palm",
-        "position",
-        KEY_TIMES.map((t) => key(t, poseAt(t).palm)),
-      ),
-      palm_turn: track(
-        "palm",
-        "rotation",
-        KEY_TIMES.map((t) => key(t, matEuler(palmRot(poseAt(t))))),
-      ),
+      palm_lift: track("palm", "position", [
+        key(0.0, [PALM_CENTER[0], 1.24, PALM_CENTER[2]]),
+        key(0.5, [PALM_CENTER[0], 1.15, PALM_CENTER[2]], "ease_in_out_cubic"),
+        key(1.3, [PALM_CENTER[0], 1.15, PALM_CENTER[2]], "ease_in_out_cubic"),
+        key(2.9, [PALM_CENTER[0], 1.92, PALM_CENTER[2]], "ease_in_out_cubic"),
+        key(4.3, [PALM_CENTER[0], 1.92, PALM_CENTER[2]], "ease_in_out_cubic"),
+        key(5.4, [PALM_CENTER[0], 1.24, PALM_CENTER[2]], "ease_in_out_cubic"),
+        key(6.0, [PALM_CENTER[0], 1.24, PALM_CENTER[2]], "ease_in_out_cubic"),
+      ]),
       ...fingerTracks,
     },
   },
