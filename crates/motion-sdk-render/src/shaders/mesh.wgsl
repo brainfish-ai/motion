@@ -562,43 +562,43 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     /*#if fog*/
     let dist = length(frame.cam_pos.xyz - world_pos);
     // #if outdoor
-    // Height fog (`fog.height_falloff > 0`): world-taste aerial + analytical
-    // valley mist that pools at `fog.height` and thins with `height_falloff`.
-    // Uniform fog (`height_falloff == 0`) keeps standard FogExp2 so non-valley
-    // scenes stay unchanged.
+    // Spectral aerial + analytical valley mist (world-taste). Kept exclusive of
+    // FogExp2 so outdoor/XR bundles do not carry both fog paths.
     let f = frame.sky[2].w;
+    let h = frame.sky[1].w;
+    let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
+    let air = max(dist - 35.0, 0.0);
+    let aerial = frame.env.z * air;
+    var valley_opt = 0.0;
     if (f > 0.0) {
-        let h = frame.sky[1].w;
-        let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
-        let air = max(dist - 35.0, 0.0);
-        let aerial = frame.env.z * air;
         let k = 1.0 / max(f, 1e-3);
         let x = clamp(k * rd.y * dist, -40.0, 40.0);
         let e0 = min(-k * (frame.cam_pos.y - h), 2.2);
         let e1 = min(e0 - x, 10.0);
         let v_int = select(exp(e0) * (1.0 - 0.5 * x), (exp(e0) - exp(e1)) / x, abs(x) >= 1e-3);
-        let valley_opt = frame.env.z * 9.5 * max(v_int, 0.0) * dist * smoothstep(20.0, 220.0, dist);
-        let depth = aerial + valley_opt;
-        let T = exp(-vec3<f32>(0.9, 1.0, 1.16) * depth);
-        var haze = frame.fog_color.rgb;
-        if (frame.sky[4].w > 0.5) {
-            let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
-            let flat = normalize(rd.xz + vec2<f32>(1e-5, 0.0));
-            let sun_flat = normalize(sun.xz + vec2<f32>(1e-5, 0.0));
-            let side = pow(max(dot(flat, sun_flat), 0.0), 3.0);
-            haze = mix(frame.fog_color.rgb, frame.sky[1].rgb, side);
-            let mu = max(dot(rd, sun), 0.0);
-            haze = haze + frame.sky[4].rgb * (pow(mu, 14.0) * 0.14 + pow(mu, 48.0) * 0.45) * frame.sky[3].w;
-        }
-        let fog_rgb = haze * (vec3<f32>(1.0) - T);
-        return premul * T + fog_rgb * alpha;
+        valley_opt = frame.env.z * 9.5 * max(v_int, 0.0) * dist * smoothstep(20.0, 220.0, dist);
     }
-    // #endif
+    let depth = aerial + valley_opt;
+    let T = exp(-vec3<f32>(0.9, 1.0, 1.16) * depth);
+    var haze = frame.fog_color.rgb;
+    if (frame.sky[4].w > 0.5) {
+        let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
+        let flat = normalize(rd.xz + vec2<f32>(1e-5, 0.0));
+        let sun_flat = normalize(sun.xz + vec2<f32>(1e-5, 0.0));
+        let side = pow(max(dot(flat, sun_flat), 0.0), 3.0);
+        haze = mix(frame.fog_color.rgb, frame.sky[1].rgb, side);
+        let mu = max(dot(rd, sun), 0.0);
+        haze = haze + frame.sky[4].rgb * (pow(mu, 14.0) * 0.14 + pow(mu, 48.0) * 0.45) * frame.sky[3].w;
+    }
+    let fog_rgb = haze * (vec3<f32>(1.0) - T);
+    return premul * T + fog_rgb * alpha;
+    // #else
     // Squared exponential (like three.js FogExp2), starting at the
     // camera's focus distance (fog_color.w): crisp subject, soft horizon.
     let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
     let fog = 1.0 - exp(-fd * fd);
     return mix(premul, frame.fog_color.rgb * alpha, fog);
+    // #endif
     /*#else*/
     return premul;
     /*#endif*/

@@ -80,7 +80,9 @@ export function valleyGround(segments = 224): Node {
     mesh: {
       geometry: { model: { src } },
       material: "soil",
-      cast_shadows: true,
+      // Ground receives tree shadows; distant closing peaks must not cast a 4 km
+      // shadow across the entire valley floor (world-taste limits shadow margin to 750 m).
+      cast_shadows: false,
       receive_shadows: true,
     },
   };

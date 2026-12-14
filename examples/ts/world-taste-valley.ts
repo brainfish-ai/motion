@@ -51,7 +51,8 @@ const scene = defineScene({
   lighting: {
     rig: null,
     lights: sky.lights,
-    shadows: { cascades: 4, distance: 780, softness: 1.35, strength: 0.82 },
+    // Match world-taste CSM maxFar = 650 m so crisp foreground/meadow shadows hold while far crowns glow backlit.
+    shadows: { cascades: 4, distance: 640, softness: 1.35, strength: 0.84 },
   },
   environment: sky.environment,
   post: { ...sky.post, passes: valleyPostPasses() },

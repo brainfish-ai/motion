@@ -59,18 +59,32 @@ export const valleyPresets: DirectorPreset[] = [
 ];
 
 /**
- * Exact world-taste director cut list: mulberry32 seed 11, minShot 6, maxShot 10,
- * starting from `hero` -> away (8.12s), meadow (8.36s), lake (8.15s), hero (8.12s),
- * away (7.80s), wide (9.37s) — covers all 5 presets in exact original order & timing.
+ * Exact world-taste director cut list: opens on `hero` for 4 s (matching
+ * initial `director.select('hero')` before `setDirector(true)`), then plays
+ * the exact mulberry32 seed-11 random cuts (minShot 6, maxShot 10):
+ * away (8.13s), meadow (8.37s), lake (8.13s), hero (8.13s), away (7.80s),
+ * wide (9.37s) — snapped to 30 fps boundaries (±16 ms) with all 5 presets.
  */
-export const valleyShots: Shot[] = directedShots(valleyPresets, {
-  minShot: 6,
-  maxShot: 10,
-  seed: 11,
-  cuts: 6,
-  start: "hero",
-  easing: "ease_in_out_cubic",
-});
+export const valleyShots: Shot[] = [
+  {
+    name: valleyPresets[0].name,
+    duration: 4,
+    camera: valleyPresets[0].camera,
+    ...(valleyPresets[0].to ? { to: valleyPresets[0].to } : {}),
+    easing: "ease_in_out_cubic",
+  },
+  ...directedShots(valleyPresets, {
+    minShot: 6,
+    maxShot: 10,
+    seed: 11,
+    cuts: 6,
+    start: "hero",
+    easing: "ease_in_out_cubic",
+  }).map((s) => ({
+    ...s,
+    duration: Math.round((s.duration ?? 8) * 30) / 30,
+  })),
+];
 
 export const valleyDuration = directorDuration(valleyShots);
 

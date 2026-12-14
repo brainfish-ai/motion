@@ -427,9 +427,9 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
       const pos: [number, number, number] = [r2(t.x), r2(y), r2(t.z)];
       const scl: [number, number, number] = [r2(w), r2(h), r2(w)];
       const shade = 0.85 + rng.next() * 0.3;
-      // Per-tree species variation (trees.js line 261 + 348).
+      // Per-tree species variation (trees.js line 261 + 348): keep fresh olive-green core on birches.
       const own = ((Math.sin((i + 7) * 127.1 + variant * 31.7) * 43758.5453) % 1 + 1) % 1;
-      const mixAmt = 0.18 + own * 0.35;
+      const mixAmt = sp === "birch" ? own * 0.16 : own * 0.28;
       const cr = (leafLin[0] + (dryLin[0] - leafLin[0]) * mixAmt) * shade;
       const cg = (leafLin[1] + (dryLin[1] - leafLin[1]) * mixAmt) * shade;
       const cb = (leafLin[2] + (dryLin[2] - leafLin[2]) * mixAmt) * shade;

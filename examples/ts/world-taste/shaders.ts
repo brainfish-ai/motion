@@ -67,7 +67,7 @@ export function terrainCustomMaterial(): Material {
         vnoise2("n32", "pxz * 0.03125", "b"),
         vnoise2("tA", "vec2<f32>(pxz.x + pxz.y * 2.0, pxz.x * 2.0 - pxz.y) * 0.004", "c"),
         vnoise2("tB", "vec2<f32>(pxz.x * 3.0 - pxz.y, pxz.x + pxz.y * 3.0) * 0.007", "d"),
-        vnoise2("bed", "vec2<f32>((pxz.x + pxz.y) * 0.012, in.world_pos.y * 0.075)", "e"),
+        vnoise2("bed", "vec2<f32>((pxz.x + pxz.y) * 0.009, in.world_pos.y * 0.025)", "e"),
         "base = base * (1.0 + (n32 - 0.5) * 0.24) * (1.0 + (tB - 0.5) * 0.28);",
         "let tuft = (n8 - 0.5) * 0.65;",
         "base = base * (1.0 + tuft * grass);",
@@ -78,8 +78,8 @@ export function terrainCustomMaterial(): Material {
         "base = mix(base, vec3<f32>(0.17, 0.082, 0.021) * (n8 + 0.5), smoothstep(0.54, 0.70, tB * 0.55 + n32 * 0.45) * steep * 0.55);",
         "base = mix(base, vec3<f32>(0.036, 0.047, 0.013) * (n8 * 1.2 + 0.4), smoothstep(0.56, 0.72, n32 * 0.5 + tA * 0.5) * steep * 0.65);",
         "base = mix(base, vec3<f32>(0.20, 0.18, 0.15) * (n8 + 0.4), smoothstep(0.64, 0.78, tA * 0.6 + tB * 0.4) * steep * 0.65);",
-        // Organic non-periodic geological rock strata (no sine contour stripes).
-        "base = mix(base, base * (bed * 0.9 + 0.55), rock);",
+        // Subtle organic geological variation on steep rock faces.
+        "base = mix(base, base * (bed * 0.16 + 0.92), rock);",
         "base = mix(base, vec3<f32>(0.21, 0.20, 0.17), smoothstep(0.64, 0.86, n8) * rock * 0.4);",
         "let cam_d = length(frame.cam_pos.xyz - in.world_pos);",
         "let under = grass * smoothstep(75.0, 24.0, cam_d);",
@@ -158,10 +158,10 @@ export function grassCustomMaterial(): Material {
       transmission: [
         "let gh_t = cs_uv(in.uv).y;",
         "let ginto = pow(clamp(dot(normalize(in.world_pos - cs_cam()), cs_sun()), 0.0, 1.0), 4.0);",
-        "sg_t = pow(gh_t, 2.0) * 0.85 + pow(gh_t, 2.4) * 1.15 * ginto;",
+        "sg_t = pow(gh_t, 2.0) * 0.45 + pow(gh_t, 2.4) * 0.55 * ginto;",
       ].join("\n"),
       emissive:
-        "let gh_e = cs_uv(in.uv).y; emissive = base * vec3<f32>(0.85, 0.80, 0.52) * (0.25 + 0.75 * gh_e) * 1.35;",
+        "let gh_e = cs_uv(in.uv).y; emissive = base * vec3<f32>(0.55, 0.52, 0.38) * (0.20 + 0.80 * gh_e) * 0.62;",
     },
   };
 }
@@ -197,14 +197,14 @@ export function leafCardCustomMaterial(kind: "conifer" | "broadleaf", color: Col
         "let mip = max(log2(max(tl, 1e-4)), 0.0);",
         "opacity = clamp(opacity * (1.0 + mip * 0.28), 0.0, 1.0);",
       ].join("\n"),
-      // Match trees.js shade = tex.r * 1.1 + 0.25 and subtle crown-top AO/sun lift.
+      // Match trees.js shade = tex.r * 1.1 + 0.25 with rich olive core & sunlit top.
       color: [
-        "let ny = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);",
-        "let shade_c = base * 1.1 + in.tint.rgb * 0.25;",
-        "base = shade_c * mix(0.62, 1.18, ny);",
+        "let ny = smoothstep(-0.5, 0.7, n.y);",
+        "let shade_c = base * 1.05 + in.tint.rgb * 0.16;",
+        "base = shade_c * mix(0.48, 1.08, ny);",
       ].join("\n"),
       transmission:
-        "let linto = pow(clamp(dot(normalize(in.world_pos - cs_cam()), cs_sun()), 0.0, 1.0), 3.0); sg_t = 0.72 * (linto * 0.65 + 0.35);",
+        "let linto = pow(clamp(dot(normalize(in.world_pos - cs_cam()), cs_sun()), 0.0, 1.0), 3.0); sg_t = 0.78 * (linto * 1.15 + 0.22);",
     },
   };
 }
@@ -224,9 +224,9 @@ export function leafSolidCustomMaterial(color: Color): Material {
         "let dx = sin(cs_time() * 0.9 + ph) * ty * ty * 0.010;",
         "disp = vec3<f32>(dx * 0.86, 0.0, dx * 0.51);",
       ].join("\n"),
-      color: "base = base * mix(0.68, 1.25, clamp(n.y * 0.5 + 0.5, 0.0, 1.0));",
+      color: "base = base * mix(0.55, 1.18, smoothstep(-0.4, 0.7, n.y));",
       transmission:
-        "let linto = pow(clamp(dot(normalize(in.world_pos - cs_cam()), cs_sun()), 0.0, 1.0), 3.0); sg_t = 0.78 * (linto * 0.65 + 0.35);",
+        "let linto = pow(clamp(dot(normalize(in.world_pos - cs_cam()), cs_sun()), 0.0, 1.0), 3.0); sg_t = 1.15 * (linto * 1.15 + 0.22);",
     },
   };
 }

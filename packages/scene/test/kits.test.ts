@@ -278,4 +278,18 @@ test("world-taste kits: sun direction, grass blades and tree stands", () => {
   assert.equal(shots[0].easing, "ease_in_out_cubic");
   assert.ok(shots[0].to);
   assert.ok(directorDuration(shots) >= 12);
+  const randShots = directedShots(
+    [
+      { name: "hero", camera: { position: [0, 1, 0], target: [0, 1, 10] } },
+      { name: "wide", camera: { position: [0, 50, -100], target: [0, 1, 10] } },
+      { name: "meadow", camera: { position: [5, 1, -10], target: [0, 1, 10] } },
+      { name: "away", camera: { position: [10, 2, 20], target: [0, 1, -50] } },
+      { name: "lake", camera: { position: [-10, 3, 10], target: [20, 2, 50] } },
+    ],
+    { minShot: 6, maxShot: 10, seed: 11, cuts: 6, start: "hero" },
+  );
+  assert.deepEqual(
+    randShots.map((s) => s.name),
+    ["away", "meadow", "lake", "hero", "away", "wide"],
+  );
 });
