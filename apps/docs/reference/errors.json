@@ -80,6 +80,24 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/head/face/correctives/0\"}"
   },
+  "custom_post_invalid": {
+    "description": "A `post.passes[]` entry is missing `wgsl`, or the body uses a forbidden construct (textures, entry points).",
+    "message": "custom_shader.wgsl must not use `textureSample`",
+    "mode": "final",
+    "path": "/post/passes/wgsl",
+    "scene": "{\"post\":{\"passes\":[{\"name\":\"bad\",\"wgsl\":\"color=textureSample(t,s,uv).rgb\"}]}}",
+    "severity": "error",
+    "suggested_fix": "each pass needs a WGSL string assigning `color` (see docs/features/custom-shaders)"
+  },
+  "custom_shader_invalid": {
+    "description": "A material `custom_shader` slot uses a forbidden construct (textures, entry points), an unknown slot name, or does not assign its target (`disp`, `base`, `n`, `emissive`, `sg_t`, `opacity`).",
+    "message": "custom_shader.color must not use `textureSample`",
+    "mode": "final",
+    "path": "/materials/m/custom_shader/color",
+    "scene": "{\"materials\":{\"m\":{\"custom_shader\":{\"color\":\"textureSample(t,s,uv)\"}}}}",
+    "severity": "error",
+    "suggested_fix": "use WGSL strings on displace, color, normal, emissive, transmission, alpha"
+  },
   "cut_between_frames": {
     "description": "A shot cut that doesn't land on a frame.",
     "message": "the cut after shot 0 falls between frames (30.300 at 30 fps), so exports would show it a frame early or late",
