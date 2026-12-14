@@ -81,7 +81,7 @@ export const demos = [
   { id: "physics-flag", title: "Flag in the wind", category: "Physics", description: "Wind forces ripple a pinned flag.", href: "/docs/features/physics", poster: "/renders/demos/physics-flag.gif" },
   { id: "physics-demolition", title: "Demolition", category: "Physics", description: "Rigid bodies tumble when a wall gives way.", href: "/docs/features/physics", poster: "/renders/demos/physics-demolition.gif" },
   { id: "physics-flood", title: "Flash flood", category: "Physics", description: "Water rushes through a scene and carries debris with it.", href: "/docs/features/physics", poster: "/renders/demos/physics-flood.gif" },
-  { id: "physics-hand", title: "Articulated hand", category: "Physics", description: "A procedural human hand with subsurface skin spreads, makes a fist, then grasps and lifts a sphere through physical contact.", href: "/docs/features/physics", poster: "/renders/demos/physics-hand.gif" },
+  { id: "physics-hand", title: "Articulated hand", category: "Physics", description: "A procedural human hand with subsurface skin spreads, makes a fist, then grasps and lifts a sphere through physical contact.", href: "/docs/features/physics", poster: "/renders/demos/physics-hand.gif", gif: [3, 4] },
 ]
 
 // Live examples on docs pages: <LiveExample id="..." /> runs
