@@ -113,7 +113,7 @@ export interface DemoCard {
   walk?: boolean
   /** Music played in step with the scene clock; off until the reader turns sound on. */
   music?: string
-  credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
+  credit?: { text: string; href: string; author?: { name: string; handle: string; href: string }; license: string; licenseHref: string; note?: string; label?: string }
   /** A film rendered by the CLI, played in a native <video> with its own controls; the engine never loads. */
   video?: { src: string; poster: string; width: number; height: number }
   /** Public source folder for demos that are not a typed example. */
@@ -596,7 +596,9 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
       {shown?.caption && <p className="px-5 pb-1 muted demo-caption">{shown.caption}</p>}
-      {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
+      {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.author
+        ? <>{shown.credit.label ?? "Based on"} <a href={shown.credit.href} target="_blank" rel="noopener noreferrer">{shown.credit.text}</a> by {shown.credit.author.name} (<a href={shown.credit.author.href} target="_blank" rel="noopener noreferrer">{shown.credit.author.handle}</a>), <a href={shown.credit.licenseHref} target="_blank" rel="noopener noreferrer">{shown.credit.license}</a> licensed.{shown.credit.note ? ` ${shown.credit.note}` : ""}</>
+        : <>{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</>}</p>}
       {shown?.facts && <dl className="demo-facts" aria-label="How it was made">{shown.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{factText(value)}</dd></div>)}</dl>}
       {shown?.source && <p className="px-5 pb-4 demo-source-link">Source code: <a href={shown.source}>{shown.source.replace(/^https:\/\//, "")}</a></p>}
       {!shown?.video && <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>}

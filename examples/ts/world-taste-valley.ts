@@ -1,7 +1,7 @@
 /**
- * HAND-AUTHORED scene. A Motion SDK port of the world-taste valley template
- * (https://github.com/StarKnightt/world-taste, MIT, Prasenjit Nayak): a green
- * valley, a small lake, pines on the slopes, birches by the water, golden hour.
+ * HAND-AUTHORED scene. Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx),
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak):
+ * a green valley, a small lake, pines on the slopes, birches by the water, golden hour.
  *
  *   node examples/ts/world-taste-valley.ts > world-taste-valley.json
  *   motion-sdk render world-taste-valley.ts -t 2 -o valley.png

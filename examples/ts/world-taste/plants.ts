@@ -1,3 +1,7 @@
+/**
+ * Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak).
+ */
 import { grassNodes, treeStand } from "@motion-sdk/scene/kits";
 import type { Instance, Material, Node } from "@motion-sdk/scene";
 import { glbDataUri, toGlb, type Mesh } from "@motion-sdk/scene/model";

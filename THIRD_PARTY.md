@@ -60,9 +60,11 @@ No code is copied verbatim. three.js is under the MIT License:
 
 The world-taste valley and meadow demos (`examples/ts/world-taste-*.ts`,
 `examples/ts/world-taste/`) and the outdoor kits in `@motion-sdk/scene/kits`
-(`ART`, `artLights`, `grassMesh`, `treeStand`) port the look of
-[world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit Nayak.
-No code or assets are copied; geometry, lighting and scatter are rewritten
+(`ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots`,
+`grassMesh`, `grassField`, `treeStand`) are based on
+[world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit
+([@prasenx](https://x.com/prasenx)).
+No upstream assets are copied; geometry, lighting and scatter are rewritten
 against Motion SDK. world-taste is under the MIT License:
 
 > MIT License

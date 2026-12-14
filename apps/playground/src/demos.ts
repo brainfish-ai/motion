@@ -62,6 +62,16 @@ import vrPanoramasCode from "../../../examples/ts/vr-panoramas.ts?raw";
 
 export type DemoCategory = "Showcase" | "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
 
+export interface DemoCredit {
+  project: string;
+  projectHref: string;
+  author: string;
+  handle: string;
+  handleHref: string;
+  license: string;
+  licenseHref: string;
+}
+
 export interface DemoEntry {
   id: string;
   label: string;
@@ -72,7 +82,19 @@ export interface DemoEntry {
   duration: number;
   /** Eyes (and a frame) that follow the pointer, driven by @motion-sdk/core/gaze. */
   gaze?: PointerGaze;
+  /** Visible attribution for ported demos. */
+  credit?: DemoCredit;
 }
+
+const WORLD_TASTE_CREDIT: DemoCredit = {
+  project: "world-taste",
+  projectHref: "https://github.com/StarKnightt/world-taste",
+  author: "Prasenjit",
+  handle: "@prasenx",
+  handleHref: "https://x.com/prasenx",
+  license: "MIT",
+  licenseHref: "https://github.com/StarKnightt/world-taste/blob/main/LICENSE",
+};
 
 const durationOf = (scene: Scene, fallback = 6): number => {
   const d = scene.timeline?.duration;
@@ -159,22 +181,28 @@ export const DEMOS: readonly DemoEntry[] = [
     splatCornerCode,
   ),
   demo("city-block", "City block", "Characters & Worlds", "examples/ts/city-block.ts", cityBlockScene, cityBlockCode),
-  demo(
-    "world-taste-valley",
-    "World taste: the valley",
-    "Characters & Worlds",
-    "examples/ts/world-taste-valley.ts",
-    worldTasteValleyScene,
-    worldTasteValleyCode,
-  ),
-  demo(
-    "world-taste-meadow",
-    "World taste: meadow lake",
-    "Characters & Worlds",
-    "examples/ts/world-taste-meadow.ts",
-    worldTasteMeadowScene,
-    worldTasteMeadowCode,
-  ),
+  {
+    ...demo(
+      "world-taste-valley",
+      "World taste: the valley",
+      "Characters & Worlds",
+      "examples/ts/world-taste-valley.ts",
+      worldTasteValleyScene,
+      worldTasteValleyCode,
+    ),
+    credit: WORLD_TASTE_CREDIT,
+  },
+  {
+    ...demo(
+      "world-taste-meadow",
+      "World taste: meadow lake",
+      "Characters & Worlds",
+      "examples/ts/world-taste-meadow.ts",
+      worldTasteMeadowScene,
+      worldTasteMeadowCode,
+    ),
+    credit: WORLD_TASTE_CREDIT,
+  },
 ];
 
 export const DEMO_BY_ID: ReadonlyMap<string, DemoEntry> = new Map(DEMOS.map((d) => [d.id, d]));

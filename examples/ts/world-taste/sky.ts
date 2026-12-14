@@ -1,3 +1,7 @@
+/**
+ * Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak).
+ */
 import type { ArtDirection } from "@motion-sdk/scene/kits";
 import { artLights, valleyGrade } from "@motion-sdk/scene/kits";
 import type { Environment, Light, PostFx, Sky } from "@motion-sdk/scene";

@@ -200,6 +200,32 @@ async function main() {
   };
   if (params.get("code") === "1") setCodeOpen(true);
 
+  const renderCredit = (el: HTMLElement, credit: DemoEntry["credit"]) => {
+    if (!credit) {
+      el.hidden = true;
+      el.replaceChildren();
+      return;
+    }
+    const link = (text: string, href: string) => {
+      const a = document.createElement("a");
+      a.href = href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = text;
+      return a;
+    };
+    el.replaceChildren(
+      "Based on ",
+      link(credit.project, credit.projectHref),
+      ` by ${credit.author} (`,
+      link(credit.handle, credit.handleHref),
+      "), ",
+      link(credit.license, credit.licenseHref),
+      " licensed.",
+    );
+    el.hidden = false;
+  };
+
   const syncDemoUi = (demo: DemoEntry) => {
     for (const b of examples.querySelectorAll("button")) {
       b.classList.toggle("active", b.dataset.example === demo.id);
@@ -208,6 +234,8 @@ async function main() {
     scrub.max = String(demo.duration);
     scrub.value = "0";
     timeReadout.textContent = "0.0s";
+    renderCredit($("demo-credit"), demo.credit);
+    renderCredit($("viewport-credit"), demo.credit);
     renderCodePanel(demo);
   };
 

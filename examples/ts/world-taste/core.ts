@@ -1,7 +1,8 @@
 /**
  * Exact math, deterministic RNG, simplex noise and valley world functions
- * ported line-for-line from world-taste (MIT, Prasenjit Nayak) so terrain,
- * shoreline, cameras, grass and tree positions match 1:1.
+ * ported from world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak)
+ * so terrain, shoreline, cameras, grass and tree positions match 1:1.
  */
 
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);

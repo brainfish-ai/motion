@@ -1,7 +1,7 @@
 /**
- * HAND-AUTHORED scene. A Motion SDK port of the world-taste meadow-lake example
- * (https://github.com/StarKnightt/world-taste, MIT, Prasenjit Nayak): rolling
- * ground, a lake in the lowest bowl, grass on the shore.
+ * HAND-AUTHORED scene. Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx),
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak):
+ * rolling ground, a lake in the lowest bowl, grass on the shore.
  *
  *   node examples/ts/world-taste-meadow.ts > world-taste-meadow.json
  *   motion-sdk render world-taste-meadow.json -t 1.5 -o meadow.png

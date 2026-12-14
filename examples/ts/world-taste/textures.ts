@@ -1,5 +1,7 @@
 /**
- * Pure-TS procedural PNG atlases (zero DOM / zero wasm bytes):
+ * Pure-TS procedural PNG atlases (zero DOM / zero wasm bytes).
+ * Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak):
  * - conifer needle spray & broadleaf cluster leaf textures (exact world-taste trees.js)
  * - warped-grid terrain albedo + far forest canopy paint (exact world-taste terrain.js)
  */

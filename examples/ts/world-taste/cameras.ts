@@ -1,3 +1,7 @@
+/**
+ * Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak).
+ */
 import type { Camera, Shot } from "@motion-sdk/scene";
 import { directedShots, directorDuration, type DirectorPreset } from "@motion-sdk/scene/kits";
 import { surfaceAt } from "./core.ts";

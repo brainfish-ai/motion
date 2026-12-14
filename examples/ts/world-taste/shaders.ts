@@ -1,6 +1,7 @@
 /**
- * world-taste valley shaders ported line-for-line via `@motion-sdk/shader` and
- * `custom_shader` WGSL hooks:
+ * world-taste valley shaders ported via `@motion-sdk/shader` and `custom_shader` WGSL hooks.
+ * Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
+ * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak):
  * - SunlitGroundMaterial (multi-scale procedural turf/bracken/scrub/rock/wet + low-sun lift)
  * - BladeMaterial (grass palette, root AO, unflipped upward normals, rolling gusts, backlit TX/rim)
  * - ThinMaterial (leaf-card atlas mip-alpha + unflipped crown volume normals + backlit TX + sway)

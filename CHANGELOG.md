@@ -4,11 +4,13 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 
 ## Unreleased
 
-### Added: outdoor worlds and world-taste demos
+### Added: native custom shaders, outdoor bundles, scene kits and world-taste demos (#220)
 
-- Terrain `valley` (wandering walls along Z) and `bowl` (a circular basin), scatter `min_y` / `max_y`, `blade` geometry, `hemisphere` lights, height fog (`fog.height` + `height_falloff`), and `environment.wind` / `mesh.wind` for grass cards. Optional; existing scenes are unchanged.
-- `@motion-sdk/scene/kits`: `ART`, `artLights`, `grassMesh` / `grassNodes`, `treeStand`.
-- Demos: `/demos/world-taste-valley` and `/demos/world-taste-meadow`, a modular TypeScript port of [world-taste](https://github.com/StarKnightt/world-taste) (MIT, Prasenjit Nayak). Procedural geometry only.
+- **Native custom shaders:** material `custom_shader` WGSL slots (`displace`, `color`, `normal`, `emissive`, `transmission`, `alpha`), ordered HDR `post.passes` spliced into `custom_post.wgsl`, and the pure-TypeScript TSL-like node compiler `@motion-sdk/shader` (`compileMaterial`, `compilePostPass`, zero wasm bytes).
+- **Opt-in outdoor bundles:** `webgpu-outdoor` and `webgl-outdoor` loaded automatically via `needsOutdoor` for `blade` geometry, `mesh.wind` / `environment.wind`, `hemisphere` lights, height fog (`fog.height` + `height_falloff`), terrain `valley` / `bowl`, scatter `min_y` / `max_y`, and `custom_shader` hooks — keeping the lean player, authoring and XR bundles under their existing size caps.
+- **`@motion-sdk/scene/kits`:** `ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots` (mulberry32 seed-11 random cut director), `grassMesh` / `grassNodes` / `grassField`, and `treeStand` (near/mid leaf cards + far solid LOD).
+- **Demos:** `/demos/world-taste-valley` and `/demos/world-taste-meadow`, based on [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit ([@prasenx](https://x.com/prasenx)), MIT licensed. Procedural geometry and textures only.
+- **Rendering fixes:** preserve HDR alpha through `custom_post.wgsl` so `post.passes` never clobber procedural skies; overflow-safe analytical valley mist integral with `FogExp2` preserved when `height_falloff == 0`; opaque depth-writing thin foliage backlighting and `SunlitGroundMaterial` low-sun lift; unlit `alpha_cutoff` cutouts and updated `shader_graph` splice anchors; water vertical reflection streaks, procedural sky fallback and tighter CSM depth precision.
 
 ## 0.2.1 (2026-12-13)
 
