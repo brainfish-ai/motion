@@ -201,8 +201,8 @@
       "render": {
         "contrast": 0.161,
         "frames": 5,
-        "mean": 0.228,
-        "motion": 0.0566,
+        "mean": 0.222,
+        "motion": 0.059,
         "occluded": {
           "moss__street_walk": 0.017
         },
@@ -222,10 +222,10 @@
       "index": 1,
       "name": "street/heart",
       "render": {
-        "contrast": 0.115,
+        "contrast": 0.119,
         "frames": 3,
-        "mean": 0.25,
-        "motion": 0.0109,
+        "mean": 0.247,
+        "motion": 0.0111,
         "occluded": {
           "moss__street_heart": 0.174,
           "moss__street_heart__heart": 0.0
@@ -246,9 +246,9 @@
       "index": 2,
       "name": "street/hold",
       "render": {
-        "contrast": 0.162,
+        "contrast": 0.163,
         "frames": 2,
-        "mean": 0.193,
+        "mean": 0.188,
         "motion": 0.0003,
         "occluded": {
           "moss__street_hold": 0.044,
@@ -270,10 +270,10 @@
       "index": 3,
       "name": "bridge/cross",
       "render": {
-        "contrast": 0.182,
+        "contrast": 0.187,
         "frames": 4,
-        "mean": 0.202,
-        "motion": 0.033,
+        "mean": 0.207,
+        "motion": 0.034,
         "occluded": {
           "moss__bridge_cross": 0.1
         },
@@ -293,10 +293,10 @@
       "index": 4,
       "name": "bridge/gust",
       "render": {
-        "contrast": 0.153,
+        "contrast": 0.16,
         "frames": 2,
-        "mean": 0.185,
-        "motion": 0.0388,
+        "mean": 0.189,
+        "motion": 0.0401,
         "occluded": {
           "moss__bridge_gust": 0.108,
           "moss__bridge_gust__heart": 0.528
@@ -317,9 +317,9 @@
       "index": 5,
       "name": "bridge/close",
       "render": {
-        "contrast": 0.169,
+        "contrast": 0.175,
         "frames": 2,
-        "mean": 0.213,
+        "mean": 0.219,
         "motion": 0.0063,
         "occluded": {
           "moss__bridge_close": 0.155,
@@ -344,7 +344,7 @@
         "contrast": 0.148,
         "frames": 3,
         "mean": 0.593,
-        "motion": 0.0031,
+        "motion": 0.0032,
         "occluded": {
           "moss__field_sunrise": 0.0
         },
@@ -366,8 +366,8 @@
       "render": {
         "contrast": 0.122,
         "frames": 3,
-        "mean": 0.664,
-        "motion": 0.0391,
+        "mean": 0.663,
+        "motion": 0.0403,
         "occluded": {
           "heart__field_lift__heart": 0.312,
           "moss__field_lift": 0.0

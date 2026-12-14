@@ -6,10 +6,10 @@
       "index": 0,
       "name": "street/lantern",
       "render": {
-        "contrast": 0.179,
+        "contrast": 0.18,
         "frames": 4,
         "mean": 0.404,
-        "motion": 0.067,
+        "motion": 0.0675,
         "sparkles": 0.5,
         "sparkles_max": 2,
         "void": 0.0
@@ -26,7 +26,7 @@
         "contrast": 0.1,
         "frames": 4,
         "mean": 0.298,
-        "motion": 0.0238,
+        "motion": 0.0239,
         "sparkles": 0.0,
         "sparkles_max": 0,
         "void": 0.0

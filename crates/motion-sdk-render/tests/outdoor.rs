@@ -107,3 +107,31 @@ fn height_fog_pools_denser_near_the_floor() {
     );
     assert!(bottom > 40, "floor should show haze: {bottom}");
 }
+
+#[cfg(feature = "shader-graph")]
+#[test]
+fn custom_post_pass_preserves_sky_alpha() {
+    let Some(img) = draw(
+        json!({
+            "camera": {"position": [0, 1, 5], "target": [0, 1, 0]},
+            "post": {
+                "bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1,
+                "passes": [{"name": "tint", "order": 10, "wgsl": "color = color * vec3<f32>(1.01, 1.0, 0.99);"}]
+            },
+            "environment": {
+                "background": {"sky": {"zenith": "#2244aa", "horizon": "#ffaa66", "ground": "#332211"}},
+                "reflections": "sky"
+            },
+            "materials": {"m": {"color": "#ffffff"}},
+            "nodes": {"floor": {"transform": {"position": [0, -2, 0], "rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [4, 4]}}, "material": "m"}}}
+        }),
+        0.0,
+    ) else {
+        return;
+    };
+    let sky = img.pixel(S / 2, 2);
+    assert!(
+        sky[2] > sky[0] + 40 && sky[2] > 100,
+        "sky zenith should stay blue, not flat grey: {sky:?}"
+    );
+}

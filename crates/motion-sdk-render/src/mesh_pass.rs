@@ -208,22 +208,29 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
     let src: std::borrow::Cow<'static, str> = {
-        // Lean FogExp2, or outdoor spectral haze — exclusive via `// #if outdoor`.
         let from_std = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
         let from_out = "\nreturn premul*T+fog_rgb*alpha;\n";
-        let (from, to) = if src.contains(from_out) {
-            (
+        debug_assert!(
+            src.contains(from_std) || src.contains(from_out),
+            "fog anchor missing from mesh.wgsl"
+        );
+        let mut s = src.into_owned();
+        if s.contains(from_out) {
+            s = s.replacen(
                 from_out,
                 "\nreturn premul*T+fog_rgb*alpha+fog_scatter(world_pos)*alpha;\n",
-            )
-        } else {
-            (
+                1,
+            );
+        }
+        if s.contains(from_std) {
+            s = s.replacen(
                 from_std,
                 "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n",
-            )
-        };
-        debug_assert!(src.contains(from), "fog anchor missing from mesh.wgsl");
-        std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
+                1,
+            );
+        }
+        s.push_str(crate::shader!("scatter.wgsl"));
+        std::borrow::Cow::Owned(s)
     };
     src
 }
