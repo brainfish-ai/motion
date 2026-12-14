@@ -98,10 +98,11 @@ const xml = (value) => value.replace(/[&<>"']/g, (char) => ({
 // a committed MP4 and have no typed example.
 for (const demo of demos) {
   if (demo.video) continue
-  const file = path.join(repoRoot, "examples/ts", `${demo.id}.ts`)
+  const rel = demo.file ?? demo.id
+  const file = path.join(repoRoot, "examples/ts", `${rel}.ts`)
   const mod = await import(pathToFileURL(file).href)
   const scene = mod.default ?? mod.scene
-  if (!scene || typeof scene !== "object") throw new Error(`examples/ts/${demo.id}.ts has no default or \`scene\` export`)
+  if (!scene || typeof scene !== "object") throw new Error(`examples/ts/${rel}.ts has no default or \`scene\` export`)
   assertSceneBudget(demo.id, scene)
   write(`demos/${demo.id}.json`, JSON.stringify(scene))
   const code = readFileSync(file, "utf8").trimEnd() + "\n"
@@ -173,7 +174,7 @@ const app = (rel) => path.join(docsRoot, rel)
 const entries = [
   { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
   { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
-  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), demo.video ? path.join(repoRoot, "examples", demo.id) : path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
+  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), demo.video ? path.join(repoRoot, "examples", demo.id) : path.join(repoRoot, "examples/ts", `${demo.file ?? demo.id}.ts`)) })),
   { url: "/assets", lastmod: lastModified(app("app/assets"), app("components/asset-browser.tsx"), app("data/asset-index.json")) },
   { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
   { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },
