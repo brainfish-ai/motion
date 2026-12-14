@@ -500,12 +500,13 @@ export const scene = defineScene({
       },
     },
     nail: {
-      color: "#ffffff",
+      // The maps hold the bed's own colour; under the key the bright plate would wash it out.
+      color: "#c8b4b6",
       roughness: 1,
       metalness: 0,
       ...MAPS,
-      clearcoat: 0.5,
-      clearcoat_roughness: 0.12,
+      clearcoat: 0.6,
+      clearcoat_roughness: 0.14,
     },
     orb: {
       preset: "gold",
