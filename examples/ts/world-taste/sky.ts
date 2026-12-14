@@ -12,25 +12,43 @@ export interface SkyPack {
 /**
  * Golden-hour countryside lighting, fog and grade for a world-taste scene.
  *
- * `azimuth` uses the art-lights convention (0 = sun along +Z). Procedural
- * sky `Sun.direction` is 180° out from that, so the disc / glitter / haze
- * get `azimuth + 180`.
+ * `azimuth` uses the world-taste convention (0 = sun at +Z, toward +X).
+ * Motion `Sun.direction()` is `[sin(az)*cos(el), sin(el), -cos(az)*cos(el)]`,
+ * so matching `(+sin(a), +sin(el), +cos(a))` requires `skyAz = (180 - azimuth) % 360`.
  */
 export function skyPack(
   dir: ArtDirection,
   azimuth: number,
   mist?: { height: number; falloff: number },
+  opts?: { skyHorizon?: `#${string}`; skyZenith?: `#${string}`; sunGlowColor?: `#${string}`; exposure?: number },
 ): SkyPack {
   const lit = artLights(dir, azimuth);
-  const skyAz = (azimuth + 180) % 360;
+  const skyAz = ((180 - azimuth) % 360 + 360) % 360;
+  const horizon = opts?.skyHorizon ?? dir.fog.color;
+  const zenith = opts?.skyZenith ?? dir.fill.sky;
+  const sunGlowColor = opts?.sunGlowColor ?? dir.sun;
   const sky: Sky = {
-    zenith: dir.fill.sky,
-    horizon: dir.fog.color,
+    zenith,
+    horizon,
     ground: dir.fill.ground,
-    // Match world-taste sky haze band without washing near grass / glitter.
-    haze: 0.22,
-    sun: { elevation: dir.elevation, azimuth: skyAz, color: dir.sun, glow: 0.95 },
-    clouds: { coverage: 0.47, scale: 1.35, speed: 0.06 },
+    haze: 0.35,
+    sun: {
+      elevation: dir.elevation,
+      azimuth: skyAz,
+      color: sunGlowColor,
+      size: 1.8,
+      glow: 1.075,
+      intensity: 14,
+    },
+    clouds: {
+      coverage: 0.47,
+      color: "#ffd1a2",
+      shade: "#898698",
+      underlight: "#ffb264",
+      scale: 1.15,
+      speed: 0.02,
+      layers: 2,
+    },
   };
   return {
     lights: lit.lights,
@@ -39,25 +57,22 @@ export function skyPack(
       background: { sky },
       reflections: "sky",
       fog: {
+        // fogAway in fog.color; sunward fogSun comes from sky.horizon in outdoor apply_fog.
         color: dir.fog.color,
-        // TIME≈0.12 fogDensity; outdoor multiplies ~8.5× for valley mist — no clamp.
         density: dir.fog.density,
         ...(mist ? { height: mist.height, height_falloff: mist.falloff } : {}),
       },
-      // Stronger tip bend so meadows read as wind-animated (world-taste gusts).
-      wind: { amount: 0.62, speed: 1.1 },
+      wind: { amount: 0.45, speed: 1.1 },
     },
     post: {
-      // world-taste bloom rests at strength≈0.2 / threshold≈1.35 — keep glitter sharp.
-      bloom: 0.18,
-      bloom_threshold: 1.4,
-      bloom_radius: 0.5,
+      bloom: 0.2,
+      bloom_threshold: 1.35,
+      bloom_radius: 0.55,
       tone_mapping: "aces",
-      exposure: dir.exposure,
+      exposure: opts?.exposure ?? dir.exposure,
       grade: valleyGrade(dir),
-      vignette: 0.1,
-      // Diffusion only; heavy mist hid bank fade and leaf cards.
-      mist: 0.06,
+      vignette: 0.0,
+      mist: 0.0,
     },
   };
 }

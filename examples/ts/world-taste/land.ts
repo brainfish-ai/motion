@@ -1,13 +1,16 @@
 import type { Node } from "@motion-sdk/scene";
+import { glbDataUri, toGlb, type Mesh } from "@motion-sdk/scene/model";
+import { clamp, GRASS_PATCH, heightAt, LAKE, normalAt } from "./core.ts";
 
 /**
- * Full world-taste valley proportions (LAKE radius 120, grass radius 85,
- * cameras out to ~520 m, walls ~240 m). Terrain spans the far ridges.
+ * Full world-taste valley proportions (9000 m warped terrain, LAKE radius 120,
+ * grass radius 85, cameras out to ~520 m, alpine walls + ridged peaks).
  */
 export const VALLEY = {
-  size: [4200, 5200] as [number, number],
-  lake: { center: [30, 120] as [number, number], radius: 120, level: -1.2 },
-  grass: { center: [10, 0] as [number, number], radius: 85 },
+  size: [9000, 9000] as [number, number],
+  lake: { center: LAKE.center, radius: LAKE.radius, level: LAKE.level },
+  grass: { center: GRASS_PATCH.center, radius: GRASS_PATCH.radius },
+  detail: 0.08,
 };
 
 export const MEADOW = {
@@ -15,56 +18,134 @@ export const MEADOW = {
   lake: { center: [8, -12] as [number, number], radius: 38, level: -4.6 },
 };
 
-/** Approximate Motion terrain height under (x,z) for camera seating. */
+/** Exact world-taste valley heightAt(x, z). */
 export function valleyHeightAt(x: number, z: number): number {
-  const height = 6;
-  const scale = 170;
-  const walls = 240;
-  const width = 90;
-  const rise = 420;
-  const wander = 110;
-  // Cheap stand-in for fbm wander along Z (seed 1); good enough to seat eyes.
-  const wave = (width + rise) * 4;
-  const mid = Math.sin(z / wave + 0.37) * wander * 0.55;
-  const across = Math.abs(x - mid);
-  const t = Math.min(1, Math.max(0, (across - width) / Math.max(rise, 1e-3)));
-  const wall = t * t * (3 - 2 * t) * walls;
-  const n = Math.sin(x / scale) * Math.cos(z / scale) * 0.35 + 0.15;
-  let h = n * height + wall;
-  const lake = VALLEY.lake;
-  const d = Math.hypot(x - lake.center[0], z - lake.center[1]);
-  // Soft bowl near the lake.
-  if (d < lake.radius * 1.25 + 60) {
-    const u = Math.min(1, Math.max(0, 1 - (d - lake.radius * 1.25) / 60));
-    const b = u * u * (3 - 2 * u);
-    h -= b * 12;
-  }
-  return h;
+  return heightAt(x, z);
 }
 
-export function valleyGround(): Node {
+/**
+ * Build the exact world-taste warped 9000x9000m terrain mesh as a binary glTF
+ * (quantize: false so analytical mountain normals stay exact).
+ * Dense near `GRASS_PATCH.center` (~2.4m spacing), reaching ±4500m peaks.
+ */
+export function valleyGround(segments = 224): Node {
+  const n = segments + 1;
+  const half = VALLEY.size[0] / 2;
+  const A = VALLEY.detail;
+  const [cx, cz] = VALLEY.grass.center;
+  const warp = (u: number) => half * (A * u + (1 - A) * u * u * u);
+
+  const positions = new Float32Array(n * n * 3);
+  const normals = new Float32Array(n * n * 3);
+  const uvs = new Float32Array(n * n * 2);
+  for (let j = 0; j < n; j++) {
+    const v = j / segments;
+    const z = cz + warp(v * 2 - 1);
+    for (let i = 0; i < n; i++) {
+      const u = i / segments;
+      const x = cx + warp(u * 2 - 1);
+      const idx = j * n + i;
+      const p3 = idx * 3;
+      const p2 = idx * 2;
+      positions[p3] = x;
+      positions[p3 + 1] = heightAt(x, z);
+      positions[p3 + 2] = z;
+      const nor = normalAt(x, z);
+      normals[p3] = nor[0];
+      normals[p3 + 1] = nor[1];
+      normals[p3 + 2] = nor[2];
+      uvs[p2] = u;
+      uvs[p2 + 1] = v;
+    }
+  }
+  const indices = new Uint32Array(segments * segments * 6);
+  let k = 0;
+  for (let j = 0; j < segments; j++) {
+    for (let i = 0; i < segments; i++) {
+      const a = j * n + i;
+      const b = a + 1;
+      const c = a + n;
+      const d = c + 1;
+      indices[k++] = a;
+      indices[k++] = c;
+      indices[k++] = b;
+      indices[k++] = b;
+      indices[k++] = c;
+      indices[k++] = d;
+    }
+  }
+  const mesh: Mesh = { positions, normals, uvs, indices };
+  const src = glbDataUri(toGlb([{ name: "valley_terrain", mesh }], { quantize: false }));
   return {
     mesh: {
-      geometry: {
-        terrain: {
-          size: VALLEY.size,
-          resolution: 256,
-          // Floor noise a few metres; walls carry the mountain scale.
-          height: 6,
-          scale: 170,
-          octaves: 5,
-          seed: 1,
-          // world-taste heightAt: width≈90, walls≈240, rise≈420, wander≈110.
-          valley: { width: 90, walls: 240, rise: 420, wander: 110 },
-          bowl: {
-            center: VALLEY.lake.center,
-            radius: VALLEY.lake.radius * 1.25,
-            depth: 12,
-            falloff: 60,
-          },
-        },
-      },
+      geometry: { model: { src } },
       material: "soil",
+      cast_shadows: true,
+      receive_shadows: true,
+    },
+  };
+}
+
+/**
+ * Depth-encoded 440x440m lake mesh (world-taste WATER.bounds).
+ * Local y = 0 so node transform.position.y = level sets the planar mirror plane
+ * at exact `LAKE.level`. `uv.x` encodes `(level - heightAt) / 10` for exact
+ * shallow/deep body colour and `smoothstep(0, 0.35, depth)` bank fade.
+ */
+export function valleyLake(segments = 96): Node {
+  const n = segments + 1;
+  const half = 220;
+  const [cx, cz] = LAKE.center;
+  const positions = new Float32Array(n * n * 3);
+  const normals = new Float32Array(n * n * 3);
+  const uvs = new Float32Array(n * n * 2);
+  for (let j = 0; j < n; j++) {
+    const v = j / segments;
+    const lz = (v * 2 - 1) * half;
+    const wz = cz + lz;
+    for (let i = 0; i < n; i++) {
+      const u = i / segments;
+      const lx = (u * 2 - 1) * half;
+      const wx = cx + lx;
+      const idx = j * n + i;
+      const p3 = idx * 3;
+      const p2 = idx * 2;
+      positions[p3] = lx;
+      positions[p3 + 1] = 0;
+      positions[p3 + 2] = lz;
+      normals[p3] = 0;
+      normals[p3 + 1] = 1;
+      normals[p3 + 2] = 0;
+      const depth = LAKE.level - heightAt(wx, wz);
+      uvs[p2] = clamp(depth / 10, -0.5, 1.5);
+      uvs[p2 + 1] = v;
+    }
+  }
+  const indices = new Uint32Array(segments * segments * 6);
+  let k = 0;
+  for (let j = 0; j < segments; j++) {
+    for (let i = 0; i < segments; i++) {
+      const a = j * n + i;
+      const b = a + 1;
+      const c = a + n;
+      const d = c + 1;
+      indices[k++] = a;
+      indices[k++] = c;
+      indices[k++] = b;
+      indices[k++] = b;
+      indices[k++] = c;
+      indices[k++] = d;
+    }
+  }
+  const mesh: Mesh = { positions, normals, uvs, indices };
+  const src = glbDataUri(toGlb([{ name: "valley_water", mesh }], { quantize: false }));
+  return {
+    transform: { position: [cx, LAKE.level, cz] },
+    mesh: {
+      geometry: { model: { src } },
+      material: "water",
+      cast_shadows: false,
+      receive_shadows: false,
     },
   };
 }

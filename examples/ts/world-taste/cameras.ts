@@ -1,16 +1,13 @@
 import type { Camera, Shot } from "@motion-sdk/scene";
 import { directedShots, directorDuration, type DirectorPreset } from "@motion-sdk/scene/kits";
-import { valleyHeightAt, VALLEY } from "./land.ts";
+import { surfaceAt } from "./core.ts";
 
 /**
- * Five cameras from the world-taste valley template at full xz scale.
- * Original y values are metres *above ground* (or water); seat them on the
- * Motion terrain heightfield so hero/meadow shots clear the floor mesh.
+ * Five cameras from the world-taste valley template at exact world scale.
+ * Original y values are metres above ground or water (`surfaceAt = max(heightAt, WATER.level)`).
  */
-function eye(x: number, z: number, above: number, overWater = false): number {
-  const ground = valleyHeightAt(x, z);
-  const base = overWater ? Math.max(ground, VALLEY.lake.level) : ground;
-  return base + above;
+function eye(x: number, z: number, above: number): number {
+  return surfaceAt(x, z) + above;
 }
 
 export const valleyPresets: DirectorPreset[] = [
@@ -53,19 +50,25 @@ export const valleyPresets: DirectorPreset[] = [
   {
     name: "lake",
     camera: {
-      position: [-30, eye(-30, 20, 3.5, true), 20],
-      target: [80, eye(80, 200, 2, true), 200],
+      position: [-30, eye(-30, 20, 3.5), 20],
+      target: [80, eye(80, 200, 2), 200],
       fov: 40,
     },
-    to: { position: [-30, eye(-30, 30, 3.5, true), 30] },
+    to: { position: [-30, eye(-30, 30, 3.5), 30] },
   },
 ];
 
-/** Directed cut list: 6–10 s holds, seed 11 (world-taste director). */
+/**
+ * Exact world-taste director cut list: mulberry32 seed 11, minShot 6, maxShot 10,
+ * starting from `hero` -> away (8.12s), meadow (8.36s), lake (8.15s), hero (8.12s),
+ * away (7.80s), wide (9.37s) — covers all 5 presets in exact original order & timing.
+ */
 export const valleyShots: Shot[] = directedShots(valleyPresets, {
   minShot: 6,
-  maxShot: 9.5,
+  maxShot: 10,
   seed: 11,
+  cuts: 6,
+  start: "hero",
   easing: "ease_in_out_cubic",
 });
 
@@ -75,7 +78,8 @@ export const valleyCamera: Camera = {
   position: valleyPresets[0].camera.position!,
   target: valleyPresets[0].camera.target!,
   fov: 42,
-  far: 6200,
+  near: 0.3,
+  far: 12000,
 };
 
 export const meadowShots: Shot[] = [
@@ -102,11 +106,11 @@ export const meadowShots: Shot[] = [
 
 export const meadowCamera: Camera = { position: [28, 2.4, 18], target: [8, -1.2, -12], fov: 50, far: 500 };
 
-/** Hero / meadow / lake positions for tree LOD centres. */
-export const valleyLodCenters: [number, number][] = [
-  [-28, -40],
-  [6, -18],
-  [-30, 20],
-  [40, 60],
-  [10, 0],
+/** Camera positions for world-taste tree LOD rings `[x, z, near=80, solid=250]`. */
+export const valleyLodCenters: [number, number, number, number][] = [
+  [-28, -40, 80, 250],
+  [-260, -520, 80, 250],
+  [6, -18, 80, 250],
+  [40, 60, 80, 250],
+  [-30, 20, 80, 250],
 ];

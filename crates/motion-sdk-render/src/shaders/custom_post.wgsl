@@ -22,7 +22,8 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsOut {
 @fragment
 fn fs_custom(in: VsOut) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    var color = textureSampleLevel(tex, samp, uv, 0.0).rgb;
+    let sample = textureSampleLevel(tex, samp, uv, 0.0);
+    var color = sample.rgb;
     /*CS_POST*/
-    return vec4<f32>(color, 1.0);
+    return vec4<f32>(color, sample.a);
 }

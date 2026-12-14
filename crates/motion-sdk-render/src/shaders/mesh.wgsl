@@ -561,45 +561,44 @@ fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
     }
     /*#if fog*/
     let dist = length(frame.cam_pos.xyz - world_pos);
-    // Squared exponential (like three.js FogExp2), starting at the
-    // camera's focus distance (fog_color.w): crisp subject, soft horizon.
     // #if outdoor
-    // world-taste aerial: constant fogDensity * air, plus analytical valley
-    // mist (valleyDensity ≈ 8.5× fogDensity) that pools at `fog.height` and
-    // thins with `height_falloff`. Spectral T ≈ exp(vec3(0.9,1.0,1.16)*depth).
-    let air = max(dist - frame.fog_color.w, 0.0);
-    let aerial = frame.env.z * air;
-    var valley_opt = 0.0;
-    let h = frame.sky[1].w;
+    // Height fog (`fog.height_falloff > 0`): world-taste aerial + analytical
+    // valley mist that pools at `fog.height` and thins with `height_falloff`.
+    // Uniform fog (`height_falloff == 0`) keeps standard FogExp2 so non-valley
+    // scenes stay unchanged.
     let f = frame.sky[2].w;
-    let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
     if (f > 0.0) {
+        let h = frame.sky[1].w;
+        let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
+        let air = max(dist - 35.0, 0.0);
+        let aerial = frame.env.z * air;
         let k = 1.0 / max(f, 1e-3);
         let x = clamp(k * rd.y * dist, -40.0, 40.0);
-        // ∫ exp(-k (y0 + t·dy)) dt along the ray (world-taste valleyDepth).
-        // Keep `x` signed — looking down (x < 0) must not clamp to a tiny positive divisor.
-        let factor = select(1.0 - 0.5 * x, (1.0 - exp(-x)) / x, abs(x) >= 1e-3);
-        let at_eye = exp(clamp(-k * (frame.cam_pos.y - h), -2.2, 2.2));
-        // Track fogDensity × 8.5 (world-taste valleyDensity). No hard floor —
-        // a floor kept the valley cream-blown when authors dialled density down.
-        let vden = frame.env.z * 8.5;
-        valley_opt = vden * at_eye * dist * factor * smoothstep(20.0, 220.0, dist);
+        let e0 = min(-k * (frame.cam_pos.y - h), 2.2);
+        let e1 = min(e0 - x, 10.0);
+        let v_int = select(exp(e0) * (1.0 - 0.5 * x), (exp(e0) - exp(e1)) / x, abs(x) >= 1e-3);
+        let valley_opt = frame.env.z * 9.5 * max(v_int, 0.0) * dist * smoothstep(20.0, 220.0, dist);
+        let depth = aerial + valley_opt;
+        let T = exp(-vec3<f32>(0.9, 1.0, 1.16) * depth);
+        var haze = frame.fog_color.rgb;
+        if (frame.sky[4].w > 0.5) {
+            let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
+            let flat = normalize(rd.xz + vec2<f32>(1e-5, 0.0));
+            let sun_flat = normalize(sun.xz + vec2<f32>(1e-5, 0.0));
+            let side = pow(max(dot(flat, sun_flat), 0.0), 3.0);
+            haze = mix(frame.fog_color.rgb, frame.sky[1].rgb, side);
+            let mu = max(dot(rd, sun), 0.0);
+            haze = haze + frame.sky[4].rgb * (pow(mu, 14.0) * 0.14 + pow(mu, 48.0) * 0.45) * frame.sky[3].w;
+        }
+        let fog_rgb = haze * (vec3<f32>(1.0) - T);
+        return premul * T + fog_rgb * alpha;
     }
-    let depth = aerial + valley_opt;
-    let T = exp(-vec3<f32>(0.9, 1.0, 1.16) * depth);
-    // Sunward forward scatter (sky[3] points at the sun, same as world-taste sunDir).
-    let sun = normalize(frame.sky[3].xyz + vec3<f32>(1e-5, 0.0, 0.0));
-    let mu = max(dot(rd, sun), 0.0);
-    var haze = frame.fog_color.rgb;
-    // Softer sun-in-haze so meadow/wide shots keep grass, bank and glitter readable.
-    haze = haze + frame.sky[4].rgb * (pow(mu, 18.0) * 0.08 + pow(mu, 64.0) * 0.28) * frame.sky[3].w;
-    let fog_rgb = haze * (vec3<f32>(1.0) - T);
-    return premul * T + fog_rgb * alpha;
-    // #else
+    // #endif
+    // Squared exponential (like three.js FogExp2), starting at the
+    // camera's focus distance (fog_color.w): crisp subject, soft horizon.
     let fd = frame.env.z * max(dist - frame.fog_color.w, 0.0);
     let fog = 1.0 - exp(-fd * fd);
     return mix(premul, frame.fog_color.rgb * alpha, fog);
-    // #endif
     /*#else*/
     return premul;
     /*#endif*/
@@ -924,7 +923,9 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     }
     // #if outdoor
     // #if shader-graph
+    var sg_t = mat.pbr.z;
     /*CS_FRAG*/
+    _ = sg_t;
     // #endif
     // #endif
     opacity = cut(mat.tex.z, opacity);
@@ -1096,7 +1097,11 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     let metal = clamp(mat.pbr.x * pm_metal, 0.0, 1.0);
     let rough = clamp(mat.pbr.y * pm_rough, 0.03, 1.0);
     let a = rough * rough;
+    // #if outdoor
+    let transmission = select(clamp(sg_t, 0.0, 1.0), 0.0, mat.pbr.z <= 0.001);
+    // #else
     let transmission = clamp(sg_t, 0.0, 1.0);
+    // #endif
     let ior = max(mat.pbr.w, 1.0);
     let clearcoat = clamp(mat.extra.x, 0.0, 1.0);
     let irid = clamp(mat.extra.y, 0.0, 1.0);
@@ -1177,6 +1182,21 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         }
         /*#endif*/
         // #endif
+        // #if outdoor
+        if (mat.pbr.z <= 0.001 && atten > 0.0) {
+            if (sg_t > 0.001) {
+                let through = pow(max(dot(v, -l), 0.0), 3.0);
+                let back = clamp(-dot(n, l) * 0.7 + 0.3, 0.0, 1.0);
+                let thin_tint = base * vec3<f32>(1.45, 1.34, 0.52);
+                direct = direct + li.color.rgb * atten * light_scale * thin_tint * sg_t * (through + back * 0.24);
+            } else if (sg_t < -0.001 && i == shadow_light) {
+                let lift = -sg_t;
+                let extra = max(lift - max(dot(n, l), 0.0), 0.0) / PI;
+                let into = pow(max(dot(-v, l), 0.0), 5.0);
+                direct = direct + li.color.rgb * atten * light_scale * diffuse_color * (extra + into * lift * 0.16);
+            }
+        }
+        // #endif
         let nl = dot(n, l);
         if (nl <= 0.0 || atten <= 0.0) {
             continue;
@@ -1250,22 +1270,25 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         // Fresnel-weighted mirror image of the scene above (the mirrored pass
         // is flipped in x), rippled by the waves.
         let fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
-        var refl = env_radiance(r, rough) * env_k;
+        var refl = env_radiance(vec3<f32>(r.x, max(r.y, 0.002), r.z), rough) * env_k;
         if (frame.water.z > 0.5 && frame.water.z < 1.5) {
             var uv = in.clip.xy * frame.water.xy;
             uv.x = 1.0 - uv.x;
+            // #if outdoor
+            uv = clamp(uv + vec2<f32>(n.x * 0.05, n.z * 0.24), vec2<f32>(0.002), vec2<f32>(0.998));
+            let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
+            let sky_r = select(frame.fog_color.rgb, env_radiance(vec3<f32>(r.x, max(r.y, 0.002), r.z), 0.0), frame.ambient.w > 4.5);
+            refl = m.rgb + sky_r * (1.0 - m.a);
+            color = color * (1.0 - fres);
+            // #else
             uv = clamp(uv + n.xz * 0.05, vec2<f32>(0.002), vec2<f32>(0.998));
             // Where nothing is mirrored the water shows the sky near the
             // horizon (the fog colour), not the studio environment.
             let m = textureSampleLevel(refl_tex, tex_samp, uv, 0.0);
             refl = m.rgb + frame.fog_color.rgb * (1.0 - m.a);
+            // #endif
         }
         spec_sum = spec_sum - spec_env + refl * fres * mat.water.w;
-        // #if outdoor
-        // Dual-lobe sun glitter (world-taste water.js) is ported to
-        // `custom_shader.emissive` via `@motion-sdk/shader` so TSL graphs
-        // can carry it. See examples/ts/world-taste/shaders.ts.
-        // #endif
     }
     /*#endif*/
     /*#if clearcoat*/
@@ -1331,19 +1354,9 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let d = in.world_pos.xz - frame.rim[0].xy;
         let u = frame.rim[0].zw;
         let q = vec2<f32>(dot(d, u), dot(d, vec2<f32>(-u.y, u.x))) * frame.rim[1].xy;
-        // #if outdoor
-        // Bank fade closer to world-taste: soft edge with a darker wet line
-        // just inside (opacity rises sharply once past the shore).
-        let edge = length(q);
-        let keep = smoothstep(0.55, 0.92, 1.0 - edge);
-        let wet = 1.0 - 0.18 * smoothstep(0.82, 0.96, edge) * smoothstep(0.55, 0.78, edge);
-        premul = premul * keep * wet;
-        alpha = alpha * keep;
-        // #else
         let keep = 1.0 - smoothstep(0.6, 0.97, length(q));
         premul = premul * keep;
         alpha = alpha * keep;
-        // #endif
     }
     /*#endif*/
 

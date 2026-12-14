@@ -7,19 +7,35 @@
  *   motion-sdk render world-taste-valley.ts -t 2 -o valley.png
  */
 import { defineScene } from "@motion-sdk/scene";
-import { goldenHourValley, landMaterials } from "@motion-sdk/scene/kits";
+import { goldenHourValley } from "@motion-sdk/scene/kits";
 import { valleyCamera, valleyDuration, valleyShots } from "./world-taste/cameras.ts";
-import { lake, valleyGround, VALLEY } from "./world-taste/land.ts";
+import { GRASS_PATCH, SUN_AZIMUTH_DEG } from "./world-taste/core.ts";
+import { valleyGround, valleyLake, VALLEY } from "./world-taste/land.ts";
 import { valleyPlants } from "./world-taste/plants.ts";
-import { grassCustomMaterial, valleyPostPasses, waterCustomMaterial } from "./world-taste/shaders.ts";
+import {
+  grassCustomMaterial,
+  terrainCustomMaterial,
+  valleyPostPasses,
+  waterCustomMaterial,
+} from "./world-taste/shaders.ts";
 import { skyPack } from "./world-taste/sky.ts";
+import { leafAtlasDataUri, terrainAlbedoDataUri } from "./world-taste/textures.ts";
 
-// TIME≈0.12 look: elev ~9°, warm sun, soft mist. Azimuth 14.3° ≈ 0.25 rad.
+// Exact world-taste TIME = 0.12: elev 8.6°, azimuth 0.25 rad (14.32°), warm sun #ffba72,
+// fogAway #b3a7a9, fogSun #eaaf7c, valley mist at -30 m with 19 m falloff, 0 EV.
 const dir = goldenHourValley();
-// MIST_LEVEL −30, falloff ≈ 19 m (world-taste atmosphere).
-const sky = skyPack(dir, 14.3, { height: -30, falloff: 19 });
+const sky = skyPack(
+  dir,
+  SUN_AZIMUTH_DEG,
+  { height: -30, falloff: 19 },
+  {
+    skyHorizon: "#eaaf7c",
+    skyZenith: "#4e72a3",
+    sunGlowColor: "#ffb264",
+    exposure: 0.0,
+  },
+);
 const plants = valleyPlants();
-const land = landMaterials(dir);
 
 const scene = defineScene({
   version: "0.1",
@@ -35,22 +51,24 @@ const scene = defineScene({
   lighting: {
     rig: null,
     lights: sky.lights,
-    shadows: { cascades: 4, distance: 1200, softness: 1.8, strength: 0.78 },
+    shadows: { cascades: 4, distance: 780, softness: 1.35, strength: 0.82 },
   },
   environment: sky.environment,
   post: { ...sky.post, passes: valleyPostPasses() },
+  textures: {
+    leaf_conifer: { src: leafAtlasDataUri("conifer", 4) },
+    leaf_broadleaf: { src: leafAtlasDataUri("broadleaf", 5) },
+    terrain_albedo: { src: terrainAlbedoDataUri(GRASS_PATCH.center, VALLEY.size[0], VALLEY.detail) },
+  },
   materials: {
-    ...land,
-    soil: { color: "#6b7a35", roughness: 0.92 },
-    // TSL-style grass / water via @motion-sdk/shader → custom_shader hooks.
-    grass: grassCustomMaterial("#7a8a38"),
+    soil: terrainCustomMaterial(),
+    grass: grassCustomMaterial(),
     water: waterCustomMaterial(),
     ...plants.materials,
   },
   nodes: {
     ground: valleyGround(),
-    // Water bounds ≈ ±220 around lake centre (world-taste WATER.bounds).
-    water: lake(VALLEY.lake.level, [440, 440], VALLEY.lake.center),
+    water: valleyLake(),
     ...plants.nodes,
   },
   timeline: { duration: valleyDuration, loop: "loop" },

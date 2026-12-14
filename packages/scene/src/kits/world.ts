@@ -415,29 +415,29 @@ export function valleyGrade(dir: ArtDirection = ART.mountainValleyRide) {
   return {
     saturation: 0.98,
     contrast: 1.04,
-    temperature: 0.14,
-    tint: -0.02,
+    temperature: 0.02,
+    tint: 0.0,
     shadows: dir.fill.sky,
     highlights: dir.sun,
-    split: 0.28,
+    split: 0.04,
   };
 }
 
 /**
- * Golden-hour countryside look locked near world-taste TIME≈0.12
- * (sun elev ~9°, warm sun `#ffc683`, soft valley mist).
+ * Golden-hour countryside look locked to world-taste TIME = 0.12
+ * (sun elev 8.6°, warm sun `#ffba72`, hemi fill, aerial + valley mist, 0 EV).
  */
 export function goldenHourValley(overrides: Partial<ArtDirection> = {}): ArtDirection {
   return {
     ...ART.mountainValleyRide,
-    elevation: 9,
-    sun: "#ffc683",
-    intensity: 4.6,
-    fill: { sky: "#537aa9", ground: "#6b5a3a", intensity: 0.95 },
-    // world-taste TIME≈0.12 fogDensity; outdoor adds ~8.5× valley mist on top.
-    // Slightly under the source number so grass / glitter stay readable in Motion.
-    fog: { color: "#e9bd8c", density: 0.00012 },
-    exposure: 0.92,
+    elevation: 8.6,
+    sun: "#ffba72",
+    intensity: 5.2,
+    fill: { sky: "#a4b2d2", ground: "#8c6843", intensity: 0.96 },
+    // fogAway (#b3a7a9); sky horizon carries fogSun (#eaaf7c) for sunward mix.
+    fog: { color: "#b3a7a9", density: 0.0002 },
+    // Motion post.exposure is in EV stops (2^0 = 1.0 linear, matching three.js exposure 1.0).
+    exposure: 0.0,
     ...overrides,
   };
 }
