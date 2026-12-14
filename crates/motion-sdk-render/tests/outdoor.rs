@@ -135,3 +135,43 @@ fn custom_post_pass_preserves_sky_alpha() {
         "sky zenith should stay blue, not flat grey: {sky:?}"
     );
 }
+
+#[test]
+fn static_instance_cache_invalidates_when_node_moves() {
+    let scene_val = json!({
+        "camera": {"position": [0, 2, 6], "target": [0, 0, 0]},
+        "post": post(),
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "lighting": {"rig": "studio_soft"},
+        "materials": {
+            "w": {"color": "#103040", "water": {"waves": 0.0, "scale": 4, "speed": 0, "reflect": 1}},
+            "b": {"color": "#ff4040", "unlit": true}
+        },
+        "nodes": {
+            "lake": {"transform": {"position": [0, -1, 0], "rotation": [-90, 0, 0]}, "mesh": {"geometry": {"plane": {"size": [10, 10]}}, "material": "w"}},
+            "box": {"transform": {"position": [-1.5, 0.5, 0]}, "mesh": {"geometry": {"box": {"size": [1, 1, 1]}}, "material": "b"}}
+        },
+        "timeline": {
+            "duration": 2.0,
+            "tracks": {
+                "move": {"target": "box", "property": "position", "keyframes": [{"t": 0.0, "value": [-1.5, 0.5, 0]}, {"t": 1.0, "value": [1.5, 0.5, 0]}]}
+            }
+        }
+    });
+    let scene: Scene = serde_json::from_value(scene_val).unwrap();
+    let Some(mut r) = common::renderer(&scene) else {
+        return;
+    };
+    let a0 = r.render(0.0, RenderOptions::new(S, S)).unwrap();
+    let a1 = r.render(0.0, RenderOptions::new(S, S)).unwrap();
+    let b = r.render(1.0, RenderOptions::new(S, S)).unwrap();
+    assert_eq!(
+        a0.data, a1.data,
+        "cached static frame must match bit-for-bit"
+    );
+    let moved = a0.data.iter().zip(&b.data).filter(|(x, y)| x != y).count();
+    assert!(
+        moved > 50,
+        "moving node must invalidate static cache: {moved}"
+    );
+}
