@@ -88,7 +88,10 @@ export function ridged3(
 /** Quantize vertex positions to a deterministic grid (default 1e-4) to guarantee cross-platform byte identity. */
 export function quantizePoly(p: Poly, step = 1e-4): Poly {
   const inv = 1 / step;
-  const q = (v: number) => Math.round(v * inv) * step;
+  const q = (v: number) => {
+    const n = Math.round(v * inv) / inv;
+    return n === 0 ? 0 : n;
+  };
   return {
     ...p,
     verts: p.verts.map(([x, y, z]) => [q(x), q(y), q(z)] as V3),

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { toGlb, toMesh, type GlbPart, type Mesh, type MeshOptions, type Poly } from "@motion-sdk/scene/model";
+import { quantizePoly } from "./rng.ts";
 
 /** Per-asset quantized .glb cap matching docs/research/cpp-styles-mesh-builder-plan.md. */
 export const MAX_GLB_BYTES_PER_ASSET = 180 * 1024;
@@ -34,7 +35,9 @@ export function buildGlbParts(specs: PartSpec[], quantize = true): {
   let triangles = 0;
   const parts: GlbPart[] = specs.map((s) => {
     const opts: MeshOptions = { crease: s.crease ?? 55, uv: "box" };
-    const mesh = toMesh(s.poly, opts);
+    // Quantize every input poly before toMesh so raw trig/deform coordinates
+    // cannot flip symmetric quad diagonal tie-breaks across arm64 / x86_64 libm.
+    const mesh = toMesh(quantizePoly(s.poly), opts);
     triangles += meshTriangleCount(mesh);
     return { name: s.name, mesh };
   });

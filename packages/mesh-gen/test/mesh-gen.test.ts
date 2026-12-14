@@ -93,3 +93,22 @@ test("procedural builders produce non-empty valid geometry and deterministic qua
   assert.equal(new TextDecoder().decode(runA.bytes.subarray(0, 4)), "glTF");
   assert.deepEqual(runA.bytes, runB.bytes);
 });
+
+test("buildGlbParts quantizes raw input polys so sub-grid ULP noise produces identical bytes", () => {
+  const basePoly = {
+    verts: [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+    ] as [number, number, number][],
+    faces: [[0, 1, 2, 3]],
+  };
+  const perturbedPoly = {
+    verts: basePoly.verts.map(([x, y, z], i) => [x + (i === 2 ? 1e-12 : -1e-12), y - 1e-12, z] as [number, number, number]),
+    faces: basePoly.faces,
+  };
+  const a = buildGlbParts([{ name: "quad", poly: basePoly, crease: 35 }], true);
+  const b = buildGlbParts([{ name: "quad", poly: perturbedPoly, crease: 35 }], true);
+  assert.deepEqual(a.bytes, b.bytes);
+});
