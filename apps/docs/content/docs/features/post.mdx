@@ -16,11 +16,15 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 ## Exposure and Tone Mapping
 
-`exposure` is in stops: +1 doubles the light. `tone_mapping` maps HDR to the screen: `neutral` (default, keeps brand colours exact), `aces` (filmic), `agx` (graceful on neon) or `none`. Keep `neutral` for editorial, product and brand work: AgX lifts blacks and desaturates saturated accents and warm whites, which reads as grey. Reach for `agx` when very bright, saturated light (neon, lasers, fire) should roll off to white.
+`exposure` is in stops: +1 doubles the light. `tone_mapping` maps HDR to the screen: `neutral` (default, keeps brand colours exact), `aces` (filmic), `agx` (graceful on neon), `filmic` (Hable Uncharted 2 shoulder/toe curve, `print` bundle), `reinhard` (extended luma roll-off, `print` bundle), or `none`. Keep `neutral` for editorial, product and brand work: AgX lifts blacks and desaturates saturated accents and warm whites, which reads as grey. Reach for `agx` when very bright, saturated light (neon, lasers, fire) should roll off to white.
+
+## Ambient Occlusion & Contact Shadows
+
+`ao` enables screen-space Ground-Truth Ambient Occlusion (GTAO) and screen-space ray-marched contact shadows (opt-in `print` bundle) before tone mapping and stylisation. Tune `strength`, `radius`, `bias`, `power`, `contact_shadows` and `contact_length` to ground characters, miniatures and architectural crevices.
 
 ## Grade
 
-`grade` sets `contrast`, `saturation`, `temperature` (+ is warmer), `tint`, and split-tones `shadows` and `highlights` colours with `split`.
+`grade` sets `contrast`, `saturation`, `temperature` (+ is warmer), `tint`, split-toning (`shadows`, `highlights`, `split`, `split_balance`), ASC-CDL `lift` / `gamma` / `gain` RGB triplets, and built-in 3D LUT presets (`lut` + `lut_strength`, `print` bundle).
 
 ## Depth of Field
 
@@ -35,7 +39,9 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 ## API Reference
 
 <SchemaTable def="PostFx" />
+<SchemaTable def="Ao" />
 <SchemaTable def="ToneMapping" />
 <SchemaTable def="ColorManagement" />
 <SchemaTable def="Grade" />
+<SchemaTable def="LutPreset" />
 <SchemaTable def="Dof" />

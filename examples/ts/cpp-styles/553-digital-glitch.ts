@@ -1,8 +1,11 @@
 import {
+  ambientOcclusion,
+  colorGrade,
   defineScene,
-  mesh,
-  track,
   key,
+  mesh,
+  softShadows,
+  track,
   type Node,
 } from "@motion-sdk/scene";
 import { glitchPost } from "@motion-sdk/shader";
@@ -73,32 +76,31 @@ for (let s = 0; s < 17; s++) {
   };
 }
 
-// --- Intact orange basketball with black rubber seams (visible before & after the gate!) ---
-nodes.ballWhole = { transform: { position: [-3.4, 0.35, 0.15] } };
+// --- Intact orange basketball with thicker black rubber seams & pebbled leather texture! ---
+nodes.ballWhole = { transform: { position: [-1.45, 0.56, 0.15] } };
 nodes.ballSphere = {
   parent: "ballWhole",
-  mesh: mesh({ sphere: { radius: 1.08, segments: 32 } }, { material: "basketball" }),
+  mesh: mesh({ sphere: { radius: 1.0, segments: 32 } }, { material: "basketball" }),
   transform: { position: [0, 0, 0] },
 };
-// Equatorial, meridian, and curved side seams hugging the basketball sphere surface (XZ-plane torus)
 nodes.seamEq = {
   parent: "ballWhole",
-  mesh: mesh({ torus: { radius: 1.084, tube: 0.022 } }, { material: "seamBlack" }),
-  transform: { position: [0, 0, 0], rotation: [10, 0, 14] },
+  mesh: mesh({ torus: { radius: 1.006, tube: 0.032 } }, { material: "seamBlack" }),
+  transform: { position: [0, 0, 0], rotation: [12, 0, 18] },
 };
 nodes.seamMer = {
   parent: "ballWhole",
-  mesh: mesh({ torus: { radius: 1.084, tube: 0.022 } }, { material: "seamBlack" }),
-  transform: { position: [0, 0, 0], rotation: [90, 22, 0] },
+  mesh: mesh({ torus: { radius: 1.006, tube: 0.032 } }, { material: "seamBlack" }),
+  transform: { position: [0, 0, 0], rotation: [90, 24, 0] },
 };
 nodes.seamSideL = {
   parent: "ballWhole",
-  mesh: mesh({ torus: { radius: 1.084, tube: 0.021 } }, { material: "seamBlack" }),
+  mesh: mesh({ torus: { radius: 1.006, tube: 0.03 } }, { material: "seamBlack" }),
   transform: { position: [0, 0, 0], rotation: [52, -24, 38] },
 };
 nodes.seamSideR = {
   parent: "ballWhole",
-  mesh: mesh({ torus: { radius: 1.084, tube: 0.021 } }, { material: "seamBlack" }),
+  mesh: mesh({ torus: { radius: 1.006, tube: 0.03 } }, { material: "seamBlack" }),
   transform: { position: [0, 0, 0], rotation: [-52, 24, -38] },
 };
 
@@ -138,61 +140,73 @@ sliceDefs.forEach(([sy, r, ox, mat], idx) => {
 
 export default defineScene({
   camera: {
-    position: [0.4, 0.35, 8.2],
-    target: [0.0, -0.05, 0.0],
+    position: [-2.2, 0.35, 7.9],
+    target: [-0.2, -0.05, 0.0],
     fov: 38,
   },
   environment: {
     background: {
-      linear_gradient: { from: "#c6cfd8", to: "#e4eaef", angle: 180 },
+      linear_gradient: { from: "#dfe9f0", to: "#f6f9fb", angle: 180 },
     },
   },
   lighting: {
-    rig: "studio_soft",
-    rig_intensity: 0.45,
+    rig: null,
+    shadows: softShadows({ lightSize: 1.2, softness: 0.85, strength: 0.88 }),
     lights: {
+      amb: { ambient: { color: "#e6eef4", intensity: 0.85 } },
       sun: {
         directional: {
-          direction: [-0.45, -0.68, -0.58],
+          direction: [-0.48, -0.62, -0.62],
           color: "#ffffff",
-          intensity: 1.9,
+          intensity: 2.55,
           cast_shadows: true,
         },
       },
       fill: {
         directional: {
           direction: [0.6, -0.2, 0.7],
-          color: "#dce8f5",
-          intensity: 0.55,
+          color: "#e2edf6",
+          intensity: 0.52,
         },
       },
     },
   },
   materials: {
-    courtFloor: { color: "#b6c2cf", roughness: 0.78 },
-    lineWhite: { color: "#f6f8fa", roughness: 0.5 },
-    wallBase: { color: "#cfd8e1", roughness: 0.88 },
-    wallSun: { color: "#e6edf3", roughness: 0.85 },
-    gateBlack: { color: "#12151a", roughness: 0.42, metalness: 0.3 },
-    gateSlat: { color: "#282e38", roughness: 0.36, metalness: 0.45 },
-    basketball: { color: "#e64810", roughness: 0.62 },
-    seamBlack: { color: "#121214", roughness: 0.55 },
-    sliceGrey: { color: "#5e6874", roughness: 0.35, metalness: 0.55 },
-    glitchRed: { color: "#ff1630", emissive: "#ff1028", emissive_intensity: 2.0, unlit: true },
-    glitchCyan: { color: "#08f0ff", emissive: "#00e8ff", emissive_intensity: 2.0, unlit: true },
+    courtFloor: { color: "#dde6ee", roughness: 0.52 },
+    lineWhite: { color: "#ffffff", roughness: 0.45 },
+    wallBase: { color: "#e6eef4", roughness: 0.88 },
+    wallSun: { color: "#f6f9fc", roughness: 0.85 },
+    gateBlack: { color: "#06080d", roughness: 0.44, metalness: 0.25 },
+    gateSlat: { color: "#0b0f18", roughness: 0.38, metalness: 0.35 },
+    basketball: {
+      color: "#ec4618",
+      roughness: 0.76,
+      surface: { pattern: "gravel", bump: 0.68, scale: 18, contrast: 0.22 },
+    },
+    seamBlack: { color: "#0a0a0c", roughness: 0.65 },
+    sliceGrey: { color: "#363e48", roughness: 0.42, metalness: 0.45 },
+    glitchRed: { color: "#ff1630", emissive: "#ff122c", emissive_intensity: 1.9, unlit: true },
+    glitchCyan: { color: "#08ecff", emissive: "#00e4ff", emissive_intensity: 1.9, unlit: true },
   },
   nodes,
   post: {
-    exposure: 0.94,
-    bloom: 0.12,
+    exposure: 0.44,
+    bloom: 0.06,
+    tone_mapping: "filmic",
+    ao: ambientOcclusion({ strength: 0.62, radius: 0.82, bias: 0.03, power: 1.3, contactShadows: 0.65, contactLength: 0.55 }),
+    grade: colorGrade({
+      contrast: 1.06,
+      saturation: 1.04,
+      temperature: -0.09,
+    }),
     passes: [
       glitchPost({
-        amount: 0.75,
-        chromaShift: 0.018,
-        bands: 42,
-        scanlines: 0.06,
+        amount: 0.58,
+        chromaShift: 0.012,
+        bands: 48,
+        scanlines: 0.05,
         rate: 16,
-        burstWindow: [2.15, 3.85],
+        burstWindow: [2.35, 3.65],
       }),
     ],
   },
@@ -200,14 +214,29 @@ export default defineScene({
     duration: 6,
     loop: "loop",
     tracks: {
-      // Basketball flies smoothly left -> through gate -> right
+      // Continuous lateral camera orbit: obstacle moves right (1.5s) -> centre (3.0s) -> left (4.5s)!
+      camPos: track("$camera", "position", [
+        key(0, [-3.0, 0.38, 7.6]),
+        key(1.5, [-2.05, 0.35, 8.0], "ease_in_out_sine"),
+        key(3.0, [0.25, 0.32, 8.2], "ease_in_out_sine"),
+        key(4.5, [2.55, 0.3, 7.9], "ease_in_out_sine"),
+        key(6.0, [-3.0, 0.38, 7.6], "ease_in_out_cubic"),
+      ]),
+      camTarget: track("$camera", "look_at", [
+        key(0, [-0.95, 0.02, 0.0]),
+        key(1.5, [-0.62, 0.0, 0.0], "ease_in_out_sine"),
+        key(3.0, [0.02, -0.04, 0.0], "ease_in_out_sine"),
+        key(4.5, [0.78, -0.08, 0.0], "ease_in_out_sine"),
+        key(6.0, [-0.95, 0.02, 0.0], "ease_in_out_cubic"),
+      ]),
+      // Basketball glides gently downward & closer to obstacle: (219,117) -> (258,137) -> (295,161)!
       ballPos: track("ballWhole", "position", [
-        key(0, [-4.8, 0.42, 0.15]),
-        key(1.5, [-2.45, 0.35, 0.15]),
-        key(2.35, [-0.55, 0.3, 0.15]),
-        key(3.65, [0.55, 0.3, 0.15]),
-        key(4.5, [2.35, 0.25, 0.15]),
-        key(6.0, [4.8, 0.2, 0.15]),
+        key(0, [-2.4, 0.72, 0.15]),
+        key(1.5, [-1.42, 0.52, 0.15], "ease_in_out_sine"),
+        key(2.35, [-0.42, 0.34, 0.15]),
+        key(3.65, [0.42, 0.12, 0.15]),
+        key(4.5, [1.58, -0.22, 0.15], "ease_in_out_sine"),
+        key(6.0, [2.8, -0.42, 0.15]),
       ]),
       ballSpin: track("ballWhole", "rotation", [
         key(0, [0, 0, 12]),

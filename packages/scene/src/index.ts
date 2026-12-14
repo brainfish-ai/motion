@@ -23,6 +23,7 @@
 import type {
   Aim,
   AnimValue,
+  Ao,
   Attach,
   AudioClip,
   Camera,
@@ -35,7 +36,9 @@ import type {
   Easing,
   Constraint,
   Flipbook,
+  Fog,
   Geometry,
+  Grade,
   HalftoneMode,
   HiddenLine,
   Html,
@@ -43,6 +46,8 @@ import type {
   InkMode,
   Keyframe,
   Light,
+  LutPreset,
+  Shadows,
   Limit,
   LookAt,
   Material,
@@ -1973,6 +1978,138 @@ export function onTwos(fps = 12): { hold_fps: number } {
 /** Spread onto `Stylise` for hand-drawn line boil at `fps` (default 8 fps). */
 export function lineBoil(fps = 8, amount = 0.35): Pick<Stylise, "boil" | "boil_fps"> {
   return { boil: amount, boil_fps: fps };
+}
+
+export interface AmbientOcclusionOptions {
+  /** Occlusion darkening strength `0..2` (default `0.75`). */
+  strength?: number;
+  /** World-space sampling radius in metres (default `0.6`). */
+  radius?: number;
+  /** Normal-plane bias `0..0.5` (default `0.04`). */
+  bias?: number;
+  /** Falloff curve exponent `0.5..4` (default `1.5`). */
+  power?: number;
+  /** Screen-space contact shadows toward the key light `0..1` (default `0.5`). */
+  contactShadows?: number;
+  /** World-space contact shadow ray length in metres (default `0.45`). */
+  contactLength?: number;
+}
+
+/** Screen-space GTAO and contact shadows (`post.ao`, `print` builds). */
+export function ambientOcclusion(options: AmbientOcclusionOptions = {}): Ao {
+  return {
+    strength: options.strength ?? 0.75,
+    radius: options.radius ?? 0.6,
+    bias: options.bias ?? 0.04,
+    power: options.power ?? 1.5,
+    contact_shadows: options.contactShadows ?? 0.5,
+    contact_length: options.contactLength ?? 0.45,
+  };
+}
+
+export interface SoftShadowsOptions {
+  /** Area-light radius for PCSS soft penumbras `0..16` (default `2.5`). */
+  lightSize?: number;
+  /** Blur multiplier `0..8` (default `1.2`). */
+  softness?: number;
+  /** Shadow darkness `0..1` (default `0.85`). */
+  strength?: number;
+  /** Cascade count `0..4`. */
+  cascades?: number;
+  /** Cascade reach distance. */
+  distance?: number;
+}
+
+/** PCSS soft penumbra shadow configuration (`lighting.shadows`, `print` builds). */
+export function softShadows(options: SoftShadowsOptions = {}): Shadows {
+  const out: Shadows = {
+    softness: options.softness ?? 1.2,
+    strength: options.strength ?? 0.85,
+    light_size: options.lightSize ?? 2.5,
+  };
+  if (options.cascades !== undefined) out.cascades = options.cascades;
+  if (options.distance !== undefined) out.distance = options.distance;
+  return out;
+}
+
+export interface AtmosphericFogOptions {
+  /** Fog / mist colour. */
+  color?: Color;
+  /** Optical density `0..1` (default `0.08`). */
+  density?: number;
+  /** World Y where height mist is at full density. */
+  height?: number;
+  /** Metres above `height` over which mist fades (default `2.0`). */
+  heightFalloff?: number;
+  /** Distance from camera where fog begins in metres. */
+  start?: number;
+  /** Maximum fog opacity `0..1` (default `0.85`). */
+  maxOpacity?: number;
+  /** Point/spot light scatter `0..10`. */
+  scatter?: number;
+  /** Volumetric directional light shafts `0..5`. */
+  shafts?: number;
+  /** Tint colour for volumetric shafts. */
+  shaftColor?: Color;
+  /** Henyey-Greenstein Mie forward-scattering anisotropy `-0.9..0.95` (default `0.65`). */
+  anisotropy?: number;
+}
+
+/** Height-band mist and volumetric light shafts (`environment.fog`, `print` builds). */
+export function atmosphericFog(options: AtmosphericFogOptions = {}): Fog {
+  const out: Fog = {
+    density: options.density ?? 0.08,
+  };
+  if (options.color !== undefined) out.color = options.color;
+  if (options.height !== undefined) {
+    out.height = options.height;
+    out.height_falloff = options.heightFalloff ?? 2.0;
+  } else if (options.heightFalloff !== undefined) {
+    out.height_falloff = options.heightFalloff;
+  }
+  if (options.start !== undefined) out.start = options.start;
+  if (options.maxOpacity !== undefined) out.max_opacity = options.maxOpacity;
+  if (options.scatter !== undefined) out.scatter = options.scatter;
+  if (options.shafts !== undefined) out.shafts = options.shafts;
+  if (options.shaftColor !== undefined) out.shaft_color = options.shaftColor;
+  if (options.anisotropy !== undefined) out.anisotropy = options.anisotropy;
+  return out;
+}
+
+export interface ColorGradeOptions {
+  contrast?: number;
+  saturation?: number;
+  temperature?: number;
+  tint?: number;
+  shadows?: Color;
+  highlights?: Color;
+  split?: number;
+  splitBalance?: number;
+  lift?: Vec3;
+  gamma?: Vec3;
+  gain?: Vec3;
+  lut?: LutPreset;
+  lutStrength?: number;
+}
+
+/** Filmic colour grade with ASC-CDL lift/gamma/gain, split-tone balance, and 3D LUT presets (`post.grade`). */
+export function colorGrade(options: ColorGradeOptions = {}): Grade {
+  const out: Grade = {
+    contrast: options.contrast ?? 1.0,
+    saturation: options.saturation ?? 1.0,
+    temperature: options.temperature ?? 0.0,
+    tint: options.tint ?? 0.0,
+    split: options.split ?? 0.3,
+  };
+  if (options.shadows !== undefined) out.shadows = options.shadows;
+  if (options.highlights !== undefined) out.highlights = options.highlights;
+  if (options.splitBalance !== undefined) out.split_balance = options.splitBalance;
+  if (options.lift !== undefined) out.lift = options.lift;
+  if (options.gamma !== undefined) out.gamma = options.gamma;
+  if (options.gain !== undefined) out.gain = options.gain;
+  if (options.lut !== undefined) out.lut = options.lut;
+  if (options.lutStrength !== undefined) out.lut_strength = options.lutStrength;
+  return out;
 }
 
 

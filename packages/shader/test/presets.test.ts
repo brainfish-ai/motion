@@ -21,4 +21,7 @@ test("zero-wasm post presets emit valid post-stage WGSL passes", () => {
     assert.equal(depth, 0, `unbalanced braces in ${p.name}`);
   }
   assert.equal(blueprintGridPost().needs_gbuf, true);
+  const frameless = blueprintGridPost({ marginPx: 0 });
+  assert.equal(frameless.params?.[3], 0);
+  assert.ok(frameless.wgsl.includes("has_frame"));
 });

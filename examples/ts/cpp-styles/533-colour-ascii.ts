@@ -20,24 +20,24 @@ import { asciiPost } from "@motion-sdk/shader";
 
 const nodes: Record<string, Node> = {};
 
-nodes.catHead = { transform: { position: [0, 0.05, 0] } };
+nodes.catHead = { transform: { position: [0, -0.14, 0] } };
 
-// Smooth sculpted feline cranium (slightly wider cheeks, gentle chin)
+// Smooth sculpted feline cranium (broader cheeks, tapered chin, pronounced bilateral muzzle!)
 nodes.skull = {
   parent: "catHead",
-  mesh: mesh({ sphere: { radius: 1.24, segments: 28 } }, { material: "tabbyGold" }),
-  transform: { position: [0, 0.0, 0], scale: [1.14, 0.92, 0.98] },
+  mesh: mesh({ sphere: { radius: 1.3, segments: 28 } }, { material: "tabbyGold" }),
+  transform: { position: [0, 0.02, 0], scale: [1.24, 0.94, 1.0] },
 };
 // Soft cream lower muzzle cheeks & chin blended smoothly into the skull
 nodes.muzzleL = {
   parent: "catHead",
-  mesh: mesh({ sphere: { radius: 0.44, segments: 18 } }, { material: "furCream" }),
-  transform: { position: [-0.3, -0.34, 0.92], scale: [1.15, 0.86, 0.72] },
+  mesh: mesh({ sphere: { radius: 0.48, segments: 18 } }, { material: "furCream" }),
+  transform: { position: [-0.34, -0.34, 0.96], scale: [1.18, 0.88, 0.78] },
 };
 nodes.muzzleR = {
   parent: "catHead",
-  mesh: mesh({ sphere: { radius: 0.44, segments: 18 } }, { material: "furCream" }),
-  transform: { position: [0.3, -0.34, 0.92], scale: [1.15, 0.86, 0.72] },
+  mesh: mesh({ sphere: { radius: 0.48, segments: 18 } }, { material: "furCream" }),
+  transform: { position: [0.34, -0.34, 0.96], scale: [1.18, 0.88, 0.78] },
 };
 nodes.chin = {
   parent: "catHead",
@@ -95,33 +95,33 @@ for (const side of [-1, 1] as const) {
   };
 }
 
-// Large luminous emerald-turquoise almond eyes with dark eyeliner rims, vertical pupils & catchlights
+// Large luminous emerald-mint almond eyes with deep dark sockets, vertical pupils & catchlights
 for (const side of [-1, 1] as const) {
   const tag = side < 0 ? "L" : "R";
   nodes[`eyeRim_${tag}`] = {
     parent: "catHead",
-    mesh: mesh({ sphere: { radius: 0.42, segments: 20 } }, { material: "pupilBlack" }),
-    transform: { position: [side * 0.52, 0.06, 0.94], rotation: [0, side * 14, side * 8], scale: [1.14, 0.92, 0.42] },
+    mesh: mesh({ sphere: { radius: 0.48, segments: 20 } }, { material: "pupilBlack" }),
+    transform: { position: [side * 0.56, 0.08, 0.96], rotation: [0, side * 14, side * 8], scale: [1.16, 0.94, 0.44] },
   };
   nodes[`eyeIris_${tag}`] = {
     parent: "catHead",
-    mesh: mesh({ sphere: { radius: 0.38, segments: 20 } }, { material: "eyeTeal" }),
-    transform: { position: [side * 0.52, 0.06, 0.99], rotation: [0, side * 14, side * 8], scale: [1.08, 0.86, 0.38] },
+    mesh: mesh({ sphere: { radius: 0.43, segments: 20 } }, { material: "eyeTeal" }),
+    transform: { position: [side * 0.56, 0.08, 1.02], rotation: [0, side * 14, side * 8], scale: [1.1, 0.88, 0.4] },
   };
   nodes[`eyePupil_${tag}`] = {
     parent: "catHead",
-    mesh: mesh({ sphere: { radius: 0.25, segments: 16 } }, { material: "pupilBlack" }),
-    transform: { position: [side * 0.51, 0.06, 1.11], scale: [0.56, 1.08, 0.26] },
+    mesh: mesh({ sphere: { radius: 0.28, segments: 16 } }, { material: "pupilBlack" }),
+    transform: { position: [side * 0.55, 0.08, 1.15], scale: [0.54, 1.08, 0.26] },
   };
   nodes[`eyeSpec_${tag}`] = {
     parent: "catHead",
-    mesh: mesh({ sphere: { radius: 0.095, segments: 10 } }, { material: "whiskerWhite" }),
-    transform: { position: [side * 0.42, 0.18, 1.17] },
+    mesh: mesh({ sphere: { radius: 0.075, segments: 10 } }, { material: "whiskerWhite" }),
+    transform: { position: [side * 0.45, 0.2, 1.21] },
   };
   nodes[`eyeSpecSm_${tag}`] = {
     parent: "catHead",
-    mesh: mesh({ sphere: { radius: 0.05, segments: 8 } }, { material: "whiskerWhite" }),
-    transform: { position: [side * 0.62, -0.02, 1.15] },
+    mesh: mesh({ sphere: { radius: 0.04, segments: 8 } }, { material: "whiskerWhite" }),
+    transform: { position: [side * 0.66, -0.02, 1.19] },
   };
 }
 
@@ -191,26 +191,26 @@ export default defineScene({
     },
   },
   materials: {
-    tabbyGold: { color: "#d8a45e", roughness: 0.88 },
-    tabbyEar: { color: "#b67e48", roughness: 0.9 },
-    tabbyDark: { color: "#2d1d12", roughness: 0.92 },
-    furCream: { color: "#f6ecdc", roughness: 0.86 },
-    earPink: { color: "#d88496", roughness: 0.82 },
-    nosePink: { color: "#f07c92", roughness: 0.52 },
-    eyeTeal: { color: "#3ee8b8", emissive: "#1cb88e", emissive_intensity: 0.65, roughness: 0.18 },
-    pupilBlack: { color: "#05070a", roughness: 0.25 },
-    whiskerWhite: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 1.4, unlit: true },
+    tabbyGold: { color: "#b68046", roughness: 0.9 },
+    tabbyEar: { color: "#8e5e32", roughness: 0.92 },
+    tabbyDark: { color: "#24160e", roughness: 0.94 },
+    furCream: { color: "#e4d8c2", roughness: 0.88 },
+    earPink: { color: "#c47482", roughness: 0.84 },
+    nosePink: { color: "#e8788a", roughness: 0.52 },
+    eyeTeal: { color: "#36dc98", emissive: "#1aa872", emissive_intensity: 0.58, roughness: 0.18 },
+    pupilBlack: { color: "#040608", roughness: 0.25 },
+    whiskerWhite: { color: "#f6f8f6", emissive: "#ffffff", emissive_intensity: 1.3, unlit: true },
   },
   nodes,
   post: {
-    exposure: 0.92,
-    bloom: 0.08,
+    exposure: 0.86,
+    bloom: 0.06,
     passes: [
       asciiPost({
-        cols: 168,
-        color: 1.32,
-        boost: 1.32,
-        bg: [0.008, 0.012, 0.016],
+        cols: 192,
+        color: 1.24,
+        boost: 1.28,
+        bg: [0.002, 0.006, 0.008],
       }),
     ],
   },
@@ -218,12 +218,13 @@ export default defineScene({
     duration: 6,
     loop: "loop",
     tracks: {
+      // 1.5s: 3/4 left with upward pitch -> 3.0s: frontal gaze down -> 4.5s: HOLDS frontal yaw near 0° with slight upward pitch!
       headYaw: track("catHead", "rotation", [
-        key(0, [2, -26, 0]),
-        key(1.5, [4, -22, -3], "ease_in_out_sine"),
-        key(3.0, [0, 0, 0], "ease_in_out_sine"),
-        key(4.5, [4, 22, 3], "ease_in_out_sine"),
-        key(6.0, [2, -26, 0], "ease_in_out_sine"),
+        key(0, [8, -28, -2]),
+        key(1.5, [10, -24, -4], "ease_in_out_sine"),
+        key(3.0, [-8, 0, 0], "ease_in_out_sine"),
+        key(4.5, [5, 2, 1], "ease_in_out_sine"),
+        key(6.0, [8, -28, -2], "ease_in_out_sine"),
       ]),
     },
   },

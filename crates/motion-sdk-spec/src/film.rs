@@ -275,6 +275,30 @@ fn mix_grade(a: Option<Grade>, b: Option<Grade>, k: f32) -> Option<Grade> {
         shadows: hue(ga.shadows, gb.shadows),
         highlights: hue(ga.highlights, gb.highlights),
         split: mix(split(&ga), split(&gb), k),
+        #[cfg(feature = "print")]
+        lift: [
+            mix(ga.lift[0], gb.lift[0], k),
+            mix(ga.lift[1], gb.lift[1], k),
+            mix(ga.lift[2], gb.lift[2], k),
+        ],
+        #[cfg(feature = "print")]
+        gamma: [
+            mix(ga.gamma[0], gb.gamma[0], k),
+            mix(ga.gamma[1], gb.gamma[1], k),
+            mix(ga.gamma[2], gb.gamma[2], k),
+        ],
+        #[cfg(feature = "print")]
+        gain: [
+            mix(ga.gain[0], gb.gain[0], k),
+            mix(ga.gain[1], gb.gain[1], k),
+            mix(ga.gain[2], gb.gain[2], k),
+        ],
+        #[cfg(feature = "print")]
+        split_balance: mix(ga.split_balance, gb.split_balance, k),
+        #[cfg(feature = "print")]
+        lut: if k < 0.5 { ga.lut } else { gb.lut },
+        #[cfg(feature = "print")]
+        lut_strength: mix(ga.lut_strength, gb.lut_strength, k),
     })
 }
 

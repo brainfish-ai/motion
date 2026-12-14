@@ -193,6 +193,54 @@ export type AimAxis = "x" | "y";
 export type AnimValue = number | Vec3 | Color;
 
 /**
+ * Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).
+ */
+export interface Ao {
+  /**
+   * Normal-plane bias to prevent flat-surface self-occlusion (default 0.04).
+   *
+   * Range: min 0, max 0.5.
+   * @default 0.04
+   */
+  bias?: number;
+  /**
+   * World-space contact shadow march length in metres (default 0.45).
+   *
+   * Range: min 0.05, max 4.
+   * @default 0.45
+   */
+  contact_length?: number;
+  /**
+   * Screen-space contact shadow strength toward the primary key light, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  contact_shadows?: number;
+  /**
+   * Occlusion falloff exponent (default 1.5).
+   *
+   * Range: min 0.5, max 4.
+   * @default 1.5
+   */
+  power?: number;
+  /**
+   * World-space sampling radius in metres (default 0.6).
+   *
+   * Range: min 0.05, max 8.
+   * @default 0.6
+   */
+  radius?: number;
+  /**
+   * Occlusion darkening strength, 0..2 (default 0.75).
+   *
+   * Range: min 0, max 2.
+   * @default 0.75
+   */
+  strength?: number;
+}
+
+/**
  * A library asset at this node: an id (`"nature/tree-oak"`), or the id
  * with options. Find ids with `motion-sdk assets search <words>`.
  */
@@ -2237,6 +2285,13 @@ export interface FloodSource {
  */
 export interface Fog {
   /**
+   * Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,
+   * default 0.65). Print builds.
+   *
+   * Range: min -0.9, max 0.95.
+   */
+  anisotropy?: number;
+  /**
    * Defaults to the background's horizon colour (the sky's `horizon`).
    */
   color?: Color | null;
@@ -2247,16 +2302,22 @@ export interface Fog {
   /**
    * World y where height fog is at full `density`. It fades out over
    * `height_falloff` metres above (valley mist). Omit for uniform
-   * distance fog. Authoring builds.
+   * distance fog. Authoring and print builds.
    */
   height?: number | null;
   /**
    * Metres above `height` over which valley fog fades. 0 (default) is off.
-   * Authoring builds.
+   * Authoring and print builds.
    *
    * Range: min 0, max 500.
    */
   height_falloff?: number;
+  /**
+   * Maximum fog opacity 0..1 (default 1.0). Print builds.
+   *
+   * Range: min 0, max 1.
+   */
+  max_opacity?: number;
   /**
    * Light scattered by the fog: point and spot lights glow through it
    * and spots show their beams (headlights in snow, torches in mist).
@@ -2266,6 +2327,25 @@ export interface Fog {
    * Range: min 0, max 10.
    */
   scatter?: number;
+  /**
+   * Tint for volumetric directional light shafts (defaults to primary
+   * directional light colour). Print builds.
+   */
+  shaft_color?: Color | null;
+  /**
+   * Volumetric directional light shafts and Mie forward in-scattering
+   * strength (0 = off, 1 = clear sunlit/headlight shafts). Print builds.
+   *
+   * Range: min 0, max 5.
+   */
+  shafts?: number;
+  /**
+   * Distance from the camera (metres) where atmospheric/height fog begins
+   * (overrides the camera focus-distance default). Print builds.
+   *
+   * Range: min 0, max 500.
+   */
+  start?: number | null;
 }
 
 /**
@@ -2846,9 +2926,31 @@ export interface Grade {
    */
   contrast?: number;
   /**
+   * ASC-CDL per-channel highlight gain (`[0.2..3.0]`, default `[1, 1, 1]`).
+   */
+  gain?: Vec3;
+  /**
+   * ASC-CDL per-channel midtone gamma (`[0.2..3.0]`, default `[1, 1, 1]`).
+   */
+  gamma?: Vec3;
+  /**
    * Split toning: the hue pushed into the highlights (e.g. orange).
    */
   highlights?: Color | null;
+  /**
+   * ASC-CDL per-channel shadow offset (`[-0.5..0.5]`, default `[0, 0, 0]`).
+   */
+  lift?: Vec3;
+  /**
+   * Built-in 3D filmic/stylised colour-grading LUT preset.
+   */
+  lut?: LutPreset | null;
+  /**
+   * Blend strength of `lut`, 0..1 (default 1.0).
+   *
+   * Range: min 0, max 1.
+   */
+  lut_strength?: number;
   /**
    * 0 is greyscale, 1 unchanged, 2 vivid.
    *
@@ -2867,6 +2969,12 @@ export interface Grade {
    * @default 0.3
    */
   split?: number;
+  /**
+   * Split-toning balance shifting shadow/highlight crossover (`-1..1`).
+   *
+   * Range: min -1, max 1.
+   */
+  split_balance?: number;
   /**
    * White balance: -1 cool (blue) .. 1 warm (orange).
    *
@@ -4247,6 +4355,18 @@ export type LookAxis = "x" | "y" | "neg_x" | "neg_y" | "z" | "neg_z";
  * - `"ping_pong"`: Play forward then backward.
  */
 export type LoopMode = "once" | "loop" | "ping_pong";
+
+/**
+ * Built-in 3D colour-grading LUT transforms (`print` builds).
+ *
+ * - `"teal_noir"`: Cool midnight teal-cyan shadows with restrained desaturated amber highlights.
+ * - `"kodak_warm"`: Warm photographic miniature film look with creamy highlight rolloff.
+ * - `"fuji_cool"`: Crisp cool shadows with clean natural highlights for clay and cel scenes.
+ * - `"xuan_ink"`: Warm rice-paper highlights and cool charcoal sumi ink shadows.
+ * - `"newsprint"`: Warm ivory newsprint highlights with punchy carbon ink and crimson preservation.
+ * - `"high_contrast_mono"`: High-contrast tonal S-curve preparing midtones for 1-bit ordered dithering.
+ */
+export type LutPreset = "teal_noir" | "kodak_warm" | "fuji_cool" | "xuan_ink" | "newsprint" | "high_contrast_mono";
 
 /**
  * A physically based material. Start from a `preset` and override any field.
@@ -5738,6 +5858,11 @@ export interface Pores {
  */
 export interface PostFx {
   /**
+   * Screen-space ambient occlusion (GTAO) and screen-space contact shadows
+   * computed from the G-buffer before tone mapping and stylisation.
+   */
+  ao?: Ao | null;
+  /**
    * Glow around emissive/bright areas, 0..2.
    *
    * Range: min 0, max 2.
@@ -6524,6 +6649,14 @@ export interface Shadows {
    * the farthest caster).
    */
   distance?: number;
+  /**
+   * Area-light radius for Percentage-Closer Soft Shadows (PCSS) under
+   * `print` builds: contact shadows stay crisp while distant penumbras
+   * widen with caster-to-receiver distance. 0 = standard PCF.
+   *
+   * Range: min 0, max 16.
+   */
+  light_size?: number;
   /**
    * Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;
    * above 2.5 a denser, slower kernel is used).
@@ -8784,8 +8917,10 @@ export interface Timeline {
  * - `"neutral"`: Khronos PBR Neutral: leaves colors below ~0.76 untouched so brand and UI colors render exactly, and only rolls off highlights (default).
  * - `"aces"`: ACES filmic (contrasty, saturated highlights shift).
  * - `"agx"`: AgX: filmic with graceful desaturation of very bright colors (neon).
+ * - `"filmic"`: Hable / Uncharted 2 filmic toe and shoulder curve (`print` builds).
+ * - `"reinhard"`: Luminance-preserving Reinhard-Jodie rolloff (`print` builds).
  */
-export type ToneMapping = "none" | "neutral" | "aces" | "agx";
+export type ToneMapping = "none" | "neutral" | "aces" | "agx" | "filmic" | "reinhard";
 
 /**
  * Animates one property of one target over time.

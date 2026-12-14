@@ -89,6 +89,12 @@ pub(crate) struct FrameRaw {
     /// Wind amount, _, _, _ (`style.w` holds the MSAA samples here).
     #[cfg(feature = "face")]
     pub aux: [f32; 4],
+    /// Print lighting/atmosphere extensions:
+    /// pfx[0] = [pcss_light_size, fog_start (<0 = default), fog_max_opacity, fog_shafts]
+    /// pfx[1] = [fog_height, fog_height_falloff, fog_anisotropy, fog_has_height]
+    /// pfx[2] = [shaft_color.r, shaft_color.g, shaft_color.b, _]
+    #[cfg(feature = "print")]
+    pub pfx: [[f32; 4]; 3],
 }
 
 /// Water planes at least this wide (world units) are open water: their rim
@@ -321,6 +327,17 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
                 "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n",
                 1,
             );
+        }
+        #[cfg(feature = "print")]
+        {
+            let from_prt = "\nreturn print_fog_res;\n";
+            if s.contains(from_prt) {
+                s = s.replacen(
+                    from_prt,
+                    "\nreturn print_fog_res+fog_scatter(world_pos)*alpha;\n",
+                    1,
+                );
+            }
         }
         s.push_str(crate::shader!("scatter.wgsl"));
         std::borrow::Cow::Owned(s)
@@ -1882,6 +1899,10 @@ impl MeshPass {
             _ => 0,
         };
         if self.frame.env[2] > 0.0 {
+            f |= feature::FOG;
+        }
+        #[cfg(feature = "print")]
+        if self.frame.pfx[0][3] > 0.0 {
             f |= feature::FOG;
         }
         if self.shadow_light.is_some() {
@@ -4586,6 +4607,46 @@ impl MeshPass {
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
+        #[cfg(feature = "print")]
+        {
+            let fog = env.fog.as_ref();
+            let shaft_col = fog
+                .and_then(|f| f.shaft_color)
+                .map(|c| working(c, legacy))
+                .unwrap_or_else(|| {
+                    // Default to primary directional light colour, or warm daylight.
+                    let idx = match self.shadow_light {
+                        Some(ShadowLight::Directional { index, .. }) => Some(index as usize),
+                        _ => (0..n).find(|&i| (self.frame.lights[i].pos_type[3] - 1.0).abs() < 0.5),
+                    };
+                    idx.map_or([1.0, 0.94, 0.84, 1.0], |i| {
+                        let c = self.frame.lights[i].color;
+                        let peak = c[0].max(c[1]).max(c[2]).max(1e-3);
+                        [c[0] / peak, c[1] / peak, c[2] / peak, 1.0]
+                    })
+                });
+            let (has_h, h, hf) = match fog {
+                Some(f) if f.height.is_some() => {
+                    (1.0, f.height.unwrap_or(0.0), f.height_falloff.max(0.05))
+                }
+                _ => (0.0, 0.0, 0.0),
+            };
+            self.frame.pfx = [
+                [
+                    sh.light_size.clamp(0.0, 16.0),
+                    fog.and_then(|f| f.start).map_or(-1.0, |v| v.max(0.0)),
+                    fog.map_or(1.0, |f| f.max_opacity.clamp(0.0, 1.0)),
+                    fog.map_or(0.0, |f| f.shafts.clamp(0.0, 5.0)),
+                ],
+                [
+                    h,
+                    hf,
+                    fog.map_or(0.65, |f| f.anisotropy.clamp(-0.9, 0.95)),
+                    has_h,
+                ],
+                [shaft_col[0], shaft_col[1], shaft_col[2], 0.0],
+            ];
+        }
         #[cfg(feature = "outdoor")]
         {
             let (amount, speed) = env.wind.map_or((0.0, 0.0), |w| (w.amount, w.speed));
@@ -4646,6 +4707,25 @@ impl MeshPass {
             }
         }
         best
+    }
+
+    /// Primary directional light direction (unit vector pointing toward the
+    /// light) for screen-space contact shadows under `print` builds.
+    #[cfg(feature = "print")]
+    pub fn primary_light_dir(&self) -> [f32; 3] {
+        if let Some(ShadowLight::Directional { direction, .. }) = self.shadow_light {
+            let v = (-direction).normalize_or(Vec3::Y);
+            return [v.x, v.y, v.z];
+        }
+        let n = (self.frame.env[1] as usize).min(MAX_LIGHTS);
+        for light in self.frame.lights.iter().take(n) {
+            if (light.pos_type[3] - 1.0).abs() < 0.5 {
+                let d = light.dir_range;
+                let v = (-Vec3::new(d[0], d[1], d[2])).normalize_or(Vec3::Y);
+                return [v.x, v.y, v.z];
+            }
+        }
+        [0.4, 0.8, 0.4]
     }
 
     /// Per-frame CPU work: cull and batch instances (no allocation once

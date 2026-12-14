@@ -1,385 +1,483 @@
 import {
+  ambientOcclusion,
+  atmosphericFog,
+  colorGrade,
   defineScene,
-  mesh,
-  track,
   key,
+  mesh,
+  softShadows,
   tiltShift,
+  track,
+  type Instance,
   type Node,
 } from "@motion-sdk/scene";
 
 /**
- * 271 — Tilt-Shift Miniatures (Market Street Cyclists & Spilled Oranges)
+ * 271 — Tilt-Shift Miniatures (Busy Cyclist Street & Spilled Oranges)
  * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
  * https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  *
- * Showcases `tiltShift()` miniature depth of field (`post.dof` with steep
- * tilted optical blur plane) turning a sunlit European market street with
- * striped awnings, textured stalls, zebra crosswalk, spilled oranges, and a
- * busy stream of cyclists casting crisp afternoon shadows into a photographed
- * real-world miniature.
+ * Uses animated camera push-in tracking the red-jersey hero cyclist across
+ * the crosswalk (wide 1.5s -> medium 3.0s -> ~2.8x close-up 4.5s), warm
+ * golden-hour directional sunlight casting long crisp upper-right PCSS
+ * shadows, `tiltShift()` miniature bokeh, `ambientOcclusion()` contact
+ * grounding, and GPU-instanced stalls, awnings, shoppers & spilled oranges.
  */
 
 const nodes: Record<string, Node> = {};
 
-// Street tilted at a gentle photographic diagonal matching the original framing
-nodes.street = { transform: { position: [0, 0, 0], rotation: [0, -13, 0] } };
+// Street root rotated ~14° diagonally across the frame
+nodes.street = { transform: { position: [0, 0, 0], rotation: [0, 14, 0] } };
 
-// Warm weathered grey-taupe asphalt + stone curbs & sidewalks
+// Warm sandy-taupe sun-baked asphalt (uniform granular surface, no dark banding!)
 nodes.road = {
   parent: "street",
-  mesh: mesh({ box: { size: [38, 0.2, 8.6] } }, { material: "asphalt" }),
-  transform: { position: [0, -0.1, 0] },
+  mesh: mesh({ box: { size: [34, 0.2, 8.6] } }, { material: "asphalt", cast_shadows: false }),
+  transform: { position: [0, -0.1, 0.15] },
 };
-// Subtle longitudinal wear tracks in the asphalt for photographic texture
-for (const [tz, tw, tag] of [
-  [-2.0, 1.4, "a"],
-  [1.9, 1.5, "b"],
-] as const) {
-  nodes[`asphaltWear_${tag}`] = {
-    parent: "street",
-    mesh: mesh({ box: { size: [36, 0.01, tw] } }, { material: "asphaltDark" }),
-    transform: { position: [0, 0.006, tz] },
-  };
-}
 nodes.curbTop = {
   parent: "street",
-  mesh: mesh({ box: { size: [38, 0.22, 0.34] } }, { material: "curbStone" }),
-  transform: { position: [0, 0.06, -4.45] },
+  mesh: mesh({ box: { size: [34, 0.24, 0.42] } }, { material: "curbStone" }),
+  transform: { position: [0, 0.08, -4.18] },
+};
+nodes.sidewalkTop = {
+  parent: "street",
+  mesh: mesh({ box: { size: [34, 0.24, 4.6] } }, { material: "sidewalk", cast_shadows: false }),
+  transform: { position: [0, 0.06, -6.5] },
 };
 nodes.curbBot = {
   parent: "street",
-  mesh: mesh({ box: { size: [38, 0.22, 0.34] } }, { material: "curbStone" }),
-  transform: { position: [0, 0.06, 4.45] },
+  mesh: mesh({ box: { size: [34, 0.24, 0.42] } }, { material: "curbStone" }),
+  transform: { position: [0, 0.08, 4.48] },
 };
-nodes.walkTop = {
+nodes.sidewalkBot = {
   parent: "street",
-  mesh: mesh({ box: { size: [38, 0.28, 6.4] } }, { material: "sidewalk" }),
-  transform: { position: [0, 0.02, -7.8] },
-};
-nodes.walkBot = {
-  parent: "street",
-  mesh: mesh({ box: { size: [38, 0.28, 6.8] } }, { material: "sidewalk" }),
-  transform: { position: [0, 0.02, 7.9] },
+  mesh: mesh({ box: { size: [34, 0.24, 5.2] } }, { material: "sidewalk", cast_shadows: false }),
+  transform: { position: [0, 0.06, 7.2] },
 };
 
-// Weathered warm-white zebra crosswalk stripes in the sharp center band
-for (let z = 0; z < 8; z++) {
-  nodes[`zebra${z}`] = {
-    parent: "street",
-    mesh: mesh({ box: { size: [3.3, 0.024, 0.62] } }, { material: "roadWhite" }),
-    transform: { position: [-3.4, 0.015, -3.55 + z * 1.02] },
-  };
+// Warm creamy-ivory zebra crosswalk + dashed center line (GPU-instanced)
+const zebraList: Instance[] = [];
+for (let z = 0; z < 6; z++) {
+  zebraList.push({ position: [-3.2, 0.015, -3.1 + z * 1.24], scale: [3.6, 0.02, 0.68] });
 }
-// Dashed lane centerline
-for (let d = -9; d <= 10; d++) {
+const dashList: Instance[] = [];
+for (let d = -10; d <= 10; d++) {
   if (d >= -3 && d <= -1) continue;
-  nodes[`dash${d}`] = {
-    parent: "street",
-    mesh: mesh({ box: { size: [0.95, 0.022, 0.13] } }, { material: "roadWhite" }),
-    transform: { position: [d * 1.75, 0.015, 0.05] },
-  };
+  dashList.push({ position: [d * 1.75, 0.015, 0.05], scale: [0.95, 0.02, 0.13] });
+}
+nodes.roadMarkings = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "roadCream", cast_shadows: false, instances: { list: [...zebraList, ...dashList] } }),
+};
+
+// GPU-instanced upper market stalls (vivid emerald/red/cobalt/gold striped awnings + dark structural posts)
+const topStallPalette = ["#d49a18", "#187a78", "#205494", "#b82834", "#d85018", "#247e34", "#c42424"] as const;
+const producePalette = ["#d42818", "#348824", "#ec7610", "#ddb01c", "#a42854", "#449830"] as const;
+const counterInst: Instance[] = [];
+const backInst: Instance[] = [];
+const postInst: Instance[] = [];
+const binInst: Instance[] = [];
+const awningInst: Instance[] = [];
+const valanceInst: Instance[] = [];
+
+for (let si = 0; si < 7; si++) {
+  const sx = -12.4 + si * 4.1;
+  const col = topStallPalette[si % topStallPalette.length];
+  counterInst.push({ position: [sx, 0.68, -5.6], scale: [3.65, 1.05, 1.6] });
+  backInst.push({ position: [sx, 1.32, -6.9], scale: [3.65, 2.35, 0.3] });
+  postInst.push(
+    { position: [sx - 1.72, 1.25, -4.75], scale: [0.14, 2.5, 0.14] },
+    { position: [sx + 1.72, 1.25, -4.75], scale: [0.14, 2.5, 0.14] },
+  );
+  for (let b = 0; b < 4; b++) {
+    binInst.push({
+      position: [sx - 1.28 + b * 0.85, 1.18, -5.12],
+      scale: [0.76, 0.42, 0.82],
+      color: producePalette[(si * 3 + b) % producePalette.length],
+    });
+  }
+  for (let st = 0; st < 8; st++) {
+    const c = st % 2 === 0 ? col : "#f2ead8";
+    awningInst.push({
+      position: [sx - 1.58 + st * 0.45, 2.48, -6.0],
+      rotation: [19, 0, 0],
+      scale: [0.45, 0.12, 2.95],
+      color: c,
+    });
+    valanceInst.push({
+      position: [sx - 1.58 + st * 0.45, 1.9, -4.64],
+      scale: [0.45, 0.32, 0.08],
+      color: c,
+    });
+  }
 }
 
-// Top-edge market stalls with striped awnings, wooden produce stalls & piled fruit/veg crates
-const stallColorsTop = ["stallYellow", "stallTeal", "stallBlue", "stallPink", "stallOrange", "stallGreen"];
-const produceMats = ["stallRed", "stallGreen", "orangeFruit", "stallYellow", "stallPink"] as const;
-stallColorsTop.forEach((mat, si) => {
-  const sx = -10.4 + si * 4.15;
-  // Wooden stall counter & lower crates
-  nodes[`stallCounterTop_${si}`] = {
-    parent: "street",
-    mesh: mesh({ box: { size: [3.6, 1.05, 1.6] } }, { material: "woodCrate" }),
-    transform: { position: [sx, 0.68, -5.6] },
-  };
-  nodes[`stallBackTop_${si}`] = {
-    parent: "street",
-    mesh: mesh({ box: { size: [3.6, 2.3, 0.3] } }, { material: "woodDark" }),
-    transform: { position: [sx, 1.3, -6.9] },
-  };
-  // Three packed produce bins in front of each stall
-  for (let b = 0; b < 3; b++) {
-    nodes[`binTop_${si}_${b}`] = {
-      parent: "street",
-      mesh: mesh({ box: { size: [1.05, 0.42, 0.86] } }, { material: produceMats[(si + b) % 5] }),
-      transform: { position: [sx - 1.15 + b * 1.15, 1.15, -5.15] },
-    };
-  }
-  // Striped sloped canopy + scalloped front valance
-  for (let st = 0; st < 8; st++) {
-    nodes[`awnTop_${si}_${st}`] = {
-      parent: "street",
-      mesh: mesh({ box: { size: [0.45, 0.12, 2.95] } }, { material: st % 2 === 0 ? mat : "awningCream" }),
-      transform: { position: [sx - 1.58 + st * 0.45, 2.48, -6.0], rotation: [19, 0, 0] },
-    };
-    nodes[`valTop_${si}_${st}`] = {
-      parent: "street",
-      mesh: mesh({ box: { size: [0.45, 0.32, 0.08] } }, { material: st % 2 === 0 ? mat : "awningCream" }),
-      transform: { position: [sx - 1.58 + st * 0.45, 1.9, -4.64] },
-    };
-  }
-});
-
-// Bottom-edge market awnings + foreground terracotta roof tiles (deeply blurred by tilt-shift!)
-const stallColorsBot = ["stallGreen", "stallOrange", "stallRed", "stallYellow", "stallBlue"];
-stallColorsBot.forEach((mat, si) => {
-  const sx = -9.6 + si * 4.8;
-  nodes[`roofBot_${si}`] = {
-    parent: "street",
-    mesh: mesh({ box: { size: [4.75, 1.9, 4.4] } }, { material: "terracotta" }),
-    transform: { position: [sx, 2.55, 8.9], rotation: [-10, 0, 0] },
-  };
-  // Roof tile ribs for warm terracotta texture under heavy bokeh
-  for (let r = 0; r < 5; r++) {
-    nodes[`roofRib_${si}_${r}`] = {
-      parent: "street",
-      mesh: mesh({ box: { size: [0.22, 0.16, 4.3] } }, { material: "terracottaDark" }),
-      transform: { position: [sx - 1.9 + r * 0.95, 3.55, 8.9], rotation: [-10, 0, 0] },
-    };
-  }
+// Foreground bottom-edge stalls + vivid vermilion/terracotta roofs (cropped out by 4.5s close-up!)
+const botStallPalette = ["#247c32", "#d84c18", "#c6241e", "#dfa01c", "#205494", "#187a78"] as const;
+const roofInst: Instance[] = [];
+for (let si = 0; si < 6; si++) {
+  const sx = -11.5 + si * 4.7;
+  const col = botStallPalette[si % botStallPalette.length];
+  roofInst.push({ position: [sx, 2.45, 8.85], rotation: [-10, 0, 0], scale: [4.7, 1.85, 4.4] });
   for (let st = 0; st < 9; st++) {
-    nodes[`awnBot_${si}_${st}`] = {
-      parent: "street",
-      mesh: mesh({ box: { size: [0.51, 0.12, 2.5] } }, { material: st % 2 === 0 ? mat : "awningCream" }),
-      transform: { position: [sx - 2.04 + st * 0.51, 2.25, 5.75], rotation: [-18, 0, 0] },
-    };
+    awningInst.push({
+      position: [sx - 2.0 + st * 0.5, 2.15, 5.7],
+      rotation: [-18, 0, 0],
+      scale: [0.5, 0.12, 2.45],
+      color: st % 2 === 0 ? col : "#f2ead8",
+    });
   }
-});
+}
 
-// Fallen cyclist beside tipped wooden crate & 28 spilled oranges across the crosswalk!
+nodes.stallCounters = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "woodCrate", instances: { list: counterInst } }),
+};
+nodes.stallBacks = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "woodDark", instances: { list: backInst } }),
+};
+nodes.stallPosts = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "woodDark", instances: { list: postInst } }),
+};
+nodes.produceBins = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "whiteFabric", instances: { list: binInst } }),
+};
+nodes.stallAwnings = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "whiteFabric", instances: { list: [...awningInst, ...valanceInst] } }),
+};
+nodes.foregroundRoofs = {
+  parent: "street",
+  mesh: mesh({ box: { size: [1, 1, 1] } }, { material: "terracotta", instances: { list: roofInst } }),
+};
+
+// Sidewalk shoppers (12 browsing pedestrians)
+const shopperTorsos: Instance[] = [];
+const shopperHeads: Instance[] = [];
+const shopperLegs: Instance[] = [];
+const coatColors = ["#284e78", "#a83028", "#3a6e38", "#c88e24", "#583c78", "#1e6e78"] as const;
+for (let p = 0; p < 12; p++) {
+  const px = -10.8 + p * 1.95 + ((p * 17) % 5) * 0.12;
+  const pz = -4.25 + ((p * 11) % 3) * 0.18;
+  shopperLegs.push({ position: [px, 0.42, pz], scale: [0.22, 0.62, 0.22] });
+  shopperTorsos.push({ position: [px, 0.96, pz], scale: [0.3, 0.56, 0.24], color: coatColors[p % coatColors.length] });
+  shopperHeads.push({ position: [px, 1.42, pz], scale: [0.16, 0.17, 0.16] });
+}
+nodes.shopperLegs = {
+  parent: "street",
+  mesh: mesh({ capsule: { radius: 0.5, length: 0.6 } }, { material: "riderPants", instances: { list: shopperLegs } }),
+};
+nodes.shopperTorsos = {
+  parent: "street",
+  mesh: mesh({ capsule: { radius: 0.5, length: 0.65 } }, { material: "whiteFabric", instances: { list: shopperTorsos } }),
+};
+nodes.shopperHeads = {
+  parent: "street",
+  mesh: mesh({ sphere: { radius: 1.0, segments: 8 } }, { material: "skin", instances: { list: shopperHeads } }),
+};
+
+// Fallen yellow-clad cyclist beside overturned wooden crate + irregular trail of 34 spilled oranges
 nodes.fallenRider = {
   parent: "street",
   transform: { position: [-3.4, 0.22, -0.35], rotation: [0, 22, 0] },
 };
 nodes.fallenTorso = {
   parent: "fallenRider",
-  mesh: mesh({ capsule: { radius: 0.2, length: 0.55 } }, { material: "stallYellow" }),
-  transform: { position: [0, 0.05, 0], rotation: [0, 0, 78] },
+  mesh: mesh({ capsule: { radius: 0.2, length: 0.58 } }, { material: "stallYellow" }),
+  transform: { position: [0, 0.18, 0], rotation: [0, 12, 82] },
 };
-nodes.fallenLegs = {
+nodes.fallenLegA = {
   parent: "fallenRider",
-  mesh: mesh({ capsule: { radius: 0.13, length: 0.58 } }, { material: "riderPants" }),
-  transform: { position: [-0.45, 0.02, 0.15], rotation: [15, 0, 82] },
+  mesh: mesh({ capsule: { radius: 0.1, length: 0.52 } }, { material: "riderPants" }),
+  transform: { position: [-0.46, 0.14, 0.16], rotation: [14, 20, 74] },
+};
+nodes.fallenLegB = {
+  parent: "fallenRider",
+  mesh: mesh({ capsule: { radius: 0.1, length: 0.5 } }, { material: "riderPants" }),
+  transform: { position: [-0.42, 0.24, -0.14], rotation: [-24, -15, 62] },
 };
 nodes.fallenHead = {
   parent: "fallenRider",
-  mesh: mesh({ sphere: { radius: 0.2, segments: 10 } }, { material: "skin" }),
-  transform: { position: [0.42, 0.1, -0.05] },
+  mesh: mesh({ sphere: { radius: 0.19, segments: 12 } }, { material: "skin" }),
+  transform: { position: [0.46, 0.24, 0.08] },
 };
-nodes.fallenHair = {
+nodes.fallenHelmet = {
   parent: "fallenRider",
-  mesh: mesh({ sphere: { radius: 0.21, segments: 10 } }, { material: "woodDark" }),
-  transform: { position: [0.46, 0.14, -0.08] },
+  mesh: mesh({ sphere: { radius: 0.2, segments: 10 } }, { material: "woodDark" }),
+  transform: { position: [0.44, 0.3, 0.06], scale: [1.05, 0.72, 1.0] },
 };
-nodes.spilledCrate = {
+nodes.tippedCrate = {
   parent: "street",
-  mesh: mesh({ box: { size: [0.95, 0.54, 0.68] } }, { material: "woodCrate" }),
-  transform: { position: [-3.05, 0.3, 0.38], rotation: [16, 26, -30] },
+  mesh: mesh({ box: { size: [0.95, 0.52, 0.68] } }, { material: "woodCrate" }),
+  transform: { position: [-3.25, 0.26, 0.28], rotation: [14, -22, 20] },
+};
+nodes.fallenBikeWheel = {
+  parent: "street",
+  mesh: mesh({ torus: { radius: 0.38, tube: 0.045 } }, { material: "tireBlack" }),
+  transform: { position: [-4.15, 0.09, -0.55], rotation: [82, 12, 0] },
 };
 
-const orangeCoords: Array<[number, number]> = [
-  [-2.5, -0.25], [-2.2, 0.08], [-1.9, -0.18], [-2.3, 0.52], [-1.6, 0.35],
-  [-1.95, 0.78], [-2.55, 0.92], [-1.4, 0.85], [-1.75, 1.18], [-2.18, 1.32],
-  [-2.75, 1.05], [-1.25, 1.35], [-1.6, 1.62], [-2.05, 1.72], [-2.42, 1.56],
-  [-2.9, 1.44], [-1.85, 0.12], [-1.35, -0.05], [-2.6, 0.22], [-2.85, 0.78],
-  [-1.1, 0.62], [-1.52, 1.02], [-2.28, 1.92], [-1.82, 2.02], [-2.65, 1.88],
-  [-3.15, 1.25], [-1.38, 1.88], [-2.1, -0.5],
+// Asymmetrical trailing scatter of spilled oranges rolling across & past the crosswalk
+const orangeTrail: Array<[number, number, number]> = [
+  [-2.6, 0.13, 0.15], [-2.35, 0.13, 0.42], [-2.1, 0.13, -0.12], [-1.95, 0.13, 0.68],
+  [-1.72, 0.13, 0.28], [-1.5, 0.13, 0.92], [-1.38, 0.13, 0.52], [-1.15, 0.13, 1.18],
+  [-0.95, 0.13, 0.74], [-0.72, 0.13, 1.38], [-0.48, 0.13, 0.95], [-0.25, 0.13, 1.52],
+  [0.05, 0.13, 1.12], [0.35, 0.13, 1.65], [-2.85, 0.13, 0.62], [-2.52, 0.13, 0.96],
+  [-2.22, 0.13, 1.24], [-1.85, 0.13, 1.48], [-1.58, 0.13, 1.72], [-1.22, 0.13, 1.88],
+  [-0.88, 0.13, 2.02], [-2.95, 0.13, -0.25], [-2.45, 0.13, -0.42], [-1.9, 0.13, -0.35],
+  [-1.4, 0.13, -0.05], [-0.85, 0.13, 0.35], [-0.35, 0.13, 0.58], [0.18, 0.13, 0.85],
+  [0.65, 0.13, 1.28], [0.95, 0.13, 1.72], [-3.05, 0.13, 0.92], [-2.68, 0.13, 1.45],
+  [-2.18, 0.13, 1.78], [1.28, 0.13, 1.48],
 ];
-orangeCoords.forEach(([ox, oz], oi) => {
-  nodes[`orange_${oi}`] = {
-    parent: "street",
-    mesh: mesh({ sphere: { radius: 0.125, segments: 10 } }, { material: "orangeFruit" }),
-    transform: { position: [ox, 0.125, oz] },
-  };
+const orangeInst: Instance[] = orangeTrail.map((pos, i) => {
+  const s = 0.88 + (i % 4) * 0.08;
+  return { position: pos, scale: [s, s * 0.95, s] };
 });
+nodes.spilledOranges = {
+  parent: "street",
+  mesh: mesh({ sphere: { radius: 0.135, segments: 10 } }, { material: "orangeFruit", instances: { list: orangeInst } }),
+};
 
-// Articulated cyclist builder (realistic bike geometry, wheels, handlebars, bent torso, limbs, helmet)
-function addCyclist(
-  id: string,
-  x: number,
-  z: number,
-  yawDeg: number,
-  shirtMat: string,
-  frameMat: string,
-  helmetMat: string,
-) {
-  nodes[id] = { parent: "street", transform: { position: [x, 0, z], rotation: [0, yawDeg, 0] } };
-  // Thin front & rear bicycle tires + metallic hubs
-  nodes[`${id}_wB`] = {
-    parent: id,
-    mesh: mesh({ torus: { radius: 0.36, tube: 0.042 } }, { material: "tireBlack" }),
-    transform: { position: [-0.56, 0.38, 0] },
-  };
-  nodes[`${id}_rimB`] = {
-    parent: id,
-    mesh: mesh({ torus: { radius: 0.31, tube: 0.018 } }, { material: "silver" }),
-    transform: { position: [-0.56, 0.38, 0] },
-  };
-  nodes[`${id}_wF`] = {
-    parent: id,
-    mesh: mesh({ torus: { radius: 0.36, tube: 0.042 } }, { material: "tireBlack" }),
-    transform: { position: [0.58, 0.38, 0] },
-  };
-  nodes[`${id}_rimF`] = {
-    parent: id,
-    mesh: mesh({ torus: { radius: 0.31, tube: 0.018 } }, { material: "silver" }),
-    transform: { position: [0.58, 0.38, 0] },
-  };
-  // Diamond bicycle frame + front fork + handlebars
+// Detailed articulated miniature cyclist builder (proper bicycle diamond triangle, metallic rims & spokes, forward-leaning posture, fitted helmet)
+function addCyclist(id: string, x: number, z: number, yaw: number, shirtMat: string, frameMat: string, helmetMat: string) {
+  nodes[id] = { parent: "street", transform: { position: [x, 0, z], rotation: [0, yaw, 0] } };
+  // Tires + shiny silver rims + spoke crosses
+  for (const [tag, wx] of [["B", -0.62], ["F", 0.64]] as const) {
+    nodes[`${id}_w${tag}`] = {
+      parent: id,
+      mesh: mesh({ torus: { radius: 0.4, tube: 0.048 } }, { material: "tireBlack" }),
+      transform: { position: [wx, 0.42, 0] },
+    };
+    nodes[`${id}_rim${tag}`] = {
+      parent: id,
+      mesh: mesh({ torus: { radius: 0.34, tube: 0.022 } }, { material: "silver" }),
+      transform: { position: [wx, 0.42, 0] },
+    };
+    nodes[`${id}_sp1${tag}`] = {
+      parent: id,
+      mesh: mesh({ cylinder: { radius: 0.012, height: 0.68, segments: 6 } }, { material: "silver" }),
+      transform: { position: [wx, 0.42, 0], rotation: [0, 0, 30] },
+    };
+    nodes[`${id}_sp2${tag}`] = {
+      parent: id,
+      mesh: mesh({ cylinder: { radius: 0.012, height: 0.68, segments: 6 } }, { material: "silver" }),
+      transform: { position: [wx, 0.42, 0], rotation: [0, 0, -30] },
+    };
+  }
+  // Proper diamond bicycle frame (top tube, down tube, seat tube, fork, handlebars & saddle)
   nodes[`${id}_topTube`] = {
     parent: id,
-    mesh: mesh({ cylinder: { radius: 0.032, height: 0.96, segments: 6 } }, { material: frameMat }),
-    transform: { position: [-0.02, 0.72, 0], rotation: [0, 0, 82] },
+    mesh: mesh({ cylinder: { radius: 0.036, height: 0.92, segments: 8 } }, { material: frameMat }),
+    transform: { position: [0.02, 0.88, 0], rotation: [0, 0, 86] },
   };
   nodes[`${id}_downTube`] = {
     parent: id,
-    mesh: mesh({ cylinder: { radius: 0.032, height: 0.88, segments: 6 } }, { material: frameMat }),
-    transform: { position: [0.16, 0.56, 0], rotation: [0, 0, 46] },
+    mesh: mesh({ cylinder: { radius: 0.036, height: 0.86, segments: 8 } }, { material: frameMat }),
+    transform: { position: [0.16, 0.64, 0], rotation: [0, 0, -48] },
   };
   nodes[`${id}_seatTube`] = {
     parent: id,
-    mesh: mesh({ cylinder: { radius: 0.032, height: 0.72, segments: 6 } }, { material: frameMat }),
-    transform: { position: [-0.28, 0.64, 0], rotation: [0, 0, 14] },
+    mesh: mesh({ cylinder: { radius: 0.036, height: 0.72, segments: 8 } }, { material: frameMat }),
+    transform: { position: [-0.24, 0.66, 0], rotation: [0, 0, 18] },
   };
   nodes[`${id}_fork`] = {
     parent: id,
-    mesh: mesh({ cylinder: { radius: 0.028, height: 0.68, segments: 6 } }, { material: frameMat }),
-    transform: { position: [0.48, 0.66, 0], rotation: [0, 0, 18] },
+    mesh: mesh({ cylinder: { radius: 0.034, height: 0.76, segments: 8 } }, { material: frameMat }),
+    transform: { position: [0.52, 0.68, 0], rotation: [0, 0, 22] },
   };
-  nodes[`${id}_bars`] = {
+  nodes[`${id}_bar`] = {
     parent: id,
-    mesh: mesh({ cylinder: { radius: 0.026, height: 0.58, segments: 6 } }, { material: "silver" }),
-    transform: { position: [0.4, 0.98, 0], rotation: [90, 0, 0] },
+    mesh: mesh({ cylinder: { radius: 0.028, height: 0.56, segments: 8 } }, { material: "silver" }),
+    transform: { position: [0.46, 1.02, 0], rotation: [90, 0, 0] },
   };
-  // Bent-forward cyclist: legs, torso, arms reaching to handlebars, head & helmet
-  nodes[`${id}_legL`] = {
+  nodes[`${id}_saddle`] = {
     parent: id,
-    mesh: mesh({ capsule: { radius: 0.08, length: 0.44 } }, { material: "riderPants" }),
-    transform: { position: [-0.14, 0.64, 0.14], rotation: [0, 0, -24] },
+    mesh: mesh({ box: { size: [0.28, 0.07, 0.14] } }, { material: "tireBlack" }),
+    transform: { position: [-0.32, 0.98, 0] },
   };
-  nodes[`${id}_legR`] = {
-    parent: id,
-    mesh: mesh({ capsule: { radius: 0.08, length: 0.44 } }, { material: "riderPants" }),
-    transform: { position: [-0.22, 0.58, -0.14], rotation: [0, 0, 14] },
-  };
+  // Forward-crouched articulated rider (hips, leaning torso, bent thighs & calves, reaching arms, head + elongated fitted helmet)
   nodes[`${id}_torso`] = {
     parent: id,
-    mesh: mesh({ capsule: { radius: 0.19, length: 0.52 } }, { material: shirtMat }),
-    transform: { position: [-0.1, 1.18, 0], rotation: [0, 0, -34] },
+    mesh: mesh({ capsule: { radius: 0.21, length: 0.56 } }, { material: shirtMat }),
+    transform: { position: [-0.08, 1.32, 0], rotation: [0, 0, -42] },
+  };
+  nodes[`${id}_thighL`] = {
+    parent: id,
+    mesh: mesh({ capsule: { radius: 0.1, length: 0.36 } }, { material: "riderPants" }),
+    transform: { position: [-0.14, 0.92, 0.14], rotation: [0, 0, -52] },
+  };
+  nodes[`${id}_calfL`] = {
+    parent: id,
+    mesh: mesh({ capsule: { radius: 0.085, length: 0.38 } }, { material: "riderPants" }),
+    transform: { position: [-0.02, 0.6, 0.14], rotation: [0, 0, 14] },
+  };
+  nodes[`${id}_thighR`] = {
+    parent: id,
+    mesh: mesh({ capsule: { radius: 0.1, length: 0.36 } }, { material: "riderPants" }),
+    transform: { position: [-0.22, 0.82, -0.14], rotation: [0, 0, -24] },
+  };
+  nodes[`${id}_calfR`] = {
+    parent: id,
+    mesh: mesh({ capsule: { radius: 0.085, length: 0.38 } }, { material: "riderPants" }),
+    transform: { position: [-0.18, 0.5, -0.14], rotation: [0, 0, 26] },
   };
   nodes[`${id}_armL`] = {
     parent: id,
-    mesh: mesh({ capsule: { radius: 0.065, length: 0.42 } }, { material: shirtMat }),
-    transform: { position: [0.22, 1.14, 0.19], rotation: [12, 0, 56] },
+    mesh: mesh({ capsule: { radius: 0.08, length: 0.52 } }, { material: shirtMat }),
+    transform: { position: [0.24, 1.24, 0.2], rotation: [14, 0, -56] },
   };
   nodes[`${id}_armR`] = {
     parent: id,
-    mesh: mesh({ capsule: { radius: 0.065, length: 0.42 } }, { material: shirtMat }),
-    transform: { position: [0.22, 1.14, -0.19], rotation: [-12, 0, 56] },
+    mesh: mesh({ capsule: { radius: 0.08, length: 0.52 } }, { material: shirtMat }),
+    transform: { position: [0.24, 1.24, -0.2], rotation: [-14, 0, -56] },
   };
   nodes[`${id}_head`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.17, segments: 10 } }, { material: "skin" }),
-    transform: { position: [0.16, 1.56, 0] },
+    mesh: mesh({ sphere: { radius: 0.18, segments: 12 } }, { material: "skin" }),
+    transform: { position: [0.18, 1.66, 0] },
   };
   nodes[`${id}_helmet`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.195, segments: 10 } }, { material: helmetMat }),
-    transform: { position: [0.15, 1.63, 0], scale: [1.08, 0.72, 1.0] },
+    mesh: mesh({ sphere: { radius: 0.21, segments: 12 } }, { material: helmetMat }),
+    transform: { position: [0.16, 1.74, 0], rotation: [0, 0, -14], scale: [1.22, 0.78, 0.98] },
   };
 }
 
-// Dense crowd of 10 cyclists matching the original's composition & motion
-addCyclist("cyc1", -6.2, 0.3, -18, "stallOrange", "stallBlue", "awningCream");
+// 10 animated cyclists (matching original ~10-12 rider cast; cyc4 is the hero red-jersey / yellow-helmet / turquoise-bike rider!)
+addCyclist("cyc1", -6.2, 0.25, 10, "stallOrange", "stallBlue", "awningCream");
 addCyclist("cyc2", -5.8, -2.5, -148, "stallGreen", "stallRed", "strawHat");
-addCyclist("cyc3", -2.2, -2.65, -162, "stallRed", "stallPink", "strawHat");
-addCyclist("cyc4", -0.8, 1.95, 15, "stallRed", "stallTeal", "stallYellow");
-addCyclist("cyc5", 1.9, -0.65, 174, "stallTeal", "stallYellow", "awningCream");
-addCyclist("cyc6", 5.2, 0.35, 178, "stallPink", "stallGreen", "awningCream");
-addCyclist("cyc7", 5.6, 2.3, 182, "stallRed", "stallGreen", "awningCream");
+addCyclist("cyc3", -2.0, -2.65, -162, "stallRed", "stallPink", "strawHat");
+addCyclist("cyc4", -1.1, 1.75, 12, "stallRed", "stallTeal", "stallYellow");
+addCyclist("cyc5", 2.2, -0.75, 174, "stallTeal", "stallYellow", "awningCream");
+addCyclist("cyc6", 5.4, 0.35, 178, "stallPink", "stallGreen", "awningCream");
+addCyclist("cyc7", 5.8, 2.25, 182, "stallRed", "stallGreen", "awningCream");
 addCyclist("cyc8", -9.2, -1.8, -152, "stallBlue", "silver", "awningCream");
-addCyclist("cyc9", -9.0, 1.4, 8, "stallYellow", "stallOrange", "stallRed");
-addCyclist("cyc10", 8.8, 1.1, 176, "stallTeal", "stallBlue", "strawHat");
+addCyclist("cyc9", -8.8, 1.45, 8, "stallYellow", "stallOrange", "stallRed");
+addCyclist("cyc10", 8.8, 1.0, 176, "stallTeal", "stallBlue", "strawHat");
 
 export default defineScene({
   camera: {
-    position: [0.1, 11.4, 11.8],
-    target: [-0.2, 0.25, 0.1],
-    fov: 37,
+    position: [0.6, 10.6, 11.2],
+    target: [-0.4, 0.3, 0.2],
+    fov: 36,
   },
   environment: {
-    background: { solid: "#b8ab98" },
+    background: { solid: "#b5a082" },
+    fog: atmosphericFog({
+      color: "#ebd9bc",
+      density: 0.008,
+      height: 0.5,
+      heightFalloff: 6.0,
+      start: 24.0,
+      maxOpacity: 0.14,
+    }),
   },
   lighting: {
-    rig: "golden_hour",
-    rig_intensity: 0.12,
+    rig: null,
+    shadows: softShadows({ lightSize: 0.42, softness: 0.65, strength: 0.96 }),
     lights: {
+      amb: { ambient: { color: "#ffe4be", intensity: 0.48 } },
       sun: {
         directional: {
-          direction: [0.68, -0.44, -0.58],
-          color: "#ffe4bc",
-          intensity: 2.85,
+          direction: [0.72, -0.44, -0.54],
+          color: "#ffe0a8",
+          intensity: 4.5,
           cast_shadows: true,
         },
       },
       skyFill: {
         directional: {
           direction: [-0.55, -0.45, 0.65],
-          color: "#7ca4cc",
-          intensity: 0.18,
+          color: "#b4c8e2",
+          intensity: 0.28,
         },
       },
     },
   },
   materials: {
-    asphalt: { color: "#5c564e", roughness: 0.95 },
-    asphaltDark: { color: "#4d4740", roughness: 0.97 },
-    curbStone: { color: "#867e72", roughness: 0.9 },
-    sidewalk: { color: "#766e62", roughness: 0.92 },
-    roadWhite: { color: "#ccc6ba", roughness: 0.88 },
-    awningCream: { color: "#dfd8c8", roughness: 0.82 },
-    woodCrate: { color: "#7e4b20", roughness: 0.86 },
-    woodDark: { color: "#442c16", roughness: 0.9 },
-    terracotta: { color: "#944226", roughness: 0.86 },
-    terracottaDark: { color: "#6c2c18", roughness: 0.88 },
-    skin: { color: "#dba882", roughness: 0.72 },
-    silver: { color: "#b8bcc0", roughness: 0.34, metalness: 0.82 },
-    strawHat: { color: "#caa448", roughness: 0.82 },
-    orangeFruit: { color: "#ee7606", roughness: 0.36, emissive: "#9c3600", emissive_intensity: 0.06 },
-    tireBlack: { color: "#181c20", roughness: 0.78 },
-    riderPants: { color: "#1e2a3a", roughness: 0.84 },
-    stallOrange: { color: "#cc4a14", roughness: 0.74 },
-    stallRed: { color: "#ba241c", roughness: 0.74 },
-    stallGreen: { color: "#367822", roughness: 0.74 },
-    stallTeal: { color: "#166e7a", roughness: 0.74 },
-    stallBlue: { color: "#20508e", roughness: 0.74 },
-    stallYellow: { color: "#ce981a", roughness: 0.74 },
-    stallPink: { color: "#b22a6c", roughness: 0.74 },
+    asphalt: { color: "#7f7668", roughness: 0.93, surface: { pattern: "gravel", bump: 0.55, scale: 6.2, contrast: 0.28 } },
+    curbStone: { color: "#9c907e", roughness: 0.88 },
+    sidewalk: { color: "#8e8270", roughness: 0.91, surface: { pattern: "stucco", bump: 0.35, scale: 5.0, contrast: 0.24 } },
+    roadCream: { color: "#ede4d0", roughness: 0.86 },
+    whiteFabric: { color: "#f4ecdc", roughness: 0.78 },
+    awningCream: { color: "#f0e6d0", roughness: 0.8 },
+    woodCrate: { color: "#a86428", roughness: 0.84 },
+    woodDark: { color: "#4a3018", roughness: 0.88 },
+    terracotta: { color: "#cc4e22", roughness: 0.78 },
+    skin: { color: "#eebc90", roughness: 0.66 },
+    silver: { color: "#dce4ec", roughness: 0.18, metalness: 0.88 },
+    strawHat: { color: "#e8be48", roughness: 0.76 },
+    orangeFruit: { color: "#ff8c12", roughness: 0.28, metalness: 0.05 },
+    tireBlack: { color: "#1c1c20", roughness: 0.78 },
+    riderPants: { color: "#1e2a3c", roughness: 0.84 },
+    stallOrange: { color: "#f05e14", roughness: 0.44, metalness: 0.08 },
+    stallRed: { color: "#df281c", roughness: 0.42, metalness: 0.1 },
+    stallGreen: { color: "#329428", roughness: 0.44, metalness: 0.08 },
+    stallTeal: { color: "#1492a0", roughness: 0.34, metalness: 0.22 },
+    stallBlue: { color: "#2064b4", roughness: 0.42, metalness: 0.12 },
+    stallYellow: { color: "#f4bc1c", roughness: 0.36, metalness: 0.08 },
+    stallPink: { color: "#d83280", roughness: 0.42, metalness: 0.1 },
   },
   nodes,
   post: {
-    exposure: 0.56,
+    bloom: 0.05,
+    exposure: 0.32,
+    tone_mapping: "filmic",
+    ao: ambientOcclusion({ strength: 0.68, radius: 0.65, bias: 0.03, power: 1.35, contactShadows: 0.74, contactLength: 0.55 }),
     dof: tiltShift({
-      tilt: [0.16, 0.92],
-      center: [0.5, 0.5],
-      distance: 15.8,
-      range: 0.115,
-      aperture: 2.0,
-      maxBlur: 0.056,
+      tilt: [-0.24, 0.97],
+      center: [0.5, 0.52],
+      distance: 14.5,
+      range: 0.13,
+      aperture: 1.85,
+      maxBlur: 0.058,
     }),
-    grade: {
-      saturation: 1.18,
-      contrast: 1.16,
-    },
-    vignette: 0.24,
+    grade: colorGrade({
+      contrast: 1.14,
+      saturation: 1.16,
+      temperature: 0.1,
+      shadows: "#342c24",
+      highlights: "#fff0d2",
+      split: 0.22,
+      lut: "kodak_warm",
+      lutStrength: 0.54,
+    }),
+    vignette: 0.15,
   },
   timeline: {
     duration: 6,
     loop: "loop",
     tracks: {
+      // Wide at 1.5s -> medium tracking at 3.0s -> tight ~2.6x close-up on hero rider at 4.5s!
+      camPos: track("$camera", "position", [
+        key(0, [0.4, 11.2, 11.8]),
+        key(1.5, [0.6, 10.6, 11.2], "ease_in_out_sine"),
+        key(3.0, [1.3, 9.4, 9.8], "ease_in_out_sine"),
+        key(4.5, [2.9, 4.4, 5.1], "ease_in_out_cubic"),
+        key(6.0, [0.4, 11.2, 11.8], "ease_in_out_cubic"),
+      ]),
+      camTarget: track("$camera", "look_at", [
+        key(0, [-0.6, 0.3, 0.1]),
+        key(1.5, [-0.3, 0.35, 0.25], "ease_in_out_sine"),
+        key(3.0, [0.35, 0.35, 0.6], "ease_in_out_sine"),
+        key(4.5, [2.15, 0.6, 1.25], "ease_in_out_cubic"),
+        key(6.0, [-0.6, 0.3, 0.1], "ease_in_out_cubic"),
+      ]),
+      camFov: track("$camera", "fov", [
+        key(0, 36),
+        key(1.5, 36, "ease_in_out_sine"),
+        key(3.0, 34, "ease_in_out_sine"),
+        key(4.5, 25, "ease_in_out_cubic"),
+        key(6.0, 36, "ease_in_out_cubic"),
+      ]),
       cyc1Move: track("cyc1", "position", [
         key(0, [-8.6, 0, 0.1]),
-        key(3.0, [-5.8, 0, 0.35], "ease_in_out_sine"),
-        key(6.0, [-2.8, 0, 0.65], "ease_in_out_sine"),
+        key(3.0, [-5.6, 0, 0.35], "ease_in_out_sine"),
+        key(6.0, [-2.6, 0, 0.65], "ease_in_out_sine"),
       ]),
       cyc2Move: track("cyc2", "position", [
         key(0, [-3.4, 0, -2.55]),
@@ -392,9 +490,11 @@ export default defineScene({
         key(6.0, [-5.2, 0, -2.55], "ease_in_out_sine"),
       ]),
       cyc4Move: track("cyc4", "position", [
-        key(0, [-3.8, 0, 2.35]),
-        key(3.0, [-0.85, 0, 1.9], "ease_in_out_sine"),
-        key(6.0, [2.6, 0, 1.4], "ease_in_out_sine"),
+        key(0, [-5.2, 0, 2.25]),
+        key(1.5, [-2.8, 0, 2.0], "linear"),
+        key(3.0, [0.1, 0, 1.65], "linear"),
+        key(4.5, [2.35, 0, 1.25], "linear"),
+        key(6.0, [4.6, 0, 0.9], "linear"),
       ]),
       cyc5Move: track("cyc5", "position", [
         key(0, [5.4, 0, -0.75]),

@@ -11,7 +11,9 @@
  */
 import { pathToFileURL } from "node:url";
 import {
+  ambientOcclusion,
   cel,
+  colorGrade,
   defineScene,
   isometricPixelCam,
   key,
@@ -24,19 +26,19 @@ import {
 
 const nodes: Record<string, Node> = {};
 
-// --- Diorama cutaway slab with individual raised brick courses & hanging grass ---
+// --- Slimmer diorama cutaway slab restoring bottom & top breathing margins ---
 nodes.baseCore = {
-  mesh: mesh({ box: { size: [11.4, 1.48, 6.2] } }, { material: "brickMortar" }),
-  transform: { position: [0, -0.74, 0] },
+  mesh: mesh({ box: { size: [11.4, 1.04, 6.2] } }, { material: "brickMortar" }),
+  transform: { position: [0, -0.52, 0] },
 };
 nodes.baseTrim = {
-  mesh: mesh({ box: { size: [11.75, 0.2, 6.55] } }, { material: "stoneDark" }),
-  transform: { position: [0, -1.46, 0] },
+  mesh: mesh({ box: { size: [11.75, 0.16, 6.55] } }, { material: "stoneDark" }),
+  transform: { position: [0, -1.04, 0] },
 };
 
 // Staggered brick courses on front-left (+Z) cutaway wall
-for (let row = 0; row < 4; row++) {
-  const y = -1.24 + row * 0.34;
+for (let row = 0; row < 3; row++) {
+  const y = -0.84 + row * 0.34;
   const off = (row % 2) * 0.45;
   for (let col = 0; col < 12; col++) {
     const x = -5.25 + col * 0.92 + off;
@@ -49,8 +51,8 @@ for (let row = 0; row < 4; row++) {
   }
 }
 // Staggered brick courses on front-right (+X) cutaway wall (split around the waterfall)
-for (let row = 0; row < 4; row++) {
-  const y = -1.24 + row * 0.34;
+for (let row = 0; row < 3; row++) {
+  const y = -0.84 + row * 0.34;
   const off = (row % 2) * 0.4;
   for (const [zStart, zEnd, tag] of [
     [-2.9, -1.05, "R"],
@@ -127,14 +129,14 @@ nodes.waterLower = {
   transform: { position: [3.0, 0.08, 0.16] },
 };
 nodes.waterfallBacking = {
-  mesh: mesh({ box: { size: [0.24, 1.56, 2.02] } }, { material: "waterfallDeep" }),
-  transform: { position: [5.68, -0.68, 0.16] },
+  mesh: mesh({ box: { size: [0.24, 1.12, 2.02] } }, { material: "waterfallDeep" }),
+  transform: { position: [5.68, -0.46, 0.16] },
 };
 // Vertical waterfall ribs for unmistakable pixel-art water streaks
 for (let w = 0; w < 7; w++) {
   nodes[`wfRib_${w}`] = {
-    mesh: mesh({ box: { size: [0.14, 1.52, 0.16] } }, { material: w % 2 === 0 ? "waterfall" : "water" }),
-    transform: { position: [5.8, -0.68, -0.68 + w * 0.28] },
+    mesh: mesh({ box: { size: [0.14, 1.08, 0.16] } }, { material: w % 2 === 0 ? "waterfall" : "water" }),
+    transform: { position: [5.8, -0.46, -0.68 + w * 0.28] },
   };
 }
 nodes.waterFoamTop = {
@@ -181,16 +183,16 @@ for (const [side, pz] of [
   ["B", -0.96],
 ] as const) {
   nodes[`signalPost_${side}`] = {
-    mesh: mesh({ box: { size: [0.34, 1.25, 0.34] } }, { material: "stoneDark" }),
-    transform: { position: [0.35, 0.96, pz] },
+    mesh: mesh({ box: { size: [0.18, 1.12, 0.18] } }, { material: "stoneDark" }),
+    transform: { position: [0.35, 0.88, pz] },
   };
   nodes[`signalHead_${side}`] = {
-    mesh: mesh({ box: { size: [0.42, 0.44, 0.42] } }, { material: "stoneDark" }),
-    transform: { position: [0.35, 1.62, pz] },
+    mesh: mesh({ box: { size: [0.28, 0.3, 0.28] } }, { material: "stoneDark" }),
+    transform: { position: [0.35, 1.48, pz] },
   };
   nodes[`signalLamp_${side}`] = {
-    mesh: mesh({ sphere: { radius: 0.2, segments: 8 } }, { material: "lampRed" }),
-    transform: { position: [0.35, 1.62, pz] },
+    mesh: mesh({ sphere: { radius: 0.15, segments: 8 } }, { material: "lampRed" }),
+    transform: { position: [0.35, 1.48, pz] },
   };
 }
 
@@ -480,14 +482,14 @@ bedCenters.forEach((bx, bi) => {
 
 const scene = defineScene({
   camera: isometricPixelCam({
-    target: [0.2, 0.35, 0.05],
+    target: [0.15, 0.45, 0.05],
     distance: 20,
-    height: 9.2,
+    height: 9.8,
     azimuth: 45,
     elevation: 28,
   }),
   environment: {
-    background: { solid: "#f3e2ce" },
+    background: { solid: "#f8ddcc" },
   },
   lighting: {
     rig: "studio_soft",
@@ -520,14 +522,14 @@ const scene = defineScene({
     grass: cel({ ramp: pixelRamp("#6db843"), thresholds: [0.2, 0.66] }),
     foliage: cel({ ramp: pixelRamp("#438f39"), thresholds: [0.2, 0.65] }),
     foliageBright: cel({ ramp: pixelRamp("#85cc47"), thresholds: [0.2, 0.65] }),
-    water: cel({ ramp: ["#268fa8", "#48c2d6", "#8be7f2"], thresholds: [0.22, 0.72], specular_cutoff: 0.72, specular_strength: 0.4 }),
-    waterfall: cel({ ramp: ["#23809a", "#3db2ca", "#7de0f0"], thresholds: [0.22, 0.7] }),
-    waterfallDeep: cel({ ramp: ["#1a5e78", "#2b86a3", "#4cb2cc"], thresholds: [0.22, 0.7] }),
+    water: cel({ ramp: ["#2eb0a2", "#5ae0cf", "#a8faf0"], thresholds: [0.22, 0.72], specular_cutoff: 0.72, specular_strength: 0.4 }),
+    waterfall: cel({ ramp: ["#289892", "#4cd0c2", "#90f0e6"], thresholds: [0.22, 0.7] }),
+    waterfallDeep: cel({ ramp: ["#1e7474", "#34a49e", "#60ccc4"], thresholds: [0.22, 0.7] }),
     foam: cel({ ramp: ["#c8eff5", "#eefbfc", "#ffffff"], thresholds: [0.25, 0.7] }),
-    hull: cel({ ramp: pixelRamp("#9c332d"), thresholds: [0.2, 0.68] }),
-    cabin: cel({ ramp: pixelRamp("#dc5e3c"), thresholds: [0.2, 0.68] }),
-    roof: cel({ ramp: pixelRamp("#e65438"), thresholds: [0.2, 0.68] }),
-    roofDeep: cel({ ramp: pixelRamp("#b83a2b"), thresholds: [0.2, 0.68] }),
+    hull: cel({ ramp: pixelRamp("#b23a32"), thresholds: [0.2, 0.68] }),
+    cabin: cel({ ramp: pixelRamp("#ec6844"), thresholds: [0.2, 0.68] }),
+    roof: cel({ ramp: pixelRamp("#f46444"), thresholds: [0.2, 0.68] }),
+    roofDeep: cel({ ramp: pixelRamp("#cc4432"), thresholds: [0.2, 0.68] }),
     cream: cel({ ramp: ["#d4bea3", "#f6ebd4", "#fffaf0"], thresholds: [0.2, 0.68] }),
     wood: cel({ ramp: pixelRamp("#8c5534"), thresholds: [0.22, 0.68] }),
     gold: cel({ ramp: pixelRamp("#f2b638"), thresholds: [0.2, 0.66] }),
@@ -543,10 +545,15 @@ const scene = defineScene({
     bloom: 0,
     vignette: 0,
     tone_mapping: "none",
+    ao: ambientOcclusion({ strength: 0.5, radius: 0.85, bias: 0.03, power: 1.3, contactShadows: 0.4, contactLength: 0.5 }),
+    grade: colorGrade({
+      contrast: 1.0,
+      saturation: 1.04,
+    }),
     pixel_art: pixelArtPost({
       size: 5,
       supersample: 1,
-      levels: 14,
+      levels: 16,
       dither: 0,
       outline: 0.98,
       depthContour: 1.0,
@@ -573,9 +580,9 @@ const scene = defineScene({
       ]),
       boatPos: track("boat", "position", [
         key(0, [-2.85, 0.44, 0.16]),
-        key(2.5, [-2.6, 0.44, 0.16], "ease_in_out_cubic"),
-        key(4.6, [1.85, 0.34, 0.16], "ease_in_out_cubic"),
-        key(6, [2.75, 0.33, 0.16], "ease_out_cubic"),
+        key(2.6, [-2.55, 0.44, 0.16], "ease_in_out_cubic"),
+        key(4.5, [0.55, 0.34, 0.16], "ease_in_out_cubic"),
+        key(6, [1.85, 0.33, 0.16], "ease_out_cubic"),
       ]),
       paddleSpin: track("paddlePivot", "rotation", [
         key(0, [0, 0, 0]),

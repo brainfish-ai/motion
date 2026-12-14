@@ -96,6 +96,61 @@
       ],
       "description": "A keyframe value: number, `[x,y,z]` or hex color."
     },
+    "Ao": {
+      "additionalProperties": false,
+      "description": "Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).",
+      "properties": {
+        "bias": {
+          "default": 0.03999999910593033,
+          "description": "Normal-plane bias to prevent flat-surface self-occlusion (default 0.04).",
+          "format": "float",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "contact_length": {
+          "default": 0.44999998807907104,
+          "description": "World-space contact shadow march length in metres (default 0.45).",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "contact_shadows": {
+          "default": 0.5,
+          "description": "Screen-space contact shadow strength toward the primary key light, 0..1.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "power": {
+          "default": 1.5,
+          "description": "Occlusion falloff exponent (default 1.5).",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "radius": {
+          "default": 0.6000000238418579,
+          "description": "World-space sampling radius in metres (default 0.6).",
+          "format": "float",
+          "maximum": 8.0,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "strength": {
+          "default": 0.75,
+          "description": "Occlusion darkening strength, 0..2 (default 0.75).",
+          "format": "float",
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "AssetRef": {
       "anyOf": [
         {
@@ -3300,6 +3355,13 @@
       "additionalProperties": false,
       "description": "Squared-exponential distance fog that starts at the camera's target\ndistance: the subject stays crisp while the background and horizon fade\ninto `color`.",
       "properties": {
+        "anisotropy": {
+          "description": "Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,\ndefault 0.65). Print builds.",
+          "format": "float",
+          "maximum": 0.95,
+          "minimum": -0.9,
+          "type": "number"
+        },
         "color": {
           "anyOf": [
             {
@@ -3318,7 +3380,7 @@
           "type": "number"
         },
         "height": {
-          "description": "World y where height fog is at full `density`. It fades out over\n`height_falloff` metres above (valley mist). Omit for uniform\ndistance fog. Authoring builds.",
+          "description": "World y where height fog is at full `density`. It fades out over\n`height_falloff` metres above (valley mist). Omit for uniform\ndistance fog. Authoring and print builds.",
           "format": "float",
           "type": [
             "number",
@@ -3326,9 +3388,16 @@
           ]
         },
         "height_falloff": {
-          "description": "Metres above `height` over which valley fog fades. 0 (default) is off.\nAuthoring builds.",
+          "description": "Metres above `height` over which valley fog fades. 0 (default) is off.\nAuthoring and print builds.",
           "format": "float",
           "maximum": 500.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_opacity": {
+          "description": "Maximum fog opacity 0..1 (default 1.0). Print builds.",
+          "format": "float",
+          "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
         },
@@ -3338,6 +3407,34 @@
           "maximum": 10.0,
           "minimum": 0.0,
           "type": "number"
+        },
+        "shaft_color": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Color"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tint for volumetric directional light shafts (defaults to primary\ndirectional light colour). Print builds."
+        },
+        "shafts": {
+          "description": "Volumetric directional light shafts and Mie forward in-scattering\nstrength (0 = off, 1 = clear sunlit/headlight shafts). Print builds.",
+          "format": "float",
+          "maximum": 5.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "start": {
+          "description": "Distance from the camera (metres) where atmospheric/height fog begins\n(overrides the camera focus-distance default). Print builds.",
+          "format": "float",
+          "maximum": 500.0,
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
@@ -3957,6 +4054,26 @@
           "minimum": 0.5,
           "type": "number"
         },
+        "gain": {
+          "description": "ASC-CDL per-channel highlight gain (`[0.2..3.0]`, default `[1, 1, 1]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "gamma": {
+          "description": "ASC-CDL per-channel midtone gamma (`[0.2..3.0]`, default `[1, 1, 1]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
         "highlights": {
           "anyOf": [
             {
@@ -3967,6 +4084,34 @@
             }
           ],
           "description": "Split toning: the hue pushed into the highlights (e.g. orange)."
+        },
+        "lift": {
+          "description": "ASC-CDL per-channel shadow offset (`[-0.5..0.5]`, default `[0, 0, 0]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "lut": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LutPreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Built-in 3D filmic/stylised colour-grading LUT preset."
+        },
+        "lut_strength": {
+          "description": "Blend strength of `lut`, 0..1 (default 1.0).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
         },
         "saturation": {
           "default": 1.0,
@@ -3993,6 +4138,13 @@
           "format": "float",
           "maximum": 1.0,
           "minimum": 0.0,
+          "type": "number"
+        },
+        "split_balance": {
+          "description": "Split-toning balance shifting shadow/highlight crossover (`-1..1`).",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": -1.0,
           "type": "number"
         },
         "temperature": {
@@ -5974,6 +6126,41 @@
         {
           "const": "ping_pong",
           "description": "Play forward then backward.",
+          "type": "string"
+        }
+      ]
+    },
+    "LutPreset": {
+      "description": "Built-in 3D colour-grading LUT transforms (`print` builds).",
+      "oneOf": [
+        {
+          "const": "teal_noir",
+          "description": "Cool midnight teal-cyan shadows with restrained desaturated amber highlights.",
+          "type": "string"
+        },
+        {
+          "const": "kodak_warm",
+          "description": "Warm photographic miniature film look with creamy highlight rolloff.",
+          "type": "string"
+        },
+        {
+          "const": "fuji_cool",
+          "description": "Crisp cool shadows with clean natural highlights for clay and cel scenes.",
+          "type": "string"
+        },
+        {
+          "const": "xuan_ink",
+          "description": "Warm rice-paper highlights and cool charcoal sumi ink shadows.",
+          "type": "string"
+        },
+        {
+          "const": "newsprint",
+          "description": "Warm ivory newsprint highlights with punchy carbon ink and crimson preservation.",
+          "type": "string"
+        },
+        {
+          "const": "high_contrast_mono",
+          "description": "High-contrast tonal S-curve preparing midtones for 1-bit ordered dithering.",
           "type": "string"
         }
       ]
@@ -8185,6 +8372,17 @@
       "additionalProperties": false,
       "description": "Post-processing. Defaults are subtle and cinematic.",
       "properties": {
+        "ao": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ao"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Screen-space ambient occlusion (GTAO) and screen-space contact shadows\ncomputed from the G-buffer before tone mapping and stylisation."
+        },
         "bloom": {
           "default": 0.4000000059604645,
           "description": "Glow around emissive/bright areas, 0..2.",
@@ -9385,6 +9583,13 @@
         "distance": {
           "description": "How far from the camera cascaded shadows reach, world units (0: to\nthe farthest caster).",
           "format": "float",
+          "type": "number"
+        },
+        "light_size": {
+          "description": "Area-light radius for Percentage-Closer Soft Shadows (PCSS) under\n`print` builds: contact shadows stay crisp while distant penumbras\nwiden with caster-to-receiver distance. 0 = standard PCF.",
+          "format": "float",
+          "maximum": 16.0,
+          "minimum": 0.0,
           "type": "number"
         },
         "softness": {
@@ -12699,6 +12904,16 @@
         {
           "const": "agx",
           "description": "AgX: filmic with graceful desaturation of very bright colors (neon).",
+          "type": "string"
+        },
+        {
+          "const": "filmic",
+          "description": "Hable / Uncharted 2 filmic toe and shoulder curve (`print` builds).",
+          "type": "string"
+        },
+        {
+          "const": "reinhard",
+          "description": "Luminance-preserving Reinhard-Jodie rolloff (`print` builds).",
           "type": "string"
         }
       ]
