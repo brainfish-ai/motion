@@ -52,6 +52,13 @@ pub struct Shadows {
     /// the farthest caster).
     #[serde(skip_serializing_if = "is_zero_f32")]
     pub distance: f32,
+    /// Area-light radius for Percentage-Closer Soft Shadows (PCSS) under
+    /// `print` builds: contact shadows stay crisp while distant penumbras
+    /// widen with caster-to-receiver distance. 0 = standard PCF.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0, max = 16.0))]
+    pub light_size: f32,
 }
 
 fn is_zero_u32(v: &u32) -> bool {
@@ -68,6 +75,8 @@ impl Default for Shadows {
             strength: 1.0,
             cascades: 0,
             distance: 0.0,
+            #[cfg(feature = "print")]
+            light_size: 0.0,
         }
     }
 }
@@ -593,16 +602,47 @@ pub struct Fog {
     pub scatter: f32,
     /// World y where height fog is at full `density`. It fades out over
     /// `height_falloff` metres above (valley mist). Omit for uniform
-    /// distance fog. Authoring builds.
-    #[cfg(feature = "authoring")]
+    /// distance fog. Authoring and print builds.
+    #[cfg(any(feature = "authoring", feature = "print"))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f32>,
     /// Metres above `height` over which valley fog fades. 0 (default) is off.
-    /// Authoring builds.
-    #[cfg(feature = "authoring")]
+    /// Authoring and print builds.
+    #[cfg(any(feature = "authoring", feature = "print"))]
     #[serde(default, skip_serializing_if = "is_zero")]
     #[schemars(range(min = 0.0, max = 500.0))]
     pub height_falloff: f32,
+    /// Distance from the camera (metres) where atmospheric/height fog begins
+    /// (overrides the camera focus-distance default). Print builds.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 500.0))]
+    pub start: Option<f32>,
+    /// Maximum fog opacity 0..1 (default 1.0). Print builds.
+    #[cfg(feature = "print")]
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub max_opacity: f32,
+    /// Volumetric directional light shafts and Mie forward in-scattering
+    /// strength (0 = off, 1 = clear sunlit/headlight shafts). Print builds.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 5.0))]
+    pub shafts: f32,
+    /// Tint for volumetric directional light shafts (defaults to primary
+    /// directional light colour). Print builds.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shaft_color: Option<Color>,
+    /// Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,
+    /// default 0.65). Print builds.
+    #[cfg(feature = "print")]
+    #[serde(
+        default = "default_anisotropy",
+        skip_serializing_if = "is_default_anisotropy"
+    )]
+    #[schemars(range(min = -0.9, max = 0.95))]
+    pub anisotropy: f32,
 }
 
 /// Built-in environment maps (no external assets, fully deterministic).
@@ -690,6 +730,50 @@ pub struct PostFx {
     #[cfg(feature = "shader-graph")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passes: Vec<CustomPostPassSchema>,
+    /// Screen-space ambient occlusion (GTAO) and screen-space contact shadows
+    /// computed from the G-buffer before tone mapping and stylisation.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ao: Option<Ao>,
+}
+
+/// Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Ao {
+    /// Occlusion darkening strength, 0..2 (default 0.75).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub strength: f32,
+    /// World-space sampling radius in metres (default 0.6).
+    #[schemars(range(min = 0.05, max = 8.0))]
+    pub radius: f32,
+    /// Normal-plane bias to prevent flat-surface self-occlusion (default 0.04).
+    #[schemars(range(min = 0.0, max = 0.5))]
+    pub bias: f32,
+    /// Occlusion falloff exponent (default 1.5).
+    #[schemars(range(min = 0.5, max = 4.0))]
+    pub power: f32,
+    /// Screen-space contact shadow strength toward the primary key light, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub contact_shadows: f32,
+    /// World-space contact shadow march length in metres (default 0.45).
+    #[schemars(range(min = 0.05, max = 4.0))]
+    pub contact_length: f32,
+}
+
+#[cfg(feature = "print")]
+impl Default for Ao {
+    fn default() -> Self {
+        Self {
+            strength: 0.75,
+            radius: 0.6,
+            bias: 0.04,
+            power: 1.5,
+            contact_shadows: 0.5,
+            contact_length: 0.45,
+        }
+    }
 }
 
 /// Stage in the post-processing pipeline where a `post.passes[]` shader runs.
@@ -704,11 +788,11 @@ pub enum CustomPostStage {
     Post,
 }
 
-#[cfg(feature = "print")]
+#[cfg(all(feature = "print", feature = "shader-graph"))]
 fn is_default_post_stage(v: &CustomPostStage) -> bool {
     *v == CustomPostStage::Hdr
 }
-#[cfg(feature = "print")]
+#[cfg(all(feature = "print", feature = "shader-graph"))]
 fn is_false(v: &bool) -> bool {
     !*v
 }
@@ -761,11 +845,54 @@ pub struct CustomPostPassSchema {
 fn is_zero(v: &f32) -> bool {
     *v == 0.0
 }
+#[cfg(feature = "print")]
+fn is_one(v: &f32) -> bool {
+    *v == 1.0
+}
+#[cfg(feature = "print")]
+fn default_anisotropy() -> f32 {
+    0.65
+}
+#[cfg(feature = "print")]
+fn is_default_anisotropy(v: &f32) -> bool {
+    (*v - 0.65).abs() < 1e-6
+}
+#[cfg(feature = "print")]
+fn is_zero3(v: &[f32; 3]) -> bool {
+    *v == [0.0, 0.0, 0.0]
+}
+#[cfg(feature = "print")]
+fn one3() -> [f32; 3] {
+    [1.0, 1.0, 1.0]
+}
+#[cfg(feature = "print")]
+fn is_one3(v: &[f32; 3]) -> bool {
+    *v == [1.0, 1.0, 1.0]
+}
 fn is_default_threshold(v: &f32) -> bool {
     *v == 1.2
 }
 fn is_default_radius(v: &f32) -> bool {
     *v == 0.5
+}
+
+/// Built-in 3D colour-grading LUT transforms (`print` builds).
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LutPreset {
+    /// Cool midnight teal-cyan shadows with restrained desaturated amber highlights.
+    TealNoir,
+    /// Warm photographic miniature film look with creamy highlight rolloff.
+    KodakWarm,
+    /// Crisp cool shadows with clean natural highlights for clay and cel scenes.
+    FujiCool,
+    /// Warm rice-paper highlights and cool charcoal sumi ink shadows.
+    XuanInk,
+    /// Warm ivory newsprint highlights with punchy carbon ink and crimson preservation.
+    Newsprint,
+    /// High-contrast tonal S-curve preparing midtones for 1-bit ordered dithering.
+    HighContrastMono,
 }
 
 /// A colour grade, applied after tone mapping.
@@ -793,6 +920,32 @@ pub struct Grade {
     /// Strength of the split toning, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub split: f32,
+    /// ASC-CDL per-channel shadow offset (`[-0.5..0.5]`, default `[0, 0, 0]`).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_zero3")]
+    pub lift: [f32; 3],
+    /// ASC-CDL per-channel midtone gamma (`[0.2..3.0]`, default `[1, 1, 1]`).
+    #[cfg(feature = "print")]
+    #[serde(default = "one3", skip_serializing_if = "is_one3")]
+    pub gamma: [f32; 3],
+    /// ASC-CDL per-channel highlight gain (`[0.2..3.0]`, default `[1, 1, 1]`).
+    #[cfg(feature = "print")]
+    #[serde(default = "one3", skip_serializing_if = "is_one3")]
+    pub gain: [f32; 3],
+    /// Split-toning balance shifting shadow/highlight crossover (`-1..1`).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = -1.0, max = 1.0))]
+    pub split_balance: f32,
+    /// Built-in 3D filmic/stylised colour-grading LUT preset.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lut: Option<LutPreset>,
+    /// Blend strength of `lut`, 0..1 (default 1.0).
+    #[cfg(feature = "print")]
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub lut_strength: f32,
 }
 
 impl Default for Grade {
@@ -805,6 +958,18 @@ impl Default for Grade {
             shadows: None,
             highlights: None,
             split: 0.3,
+            #[cfg(feature = "print")]
+            lift: [0.0; 3],
+            #[cfg(feature = "print")]
+            gamma: [1.0; 3],
+            #[cfg(feature = "print")]
+            gain: [1.0; 3],
+            #[cfg(feature = "print")]
+            split_balance: 0.0,
+            #[cfg(feature = "print")]
+            lut: None,
+            #[cfg(feature = "print")]
+            lut_strength: 1.0,
         }
     }
 }
@@ -904,6 +1069,8 @@ impl Default for PostFx {
             pixel_art: None,
             #[cfg(feature = "shader-graph")]
             passes: Vec::new(),
+            #[cfg(feature = "print")]
+            ao: None,
         }
     }
 }
@@ -920,6 +1087,12 @@ pub enum ToneMapping {
     Aces,
     /// AgX: filmic with graceful desaturation of very bright colors (neon).
     Agx,
+    /// Hable / Uncharted 2 filmic toe and shoulder curve (`print` builds).
+    #[cfg(feature = "print")]
+    Filmic,
+    /// Luminance-preserving Reinhard-Jodie rolloff (`print` builds).
+    #[cfg(feature = "print")]
+    Reinhard,
 }
 
 #[cfg(test)]

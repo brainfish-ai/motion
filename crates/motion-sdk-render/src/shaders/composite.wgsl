@@ -28,7 +28,7 @@ struct Post {
     pix: array<vec4<f32>, 66>,
     // #if print
     // Print/visual-language extensions (see renderer.rs `print_uniform`).
-    prt: array<vec4<f32>, 15>,
+    prt: array<vec4<f32>, 26>,
     // #endif
 };
 
@@ -51,6 +51,62 @@ fn luma(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
+// #if print
+fn apply_lut_preset(c: vec3<f32>, id: i32) -> vec3<f32> {
+    let l = luma(c);
+    let sh = 1.0 - smoothstep(0.0, 0.48, l);
+    let mid = smoothstep(0.08, 0.45, l) * (1.0 - smoothstep(0.55, 0.95, l));
+    let hi = smoothstep(0.45, 1.0, l);
+    if (id == 1) {
+        // teal_noir: moody cool cyan-teal shadows, desaturated slate mids, muted amber highlights
+        let sat = mix(vec3<f32>(l), c, 0.72);
+        let warm_excess = max(sat.r - sat.b, 0.0);
+        var o = sat - vec3<f32>(warm_excess * 0.22, warm_excess * 0.04, -warm_excess * 0.14);
+        o = o * mix(vec3<f32>(1.0), vec3<f32>(0.68, 1.04, 1.24), sh * 0.85);
+        o = o * mix(vec3<f32>(1.0), vec3<f32>(0.86, 1.02, 1.12), mid * 0.55);
+        o = o * mix(vec3<f32>(1.0), vec3<f32>(1.04, 0.98, 0.90), hi * 0.35);
+        return clamp(o + vec3<f32>(0.0004, 0.0018, 0.0026) * sh, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    if (id == 2) {
+        // kodak_warm: photographed miniature warmth, velvety highlight cream, muted toy neon
+        var o = mix(vec3<f32>(l), c, 0.92);
+        o = o * mix(vec3<f32>(1.0), vec3<f32>(0.92, 0.96, 1.05), sh * 0.45);
+        o = o * mix(vec3<f32>(1.0), vec3<f32>(1.04, 1.01, 0.93), mid * 0.65);
+        // Gentle highlight shoulder compression to avoid blown-out white awnings
+        o = o / (vec3<f32>(1.0) + max(o - vec3<f32>(0.78), vec3<f32>(0.0)) * 0.9);
+        return clamp(o * vec3<f32>(1.01, 0.995, 0.96) + vec3<f32>(0.001, 0.0008, 0.0005) * sh, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    if (id == 3) {
+        // fuji_cool: crisp indigo-slate shadows, clean neutral warm clay/skin highlights
+        var o = c * mix(vec3<f32>(1.0), vec3<f32>(0.84, 0.90, 1.16), sh * 0.65);
+        o = o * mix(vec3<f32>(1.0), vec3<f32>(1.05, 1.00, 0.94), hi * 0.50);
+        return clamp(o, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    if (id == 4) {
+        // xuan_ink: warm Xuan rice-paper highlights, neutral charcoal ink shadows
+        let desat = mix(vec3<f32>(l), c, 0.55);
+        var o = mix(desat * vec3<f32>(0.95, 0.96, 0.98), desat * vec3<f32>(1.03, 1.00, 0.92), hi);
+        o = o + vec3<f32>(0.018, 0.014, 0.004) * hi;
+        return clamp(o, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    if (id == 5) {
+        // newsprint: warm ivory paper stock, deep carbon blacks, preserved crimson accents
+        let red_dom = clamp((c.r - max(c.g, c.b)) * 2.2, 0.0, 1.0);
+        let base = mix(vec3<f32>(l), c, mix(0.28, 1.05, red_dom));
+        var o = mix(base * 0.92, base * vec3<f32>(1.02, 0.99, 0.92), smoothstep(0.25, 0.95, l));
+        return clamp(o, vec3<f32>(0.0), vec3<f32>(1.0));
+    }
+    if (id == 6) {
+        // high_contrast_mono: crisp tonal S-curve for rich 1-bit Bayer stippling
+        let g = clamp(l, 0.0, 1.0);
+        let s = smoothstep(0.06, 0.92, g);
+        let boosted = mix(g, s, 0.72);
+        return vec3<f32>(boosted);
+    }
+    return c;
+}
+// #endif
+
 // Colour grade in display-linear space (after tone mapping).
 fn grade(c_in: vec3<f32>) -> vec3<f32> {
     let g = post.grade[0];
@@ -64,10 +120,28 @@ fn grade(c_in: vec3<f32>) -> vec3<f32> {
     let sh = post.grade[1];
     let hi = post.grade[2];
     l = luma(c);
+    // #if print
+    let bal = post.prt[23].w * 0.30;
+    let ws = (1.0 - smoothstep(0.0, clamp(0.45 + bal, 0.10, 0.85), l)) * sh.w;
+    let wh = smoothstep(clamp(0.30 + bal, 0.05, 0.75), 1.0, l) * sh.w;
+    // #else
     let ws = (1.0 - smoothstep(0.0, 0.45, l)) * sh.w;
     let wh = smoothstep(0.3, 1.0, l) * sh.w;
+    // #endif
     c = c * mix(vec3<f32>(1.0), sh.rgb / max(luma(sh.rgb), 1e-3), ws);
     c = c * mix(vec3<f32>(1.0), hi.rgb / max(luma(hi.rgb), 1e-3), wh);
+    // #if print
+    // ASC-CDL lift / gamma / gain in display space.
+    let lift = post.prt[23].xyz;
+    let gam = max(post.prt[24].xyz, vec3<f32>(0.1));
+    let gain = max(post.prt[25].xyz, vec3<f32>(0.05));
+    c = pow(max(c * gain + lift * (vec3<f32>(1.0) - c), vec3<f32>(0.0)), vec3<f32>(1.0) / gam);
+    let lut_id = i32(post.prt[24].w + 0.5);
+    let lut_str = post.prt[25].w;
+    if (lut_id > 0 && lut_str > 0.001) {
+        c = mix(c, apply_lut_preset(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), lut_id), lut_str);
+    }
+    // #endif
     return c;
 }
 
@@ -138,6 +212,31 @@ fn tm_agx(c: vec3<f32>) -> vec3<f32> {
     return pow(max(v, vec3<f32>(0.0)), vec3<f32>(2.2));
 }
 
+// #if print
+fn filmic_curve(x: vec3<f32>) -> vec3<f32> {
+    let a = 0.15;
+    let b = 0.50;
+    let c = 0.10;
+    let d = 0.20;
+    let e = 0.02;
+    let f = 0.30;
+    return ((x * (a * x + c * b) + d * e) / (x * (a * x + b) + d * f)) - e / f;
+}
+
+fn tm_filmic(c: vec3<f32>) -> vec3<f32> {
+    let curr = filmic_curve(max(c, vec3<f32>(0.0)) * 2.0);
+    let white = filmic_curve(vec3<f32>(11.2));
+    return clamp(curr / max(white, vec3<f32>(1e-4)), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn tm_reinhard(c: vec3<f32>) -> vec3<f32> {
+    let v = max(c, vec3<f32>(0.0));
+    let l = luma(v);
+    let tv = v / (vec3<f32>(1.0) + v);
+    return clamp(mix(v / (1.0 + l), tv, tv), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+// #endif
+
 fn tonemap(c: vec3<f32>) -> vec3<f32> {
     let mode = i32(post.tm.x + 0.5);
     /*#if neutral*/
@@ -149,6 +248,10 @@ fn tonemap(c: vec3<f32>) -> vec3<f32> {
     /*#if agx*/
     if (mode == 3) { return tm_agx(c); }
     /*#endif*/
+    // #if print
+    if (mode == 4) { return tm_filmic(c); }
+    if (mode == 5) { return tm_reinhard(c); }
+    // #endif
     return clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
@@ -681,6 +784,128 @@ fn rays(uv: vec2<f32>) -> vec3<f32> {
 }
 // #endif
 
+// #if print
+fn gbuf_world(uv: vec2<f32>, d: f32) -> vec3<f32> {
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let wn = post.inv_vp * vec4<f32>(ndc, 0.0, 1.0);
+    let wf = post.inv_vp * vec4<f32>(ndc, 1.0, 1.0);
+    let pn = wn.xyz / wn.w;
+    let pf = wf.xyz / wf.w;
+    if (post.prt[17].w > 0.5) {
+        return mix(pn, pf, clamp((d - 0.5) * 0.01, 0.0, 1.0));
+    }
+    let rd = normalize(pf - pn);
+    let cv = max(dot(rd, post.prt[17].xyz), 0.05);
+    return post.cam.xyz + rd * (d / cv);
+}
+
+// Ground-truth horizon-based ambient occlusion (GTAO) + screen-space contact shadows.
+fn compute_ao(uv: vec2<f32>) -> f32 {
+    let ao_str = post.prt[15].x;
+    let cs_str = post.prt[16].w;
+    if (ao_str <= 0.001 && cs_str <= 0.001) {
+        return 1.0;
+    }
+    let d0 = textureSampleLevel(gbuf_local, samp, uv, 0.0).w;
+    if (d0 <= 0.001) {
+        return 1.0;
+    }
+    let p0 = gbuf_world(uv, d0);
+    let n0 = normalize(textureSampleLevel(gbuf_norm, samp, uv, 0.0).xyz + vec3<f32>(1e-5));
+    let px = uv * post.size.xy;
+    let ign = fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715))));
+    var vis = 1.0;
+
+    if (ao_str > 0.001) {
+        let rad = post.prt[15].y;
+        let bias = post.prt[15].z;
+        let pwr = post.prt[15].w;
+        let focal = max(post.prt[18].y, 64.0);
+        let is_ortho = post.prt[17].w > 0.5;
+        let rad_px = clamp(rad * focal / select(max(d0, 0.25), 1.0, is_ortho), 4.0, 52.0);
+        let inv_sz = post.size.zw;
+        let phi0 = ign * 3.14159265;
+        var occ = 0.0;
+        for (var s = 0; s < 4; s = s + 1) {
+            let ang = phi0 + f32(s) * 0.78539816;
+            let dir = vec2<f32>(cos(ang), sin(ang)) * inv_sz;
+            var h_pos = 0.0;
+            var h_neg = 0.0;
+            for (var r = 1; r <= 3; r = r + 1) {
+                let frac = (f32(r) - 0.35 + 0.3 * fract(ign * 7.3 + f32(s) * 0.37)) / 3.0;
+                let off = dir * (rad_px * frac * frac);
+                // +direction
+                let qp = uv + off;
+                if (all(qp > vec2<f32>(0.0)) && all(qp < vec2<f32>(1.0))) {
+                    let dq = textureSampleLevel(gbuf_local, samp, qp, 0.0).w;
+                    if (dq > 0.001) {
+                        let v = gbuf_world(qp, dq) - p0;
+                        let dist = length(v);
+                        if (dist > 1e-4 && dist < rad) {
+                            let fall = 1.0 - (dist / rad) * (dist / rad);
+                            let h = clamp(dot(v / dist, n0) - bias, 0.0, 1.0) * fall;
+                            h_pos = max(h_pos, h);
+                        }
+                    }
+                }
+                // -direction
+                let qn = uv - off;
+                if (all(qn > vec2<f32>(0.0)) && all(qn < vec2<f32>(1.0))) {
+                    let dq = textureSampleLevel(gbuf_local, samp, qn, 0.0).w;
+                    if (dq > 0.001) {
+                        let v = gbuf_world(qn, dq) - p0;
+                        let dist = length(v);
+                        if (dist > 1e-4 && dist < rad) {
+                            let fall = 1.0 - (dist / rad) * (dist / rad);
+                            let h = clamp(dot(v / dist, n0) - bias, 0.0, 1.0) * fall;
+                            h_neg = max(h_neg, h);
+                        }
+                    }
+                }
+            }
+            occ = occ + 0.5 * (h_pos + h_neg);
+        }
+        occ = occ * 0.25;
+        vis = pow(clamp(1.0 - occ * ao_str, 0.04, 1.0), pwr);
+    }
+
+    if (cs_str > 0.001) {
+        let ldir = normalize(post.prt[16].xyz + vec3<f32>(1e-5));
+        let ndl = dot(n0, ldir);
+        if (ndl > 0.03) {
+            let clen = max(post.prt[18].x, 0.05);
+            let is_ortho = post.prt[17].w > 0.5;
+            let vp = mat4x4<f32>(post.prt[19], post.prt[20], post.prt[21], post.prt[22]);
+            var hit = 0.0;
+            for (var i = 1; i <= 8; i = i + 1) {
+                let frac = (f32(i) - 0.5 + 0.5 * ign) / 8.0;
+                let t = frac * clen;
+                let q = p0 + n0 * 0.015 + ldir * t;
+                let qc = vp * vec4<f32>(q, 1.0);
+                if (qc.w > 1e-4) {
+                    let quv = (qc.xy / qc.w) * vec2<f32>(0.5, -0.5) + 0.5;
+                    if (all(quv > vec2<f32>(0.0)) && all(quv < vec2<f32>(1.0))) {
+                        let gd = textureSampleLevel(gbuf_local, samp, quv, 0.0).w;
+                        if (gd > 0.001) {
+                            let qd = select(qc.w, 0.5 + (qc.z / qc.w) * 100.0, is_ortho);
+                            let diff = qd - gd;
+                            let min_t = 0.018 * max(qd * 0.06, 1.0);
+                            let max_t = clen * 0.65;
+                            if (diff > min_t && diff < max_t) {
+                                let fade = (1.0 - frac) * smoothstep(max_t, min_t * 2.0, diff);
+                                hit = max(hit, fade);
+                            }
+                        }
+                    }
+                }
+            }
+            vis = vis * (1.0 - hit * cs_str * 0.72);
+        }
+    }
+    return clamp(vis, 0.04, 1.0);
+}
+// #endif
+
 // Everything from the scene texture to the graded colour, for one sample:
 // `uv` reads the scene, `guv` the (low-frequency) bloom and light shafts.
 fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
@@ -699,7 +924,15 @@ fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
     }
     /*#endif*/
     let a = clamp(hdr.a, 0.0, 1.0);
-    let scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
+    var scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
+    // #if print
+    if (a > 1e-4) {
+        let ao_v = compute_ao(uv);
+        // Subtle multi-bounce colour preservation so AO deepens crevices naturally.
+        let ao_tint = mix(vec3<f32>(ao_v * ao_v), vec3<f32>(ao_v), 0.75);
+        scene = scene * ao_tint;
+    }
+    // #endif
     let mapped = tonemap(scene);
     let transparent = i32(post.bg_params.x + 0.5) == 3;
     var color: vec3<f32>;

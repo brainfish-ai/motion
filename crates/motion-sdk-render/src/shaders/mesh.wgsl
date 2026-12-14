@@ -33,6 +33,9 @@ struct Frame {
     // #if face
     aux: vec4<f32>,                  // wind amount
     // #endif
+    // #if print
+    pfx: array<vec4<f32>, 3>,        // [light_size, fog_start, fog_max_op, fog_shafts], [fog_h, fog_hf, aniso, has_h], [shaft_rgb, _]
+    // #endif
 };
 
 struct Material {
@@ -564,6 +567,43 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let depth = ndc.z - frame.shadow.w;
     var sum = 0.0;
     var taps = 0.0;
+    // #if print
+    let light_sz = frame.pfx[0].x;
+    if (light_sz > 0.001) {
+        // 2-stage PCSS: Vogel-disk blocker search + distance-scaled penumbra PCF.
+        let dims = vec2<f32>(textureDimensions(shadow_map));
+        let ang = fract(sin(dot(world_pos.xz * 73.1 + world_pos.xy * 19.7, vec2<f32>(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+        let search_r = texel * light_sz * 10.0;
+        var b_sum = 0.0;
+        var b_cnt = 0.0;
+        for (var i = 0; i < 16; i = i + 1) {
+            let fi = f32(i);
+            let r = sqrt((fi + 0.5) / 16.0);
+            let a = fi * 2.3999632 + ang;
+            let o = vec2<f32>(cos(a), sin(a)) * (r * search_r);
+            let suv = clamp(uv + o, vec2<f32>(0.0), vec2<f32>(0.9999));
+            let tc = clamp(vec2<i32>(suv * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
+            let sd = textureLoad(shadow_map, tc, 0);
+            if (sd < depth - 0.0005) {
+                b_sum = b_sum + sd;
+                b_cnt = b_cnt + 1.0;
+            }
+        }
+        if (b_cnt < 0.5) {
+            return 1.0;
+        }
+        let avg_b = b_sum / b_cnt;
+        let pen = clamp((depth - avg_b) * light_sz * 160.0, 0.8, 42.0) * texel * max(soft, 0.5);
+        for (var i = 0; i < 24; i = i + 1) {
+            let fi = f32(i);
+            let r = sqrt((fi + 0.5) / 24.0);
+            let a = fi * 2.3999632 + ang + 1.1;
+            let o = vec2<f32>(cos(a), sin(a)) * (r * pen);
+            sum = sum + textureSampleCompareLevel(shadow_map, shadow_samp, uv + o, depth);
+        }
+        taps = 24.0;
+    } else
+    // #endif
     if (soft <= 2.5) {
         // 3x3 bilinear PCF, spread with softness (the default look at 1).
         for (var y = -1; y <= 1; y = y + 1) {
@@ -611,11 +651,99 @@ fn light_at(li: Light, pos: vec3<f32>) -> vec4<f32> {
 }
 
 fn apply_fog(premul: vec3<f32>, alpha: f32, world_pos: vec3<f32>) -> vec3<f32> {
+    // #if print
+    if (frame.env.z <= 0.0 && frame.pfx[0].w <= 0.0) {
+        return premul;
+    }
+    // #else
     if (frame.env.z <= 0.0) {
         return premul;
     }
+    // #endif
     /*#if fog*/
     let dist = length(frame.cam_pos.xyz - world_pos);
+    // #if print
+    let p_start_raw = frame.pfx[0].y;
+    let p_max_op = frame.pfx[0].z;
+    let p_shafts = frame.pfx[0].w;
+    let p_has_h = frame.pfx[1].w > 0.5;
+    if (p_has_h || p_shafts > 0.001 || p_start_raw >= 0.0 || p_max_op < 0.999) {
+        let rd = (world_pos - frame.cam_pos.xyz) / max(dist, 1e-4);
+        let fstart = select(select(frame.fog_color.w, 0.0, p_has_h), p_start_raw, p_start_raw >= 0.0);
+        let deff = max(dist - fstart, 0.0);
+        var tau = frame.env.z * deff;
+        if (p_has_h) {
+            let h0 = frame.pfx[1].x;
+            let inv_hf = 1.0 / max(frame.pfx[1].y, 0.05);
+            let y0 = frame.cam_pos.y + rd.y * fstart;
+            let y1 = world_pos.y;
+            let dy = (y1 - y0) * inv_hf;
+            let e0 = exp(-max(y0 - h0, 0.0) * inv_hf);
+            let e1 = exp(-max(y1 - h0, 0.0) * inv_hf);
+            let h_avg = select(0.5 * (e0 + e1), abs(e0 - e1) / max(abs(dy), 1e-3), abs(dy) > 0.05 && y0 >= h0 && y1 >= h0);
+            // Subtle organic horizontal mist-band drift.
+            let drift = 0.85 + 0.15 * sin(world_pos.x * 0.28 + frame.cam_pos.w * 0.45 + world_pos.z * 0.19);
+            tau = frame.env.z * deff * clamp(h_avg * drift, 0.0, 2.0);
+        }
+        let fog_f = min(1.0 - exp(-tau), p_max_op);
+        var haze = frame.fog_color.rgb;
+        var shaft_rgb = vec3<f32>(0.0);
+        // Primary directional light for Mie phase & shadow-occluded volumetric shafts.
+        let s_idx = u32(clamp(frame.shadow.y, 0.0, f32(MAX_LIGHTS - 1u)));
+        var ldir = normalize(vec3<f32>(0.4, 0.8, 0.4));
+        if (frame.env.y > 0.5) {
+            let li = frame.lights[s_idx];
+            if (abs(li.pos_type.w - 1.0) < 0.5) {
+                ldir = -normalize(li.dir_range.xyz);
+            }
+        }
+        let g = frame.pfx[1].z;
+        let cos_t = dot(rd, ldir);
+        let hg = (1.0 - g * g) / max(4.0 * PI * pow(max(1.0 + g * g - 2.0 * g * cos_t, 0.05), 1.5), 1e-3);
+        if (p_shafts > 0.001) {
+            let t0 = max(fstart, 0.25);
+            let t1 = min(dist, 42.0);
+            if (t1 > t0) {
+                let jitter = fract(sin(dot(world_pos.xy * 17.3 + world_pos.z * 5.7, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+                var lit_acc = 0.0;
+                let steps = 12;
+                let dt = (t1 - t0) / f32(steps);
+                for (var s = 0; s < steps; s = s + 1) {
+                    let ts = t0 + (f32(s) + jitter) * dt;
+                    let sp = frame.cam_pos.xyz + rd * ts;
+                    var vis = 1.0;
+                    if (frame.shadow.x > 0.5) {
+                        let lp = frame.shadow_mat * vec4<f32>(sp, 1.0);
+                        let lndc = lp.xyz / max(lp.w, 1e-5);
+                        var suv = lndc.xy * vec2<f32>(0.5, -0.5) + 0.5;
+                        // #if cascades
+                        if (frame.shadow.x > 1.5) {
+                            suv = suv * 0.5;
+                        }
+                        // #endif
+                        let ok = all(suv >= vec2<f32>(0.0)) && all(suv <= vec2<f32>(1.0)) && lndc.z <= 1.0 && lp.w > 0.0;
+                        if (ok) {
+                            vis = textureSampleCompareLevel(shadow_map, shadow_samp, suv, lndc.z - frame.shadow.w);
+                        }
+                    }
+                    var h_w = 1.0;
+                    if (p_has_h) {
+                        h_w = exp(-max(sp.y - frame.pfx[1].x, 0.0) / max(frame.pfx[1].y, 0.05));
+                    }
+                    lit_acc = lit_acc + vis * h_w * exp(-frame.env.z * ts * 0.35);
+                }
+                let opt_d = clamp(max(frame.env.z, 0.015) * (t1 - t0) * 1.35, 0.0, 1.0);
+                let beam = (lit_acc / f32(steps)) * opt_d * (0.28 + 0.72 * min(hg * 3.0, 2.2));
+                shaft_rgb = frame.pfx[2].rgb * (p_shafts * beam * 0.28);
+            }
+        } else {
+            // Subtle Mie forward tint in atmospheric fog even without ray-marched shafts.
+            haze = haze + frame.pfx[2].rgb * min(hg, 1.5) * 0.12 * fog_f;
+        }
+        let print_fog_res = mix(premul, haze * alpha, fog_f) + shaft_rgb * alpha;
+        return print_fog_res;
+    }
+    // #endif
     // #if outdoor
     // Height fog (`fog.height_falloff > 0`): world-taste spectral aerial +
     // analytical valley mist. Plain uniform fog (`height_falloff == 0`) falls

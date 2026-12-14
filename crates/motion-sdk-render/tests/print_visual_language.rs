@@ -264,3 +264,140 @@ fn wet_street_and_hold_fps_on_twos() {
     let img = render_json(wet, 0.5);
     assert_eq!(img.data.len(), 160 * 90 * 4);
 }
+
+#[test]
+fn gtao_and_contact_shadows_darken_crevices() {
+    let base = r##"{
+        "camera": { "position": [0, 2.2, 4.5], "target": [0, 0.4, 0] },
+        "environment": { "background": { "solid": "#8090a0" } },
+        "lighting": {
+            "rig": null,
+            "lights": {
+                "amb": { "ambient": { "color": "#ffffff", "intensity": 0.65 } },
+                "sun": { "directional": { "color": "#fff5e0", "intensity": 1.8, "direction": [-0.6, -1.0, -0.4], "cast_shadows": false } }
+            }
+        },
+        "materials": { "m": { "color": "#e8e4dc", "roughness": 0.85 } },
+        "nodes": {
+            "floor": { "mesh": { "geometry": { "plane": { "size": [10, 10] } }, "material": "m" }, "transform": { "rotation": [-90, 0, 0] } },
+            "cube": { "mesh": { "geometry": { "box": { "size": [1.2, 1.2, 1.2] } }, "material": "m" }, "transform": { "position": [0, 0.6, 0] } }
+        },
+        "post": { "bloom": 0, "vignette": 0, "tone_mapping": "neutral"__AO__ }
+    }"##;
+    let flat = render_json(&base.replace("__AO__", ""), 0.0);
+    let occluded = render_json(
+        &base.replace(
+            "__AO__",
+            r#", "ao": { "strength": 1.4, "radius": 1.2, "bias": 0.03, "power": 1.6, "contact_shadows": 0.8, "contact_length": 0.8 }"#,
+        ),
+        0.0,
+    );
+    let mean = |img: &motion_sdk_render::Image| -> f64 {
+        img.data
+            .chunks_exact(4)
+            .map(|p| p[0] as f64 + p[1] as f64 + p[2] as f64)
+            .sum::<f64>()
+            / (img.data.len() as f64 / 4.0)
+    };
+    assert!(
+        mean(&occluded) < mean(&flat) - 1.5,
+        "expected GTAO + contact shadows to darken crevices: flat={} occluded={}",
+        mean(&flat),
+        mean(&occluded)
+    );
+}
+
+#[test]
+fn pcss_soft_shadows_and_volumetric_height_fog_render() {
+    let scene_tpl = r##"{
+        "camera": { "position": [0, 2.6, 6.2], "target": [0, 0.8, -1.0] },
+        "environment": {
+            "background": { "solid": "#d8e4ec" },
+            "fog": {
+                "color": "#e8eff4",
+                "density": 0.14,
+                "height": 0.3,
+                "height_falloff": 1.4,
+                "start": 1.0,
+                "max_opacity": 0.82,
+                "shafts": 1.2,
+                "shaft_color": "#ffe2a8",
+                "anisotropy": 0.72
+            }
+        },
+        "lighting": {
+            "rig": null,
+            "shadows": { "softness": 1.5, "strength": 0.9, "light_size": __LS__ },
+            "lights": {
+                "amb": { "ambient": { "color": "#b0c4d8", "intensity": 0.45 } },
+                "sun": { "directional": { "color": "#fff0cc", "intensity": 2.4, "direction": [-0.5, -0.7, -0.4], "cast_shadows": true } }
+            }
+        },
+        "materials": { "m": { "color": "#909aa4", "roughness": 0.8 } },
+        "nodes": {
+            "floor": { "mesh": { "geometry": { "plane": { "size": [18, 18] } }, "material": "m" }, "transform": { "rotation": [-90, 0, 0] } },
+            "pillar": { "mesh": { "geometry": { "box": { "size": [0.9, 3.2, 0.9] } }, "material": "m" }, "transform": { "position": [-0.8, 1.6, -1.2] } }
+        },
+        "post": { "bloom": 0, "vignette": 0, "tone_mapping": "filmic" }
+    }"##;
+    let pcf = render_json(&scene_tpl.replace("__LS__", "0.0"), 0.0);
+    let pcss = render_json(&scene_tpl.replace("__LS__", "3.5"), 0.0);
+    let count_diff = |a: &motion_sdk_render::Image, b: &motion_sdk_render::Image| -> usize {
+        a.data
+            .chunks_exact(4)
+            .zip(b.data.chunks_exact(4))
+            .filter(|(a, b)| {
+                a[0].abs_diff(b[0]) > 2 || a[1].abs_diff(b[1]) > 2 || a[2].abs_diff(b[2]) > 2
+            })
+            .count()
+    };
+    let diff = count_diff(&pcf, &pcss);
+    assert!(
+        diff >= 10,
+        "expected PCSS penumbra to soften shadow boundary vs PCF (diff={diff})"
+    );
+    let no_fog = render_json(
+        &scene_tpl
+            .replace("__LS__", "3.5")
+            .replace("\"density\": 0.14", "\"density\": 0.0")
+            .replace("\"shafts\": 1.2", "\"shafts\": 0.0"),
+        0.0,
+    );
+    let fog_diff = count_diff(&pcss, &no_fog);
+    assert!(
+        fog_diff > 500,
+        "expected atmospheric height fog + light shafts to render (fog_diff={fog_diff})"
+    );
+}
+
+#[test]
+fn filmic_reinhard_cdl_and_lut_presets_grade_distinctly() {
+    let tpl = r##"{
+        "environment": { "background": { "solid": "#604838" } },
+        "materials": { "m": { "color": "#e88848", "roughness": 0.45 } },
+        "nodes": {
+            "s": { "mesh": { "geometry": { "sphere": { "radius": 1.1 } }, "material": "m" } }
+        },
+        "post": { "bloom": 0, "vignette": 0, "tone_mapping": "__TM__"__GR__ }
+    }"##;
+    let filmic = render_json(&tpl.replace("__TM__", "filmic").replace("__GR__", ""), 0.0);
+    let teal = render_json(
+        &tpl.replace("__TM__", "reinhard").replace(
+            "__GR__",
+            r#", "grade": { "contrast": 1.05, "saturation": 0.85, "lift": [-0.02, 0.01, 0.03], "gamma": [0.95, 1.02, 1.08], "gain": [0.9, 1.0, 1.1], "split_balance": -0.2, "lut": "teal_noir", "lut_strength": 1.0 }"#,
+        ),
+        0.0,
+    );
+    let avg_rb = |img: &motion_sdk_render::Image| -> (f64, f64) {
+        let n = (img.data.len() / 4) as f64;
+        let r = img.data.chunks_exact(4).map(|p| p[0] as f64).sum::<f64>() / n;
+        let b = img.data.chunks_exact(4).map(|p| p[2] as f64).sum::<f64>() / n;
+        (r, b)
+    };
+    let (fr, fb) = avg_rb(&filmic);
+    let (tr, tb) = avg_rb(&teal);
+    assert!(
+        tb - tr > fb - fr + 8.0,
+        "expected teal_noir + cool lift/gain to shift blue vs red: filmic=({fr:.1},{fb:.1}) teal=({tr:.1},{tb:.1})"
+    );
+}

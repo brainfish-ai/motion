@@ -91,7 +91,7 @@ struct PostUniform {
     pix: [[f32; 4]; 66],
     /// Print/visual-language extensions (see `print_uniform`).
     #[cfg(feature = "print")]
-    prt: [[f32; 4]; 15],
+    prt: [[f32; 4]; 26],
 }
 
 /// The pixel-art grid for a frame: art pixels across and down, and the
@@ -212,15 +212,16 @@ fn stylise_uniform(
     u
 }
 
-/// Pack `print` extensions on `post.stylise` and `post.pixel_art` for composite.wgsl.
+/// Pack `print` extensions on `post.stylise`, `post.pixel_art`, `post.ao`, and `post.grade` for composite.wgsl.
 #[cfg(feature = "print")]
 fn print_uniform(
     p: &motion_sdk_spec::PostFx,
     shots: &[motion_sdk_spec::Shot],
     t: f64,
     legacy: bool,
-) -> [[f32; 4]; 15] {
-    let mut u = [[0.0; 4]; 15];
+    light_dir: [f32; 3],
+) -> [[f32; 4]; 26] {
+    let mut u = [[0.0; 4]; 26];
     let shot = motion_sdk_spec::shot::shot_at(shots, t).and_then(|(i, _)| shots.get(i));
     let stylise = shot.and_then(|s| s.stylise.as_ref()).or(p.stylise.as_ref());
     let rgb = |c: motion_sdk_spec::Color| {
@@ -317,6 +318,53 @@ fn print_uniform(
             u[6][1] = g;
             u[6][2] = b;
         }
+    }
+    if let Some(ao) = &p.ao {
+        u[15] = [
+            ao.strength.clamp(0.0, 2.0),
+            ao.radius.clamp(0.05, 8.0),
+            ao.bias.clamp(0.0, 0.5),
+            ao.power.clamp(0.5, 4.0),
+        ];
+        u[16] = [
+            light_dir[0],
+            light_dir[1],
+            light_dir[2],
+            ao.contact_shadows.clamp(0.0, 1.0),
+        ];
+        u[18][0] = ao.contact_length.clamp(0.05, 4.0);
+    }
+    if let Some(g) = &p.grade {
+        let lut_id = match g.lut {
+            None => 0.0,
+            Some(motion_sdk_spec::LutPreset::TealNoir) => 1.0,
+            Some(motion_sdk_spec::LutPreset::KodakWarm) => 2.0,
+            Some(motion_sdk_spec::LutPreset::FujiCool) => 3.0,
+            Some(motion_sdk_spec::LutPreset::XuanInk) => 4.0,
+            Some(motion_sdk_spec::LutPreset::Newsprint) => 5.0,
+            Some(motion_sdk_spec::LutPreset::HighContrastMono) => 6.0,
+        };
+        u[23] = [
+            g.lift[0].clamp(-0.5, 0.5),
+            g.lift[1].clamp(-0.5, 0.5),
+            g.lift[2].clamp(-0.5, 0.5),
+            g.split_balance.clamp(-1.0, 1.0),
+        ];
+        u[24] = [
+            g.gamma[0].clamp(0.2, 3.0),
+            g.gamma[1].clamp(0.2, 3.0),
+            g.gamma[2].clamp(0.2, 3.0),
+            lut_id,
+        ];
+        u[25] = [
+            g.gain[0].clamp(0.2, 3.0),
+            g.gain[1].clamp(0.2, 3.0),
+            g.gain[2].clamp(0.2, 3.0),
+            g.lut_strength.clamp(0.0, 1.0),
+        ];
+    } else {
+        u[24] = [1.0, 1.0, 1.0, 0.0];
+        u[25] = [1.0, 1.0, 1.0, 0.0];
     }
     u
 }
@@ -1347,11 +1395,14 @@ impl Renderer {
                     .pixel_art
                     .as_ref()
                     .is_some_and(|pa| pa.depth_contour > 0.0);
+                let ao =
+                    p.ao.as_ref()
+                        .is_some_and(|a| a.strength > 0.0 || a.contact_shadows > 0.0);
                 #[cfg(feature = "shader-graph")]
                 let cp = self.custom_post.needs_gbuf();
                 #[cfg(not(feature = "shader-graph"))]
                 let cp = false;
-                sty || pix || cp
+                sty || pix || ao || cp
             };
             #[cfg(feature = "print")]
             if gbuf_on {
@@ -1599,6 +1650,24 @@ impl Renderer {
         }
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());
+        #[cfg(feature = "print")]
+        {
+            let fwd = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
+            let is_ortho = cam.projection != motion_sdk_core::camera::Projection::Perspective;
+            let h = self.scene_size(opts.width, opts.height).1 as f32;
+            let focal_px = if is_ortho {
+                h / cam.ortho_height.max(1e-3)
+            } else {
+                0.5 * h / (cam.fov.to_radians() * 0.5).tan().max(1e-3)
+            };
+            self.post.prt[17] = [fwd.x, fwd.y, fwd.z, if is_ortho { 1.0 } else { 0.0 }];
+            self.post.prt[18][1] = focal_px;
+            let vp_cols = view_proj.to_cols_array_2d();
+            self.post.prt[19] = vp_cols[0];
+            self.post.prt[20] = vp_cols[1];
+            self.post.prt[21] = vp_cols[2];
+            self.post.prt[22] = vp_cols[3];
+        }
         if let Some(d) = &self.settings.post.dof {
             let forward = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
             let focus = self
@@ -1775,6 +1844,10 @@ impl Renderer {
             ToneMapping::Neutral => 1.0,
             ToneMapping::Aces => 2.0,
             ToneMapping::Agx => 3.0,
+            #[cfg(feature = "print")]
+            ToneMapping::Filmic => 4.0,
+            #[cfg(feature = "print")]
+            ToneMapping::Reinhard => 5.0,
         };
         let frame = (t * self.settings.fps as f64).floor() as f32;
         let legacy = p.color_management == motion_sdk_spec::ColorManagement::Legacy;
@@ -1818,7 +1891,13 @@ impl Renderer {
             #[cfg(not(feature = "stylise"))]
             pix: [[0.0; 4]; 66],
             #[cfg(feature = "print")]
-            prt: print_uniform(p, &self.settings.shots, t, legacy),
+            prt: print_uniform(
+                p,
+                &self.settings.shots,
+                t,
+                legacy,
+                self.meshes.primary_light_dir(),
+            ),
             trans,
             trans_color,
             grade,
