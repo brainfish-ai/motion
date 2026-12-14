@@ -1,9 +1,9 @@
 // Baked skin maps for the hand, in the UVs `unwrap` lays out, plus a small atlas for the nails.
 //
-// Every texel is a point on the surface: its normal is the mesh's (from the distance field at the
-// vertices) bent by a detail height field of the palm's flexion creases, the finger creases, the
-// wrinkles over the knuckles and fine skin texture. The field's own normal at the texel is left
-// out: the nail folds are finer than the mesh, and there it only draws the mesh's facets. Colour, roughness, occlusion and the skin shader's shape and zone maps are worked
+// Every texel is a point on the surface: its normal comes from the distance field (so the veins,
+// tendons and nail folds the mesh only roughly follows stay crisp) bent further by a detail height
+// field of the palm's flexion creases, the finger creases, the wrinkles over the knuckles and fine
+// skin texture. Colour, roughness, occlusion and the skin shader's shape and zone maps are worked
 // out from the same position, so they line up exactly.
 //
 //   albedo   sRGB base colour: flushed at the fingertip pads, knuckles and nail folds, yellower on
@@ -76,47 +76,14 @@ function noise3(x: number, y: number, z: number, seed: number): number {
   return (y0 + (y1 - y0) * uz) * 2 - 1;
 }
 
-/** Gradient noise, -1 .. 1: unlike `noise3` its features follow no lattice, so it can carry visible
- * colour without drawing squares. */
-function gnoise3(x: number, y: number, z: number, seed: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const zi = Math.floor(z);
-  const fx = x - xi;
-  const fy = y - yi;
-  const fz = z - zi;
-  const g = (i: number, j: number, k: number) => {
-    const h = hash3(xi + i, yi + j, zi + k, seed);
-    const t = h * 6.283185307;
-    const c = hash3(xi + i, yi + j, zi + k, seed + 7) * 2 - 1;
-    const r = Math.sqrt(1 - c * c);
-    return Math.cos(t) * r * (fx - i) + Math.sin(t) * r * (fy - j) + c * (fz - k);
-  };
-  const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
-  const uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
-  const uz = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-  const x00 = g(0, 0, 0) + (g(1, 0, 0) - g(0, 0, 0)) * ux;
-  const x10 = g(0, 1, 0) + (g(1, 1, 0) - g(0, 1, 0)) * ux;
-  const x01 = g(0, 0, 1) + (g(1, 0, 1) - g(0, 0, 1)) * ux;
-  const x11 = g(0, 1, 1) + (g(1, 1, 1) - g(0, 1, 1)) * ux;
-  const y0 = x00 + (x10 - x00) * uy;
-  const y1 = x01 + (x11 - x01) * uy;
-  return Math.max(-1, Math.min(1, (y0 + (y1 - y0) * uz) * 1.6));
-}
-
-/** Octaves of `gnoise3`, each turned off the axes of the last so no direction lines up. */
-function gfbm(x: number, y: number, z: number, seed: number, octaves = 4): number {
+function fbm(x: number, y: number, z: number, seed: number, octaves = 4): number {
   let s = 0;
   let a = 0.5;
+  let f = 1;
   for (let i = 0; i < octaves; i++) {
-    s += a * gnoise3(x, y, z, seed + i * 17);
+    s += a * noise3(x * f, y * f, z * f, seed + i * 17);
     a *= 0.5;
-    const nx = 0.36 * x - 0.8 * y + 0.48 * z;
-    const ny = 0.48 * x + 0.6 * y + 0.64 * z;
-    const nz = -0.8 * x + 0.6 * z;
-    x = nx * 2.03 + 11.3;
-    y = ny * 2.03 + 5.7;
-    z = nz * 2.03 + 3.1;
+    f *= 2.03;
   }
   return s;
 }
@@ -135,6 +102,7 @@ const FLUSH = L(0.86, 0.46, 0.41);
 const VEIN = L(0.38, 0.48, 0.5);
 const CREASE = L(0.62, 0.36, 0.3);
 const KERATIN = L(0.88, 0.71, 0.53);
+const FRECKLE = L(0.6, 0.4, 0.3);
 
 // --- where things are ------------------------------------------------------------------------
 
@@ -197,11 +165,10 @@ function locate(chains: Chain[], x: number, y: number, z: number): Hit {
 
 // Palm lines in hand mm (along, across): the distal transverse ("heart"), proximal transverse
 // ("head") and thenar ("life") creases, then shallower minor ones.
-const PALM_LINES: Crease[] = [
-  { pts: [[66, 47], [69, 36], [71.5, 24], [73, 13], [75, 4], [78.5, -4], [83, -9]], depth: 0.32, width: 0.55, tone: 1 },
-  { pts: [[72, -25], [68, -17], [63, -6], [58.5, 6], [55, 18], [52.5, 30], [51.5, 37]], depth: 0.29, width: 0.55, tone: 1 },
-  // Around the ball of the thumb the skin folds over a soft pad: a faint line, never a gouge.
-  { pts: [[73, -25], [66, -24], [56, -21], [46, -17.5], [36, -14], [26, -10.5], [17, -7]], depth: 0.12, width: 0.55, tone: 0.7 },
+const PALM_LINES: { pts: [number, number][]; depth: number; width: number }[] = [
+  { pts: [[66, 47], [69, 36], [71.5, 24], [73, 13], [75, 4], [78.5, -4], [83, -9]], depth: 0.32, width: 0.55 },
+  { pts: [[72, -25], [68, -17], [63, -6], [58.5, 6], [55, 18], [52.5, 30], [51.5, 37]], depth: 0.29, width: 0.55 },
+  { pts: [[73, -25], [66, -24], [56, -21], [46, -17.5], [36, -14], [26, -10.5], [17, -7]], depth: 0.34, width: 0.6 },
   { pts: [[40, 4], [50, 6], [60, 7.5], [70, 8.5]], depth: 0.1, width: 0.4 },
   { pts: [[52, 30], [46, 34], [38, 38]], depth: 0.07, width: 0.4 },
   { pts: [[34, 20], [42, 26], [48, 31]], depth: 0.06, width: 0.4 },
@@ -224,24 +191,19 @@ function wander(pts: [number, number][], seed: number, amp = 0.6): [number, numb
   return out;
 }
 
-/** Creases show mostly as colour; their relief is this share of their nominal `depth`, so a raking
- * light draws a soft line instead of a cut with lit lips. */
-const RELIEF = 0.3;
-
-/** A crease: a soft groove `width` wide (mm), with no shoulders to catch the light. */
+/** A crease: a groove `depth` deep and `width` wide (mm) with low shoulders either side. */
 const groove = (d: number, width: number, depth: number): number => {
   const x = d / width;
-  return -depth * RELIEF * Math.exp(-x * x);
+  return -depth * Math.exp(-x * x) + depth * 0.22 * Math.exp(-(((Math.abs(x) - 1.9) / 0.9) ** 2));
 };
 
-/** A main palm line: a narrow line down the middle of a broad, shallow valley. */
+/** A main palm line: a narrow cut down the middle of a broad soft valley, its lips rounded over. */
 const bevel = (d: number, width: number, depth: number): number => {
   const x = d / width;
-  return -depth * RELIEF * (0.55 * Math.exp(-x * x) + 0.45 * Math.exp(-((x / 3.2) ** 2)));
+  return -depth * (0.55 * Math.exp(-x * x) + 0.45 * Math.exp(-((x / 3.2) ** 2))) + depth * 0.12 * Math.exp(-(((Math.abs(x) - 4.4) / 1.6) ** 2));
 };
 
-/** `tone` marks a main line and sets how strongly it colours the skin (minor lines by their depth). */
-type Crease = { pts: [number, number][]; depth: number; width: number; tone?: number };
+type Crease = { pts: [number, number][]; depth: number; width: number };
 
 interface Ctx {
   palmar: number;
@@ -316,21 +278,21 @@ class Detail {
         for (const l of lines) {
           if (s < l.box[0] || s > l.box[1] || a < l.box[2] || a > l.box[3]) continue;
           const pd = polyDist(l.pts, s, a);
-          const main = l.tone !== undefined;
-          if (pd.d > Math.max(l.width * 4, main ? 9 : 0)) continue;
+          if (pd.d > Math.max(l.width * 4, l.depth > 0.2 ? 9 : 0)) continue;
           const ends = sstep(0, 0.1, pd.f) * (1 - sstep(0.82, 1, pd.f));
           const vary = 0.55 + 0.45 * noise3(pd.f * 9, l.depth * 50, 3, c.seed + 41);
+          const main = l.depth > 0.2;
           // Branches thin out toward their far end.
           const taper = main ? 1 : 1 - 0.6 * pd.f;
           const g = main ? bevel(pd.d, l.width * (0.8 + 0.4 * vary), l.depth * vary) * ends : groove(pd.d, l.width * taper, l.depth * vary * taper) * ends;
           h += g * c.palmar * palmArea;
-          crease = Math.max(crease, Math.exp(-((pd.d / l.width) ** 2)) * ends * vary * (l.tone ?? Math.min(1, l.depth / 0.3) * 0.7) * taper * c.palmar * palmArea);
+          crease = Math.max(crease, Math.exp(-((pd.d / l.width) ** 2)) * ends * vary * Math.min(1, l.depth / 0.3) * (main ? 1 : 0.7) * taper * c.palmar * palmArea);
         }
       // Bracelet creases across the wrist.
       for (const [s0, depth] of [
-        [7, 0.04],
-        [13, 0.025],
-        [-1, 0.015],
+        [7, 0.12],
+        [13, 0.075],
+        [-1, 0.05],
       ] as const) {
         const line = s0 + 0.0035 * a * a + noise3(a * 0.15, s0, c.seed, 5) * 0.8;
         const broken = sstep(-0.35, 0.15, noise3(a * 0.12, s0 * 3, 1, c.seed + 43));
@@ -398,7 +360,7 @@ class Detail {
             const d = local - line;
             const weight = 1 - Math.abs(off) / (gap * (count / 2 + 1));
             // A fold: a crease with the skin between it and the next rolled up into a soft lip.
-            const lip = Math.exp(-(((d + Math.sign(off || 1) * 0.42) / 0.36) ** 2)) * 0.3 * RELIEF;
+            const lip = Math.exp(-(((d + Math.sign(off || 1) * 0.42) / 0.36) ** 2)) * 0.35;
             h += (groove(d, 0.26, depth * Math.max(0, weight)) + lip * depth * Math.max(0, weight)) * fade * c.dorsal;
           }
         }
@@ -422,9 +384,9 @@ class Detail {
       const m1 = sstep(-0.15, 0.35, noise3(u1 * 0.8, u2 * 0.3, z * 0.3, c.seed + 11));
       const m2 = sstep(-0.15, 0.35, noise3(u1 * 0.3, u2 * 0.8, z * 0.3, c.seed + 13));
       const hatch = Math.exp(-(((1 - f1) / 0.22) ** 2)) * m1 + Math.exp(-(((1 - f2) / 0.22) ** 2)) * m2;
-      h -= 0.0032 * hatch * c.dorsal * (0.6 + 0.4 * noise3(x * 0.2, y * 0.2, z * 0.2, c.seed + 5));
+      h -= 0.0056 * hatch * c.dorsal * (0.6 + 0.4 * noise3(x * 0.2, y * 0.2, z * 0.2, c.seed + 5));
     }
-    if (c.palmar > 0) h += 0.007 * (Math.abs(gnoise3(x * 0.75, y * 0.75, z * 0.75, c.seed + 9)) - 0.35) * c.palmar;
+    if (c.palmar > 0) h += 0.012 * (Math.abs(noise3(x * 0.75, y * 0.75, z * 0.75, c.seed + 9)) - 0.35) * c.palmar;
     out.crease = Math.min(1, crease);
     out.knuckle = Math.min(1, knuckle);
     return h;
@@ -552,6 +514,7 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
   const shp = image(size);
   const zones = image(size);
   const mask = new Uint8Array(size * size);
+  const f = (x: number, y: number, z: number) => shape.mm(x, y, z);
   const scratch = { crease: 0, knuckle: 0 };
   const tris = flat.tris;
   const P = flat.pos;
@@ -604,6 +567,19 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         const ao = pv.ao[ia] * l0 + pv.ao[ib] * l1 + pv.ao[ic] * l2;
         const thick = pv.thick[ia] * l0 + pv.thick[ib] * l1 + pv.thick[ic] * l2;
         const curv = pv.curv[ia] * l0 + pv.curv[ib] * l1 + pv.curv[ic] * l2;
+        // The true surface normal, from the field (tetrahedral differences).
+        const e = 0.06;
+        const k0 = f(x + e, y - e, z - e);
+        const k1 = f(x - e, y - e, z + e);
+        const k2 = f(x - e, y + e, z - e);
+        const k3 = f(x + e, y + e, z + e);
+        let gx = k0 - k1 - k2 + k3;
+        let gy = -k0 - k1 + k2 + k3;
+        let gz = -k0 + k1 - k2 + k3;
+        const gl = Math.hypot(gx, gy, gz) || 1;
+        gx /= gl;
+        gy /= gl;
+        gz /= gl;
         // The frame the renderer derives from screen derivatives (no vertex tangents): the surface
         // gradients of u and of -v around the interpolated normal, sharing one scale, neither
         // normalised nor orthogonal. Encoding against exactly it decodes to exactly `m` below.
@@ -632,7 +608,7 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         bz /= bl;
         // Which way the back of the hand is here.
         const back = shape.backAt(x, y, z);
-        const facing = nx * back[0] + ny * back[1] + nz * back[2];
+        const facing = gx * back[0] + gy * back[1] + gz * back[2];
         const ctx: Ctx = { palmar: sstep(0.1, -0.35, facing), dorsal: sstep(-0.1, 0.35, facing), seed: o.seed };
         // Detail height and its slope along the frame.
         detail.height(x, y, z, ctx, scratch);
@@ -641,9 +617,9 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         const s = 0.07;
         const hx = (detail.height(x + tx * s, y + ty * s, z + tz * s, ctx, scratch) - detail.height(x - tx * s, y - ty * s, z - tz * s, ctx, scratch)) / (2 * s);
         const hy = (detail.height(x + bx * s, y + by * s, z + bz * s, ctx, scratch) - detail.height(x - bx * s, y - by * s, z - bz * s, ctx, scratch)) / (2 * s);
-        let mx = nx - tx * hx - bx * hy;
-        let my = ny - ty * hx - by * hy;
-        let mz = nz - tz * hx - bz * hy;
+        let mx = gx - tx * hx - bx * hy;
+        let my = gy - ty * hx - by * hy;
+        let mz = gz - tz * hx - bz * hy;
         const ml = Math.hypot(mx, my, mz) || 1;
         mx /= ml;
         my /= ml;
@@ -695,7 +671,7 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         const nm = nailMask(nail, nu, nv);
         const nailSide = sstep(0.5, 3.5, nw);
         const fold = Math.min(1, nm.fold * 1.6 + nm.side) * nailSide;
-        flush += 0.12 * fold + 0.1 * nm.inside * nailSide;
+        flush += 0.38 * fold + 0.25 * nm.inside * nailSide;
         // Palm pads (the ball of the thumb, the heel of the hand, the pads under the knuckles and on
         // each phalanx) carry thicker, yellower skin; the hollow between them stays pinker.
         const kt = shape.thumbMix(x, y, z);
@@ -704,15 +680,15 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         flush = Math.min(0.75, flush);
         let col = mix(DORSAL, PALM, ctx.palmar);
         // Low and mid frequency mottling, and a slight red-yellow drift.
-        const m1 = gfbm(x / 14, y / 14, z / 14, o.seed + 31);
-        const m2 = gfbm(x / 4, y / 4, z / 4, o.seed + 47, 3);
-        const m3 = gfbm(x / 1.6, y / 1.6, z / 1.6, o.seed + 53, 2);
-        const hue = gfbm(x / 22, y / 22, z / 22, o.seed + 59, 3);
-        // Soft capillary redness, a little stronger on the palm.
-        const blotch = Math.max(0, gfbm(x / 9, y / 9, z / 9, o.seed + 61, 3)) * (0.04 + 0.06 * ctx.palmar);
-        col = mix(col, FLUSH, Math.max(0, flush + m1 * 0.06 + blotch));
-        col = mix(col, KERATIN, pads * (0.2 + 0.04 * m2));
-        const bright = 1 + m1 * 0.05 + m2 * 0.02 + m3 * 0.008;
+        const m1 = fbm(x / 14, y / 14, z / 14, o.seed + 31);
+        const m2 = fbm(x / 4, y / 4, z / 4, o.seed + 47, 3);
+        const m3 = fbm(x / 1.6, y / 1.6, z / 1.6, o.seed + 53, 2);
+        const hue = fbm(x / 22, y / 22, z / 22, o.seed + 59, 3);
+        // Blotchy capillary redness, stronger on the palm.
+        const blotch = sstep(-0.1, 0.4, fbm(x / 7, y / 7, z / 7, o.seed + 61, 3)) * (0.05 + 0.07 * ctx.palmar);
+        col = mix(col, FLUSH, Math.max(0, flush + m1 * 0.12 + blotch));
+        col = mix(col, KERATIN, pads * (0.2 + 0.06 * m2));
+        const bright = 1 + m1 * 0.09 + m2 * 0.04 + m3 * 0.025;
         col = [col[0] * bright * (1 + hue * 0.05), col[1] * bright * (1 - hue * 0.02), col[2] * bright * (1 - hue * 0.05)];
         // Veins tint the skin blue-green only along their own course.
         let vein = 0;
@@ -722,6 +698,11 @@ export function bakeHandMaps(shape: HandShape, flat: Unwrapped, normals: Float32
         col = mix(col, CREASE, Math.min(1, crease * 0.5));
         const dk = 1 - crease * 0.09 - knuckle * 0.04;
         col = [col[0] * dk, col[1] * dk, col[2] * dk];
+        // A few faint freckles on the back.
+        if (ctx.dorsal > 0.5) {
+          const fr = noise3(x / 1.1, y / 1.1, z / 1.1, o.seed + 71);
+          if (fr > 0.62) col = mix(col, FRECKLE, sstep(0.62, 0.8, fr) * 0.18 * ctx.dorsal);
+        }
         albedo.data[pi * 4] = b8(srgb(Math.min(1, col[0])));
         albedo.data[pi * 4 + 1] = b8(srgb(Math.min(1, col[1])));
         albedo.data[pi * 4 + 2] = b8(srgb(Math.min(1, col[2])));
@@ -770,13 +751,13 @@ function bakeNails(nails: NailMesh, o: BakeOptions, rect: [number, number, numbe
   const y0 = Math.ceil(rect[1] * size);
   const x1 = Math.floor((rect[0] + rect[2]) * size);
   const y1 = Math.floor((rect[1] + rect[3]) * size);
-  // The plate is clear keratin, so every colour is the finger's own skin seen through it: the bed a
-  // little pinker, the lunula at the root a little paler, the free edge past the bed ivory. Toward
-  // the folds the plate turns to plain skin, so its outline never shows as a border.
-  const SKIN = mix(DORSAL, FLUSH, 0.3);
-  const BED = mix(SKIN, L(0.9, 0.6, 0.6), 0.3);
-  const LUNULA = mix(SKIN, L(0.93, 0.84, 0.8), 0.5);
-  const FREE = mix(SKIN, L(0.94, 0.9, 0.84), 0.45);
+  // The plate is clear keratin: what shows is the pink bed under it, the paler lunula at the root
+  // and, past the bed, the thin whitish free edge, a little greyer at its very rim where it is
+  // thinnest and lets the light through.
+  const BED = L(0.87, 0.557, 0.573);
+  const LUNULA = L(0.94, 0.82, 0.8);
+  const FREE = L(0.89, 0.84, 0.8);
+  const RIM = L(0.8, 0.75, 0.74);
   // How far each lunula reaches along its nail, from the plate's hidden root.
   const lunula = [0.3, 0.23, 0.22, 0.2, 0.15];
   for (let py = y0; py < y1; py++)
@@ -792,10 +773,11 @@ function bakeNails(nails: NailMesh, o: BakeOptions, rect: [number, number, numbe
       const e = Math.hypot(s / lunula[k], a / 0.82);
       col = mix(col, LUNULA, (1 - sstep(0.3, 1.15, e)) * 0.45);
       const free = sstep(fe - 0.015, fe + 0.03, s);
-      col = mix(col, SKIN, Math.max(sstep(0.7, 1, Math.abs(a)), 1 - sstep(0.03, 0.13, s)) * 0.7 * (1 - free));
-      col = mix(col, FREE, free);
-      const n = gnoise3(a * 1.5, s * 2.5, k * 5, o.seed + 13);
-      const b = 1 + n * 0.012;
+      col = mix(col, FREE, free * 0.6);
+      col = mix(col, RIM, sstep(0.95, 1, s) * 0.6);
+      // The bed reads a touch deeper toward the lateral folds; a whisper of low-frequency variation.
+      const n = noise3(a * 1.5, s * 2.5, k * 5, o.seed + 13);
+      const b = (1 + n * 0.012) * (1 - sstep(0.7, 1, Math.abs(a)) * 0.05 * (1 - free));
       col = [col[0] * b, col[1] * b, col[2] * b];
       mask[py * size + px] = 1;
       const i = (py * size + px) * 4;
@@ -809,7 +791,7 @@ function bakeNails(nails: NailMesh, o: BakeOptions, rect: [number, number, numbe
       normal.data[i + 2] = 255;
       normal.data[i + 3] = 255;
       orm.data[i] = 255;
-      orm.data[i + 1] = b8(0.15 + 0.15 * free);
+      orm.data[i + 1] = b8(0.14 + 0.06 * free);
       orm.data[i + 2] = 0;
       orm.data[i + 3] = 255;
       // The skin shader never shades the nails; neutral values keep filtering at the box's edge calm.
