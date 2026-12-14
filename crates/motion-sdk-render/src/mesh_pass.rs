@@ -817,6 +817,8 @@ struct Draw {
     first: u32,
     count: u32,
     variant: Variant,
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    casts_shadow: bool,
 }
 
 /// Frustum planes (xyz normal, w distance), extracted from view-projection.
@@ -975,6 +977,18 @@ pub(crate) struct MeshPass {
     flat: bool,
     instance_buf: wgpu::Buffer,
     instance_capacity: usize,
+    /// Cached static scene state: skips rebuilding & re-uploading static
+    /// `instance_data` (up to tens of MB/frame) when no node moved/changed.
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    static_hash: Option<u64>,
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    cached_casters: (Vec3, Vec3),
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    cached_water: Option<f32>,
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    cached_rim: [[f32; 4]; 2],
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    instance_upload_dirty: std::cell::Cell<bool>,
     expand_scratch: Vec<Instance>,
     pub frame: FrameRaw,
     shadow_pipeline: wgpu::RenderPipeline,
@@ -1442,6 +1456,16 @@ impl MeshPass {
             flat: false,
             instance_buf: instance_buffer(device, 64),
             instance_capacity: 64,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            static_hash: None,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            cached_casters: (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            cached_water: None,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            cached_rim: [[0.0; 4]; 2],
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            instance_upload_dirty: std::cell::Cell::new(true),
             expand_scratch: Vec::new(),
             frame: FrameRaw::zeroed(),
             shadow_pipeline,
@@ -1689,11 +1713,12 @@ impl MeshPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.draw_range(
+        self.draw_range_filtered(
             &mut pass,
             self.pipes(0),
             &self.mirror_group,
             0..self.opaque_draws,
+            2,
         );
         self.draw_range(
             &mut pass,
@@ -4002,6 +4027,11 @@ impl MeshPass {
             self.instance_capacity = total.next_power_of_two();
             self.instance_buf = instance_buffer(device, self.instance_capacity);
         }
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        {
+            self.static_hash = None;
+            self.instance_upload_dirty.set(true);
+        }
     }
 
     /// Merge static 2D shapes that share a material into one mesh each, so
@@ -4452,14 +4482,6 @@ impl MeshPass {
         let mut caster_max = Vec3::splat(f32::MIN);
 
         let frustum = Frustum::from_view_proj(view_proj);
-        // The mirrored pass sees what the camera does not: no culling with water.
-        let cull = !self.has_water;
-        self.water_level = None;
-        self.frame.rim[1][2] = 0.0;
-        self.instance_data.clear();
-        self.blend_scratch.clear();
-        self.draws.clear();
-        let mut culled = 0u32;
         #[cfg(feature = "motion-graphics")]
         let ortho = view_proj.row(3).truncate().length_squared() < 1e-12;
         #[cfg(not(feature = "motion-graphics"))]
@@ -4468,6 +4490,38 @@ impl MeshPass {
         {
             self.flat = ortho;
         }
+        // The mirrored pass sees what the camera does not: no culling with water.
+        // Large outdoor instanced scenes also skip CPU per-instance culling so
+        // static instance buffers stay GPU-resident without multi-MB uploads.
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        let cull = !self.has_water && self.instance_capacity < 4096;
+        #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+        let cull = !self.has_water;
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        let cache_key = (!cull).then(|| self.static_items_hash(frame)).flatten();
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        if let Some(h) = cache_key {
+            if self.static_hash == Some(h) {
+                self.water_level = self.cached_water;
+                self.frame.rim[0] = self.cached_rim[0];
+                self.frame.rim[1][0] = self.cached_rim[1][0];
+                self.frame.rim[1][1] = self.cached_rim[1][1];
+                self.frame.rim[1][2] = self.cached_rim[1][2];
+                self.update_shadow(
+                    self.cached_casters.0,
+                    self.cached_casters.1,
+                    view_proj,
+                    cam_pos,
+                );
+                return (self.draws.len() as u32, self.instance_data.len() as u32, 0);
+            }
+        }
+        self.water_level = None;
+        self.frame.rim[1][2] = 0.0;
+        self.instance_data.clear();
+        self.blend_scratch.clear();
+        self.draws.clear();
+        let mut culled = 0u32;
         // A batch draws as one only while every member is where it was baked.
         #[cfg(feature = "motion-graphics")]
         {
@@ -4603,6 +4657,7 @@ impl MeshPass {
                         item.mesh,
                         item.variant,
                         self.instance_data.len() as u32,
+                        (item.shadow_flags as u32 & 1) != 0,
                     );
                     self.instance_data.push(raw);
                 }
@@ -4636,6 +4691,7 @@ impl MeshPass {
                 b.mesh,
                 b.variant,
                 self.instance_data.len() as u32,
+                (b.flags as u32 & 1) != 0,
             );
             self.instance_data.push(InstanceRaw {
                 model: model.to_cols_array_2d(),
@@ -4665,6 +4721,8 @@ impl MeshPass {
                     first: self.instance_data.len() as u32,
                     count: 1,
                     variant: *variant,
+                    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+                    casts_shadow: false,
                 });
             } else {
                 push_draw(
@@ -4672,6 +4730,7 @@ impl MeshPass {
                     *mesh,
                     *variant,
                     self.instance_data.len() as u32,
+                    false,
                 );
             }
             self.instance_data.push(*raw);
@@ -4690,6 +4749,8 @@ impl MeshPass {
                         first: self.instance_data.len() as u32,
                         count: 1,
                         variant: *variant,
+                        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+                        casts_shadow: false,
                     });
                 } else {
                     push_draw(
@@ -4697,9 +4758,22 @@ impl MeshPass {
                         *mesh,
                         *variant,
                         self.instance_data.len() as u32,
+                        false,
                     );
                 }
                 self.instance_data.push(*raw);
+            }
+        }
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        {
+            self.instance_upload_dirty.set(true);
+            if let Some(h) = cache_key.filter(|_| self.blend_scratch.len() <= 1) {
+                self.static_hash = Some(h);
+                self.cached_casters = (caster_min, caster_max);
+                self.cached_water = self.water_level;
+                self.cached_rim = self.frame.rim;
+            } else {
+                self.static_hash = None;
             }
         }
         self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
@@ -4745,7 +4819,11 @@ impl MeshPass {
                 }
             }
         }
-        if !self.instance_data.is_empty() {
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        let upload_instances = self.instance_upload_dirty.replace(false);
+        #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+        let upload_instances = true;
+        if upload_instances && !self.instance_data.is_empty() {
             queue.write_buffer(
                 &self.instance_buf,
                 0,
@@ -4926,19 +5004,21 @@ impl MeshPass {
                 .filter(|_| k == 0);
             let solid = Some(&self.shadow_pipeline);
             let cut = if mask.is_some() { None } else { solid };
-            self.draw_range(
+            self.draw_range_filtered(
                 &mut pass,
                 per_variant([solid, solid, solid, solid, cut, cut], cut),
                 group,
                 0..self.opaque_draws,
+                1,
             );
             if let Some(((_, m), g)) = mask {
                 let m = Some(m);
-                self.draw_range(
+                self.draw_range_filtered(
                     &mut pass,
                     per_variant([None, None, None, None, m, m], m),
                     g,
                     0..self.opaque_draws,
+                    1,
                 );
             }
         }
@@ -5017,11 +5097,25 @@ impl MeshPass {
     fn draw_range<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
+        pipes: [Option<&'a wgpu::RenderPipeline>; VARIANTS],
+        group: &'a wgpu::BindGroup,
+        range: std::ops::Range<usize>,
+    ) {
+        self.draw_range_filtered(pass, pipes, group, range, 0);
+    }
+
+    /// `filter`: `0` draws everything, `1` shadow casters only, `2` planar
+    /// reflection (skips dense non-shadow-casting instanced ground cover like
+    /// grass blades, matching world-taste `LAYER.NO_REFLECT`).
+    fn draw_range_filtered<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
         // The pipeline for each `Variant`; draws whose entry is `None` are
         // skipped (pipelines not built, or drawn by another call).
         pipes: [Option<&'a wgpu::RenderPipeline>; VARIANTS],
         group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
+        filter: u8,
     ) {
         if range.is_empty() {
             return;
@@ -5031,6 +5125,14 @@ impl MeshPass {
         let mut bound = u32::MAX;
         let mut set: Option<&wgpu::RenderPipeline> = None;
         for d in &self.draws[range] {
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            if (filter == 1 && !d.casts_shadow)
+                || (filter == 2 && !d.casts_shadow && d.count > 1024)
+            {
+                continue;
+            }
+            #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+            let _ = filter;
             let Some(p) = pipes[d.variant as usize] else {
                 continue;
             };
@@ -5046,6 +5148,67 @@ impl MeshPass {
             }
             pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
         }
+    }
+
+    /// Allocation-free hash of every per-node input that affects `instance_data`
+    /// and `draws`. Returns `None` when any dynamic layout (paths, animated
+    /// glyphs, floods, root motion or batched 2D shapes) is active.
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    fn static_items_hash(&self, frame: &FrameState) -> Option<u64> {
+        #[cfg(feature = "motion-graphics")]
+        if !self.batches.is_empty() {
+            return None;
+        }
+        #[cfg(feature = "humanoid")]
+        if self.root_motion {
+            return None;
+        }
+        if !frame.floods.is_empty() {
+            return None;
+        }
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ u64::from(self.legacy);
+        let mix = |h: &mut u64, v: u64| {
+            *h = (*h ^ v).wrapping_mul(0x0000_0100_0000_01b3);
+        };
+        for item in &self.items {
+            if frame.path_instances(item.node).is_some() {
+                return None;
+            }
+            #[cfg(feature = "text3d")]
+            if item.glyphs.is_some() {
+                return None;
+            }
+            let n = item.node as usize;
+            mix(&mut h, u64::from(frame.world_visible[n]));
+            mix(&mut h, u64::from(frame.world_opacity[n].to_bits()));
+            for f in frame.world[n].to_cols_array() {
+                mix(&mut h, u64::from(f.to_bits()));
+            }
+            let anim = &frame.local[n];
+            match anim.color {
+                Some(c) => {
+                    mix(&mut h, 1);
+                    for ch in [c.r, c.g, c.b, c.a] {
+                        mix(&mut h, u64::from(ch.to_bits()));
+                    }
+                }
+                None => mix(&mut h, 0),
+            }
+            match anim.emissive_intensity {
+                Some(e) => {
+                    mix(&mut h, 1);
+                    mix(&mut h, u64::from(e.to_bits()));
+                }
+                None => mix(&mut h, 0),
+            }
+            let clip = crate::clip::raw(&item.clip, frame);
+            for row in clip {
+                for f in row {
+                    mix(&mut h, u64::from(f.to_bits()));
+                }
+            }
+        }
+        Some(h)
     }
 
     /// The skinning pre-pass: before anything draws a posed model.
@@ -5298,9 +5461,22 @@ const LIGHT_SCALE: f32 = 1.0;
 /// Ambient lights fill gently; the environment carries most indirect light.
 const AMBIENT_SCALE: f32 = 0.5;
 
-fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32) {
+fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32, casts_shadow: bool) {
+    #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+    let _ = casts_shadow;
     match draws.last_mut() {
-        Some(d) if d.mesh == mesh && d.variant == variant && d.first + d.count == first => {
+        Some(d)
+            if d.mesh == mesh && d.variant == variant && d.first + d.count == first && {
+                #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+                {
+                    d.casts_shadow == casts_shadow
+                }
+                #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+                {
+                    true
+                }
+            } =>
+        {
             d.count += 1
         }
         _ => draws.push(Draw {
@@ -5308,6 +5484,8 @@ fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32) {
             first,
             count: 1,
             variant,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            casts_shadow,
         }),
     }
 }
