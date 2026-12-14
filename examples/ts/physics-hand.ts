@@ -467,9 +467,9 @@ export const scene = defineScene({
     ground: 0,
   },
   textures: {
-    hand_albedo: { src: "/models/human-hand/albedo.jpg", size: 2048 },
-    hand_normal: { src: "/models/human-hand/normal.jpg" },
-    hand_orm: { src: "/models/human-hand/orm.jpg" },
+    hand_albedo: { src: "/models/human-hand/albedo.webp", size: 2048 },
+    hand_normal: { src: "/models/human-hand/normal.webp" },
+    hand_orm: { src: "/models/human-hand/orm.webp" },
     hand_shape: { src: "/models/human-hand/shape.png" },
     hand_zones: { src: "/models/human-hand/zones.png" },
   },

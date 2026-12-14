@@ -11,5 +11,5 @@ occlusion-roughness, shape and zone maps.
   third-party meshes or AI-generated images are involved.
 - **Licence:** MIT OR Apache-2.0, like the rest of the repository.
 
-Rebuild with `node scripts/gen-human-hand.ts` (needs `ffmpeg` on PATH for the
-JPEGs). The output is deterministic for a given seed.
+Rebuild with `node scripts/gen-human-hand.ts` (needs `ffmpeg` with libwebp on PATH
+for the maps). The output is deterministic for a given seed.
