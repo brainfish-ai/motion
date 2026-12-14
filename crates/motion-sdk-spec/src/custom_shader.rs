@@ -184,12 +184,20 @@ pub fn compile_fragment(i: usize, cs: &CustomShader) -> String {
 }
 
 /// Vertex displace block for material index `i` (assigns `disp`).
+///
+/// Fragment-oriented helpers from `@motion-sdk/shader` (`in.uv`,
+/// `in.world_pos`) are rewritten to the vertex `VsIn` (`v.uv`, `local_pos`).
 pub fn compile_displace(i: usize, cs: &CustomShader) -> String {
     let Some(d) = &cs.displace else {
         return String::new();
     };
+    let d = d
+        .replace("in.uv", "v.uv")
+        .replace("in.world_pos", "local_pos")
+        .replace("cs_uv(in.uv)", "cs_uv(v.uv)")
+        .replace("cs_world(in.world_pos)", "cs_world(local_pos)");
     let mut s = format!("if(u32(v.params.x+0.5)=={i}u){{\nvar disp=vec3<f32>(0.0);\n");
-    s.push_str(d);
+    s.push_str(&d);
     if !d.trim_end().ends_with(';') {
         s.push(';');
     }
