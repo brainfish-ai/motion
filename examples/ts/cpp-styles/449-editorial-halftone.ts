@@ -230,12 +230,22 @@ for (let r = 0; r < 10; r++) {
   const a = (r / 10) * Math.PI * 2;
   nodes[`umbRib${r}`] = {
     parent: "umbrella",
-    mesh: mesh({ cylinder: { radius: 0.035, height: 3.35, segments: 6 } }, { material: "inkBlack" }),
+    mesh: mesh({ cylinder: { radius: 0.042, height: 3.3, segments: 6 } }, { material: "inkBlack" }),
     transform: {
-      position: [Math.cos(a) * 1.55, 2.26, Math.sin(a) * 1.55],
-      rotation: [0, (-a * 180) / Math.PI, 71],
+      position: [Math.cos(a) * 1.62, 1.72, Math.sin(a) * 1.62],
+      rotation: [0, (-a * 180) / Math.PI, 90],
     },
   };
+  // Crisp black polka dots dotted across the visible underside of the airy white umbrella canopy!
+  for (let d = 0; d < 3; d++) {
+    const rad = 0.72 + d * 0.92;
+    const da = a + 0.18 + d * 0.12;
+    nodes[`umbDot_${r}_${d}`] = {
+      parent: "umbrella",
+      mesh: mesh({ sphere: { radius: 0.11, segments: 6 } }, { material: "inkBlack" }),
+      transform: { position: [Math.cos(da) * rad, 1.7, Math.sin(da) * rad], scale: [1, 0.3, 1] },
+    };
+  }
 }
 
 export default defineScene({
@@ -269,46 +279,41 @@ export default defineScene({
     },
   },
   materials: {
-    marbleStep: { color: "#d7d6ce", roughness: 0.95 },
-    marbleCol: { color: "#e4e3db", roughness: 0.92 },
-    paperWhite: { color: "#f6f5ee", roughness: 0.9 },
+    marbleStep: { color: "#eae8e0", roughness: 0.95 },
+    marbleCol: { color: "#f3f1e9", roughness: 0.92 },
+    paperWhite: { color: "#faf8f0", roughness: 0.9 },
     paleSkin: {
-      ...cel({ color: "#e5e4dc", thresholds: [0.35, 0.72], shadow_color: "#989996", softness: 0.06 }),
+      ...cel({ color: "#f2f0e8", thresholds: [0.35, 0.72], shadow_color: "#b4b5b0", softness: 0.06 }),
     },
     charcoal: {
-      ...cel({ color: "#2d313b", thresholds: [0.35, 0.72], shadow_color: "#12141a", softness: 0.06 }),
+      ...cel({ color: "#282c36", thresholds: [0.35, 0.72], shadow_color: "#111318", softness: 0.06 }),
     },
     inkBlack: { color: "#14161b", roughness: 0.85 },
     spotRed: {
-      ...cel({ color: "#e63122", thresholds: [0.3, 0.68], shadow_color: "#961810", softness: 0.05 }),
+      ...cel({ color: "#ee2a18", thresholds: [0.3, 0.68], shadow_color: "#a81810", softness: 0.05 }),
     },
-    umbrellaWhite: {
-      ...cel({ color: "#b6b7b2", thresholds: [0.38, 0.76], shadow_color: "#7c7e7c", softness: 0.05 }),
-    },
+    umbrellaWhite: { color: "#f6f5ee", roughness: 0.92, unlit: true },
   },
   nodes,
   post: {
     stylise: {
       ...inkLines({
-        mode: "depth_normal",
-        width: 2.0,
-        color: "#14161a",
-        depthThreshold: 0.045,
-        normalThreshold: 0.36,
-        crease: 0.65,
-        pressure: 0.35,
+        mode: "silhouette",
+        width: 1.75,
+        color: "#14161b",
+        depthThreshold: 0.055,
       }),
       ...halftone({
         mode: "light",
-        scale: 7.5,
+        scale: 6.5,
         angle: 35,
-        strength: 0.95,
+        strength: 0.98,
         dotColor: "#14161b",
       }),
-      paper: 0.28,
+      paper: 0.3,
       paper_scale: 1.8,
     },
-    exposure: 1.04,
+    exposure: 1.06,
   },
   timeline: {
     duration: 6,

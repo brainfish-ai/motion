@@ -8,141 +8,191 @@ import {
 import { glitchPost } from "@motion-sdk/shader";
 
 /**
- * 553 — Digital Glitch (Sliced Crimson Sphere in Slat Rack)
+ * 553 — Digital Glitch (Basketball Through Black Slatted Gate)
  * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
  * https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  *
- * Showcases `glitchPost()` from `@motion-sdk/shader` (zero-wasm `stage: "post"`
- * custom WGSL pass) delivering time-driven horizontal row offsets and RGB
- * cyan/red channel separation over a pale slate studio scene.
+ * Recreates the exact composition and arc: an orange basketball glides across a
+ * sunlit white court toward a vertical black slatted slicer gate (clean at
+ * t=1.5s), explodes into offset horizontal discs and red/cyan RGB glitch trails
+ * while passing through the slats (t=3.0s, driven by zero-wasm `glitchPost`),
+ * and reassembles cleanly on the right (t=4.5s).
  */
 
 const nodes: Record<string, Node> = {};
 
-// Pale icy-slate studio cyclorama floor & backdrop with crisp white lines
+// Bright cool-white studio court floor & back wall with diagonal sunlit window bands
 nodes.floor = {
-  mesh: mesh({ plane: { size: [40, 30] } }, { material: "studioFloor" }),
-  transform: { position: [0, -3.15, 0], rotation: [-90, 0, 0] },
+  mesh: mesh({ box: { size: [26, 0.12, 16] } }, { material: "courtFloor" }),
+  transform: { position: [0, -2.55, 0] },
 };
-nodes.backWall = {
-  mesh: mesh({ plane: { size: [40, 24] } }, { material: "studioWall" }),
-  transform: { position: [0, 5.5, -8.5] },
-};
-// Subtle diagonal shadow bands on studio cyclorama
-for (let b = 0; b < 4; b++) {
-  nodes[`diagBand${b}`] = {
-    mesh: mesh({ box: { size: [2.4, 22, 0.08] } }, { material: "studioBand" }),
-    transform: { position: [-8.5 + b * 5.6, 5.0, -8.2], rotation: [0, 0, -18] },
+// Crisp white basketball court lines on floor
+for (const [lz, tag] of [
+  [1.8, "f"],
+  [-0.8, "b"],
+] as const) {
+  nodes[`courtLine_${tag}`] = {
+    mesh: mesh({ box: { size: [24, 0.02, 0.08] } }, { material: "lineWhite" }),
+    transform: { position: [0, -2.48, lz], rotation: [0, -5, 0] },
   };
 }
-// Crisp white architectural floor lines
-for (const z of [2.1, 3.8]) {
-  nodes[`line_${z}`] = {
-    mesh: mesh({ box: { size: [36, 0.02, 0.06] } }, { material: "whiteLine" }),
-    transform: { position: [0, -3.12, z], rotation: [0, 4, 0] },
+nodes.backWall = {
+  mesh: mesh({ box: { size: [26, 12, 0.2] } }, { material: "wallBase" }),
+  transform: { position: [0, 3.0, -5.8] },
+};
+// Soft diagonal window light strips on the studio back wall
+for (let i = 0; i < 4; i++) {
+  nodes[`sunBand_${i}`] = {
+    mesh: mesh({ box: { size: [1.55, 13.0, 0.06] } }, { material: "wallSun" }),
+    transform: { position: [-6.4 + i * 4.2, 2.8, -5.66], rotation: [0, 0, -18] },
   };
 }
 
-// Tall matte-black vertical slat rack
-nodes.rack = { transform: { position: [-0.25, 0.0, 0], rotation: [0, 18, 0] } };
-nodes.rackSpine = {
-  parent: "rack",
-  mesh: mesh({ box: { size: [0.36, 6.45, 0.45] } }, { material: "matteBlack" }),
-  transform: { position: [0.45, 0.1, -0.45] },
+// Vertical black slatted slicer / louvre gate in the center of the court
+nodes.gate = { transform: { position: [0.0, 0.0, 0.0], rotation: [0, -26, 0] } };
+nodes.gateSpine = {
+  parent: "gate",
+  mesh: mesh({ box: { size: [0.16, 4.95, 0.36] } }, { material: "gateBlack" }),
+  transform: { position: [0.5, 0.0, 0.0] },
 };
-nodes.rackFoot = {
-  parent: "rack",
-  mesh: mesh({ box: { size: [1.65, 0.24, 1.95] } }, { material: "matteBlack" }),
-  transform: { position: [-0.05, -3.02, 0.15] },
+nodes.gateBase = {
+  parent: "gate",
+  mesh: mesh({ box: { size: [1.35, 0.18, 0.62] } }, { material: "gateBlack" }),
+  transform: { position: [0.05, -2.4, 0.0] },
+};
+nodes.gateTop = {
+  parent: "gate",
+  mesh: mesh({ box: { size: [1.22, 0.18, 0.42] } }, { material: "gateBlack" }),
+  transform: { position: [0.0, 2.42, 0.0] },
 };
 for (let s = 0; s < 17; s++) {
-  const y = -2.65 + s * 0.36;
-  nodes[`slat${s}`] = {
-    parent: "rack",
-    mesh: mesh({ box: { size: [1.35, 0.1, 1.45] } }, { material: s === 16 ? "matteBlack" : "slatGrey" }),
-    transform: { position: [-0.12, y, 0.12] },
+  nodes[`slat_${s}`] = {
+    parent: "gate",
+    mesh: mesh({ box: { size: [1.14, 0.065, 0.36] } }, { material: "gateSlat" }),
+    transform: { position: [0.0, -2.1 + s * 0.265, 0.0] },
   };
 }
 
-// Sliced crimson-and-slate sphere hovering inside the slat rack + cyan glitch shards
-nodes.sphereRig = { transform: { position: [-0.15, 0.25, 0.15] } };
-const sliceCount = 10;
-for (let i = 0; i < sliceCount; i++) {
-  const u = (i + 0.5) / sliceCount;
-  const yNorm = u * 2 - 1; // -1..1
-  const r = Math.sqrt(Math.max(0.05, 1 - yNorm * yNorm)) * 2.18;
-  const y = yNorm * 1.92;
-  const jitterX = Math.sin(i * 2.7) * 0.55;
-  nodes[`slice${i}`] = {
-    parent: "sphereRig",
-    mesh: mesh({ cylinder: { radius: r, height: 0.2, segments: 28 } }, { material: i % 3 === 1 ? "sliceSlate" : "crimsonRed" }),
-    transform: { position: [jitterX, y, 0] },
+// --- Intact orange basketball with black rubber seams (visible before & after the gate!) ---
+nodes.ballWhole = { transform: { position: [-3.4, 0.35, 0.15] } };
+nodes.ballSphere = {
+  parent: "ballWhole",
+  mesh: mesh({ sphere: { radius: 1.08, segments: 32 } }, { material: "basketball" }),
+  transform: { position: [0, 0, 0] },
+};
+// Equatorial, meridian, and curved side seams hugging the basketball sphere surface (XZ-plane torus)
+nodes.seamEq = {
+  parent: "ballWhole",
+  mesh: mesh({ torus: { radius: 1.084, tube: 0.022 } }, { material: "seamBlack" }),
+  transform: { position: [0, 0, 0], rotation: [10, 0, 14] },
+};
+nodes.seamMer = {
+  parent: "ballWhole",
+  mesh: mesh({ torus: { radius: 1.084, tube: 0.022 } }, { material: "seamBlack" }),
+  transform: { position: [0, 0, 0], rotation: [90, 22, 0] },
+};
+nodes.seamSideL = {
+  parent: "ballWhole",
+  mesh: mesh({ torus: { radius: 1.084, tube: 0.021 } }, { material: "seamBlack" }),
+  transform: { position: [0, 0, 0], rotation: [52, -24, 38] },
+};
+nodes.seamSideR = {
+  parent: "ballWhole",
+  mesh: mesh({ torus: { radius: 1.084, tube: 0.021 } }, { material: "seamBlack" }),
+  transform: { position: [0, 0, 0], rotation: [-52, 24, -38] },
+};
+
+// --- Glitch-sliced basketball discs + red/cyan horizontal shards (burst at t = 2.2..3.8s!) ---
+nodes.sliceRig = { transform: { position: [0.0, 0.25, 0.15], scale: [0.001, 0.001, 0.001] } };
+const sliceDefs: Array<[number, number, number, string]> = [
+  [1.02, 0.48, -0.32, "basketball"],
+  [0.82, 0.72, 0.36, "basketball"],
+  [0.62, 0.92, -0.45, "basketball"],
+  [0.42, 1.06, 0.58, "basketball"],
+  [0.22, 1.12, -0.22, "sliceGrey"],
+  [0.02, 1.14, 0.48, "basketball"],
+  [-0.18, 1.1, -0.62, "basketball"],
+  [-0.38, 1.02, 0.26, "sliceGrey"],
+  [-0.58, 0.88, -0.44, "basketball"],
+  [-0.78, 0.68, 0.34, "basketball"],
+  [-0.96, 0.44, -0.24, "basketball"],
+];
+sliceDefs.forEach(([sy, r, ox, mat], idx) => {
+  nodes[`disc_${idx}`] = {
+    parent: "sliceRig",
+    mesh: mesh({ cylinder: { radius: r, height: 0.145, segments: 28 } }, { material: mat }),
+    transform: { position: [ox, sy, 0] },
   };
-  // Bright cyan & crimson horizontal glitch bars flanking the slices
-  nodes[`cyanShard${i}`] = {
-    parent: "sphereRig",
-    mesh: mesh({ box: { size: [0.55 + (i % 3) * 0.35, 0.11, 0.18] } }, { material: "glitchCyan" }),
-    transform: { position: [jitterX + r * 0.88 + 0.35, y + 0.04, 0.35] },
+  // Vivid red-left & electric-cyan-right horizontal glitch ribbons jutting off each slice
+  nodes[`glitchRed_${idx}`] = {
+    parent: "sliceRig",
+    mesh: mesh({ box: { size: [0.75 + (idx % 3) * 0.38, 0.055, 0.16] } }, { material: "glitchRed" }),
+    transform: { position: [ox - r - 0.32, sy + 0.02, 0.08] },
   };
-  nodes[`redShard${i}`] = {
-    parent: "sphereRig",
-    mesh: mesh({ box: { size: [0.48 + ((i + 1) % 3) * 0.3, 0.1, 0.16] } }, { material: "glitchRed" }),
-    transform: { position: [jitterX - r * 0.9 - 0.3, y - 0.03, 0.35] },
+  nodes[`glitchCyan_${idx}`] = {
+    parent: "sliceRig",
+    mesh: mesh({ box: { size: [0.68 + ((idx + 1) % 3) * 0.4, 0.055, 0.16] } }, { material: "glitchCyan" }),
+    transform: { position: [ox + r + 0.3, sy - 0.02, 0.08] },
   };
-}
+});
 
 export default defineScene({
   camera: {
-    position: [0.2, 0.4, 11.4],
-    target: [-0.1, 0.1, 0],
+    position: [0.4, 0.35, 8.2],
+    target: [0.0, -0.05, 0.0],
     fov: 38,
   },
   environment: {
-    background: { solid: "#d2dce6" },
+    background: {
+      linear_gradient: { from: "#c6cfd8", to: "#e4eaef", angle: 180 },
+    },
   },
   lighting: {
     rig: "studio_soft",
-    rig_intensity: 0.48,
+    rig_intensity: 0.45,
     lights: {
-      key: {
+      sun: {
         directional: {
-          direction: [-0.45, -0.78, -0.45],
-          color: "#f4f8fc",
-          intensity: 1.15,
+          direction: [-0.45, -0.68, -0.58],
+          color: "#ffffff",
+          intensity: 1.9,
           cast_shadows: true,
         },
       },
-      rim: {
+      fill: {
         directional: {
-          direction: [0.65, -0.25, -0.65],
-          color: "#8ce4ff",
-          intensity: 0.45,
+          direction: [0.6, -0.2, 0.7],
+          color: "#dce8f5",
+          intensity: 0.55,
         },
       },
     },
   },
   materials: {
-    studioFloor: { color: "#b6c2ce", roughness: 0.82 },
-    studioWall: { color: "#aebbc8", roughness: 0.95 },
-    studioBand: { color: "#9ba9b8", roughness: 0.95 },
-    whiteLine: { color: "#eef4fa", emissive: "#dce6f0", emissive_intensity: 0.2 },
-    matteBlack: { color: "#0c1016", roughness: 0.65 },
-    slatGrey: { color: "#28303b", roughness: 0.55, metalness: 0.25 },
-    crimsonRed: { color: "#d83816", roughness: 0.42, metalness: 0.1 },
-    sliceSlate: { color: "#586878", roughness: 0.42, metalness: 0.35 },
-    glitchCyan: { color: "#12dcff", emissive: "#00c8f4", emissive_intensity: 1.1 },
-    glitchRed: { color: "#f41628", emissive: "#e80c20", emissive_intensity: 1.0 },
+    courtFloor: { color: "#b6c2cf", roughness: 0.78 },
+    lineWhite: { color: "#f6f8fa", roughness: 0.5 },
+    wallBase: { color: "#cfd8e1", roughness: 0.88 },
+    wallSun: { color: "#e6edf3", roughness: 0.85 },
+    gateBlack: { color: "#12151a", roughness: 0.42, metalness: 0.3 },
+    gateSlat: { color: "#282e38", roughness: 0.36, metalness: 0.45 },
+    basketball: { color: "#e64810", roughness: 0.62 },
+    seamBlack: { color: "#121214", roughness: 0.55 },
+    sliceGrey: { color: "#5e6874", roughness: 0.35, metalness: 0.55 },
+    glitchRed: { color: "#ff1630", emissive: "#ff1028", emissive_intensity: 2.0, unlit: true },
+    glitchCyan: { color: "#08f0ff", emissive: "#00e8ff", emissive_intensity: 2.0, unlit: true },
   },
   nodes,
   post: {
-    exposure: 0.82,
+    exposure: 0.94,
+    bloom: 0.12,
     passes: [
       glitchPost({
-        amount: 0.52,
-        chromaShift: 0.015,
-        bands: 44,
-        scanlines: 0.05,
-        rate: 10,
+        amount: 0.75,
+        chromaShift: 0.018,
+        bands: 42,
+        scanlines: 0.06,
+        rate: 16,
+        burstWindow: [2.15, 3.85],
       }),
     ],
   },
@@ -150,37 +200,42 @@ export default defineScene({
     duration: 6,
     loop: "loop",
     tracks: {
-      spherePass: track("sphereRig", "position", [
-        key(0, [-2.4, 0.25, 0.15]),
-        key(1.5, [-1.2, 0.25, 0.15], "ease_in_out_sine"),
-        key(3.0, [-0.15, 0.25, 0.15], "ease_in_out_sine"),
-        key(4.5, [1.2, 0.25, 0.15], "ease_in_out_sine"),
-        key(6.0, [2.4, 0.25, 0.15], "ease_in_out_sine"),
+      // Basketball flies smoothly left -> through gate -> right
+      ballPos: track("ballWhole", "position", [
+        key(0, [-4.8, 0.42, 0.15]),
+        key(1.5, [-2.45, 0.35, 0.15]),
+        key(2.35, [-0.55, 0.3, 0.15]),
+        key(3.65, [0.55, 0.3, 0.15]),
+        key(4.5, [2.35, 0.25, 0.15]),
+        key(6.0, [4.8, 0.2, 0.15]),
       ]),
-      sphereSpin: track("sphereRig", "rotation", [
-        key(0, [0, 0, 0]),
-        key(6, [0, 360, 0]),
+      ballSpin: track("ballWhole", "rotation", [
+        key(0, [0, 0, 12]),
+        key(6.0, [0, 180, -348]),
       ]),
-      slice2Shift: track("slice2", "position", [
-        key(0, [-0.55, -0.96, 0]),
-        key(1.5, [0.65, -0.96, 0], "ease_in_out_cubic"),
-        key(3.0, [-0.45, -0.96, 0], "ease_in_out_cubic"),
-        key(4.5, [0.55, -0.96, 0], "ease_in_out_cubic"),
-        key(6.0, [-0.55, -0.96, 0], "ease_in_out_cubic"),
+      // Swap smoothly from intact ball to glitch slices right inside the gate!
+      ballScale: track("ballWhole", "scale", [
+        key(0, [1, 1, 1]),
+        key(2.25, [1, 1, 1]),
+        key(2.42, [0.001, 0.001, 0.001]),
+        key(3.58, [0.001, 0.001, 0.001]),
+        key(3.75, [1, 1, 1]),
+        key(6.0, [1, 1, 1]),
       ]),
-      slice5Shift: track("slice5", "position", [
-        key(0, [0.52, 0.19, 0]),
-        key(1.5, [-0.62, 0.19, 0], "ease_in_out_cubic"),
-        key(3.0, [0.48, 0.19, 0], "ease_in_out_cubic"),
-        key(4.5, [-0.52, 0.19, 0], "ease_in_out_cubic"),
-        key(6.0, [0.52, 0.19, 0], "ease_in_out_cubic"),
+      sliceScale: track("sliceRig", "scale", [
+        key(0, [0.001, 0.001, 0.001]),
+        key(2.25, [0.001, 0.001, 0.001]),
+        key(2.42, [1, 1, 1]),
+        key(3.58, [1, 1, 1]),
+        key(3.75, [0.001, 0.001, 0.001]),
+        key(6.0, [0.001, 0.001, 0.001]),
       ]),
-      slice7Shift: track("slice7", "position", [
-        key(0, [-0.42, 0.96, 0]),
-        key(1.5, [0.52, 0.96, 0], "ease_in_out_cubic"),
-        key(3.0, [-0.48, 0.96, 0], "ease_in_out_cubic"),
-        key(4.5, [0.42, 0.96, 0], "ease_in_out_cubic"),
-        key(6.0, [-0.42, 0.96, 0], "ease_in_out_cubic"),
+      sliceJitter: track("sliceRig", "position", [
+        key(2.4, [-0.25, 0.3, 0.15]),
+        key(2.7, [0.1, 0.32, 0.15]),
+        key(3.0, [-0.08, 0.28, 0.15]),
+        key(3.3, [0.18, 0.3, 0.15]),
+        key(3.6, [0.35, 0.28, 0.15]),
       ]),
     },
   },

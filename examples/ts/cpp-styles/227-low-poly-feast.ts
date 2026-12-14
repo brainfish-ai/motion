@@ -3,378 +3,470 @@ import {
   mesh,
   track,
   key,
+  type Material,
   type Node,
 } from "@motion-sdk/scene";
 
+const lowPolyFlat = (m: Material): Material => ({
+  roughness: 0.82,
+  shading: "flat",
+  ...m,
+});
+
 /**
- * 227 — Low-Poly Feast (Medieval Banquet)
+ * 227 — Low-Poly Flat-Shaded Royal Feast
  * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
  * https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  *
- * Crisp flat-shaded (`shading: "flat"`) low-poly medieval banquet hall with
- * tapestries, glowing wall sconces, crimson feast table laden with faceted
- * grapes & golden goblets, crowned royal guests, white-hatted chef, and a
- * giant roasted turkey hoisted across the foreground on a giant carving fork.
+ * Crisp `lowPolyFlat()` faceted materials inside a candlelit mahogany hall:
+ * crimson & emerald tapestry panels with gold diamonds, draped wine-red
+ * banquet table, surprised chef & royal guests throwing their hands up as a
+ * crimson-sleeved arm lifts the roast turkey clean off the platter on a giant
+ * silver fork.
  */
 
 const nodes: Record<string, Node> = {};
 
-// Deep plum medieval hall back wall + crimson & emerald tapestries + gold trim
-nodes.wall = {
-  mesh: mesh({ box: { size: [22, 11, 0.5] } }, { material: "hallWall" }),
-  transform: { position: [0, 2.8, -5.2] },
+// --- Candlelit mahogany banquet hall with alternating crimson/emerald tapestries & gold diamonds ---
+nodes.backWall = {
+  mesh: mesh({ box: { size: [22, 12, 0.3] } }, { material: "hallDark" }),
+  transform: { position: [0, 3.2, -4.6] },
 };
 for (let i = 0; i < 7; i++) {
-  const x = -6.9 + i * 2.3;
-  nodes[`tap${i}`] = {
-    mesh: mesh({ box: { size: [1.32, 5.2, 0.16] } }, { material: i % 2 === 0 ? "tapRed" : "tapGreen" }),
-    transform: { position: [x, 3.2, -4.88] },
+  const x = -6.0 + i * 2.0;
+  nodes[`banner_${i}`] = {
+    mesh: mesh({ box: { size: [1.45, 7.6, 0.08] } }, { material: i % 2 === 0 ? "bannerRed" : "bannerTeal" }),
+    transform: { position: [x, 3.4, -4.4] },
   };
-  nodes[`pillar${i}`] = {
-    mesh: mesh({ box: { size: [0.18, 9.0, 0.34] } }, { material: "goldWood" }),
-    transform: { position: [x + 1.15, 3.0, -4.75] },
+  nodes[`pillar_${i}`] = {
+    mesh: mesh({ box: { size: [0.16, 8.2, 0.22] } }, { material: "woodTrim" }),
+    transform: { position: [x - 0.98, 3.4, -4.3] },
+  };
+  // Gold diamond crest on each tapestry
+  nodes[`crest_${i}`] = {
+    mesh: mesh({ box: { size: [0.68, 0.68, 0.05] } }, { material: "goldAccent" }),
+    transform: { position: [x, 1.35, -4.32], rotation: [0, 0, 45] },
   };
 }
-// Glowing banquet wall candles
-for (let c = 0; c < 9; c++) {
-  const x = -6.0 + c * 1.5;
-  const h = 1.1 + (c % 3) * 0.35;
-  nodes[`candle${c}`] = {
-    mesh: mesh({ cylinder: { radius: 0.08, height: h, segments: 6 } }, { material: "candleWax" }),
-    transform: { position: [x, 1.5 + h * 0.5, -3.7] },
+// Warm glowing tapers along the wainscoting
+const candleXs = [-4.9, -3.5, -2.1, -1.65, -0.5, 0.85, 2.35, 3.65, 4.4, 5.1];
+candleXs.forEach((cx, i) => {
+  const h = 1.45 + (i % 3) * 0.28;
+  nodes[`candle_${i}`] = {
+    mesh: mesh({ cylinder: { radius: 0.055, height: h, segments: 6 } }, { material: "candleWax" }),
+    transform: { position: [cx, 0.75 + h * 0.5, -3.6] },
   };
-  nodes[`flame${c}`] = {
-    mesh: mesh({ icosahedron: { radius: 0.14 } }, { material: "candleFlame" }),
-    transform: { position: [x, 1.6 + h, -3.7], scale: [0.7, 1.5, 0.7] },
+  nodes[`flame_${i}`] = {
+    mesh: mesh({ cone: { radius: 0.075, height: 0.28, segments: 5 } }, { material: "candleFlame" }),
+    transform: { position: [cx, 0.82 + h, -3.6] },
+  };
+});
+
+// --- Deep crimson draped banquet table with gold border trim & pleated cloth folds ---
+nodes.tableTop = {
+  mesh: mesh({ box: { size: [12.8, 0.24, 3.6] } }, { material: "clothCrimson" }),
+  transform: { position: [0, -0.56, -0.2] },
+};
+nodes.tableGoldEdge = {
+  mesh: mesh({ box: { size: [12.84, 0.09, 3.64] } }, { material: "goldTrim" }),
+  transform: { position: [0, -0.68, -0.2] },
+};
+nodes.tableCloth = {
+  mesh: mesh({ box: { size: [12.6, 2.9, 3.5] } }, { material: "clothDeep" }),
+  transform: { position: [0, -2.15, -0.2] },
+};
+// Draped vertical tablecloth shadow pleats along the front edge
+for (let f = 0; f < 9; f++) {
+  nodes[`pleat_${f}`] = {
+    mesh: mesh({ box: { size: [0.32, 2.6, 0.16] } }, { material: f % 2 === 0 ? "clothShadow" : "clothCrimson" }),
+    transform: { position: [-5.1 + f * 1.28, -2.05, 1.56] },
   };
 }
 
-// Long crimson feast table with gold trim border
-nodes.tableCloth = {
-  mesh: mesh({ box: { size: [14.5, 2.6, 3.6] } }, { material: "tableCrimson" }),
-  transform: { position: [0.5, -2.2, 0.4] },
+// --- Ornate turkey platter, faceted grape plates, golden goblets & rolls ---
+nodes.platterRim = {
+  mesh: mesh({ cylinder: { radius: 1.38, height: 0.09, segments: 12 } }, { material: "goldTrim" }),
+  transform: { position: [-2.65, -0.4, 0.35], scale: [1.18, 1.0, 0.72] },
 };
-nodes.tableGold = {
-  mesh: mesh({ box: { size: [14.6, 0.12, 3.68] } }, { material: "goldTrim" }),
-  transform: { position: [0.5, -0.95, 0.4] },
+nodes.platterInner = {
+  mesh: mesh({ cylinder: { radius: 1.05, height: 0.1, segments: 12 } }, { material: "plateSilver" }),
+  transform: { position: [-2.65, -0.39, 0.35], scale: [1.18, 1.0, 0.72] },
 };
-// Large decorative platter on left + plates of faceted green & purple grapes + golden goblets
-nodes.platter = {
-  mesh: mesh({ cylinder: { radius: 1.45, height: 0.16, segments: 12 } }, { material: "silverMetal" }),
-  transform: { position: [-3.4, -0.82, 0.95], scale: [1.35, 1, 0.78] },
-};
-for (let g = 0; g < 12; g++) {
-  const a = (g / 12) * Math.PI * 2;
-  nodes[`garnish${g}`] = {
-    mesh: mesh({ icosahedron: { radius: 0.18 } }, { material: g % 2 === 0 ? "leafGreen" : "tapRed" }),
-    transform: { position: [-3.4 + Math.cos(a) * 1.55, -0.7, 0.95 + Math.sin(a) * 0.88] },
+for (let g = 0; g < 14; g++) {
+  const a = (g / 14) * Math.PI * 2;
+  nodes[`garnish_${g}`] = {
+    mesh: mesh({ sphere: { radius: 0.11, segments: 5 } }, { material: g % 2 === 0 ? "leafGreen" : "garnetRed" }),
+    transform: { position: [-2.65 + Math.cos(a) * 1.4, -0.32, 0.35 + Math.sin(a) * 0.85] },
   };
 }
-const fruitPlates: Array<[number, number, string]> = [
-  [-0.95, 1.05, "grapeGreen"],
-  [0.95, 1.05, "grapePurple"],
-  [2.95, 1.05, "grapeGreen"],
-  [4.85, 1.05, "grapePurple"],
+const plates: Array<[number, number, string]> = [
+  [-0.75, 0.55, "grapeGreen"],
+  [0.75, 0.55, "grapePurple"],
+  [2.25, 0.55, "grapeGreen"],
+  [3.75, 0.55, "grapePurple"],
 ];
-fruitPlates.forEach(([px, pz, mat], pi) => {
-  nodes[`plate${pi}`] = {
-    mesh: mesh({ cylinder: { radius: 0.72, height: 0.08, segments: 10 } }, { material: "plateWhite" }),
-    transform: { position: [px, -0.85, pz] },
+plates.forEach(([px, pz, mat], i) => {
+  nodes[`plate_${i}`] = {
+    mesh: mesh({ cylinder: { radius: 0.58, height: 0.06, segments: 9 } }, { material: "plateSilver" }),
+    transform: { position: [px, -0.41, pz] },
   };
   for (let b = 0; b < 7; b++) {
     const a = (b / 6) * Math.PI * 2;
-    const r = b === 0 ? 0 : 0.34;
-    nodes[`grape_${pi}_${b}`] = {
-      mesh: mesh({ icosahedron: { radius: 0.19 } }, { material: mat }),
-      transform: { position: [px + Math.cos(a) * r, -0.68 + (b === 0 ? 0.18 : 0), pz + Math.sin(a) * r] },
+    const r = b === 6 ? 0 : 0.25;
+    nodes[`grape_${i}_${b}`] = {
+      mesh: mesh({ sphere: { radius: 0.15, segments: 5 } }, { material: mat }),
+      transform: { position: [px + Math.cos(a) * r, -0.26 + (b === 6 ? 0.14 : 0), pz + Math.sin(a) * r] },
     };
   }
 });
-// Golden goblets & rolls
-for (const [gx, gz] of [
-  [-4.1, 1.3],
-  [-0.1, 1.25],
-  [3.75, 1.2],
-] as const) {
-  nodes[`gobStem_${gx}`] = {
-    mesh: mesh({ cylinder: { radius: 0.07, height: 0.52, segments: 6 } }, { material: "goldTrim" }),
-    transform: { position: [gx, -0.58, gz] },
+// Dinner rolls on rear dishes
+for (let r = 0; r < 4; r++) {
+  const rx = -0.8 + r * 1.5;
+  nodes[`rollPlate_${r}`] = {
+    mesh: mesh({ cylinder: { radius: 0.42, height: 0.05, segments: 8 } }, { material: "plateSilver" }),
+    transform: { position: [rx, -0.42, -0.45] },
   };
-  nodes[`gobCup_${gx}`] = {
-    mesh: mesh({ cylinder: { radius: 0.24, height: 0.36, segments: 7 } }, { material: "goldTrim" }),
-    transform: { position: [gx, -0.22, gz] },
-  };
-}
-
-// --- Left: Low-poly white-hatted chef with mustache & cleaver ---
-nodes.chef = { transform: { position: [-5.5, -1.35, -0.6], rotation: [0, 18, 0] } };
-nodes.chefBody = {
-  parent: "chef",
-  mesh: mesh({ cylinder: { radius: 0.56, height: 1.5, segments: 7 } }, { material: "chefWhite" }),
-  transform: { position: [0, 0.7, 0] },
-};
-nodes.chefHead = {
-  parent: "chef",
-  mesh: mesh({ cylinder: { radius: 0.44, height: 0.88, segments: 7 } }, { material: "skinDark" }),
-  transform: { position: [0, 1.85, 0] },
-};
-nodes.chefNose = {
-  parent: "chef",
-  mesh: mesh({ icosahedron: { radius: 0.14 } }, { material: "noseWarm" }),
-  transform: { position: [0.06, 1.85, 0.44] },
-};
-nodes.chefStache = {
-  parent: "chef",
-  mesh: mesh({ box: { size: [0.56, 0.16, 0.18] } }, { material: "hairDark" }),
-  transform: { position: [0.04, 1.62, 0.44] },
-};
-nodes.chefToqueBase = {
-  parent: "chef",
-  mesh: mesh({ cylinder: { radius: 0.48, height: 0.38, segments: 8 } }, { material: "chefWhite" }),
-  transform: { position: [0, 2.42, 0] },
-};
-for (let p = 0; p < 4; p++) {
-  const a = (p / 4) * Math.PI * 2 + 0.4;
-  nodes[`chefPuff${p}`] = {
-    parent: "chef",
-    mesh: mesh({ icosahedron: { radius: 0.36 } }, { material: "chefWhite" }),
-    transform: { position: [Math.cos(a) * 0.28, 2.75, Math.sin(a) * 0.22] },
-  };
-}
-nodes.cleaver = {
-  parent: "chef",
-  mesh: mesh({ box: { size: [0.72, 0.36, 0.06] } }, { material: "silverMetal" }),
-  transform: { position: [-0.62, 1.25, 0.58], rotation: [0, 0, -28] },
-};
-
-// --- Back row: 4 royal medieval low-poly banquet guests (including crowned King!) ---
-function addGuest(
-  id: string,
-  opts: { x: number; y: number; z: number; robe: string; skin: string; hat: "crown" | "redCap" | "greenCap"; armsUp?: boolean },
-) {
-  nodes[id] = { transform: { position: [opts.x, opts.y, opts.z] } };
-  nodes[`${id}Body`] = {
-    parent: id,
-    mesh: mesh({ cylinder: { radius: 0.58, height: 1.5, segments: 7 } }, { material: opts.robe }),
-    transform: { position: [0, 0.72, 0] },
-  };
-  nodes[`${id}Collar`] = {
-    parent: id,
-    mesh: mesh({ cylinder: { radius: 0.48, height: 0.16, segments: 8 } }, { material: "goldTrim" }),
-    transform: { position: [0, 1.5, 0] },
-  };
-  nodes[`${id}Head`] = {
-    parent: id,
-    mesh: mesh({ cylinder: { radius: 0.42, height: 0.85, segments: 7 } }, { material: opts.skin }),
-    transform: { position: [0, 2.02, 0] },
-  };
-  nodes[`${id}Nose`] = {
-    parent: id,
-    mesh: mesh({ icosahedron: { radius: 0.13 } }, { material: "noseWarm" }),
-    transform: { position: [0, 2.0, 0.42] },
-  };
-  for (const side of [-1, 1]) {
-    nodes[`${id}Eye${side > 0 ? "R" : "L"}`] = {
-      parent: id,
-      mesh: mesh({ box: { size: [0.1, 0.14, 0.06] } }, { material: "hairDark" }),
-      transform: { position: [side * 0.15, 2.14, 0.4] },
+  for (let k = 0; k < 3; k++) {
+    nodes[`roll_${r}_${k}`] = {
+      mesh: mesh({ sphere: { radius: 0.14, segments: 5 } }, { material: "rollGold" }),
+      transform: { position: [rx + (k - 1) * 0.17, -0.32, -0.45 + (k % 2) * 0.12] },
     };
   }
-  if (opts.hat === "crown") {
-    nodes[`${id}Crown`] = {
+}
+// Golden wine goblets
+for (const [gx, gz, tag] of [
+  [-3.25, 0.6, "L"],
+  [-0.1, 0.72, "C"],
+  [2.9, 0.72, "R"],
+] as const) {
+  nodes[`gobletStem_${tag}`] = {
+    mesh: mesh({ cylinder: { radius: 0.05, height: 0.34, segments: 6 } }, { material: "goldTrim" }),
+    transform: { position: [gx, -0.26, gz] },
+  };
+  nodes[`gobletCup_${tag}`] = {
+    mesh: mesh({ cylinder: { radius: 0.16, height: 0.24, segments: 7 } }, { material: "goldTrim" }),
+    transform: { position: [gx, -0.02, gz] },
+  };
+  nodes[`gobletWine_${tag}`] = {
+    mesh: mesh({ cylinder: { radius: 0.13, height: 0.05, segments: 7 } }, { material: "garnetRed" }),
+    transform: { position: [gx, 0.09, gz] },
+  };
+}
+
+// --- Expressive low-poly chef on the left holding cleaver & surprised royal guests ---
+function addGuest(
+  id: string,
+  x: number,
+  z: number,
+  tunicMat: string,
+  skinMat: string,
+  hat: "chef" | "crown" | "redCap" | "tealCap",
+  armsUp: boolean,
+) {
+  nodes[id] = { transform: { position: [x, -0.1, z] } };
+  // Faceted torso & collar
+  nodes[`${id}_torso`] = {
+    parent: id,
+    mesh: mesh({ cylinder: { radius: 0.48, height: 1.28, segments: 6 } }, { material: tunicMat }),
+    transform: { position: [0, 0.42, 0], scale: [1.1, 1.0, 0.82] },
+  };
+  nodes[`${id}_collar`] = {
+    parent: id,
+    mesh: mesh({ cylinder: { radius: 0.36, height: 0.12, segments: 6 } }, { material: "goldTrim" }),
+    transform: { position: [0, 1.05, 0] },
+  };
+  // Faceted sculpted head (icosahedron/low-seg sphere — NOT a flat square block!)
+  nodes[`${id}_head`] = {
+    parent: id,
+    mesh: mesh({ sphere: { radius: 0.39, segments: 7 } }, { material: skinMat }),
+    transform: { position: [0, 1.44, 0.02], scale: [0.95, 1.1, 0.94] },
+  };
+  // Nose, wide eyes, bushy moustache / surprised 'O' mouth
+  nodes[`${id}_nose`] = {
+    parent: id,
+    mesh: mesh({ sphere: { radius: 0.095, segments: 5 } }, { material: "nosePink" }),
+    transform: { position: [0, 1.42, 0.37] },
+  };
+  for (const s of [-1, 1] as const) {
+    nodes[`${id}_eye_${s}`] = {
       parent: id,
-      mesh: mesh({ cylinder: { radius: 0.44, height: 0.34, segments: 6 } }, { material: "goldTrim" }),
-      transform: { position: [0, 2.58, 0] },
+      mesh: mesh({ sphere: { radius: 0.055, segments: 5 } }, { material: "darkEye" }),
+      transform: { position: [s * 0.14, 1.54, 0.32] },
     };
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      nodes[`${id}Spike${k}`] = {
+    nodes[`${id}_brow_${s}`] = {
+      parent: id,
+      mesh: mesh({ box: { size: [0.15, 0.045, 0.06] } }, { material: "hairBrown" }),
+      transform: { position: [s * 0.15, 1.64, 0.33], rotation: [0, 0, s * 14] },
+    };
+  }
+  if (hat === "crown") {
+    nodes[`${id}_mouth`] = {
+      parent: id,
+      mesh: mesh({ sphere: { radius: 0.085, segments: 6 } }, { material: "darkEye" }),
+      transform: { position: [0, 1.24, 0.34], scale: [0.9, 1.2, 0.5] },
+    };
+    nodes[`${id}_hairL`] = {
+      parent: id,
+      mesh: mesh({ sphere: { radius: 0.22, segments: 5 } }, { material: "goldAccent" }),
+      transform: { position: [-0.36, 1.4, -0.04], scale: [0.7, 1.3, 0.8] },
+    };
+    nodes[`${id}_hairR`] = {
+      parent: id,
+      mesh: mesh({ sphere: { radius: 0.22, segments: 5 } }, { material: "goldAccent" }),
+      transform: { position: [0.36, 1.4, -0.04], scale: [0.7, 1.3, 0.8] },
+    };
+    nodes[`${id}_hat`] = {
+      parent: id,
+      mesh: mesh({ cylinder: { radius: 0.36, height: 0.26, segments: 6 } }, { material: "goldTrim" }),
+      transform: { position: [0, 1.88, 0] },
+    };
+    for (let p = 0; p < 4; p++) {
+      nodes[`${id}_pt_${p}`] = {
         parent: id,
-        mesh: mesh({ cone: { radius: 0.14, height: 0.34, segments: 4 } }, { material: "goldTrim" }),
-        transform: { position: [Math.cos(a) * 0.36, 2.86, Math.sin(a) * 0.36] },
+        mesh: mesh({ cone: { radius: 0.09, height: 0.22, segments: 4 } }, { material: "goldTrim" }),
+        transform: { position: [-0.24 + p * 0.16, 2.08, 0.22] },
       };
     }
   } else {
-    nodes[`${id}Cap`] = {
-      parent: id,
-      mesh: mesh({ cone: { radius: 0.48, height: 0.56, segments: 7 } }, { material: opts.hat === "redCap" ? "tapRed" : "tapGreen" }),
-      transform: { position: [0, 2.66, 0] },
-    };
-    nodes[`${id}Stache`] = {
-      parent: id,
-      mesh: mesh({ box: { size: [0.56, 0.16, 0.16] } }, { material: "hairDark" }),
-      transform: { position: [0, 1.78, 0.42] },
-    };
-  }
-  if (opts.armsUp) {
-    for (const side of [-1, 1]) {
-      nodes[`${id}Arm${side > 0 ? "R" : "L"}`] = {
+    // Bushy low-poly moustache + shocked mouth below
+    for (const s of [-1, 1] as const) {
+      nodes[`${id}_stache_${s}`] = {
         parent: id,
-        mesh: mesh({ box: { size: [0.24, 0.92, 0.24] } }, { material: opts.robe }),
-        transform: { position: [side * 0.64, 1.85, 0.18], rotation: [0, 0, side * 22] },
+        mesh: mesh({ sphere: { radius: 0.13, segments: 5 } }, { material: "hairBrown" }),
+        transform: { position: [s * 0.12, 1.32, 0.35], scale: [1.25, 0.72, 0.7] },
+      };
+    }
+    if (hat === "chef") {
+      nodes[`${id}_hatBase`] = {
+        parent: id,
+        mesh: mesh({ cylinder: { radius: 0.36, height: 0.36, segments: 7 } }, { material: "chefWhite" }),
+        transform: { position: [0, 1.9, 0] },
+      };
+      for (const [px, pz, k] of [
+        [-0.22, 0.08, 0],
+        [0.22, 0.08, 1],
+        [0, 0.0, 2],
+      ] as const) {
+        nodes[`${id}_toque_${k}`] = {
+          parent: id,
+          mesh: mesh({ sphere: { radius: 0.28, segments: 6 } }, { material: "chefWhite" }),
+          transform: { position: [px, 2.18, pz] },
+        };
+      }
+      // Silver chef cleaver raised in hand
+      nodes[`${id}_cleaver`] = {
+        parent: id,
+        mesh: mesh({ box: { size: [0.18, 0.44, 0.04] } }, { material: "forkSilver" }),
+        transform: { position: [-0.56, 1.1, 0.34], rotation: [0, 0, 28] },
+      };
+    } else {
+      nodes[`${id}_hat`] = {
+        parent: id,
+        mesh: mesh({ sphere: { radius: 0.38, segments: 7 } }, { material: hat === "redCap" ? "bannerRed" : "bannerTeal" }),
+        transform: { position: [0, 1.84, -0.02], scale: [1.05, 0.75, 1.05] },
       };
     }
   }
+
+  // Raised shocked arms!
+  for (const s of [-1, 1] as const) {
+    nodes[`${id}_arm_${s}`] = {
+      parent: id,
+      mesh: mesh({ cylinder: { radius: 0.13, height: 0.78, segments: 6 } }, { material: tunicMat }),
+      transform: {
+        position: [s * 0.56, armsUp ? 1.18 : 0.68, 0.14],
+        rotation: [armsUp ? -18 : 0, 0, armsUp ? s * 22 : -s * 24],
+      },
+    };
+    nodes[`${id}_hand_${s}`] = {
+      parent: id,
+      mesh: mesh({ sphere: { radius: 0.13, segments: 5 } }, { material: skinMat }),
+      transform: { position: [s * (armsUp ? 0.46 : 0.66), armsUp ? 1.56 : 0.34, 0.24] },
+    };
+  }
 }
 
-addGuest("noble1", { x: 0.85, y: -1.15, z: -1.5, robe: "tapGreen", skin: "skinDark", hat: "redCap", armsUp: true });
-addGuest("king", { x: 2.35, y: -0.75, z: -2.0, robe: "tableCrimson", skin: "skinLight", hat: "crown", armsUp: true });
-addGuest("noble2", { x: 4.1, y: -1.1, z: -1.6, robe: "tapGreen", skin: "skinDark", hat: "greenCap" });
-addGuest("noble3", { x: 5.75, y: -1.05, z: -1.4, robe: "tapRed", skin: "skinWarm", hat: "redCap" });
+addGuest("chef", -4.4, -0.8, "chefWhite", "skinTan", "chef", false);
+addGuest("guest1", 0.0, -1.7, "bannerTeal", "skinWarm", "redCap", true);
+addGuest("king", 1.35, -1.85, "clothCrimson", "skinLight", "crown", true);
+addGuest("guest3", 2.85, -1.75, "bannerTeal", "skinTan", "tealCap", false);
+addGuest("guest4", 4.35, -1.6, "clothCrimson", "skinLight", "redCap", false);
 
-// --- HERO FOREGROUND: Giant silver carving fork + giant roasted low-poly turkey ---
-nodes.forkRig = { transform: { position: [0.0, 0.42, 2.05], rotation: [0, 0, -4] } };
+// --- Giant silver fork + crimson-sleeved hand + faceted roast turkey ---
+nodes.forkRig = { transform: { position: [0.0, 0.42, 1.2], rotation: [0, 0, -4] } };
+// Deep-burgundy royal sleeve, gold cuff, sculpted low-poly hand & ruby ring
+nodes.sleeve = {
+  parent: "forkRig",
+  mesh: mesh({ cylinder: { radius: 0.42, height: 4.8, segments: 7 } }, { material: "clothCrimson" }),
+  transform: { position: [3.85, -0.24, 0.06], rotation: [0, 0, 86], scale: [0.85, 1.0, 0.85] },
+};
+nodes.cuff = {
+  parent: "forkRig",
+  mesh: mesh({ cylinder: { radius: 0.46, height: 0.26, segments: 7 } }, { material: "goldTrim" }),
+  transform: { position: [1.45, -0.14, 0.06], rotation: [0, 0, 86] },
+};
+nodes.handPalm = {
+  parent: "forkRig",
+  mesh: mesh({ sphere: { radius: 0.44, segments: 7 } }, { material: "skinLight" }),
+  transform: { position: [0.88, -0.1, 0.14], scale: [1.28, 0.78, 0.82] },
+};
+for (let fi = 0; fi < 4; fi++) {
+  nodes[`finger_${fi}`] = {
+    parent: "forkRig",
+    mesh: mesh({ box: { size: [0.13, 0.42, 0.13] } }, { material: "skinLight" }),
+    transform: { position: [0.42 + fi * 0.16, -0.26, 0.32], rotation: [14, 0, -14] },
+  };
+}
+nodes.rubyRing = {
+  parent: "forkRig",
+  mesh: mesh({ sphere: { radius: 0.09, segments: 5 } }, { material: "garnetRed" }),
+  transform: { position: [0.58, -0.22, 0.4] },
+};
 
-// Giant crimson royal sleeve & faceted hand holding the fork from the right
-nodes.giantSleeve = {
-  parent: "forkRig",
-  mesh: mesh({ cylinder: { radius: 0.44, height: 4.5, segments: 7 } }, { material: "tableCrimson" }),
-  transform: { position: [4.75, -0.35, 0.4], rotation: [0, 0, 84] },
-};
-nodes.giantCuff = {
-  parent: "forkRig",
-  mesh: mesh({ cylinder: { radius: 0.48, height: 0.18, segments: 8 } }, { material: "goldTrim" }),
-  transform: { position: [2.52, -0.14, 0.4], rotation: [0, 0, 84] },
-};
-nodes.giantHand = {
-  parent: "forkRig",
-  mesh: mesh({ icosahedron: { radius: 0.62 } }, { material: "skinWarm" }),
-  transform: { position: [1.92, -0.02, 0.42], scale: [1.35, 0.78, 0.85] },
-};
-nodes.ringRuby = {
-  parent: "forkRig",
-  mesh: mesh({ icosahedron: { radius: 0.13 } }, { material: "tapRed" }),
-  transform: { position: [1.65, -0.18, 0.92] },
-};
-
-// Giant silver carving fork handle + 4 long curved tines
+// Silver fork handle + curved neck + 4 sleek tines
 nodes.forkHandle = {
   parent: "forkRig",
-  mesh: mesh({ box: { size: [4.8, 0.22, 0.12] } }, { material: "silverMetal" }),
-  transform: { position: [0.35, -0.18, 0.25], rotation: [0, 0, -4] },
+  mesh: mesh({ box: { size: [3.2, 0.14, 0.09] } }, { material: "forkSilver" }),
+  transform: { position: [-0.4, -0.06, 0.0], rotation: [0, 0, -4] },
 };
-for (let t = 0; t < 4; t++) {
-  nodes[`tine${t}`] = {
+for (let ti = 0; ti < 4; ti++) {
+  nodes[`tine_${ti}`] = {
     parent: "forkRig",
-    mesh: mesh({ box: { size: [3.2, 0.08, 0.08] } }, { material: "silverMetal" }),
-    transform: {
-      position: [-3.3, -0.02 + (t - 1.5) * 0.16, 0.25 + (t - 1.5) * 0.14],
-      rotation: [0, 0, -7],
-    },
+    mesh: mesh({ box: { size: [2.25, 0.05, 0.045] } }, { material: "forkSilver" }),
+    transform: { position: [-2.85, 0.08 + (ti - 1.5) * 0.09, (ti - 1.5) * 0.1], rotation: [0, 0, -7] },
   };
 }
 
-// Giant golden-brown faceted roasted turkey perched on the tines!
-nodes.turkey = { parent: "forkRig", transform: { position: [-2.65, 0.72, 0.22], rotation: [0, 12, -10], scale: [0.8, 0.8, 0.8] } };
+// Sculpted low-poly golden-brown roast turkey with two drumsticks + white frills + green herb sprigs!
+nodes.turkey = { parent: "forkRig", transform: { position: [-2.65, 0.54, 0.02], rotation: [0, 0, -10] } };
 nodes.turkeyBody = {
   parent: "turkey",
-  mesh: mesh({ icosahedron: { radius: 1.05 } }, { material: "roastTurkey" }),
-  transform: { scale: [1.45, 0.88, 0.92] },
+  mesh: mesh({ sphere: { radius: 0.86, segments: 7 } }, { material: "turkeyRoast" }),
+  transform: { position: [0, 0.08, 0], scale: [1.28, 0.84, 0.82] },
 };
-for (const side of [-1, 1]) {
-  const s = side < 0 ? "L" : "R";
-  nodes[`drum${s}`] = {
+nodes.turkeyBreast = {
+  parent: "turkey",
+  mesh: mesh({ sphere: { radius: 0.62, segments: 6 } }, { material: "turkeyGolden" }),
+  transform: { position: [0.32, 0.22, 0.06], scale: [1.15, 0.8, 0.78] },
+};
+for (const [dz, tag] of [
+  [0.42, "F"],
+  [-0.42, "B"],
+] as const) {
+  nodes[`drum_${tag}`] = {
     parent: "turkey",
-    mesh: mesh({ cone: { radius: 0.42, height: 1.15, segments: 6 } }, { material: "roastDark" }),
-    transform: { position: [-1.15, 0.36 + side * 0.16, side * 0.48], rotation: [0, 0, 58] },
+    mesh: mesh({ cone: { radius: 0.34, height: 0.88, segments: 6 } }, { material: "turkeyDark" }),
+    transform: { position: [-0.62, 0.25, dz], rotation: [0, 0, 56] },
   };
-  nodes[`bone${s}`] = {
+  nodes[`bone_${tag}`] = {
     parent: "turkey",
-    mesh: mesh({ cylinder: { radius: 0.1, height: 0.46, segments: 6 } }, { material: "chefWhite" }),
-    transform: { position: [-1.72, 0.72 + side * 0.16, side * 0.48], rotation: [0, 0, 58] },
+    mesh: mesh({ cylinder: { radius: 0.065, height: 0.36, segments: 5 } }, { material: "chefWhite" }),
+    transform: { position: [-1.02, 0.52, dz], rotation: [0, 0, 56] },
   };
 }
-// Green rosemary herb sprigs along the turkey's back
-for (let h = 0; h < 4; h++) {
-  nodes[`herb${h}`] = {
+nodes.wingFront = {
+  parent: "turkey",
+  mesh: mesh({ sphere: { radius: 0.34, segments: 6 } }, { material: "turkeyDark" }),
+  transform: { position: [0.42, -0.18, 0.56], scale: [1.3, 0.62, 0.52] },
+};
+for (let h = 0; h < 5; h++) {
+  nodes[`herb_${h}`] = {
     parent: "turkey",
-    mesh: mesh({ box: { size: [0.42, 0.14, 0.16] } }, { material: "leafGreen" }),
-    transform: { position: [-0.45 + h * 0.34, 0.84, 0.05], rotation: [0, 22 * h, 18] },
+    mesh: mesh({ sphere: { radius: 0.1, segments: 5 } }, { material: "leafGreen" }),
+    transform: { position: [-0.36 + h * 0.22, 0.74, 0.05], scale: [1.3, 0.55, 0.8] },
   };
 }
 
 export default defineScene({
   camera: {
-    position: [0.15, 1.35, 10.6],
-    target: [0.15, 0.6, 0],
+    position: [0.0, 1.35, 7.6],
+    target: [-0.25, 0.45, -0.4],
     fov: 38,
   },
   environment: {
-    background: { solid: "#261433" },
+    background: { solid: "#210e15" },
   },
   lighting: {
-    rig: "dramatic_noir",
-    rig_intensity: 0.35,
+    rig: "studio_soft",
+    rig_intensity: 0.34,
     lights: {
-      key: {
+      candleKey: {
         directional: {
-          direction: [-0.35, -0.7, -0.62],
-          color: "#ffbe72",
-          intensity: 1.25,
+          direction: [0.32, -0.68, -0.66],
+          color: "#ffcf86",
+          intensity: 1.95,
           cast_shadows: true,
         },
       },
-      warmBounce: {
+      warmFill: {
         directional: {
-          direction: [0.55, 0.3, -0.75],
-          color: "#e67432",
-          intensity: 0.42,
+          direction: [-0.55, -0.25, -0.78],
+          color: "#ffa458",
+          intensity: 0.65,
         },
       },
     },
   },
   materials: {
-    hallWall: { color: "#2d1a3d", roughness: 0.92, shading: "flat" },
-    tapRed: { color: "#a42038", roughness: 0.88, shading: "flat" },
-    tapGreen: { color: "#1c7a62", roughness: 0.88, shading: "flat" },
-    goldWood: { color: "#8c5424", roughness: 0.85, shading: "flat" },
-    tableCrimson: { color: "#9c1934", roughness: 0.86, shading: "flat" },
-    goldTrim: { color: "#e8b434", roughness: 0.42, metalness: 0.35, shading: "flat" },
-    silverMetal: { color: "#d6e2ec", roughness: 0.25, metalness: 0.65, shading: "flat" },
-    plateWhite: { color: "#e6e0d4", roughness: 0.72, shading: "flat" },
-    chefWhite: { color: "#ece6dc", roughness: 0.85, shading: "flat" },
-    grapeGreen: { color: "#8eb834", roughness: 0.62, shading: "flat" },
-    grapePurple: { color: "#681d46", roughness: 0.62, shading: "flat" },
-    leafGreen: { color: "#2c7c3c", roughness: 0.78, shading: "flat" },
-    roastTurkey: { color: "#df8626", roughness: 0.58, shading: "flat" },
-    roastDark: { color: "#b44d1c", roughness: 0.62, shading: "flat" },
-    skinLight: { color: "#e8a874", roughness: 0.82, shading: "flat" },
-    skinWarm: { color: "#d88a56", roughness: 0.82, shading: "flat" },
-    skinDark: { color: "#9c5e3a", roughness: 0.82, shading: "flat" },
-    noseWarm: { color: "#e46848", roughness: 0.8, shading: "flat" },
-    hairDark: { color: "#261a24", roughness: 0.9, shading: "flat" },
-    candleWax: { color: "#f6ecd4", roughness: 0.75, shading: "flat" },
-    candleFlame: { color: "#fff6b0", emissive: "#ffd252", emissive_intensity: 2.2, shading: "flat" },
+    hallDark: lowPolyFlat({ color: "#2d141d" }),
+    woodTrim: lowPolyFlat({ color: "#6e4220" }),
+    bannerRed: lowPolyFlat({ color: "#8c2230" }),
+    bannerTeal: lowPolyFlat({ color: "#195c4a" }),
+    goldAccent: lowPolyFlat({ color: "#d89232" }),
+    goldTrim: lowPolyFlat({ color: "#e5a638" }),
+    clothCrimson: lowPolyFlat({ color: "#841c28" }),
+    clothDeep: lowPolyFlat({ color: "#681520" }),
+    clothShadow: lowPolyFlat({ color: "#4e0f17" }),
+    candleWax: lowPolyFlat({ color: "#f6ecd2" }),
+    candleFlame: { color: "#fff0a8", emissive: "#ffb830", emissive_intensity: 2.6, unlit: true },
+    plateSilver: lowPolyFlat({ color: "#c8ced6" }),
+    forkSilver: lowPolyFlat({ color: "#dfe5ec", roughness: 0.32, metalness: 0.65 }),
+    chefWhite: lowPolyFlat({ color: "#ddd8d0" }),
+    skinLight: lowPolyFlat({ color: "#ebac7a" }),
+    skinWarm: lowPolyFlat({ color: "#cb8854" }),
+    skinTan: lowPolyFlat({ color: "#9c6036" }),
+    nosePink: lowPolyFlat({ color: "#d66c4c" }),
+    hairBrown: lowPolyFlat({ color: "#361e12" }),
+    darkEye: lowPolyFlat({ color: "#181014" }),
+    turkeyRoast: lowPolyFlat({ color: "#cb6a1c" }),
+    turkeyGolden: lowPolyFlat({ color: "#e88a28" }),
+    turkeyDark: lowPolyFlat({ color: "#9a4512" }),
+    leafGreen: lowPolyFlat({ color: "#2d7832" }),
+    grapeGreen: lowPolyFlat({ color: "#88c232" }),
+    grapePurple: lowPolyFlat({ color: "#6c2452" }),
+    garnetRed: lowPolyFlat({ color: "#c6242c" }),
+    rollGold: lowPolyFlat({ color: "#df9c38" }),
   },
   nodes,
   post: {
-    exposure: 0.82,
-    bloom: 0.22,
+    exposure: 1.0,
+    bloom: 0.14,
+    vignette: 0.18,
   },
   timeline: {
     duration: 6,
     loop: "loop",
     tracks: {
-      forkLift: track("forkRig", "position", [
-        key(0, [-0.5, -0.35, 2.05]),
-        key(1.5, [-0.15, 0.32, 2.05], "ease_out_cubic"),
-        key(3.0, [0.05, 0.45, 2.05], "ease_in_out_sine"),
-        key(4.5, [0.55, 0.62, 2.05], "ease_in_out_cubic"),
-        key(6.0, [-0.5, -0.35, 2.05], "ease_in_out_cubic"),
+      forkMove: track("forkRig", "position", [
+        key(0, [2.1, 0.2, 1.2]),
+        key(1.4, [0.4, 0.05, 1.2], "ease_in_out_cubic"),
+        key(3.0, [-0.15, 0.45, 1.2], "ease_in_out_cubic"),
+        key(4.6, [1.8, 0.72, 1.2], "ease_in_out_cubic"),
+        key(6.0, [2.1, 0.2, 1.2], "ease_in_out_cubic"),
       ]),
       forkTilt: track("forkRig", "rotation", [
-        key(0, [0, 0, -10]),
-        key(1.5, [0, 0, -4], "ease_out_cubic"),
-        key(3.0, [0, 0, -3], "ease_in_out_sine"),
-        key(4.5, [0, 0, 5], "ease_in_out_cubic"),
-        key(6.0, [0, 0, -10], "ease_in_out_cubic"),
+        key(0, [0, 0, 5]),
+        key(1.4, [0, 0, 2], "ease_in_out_sine"),
+        key(3.0, [0, 0, -5], "ease_in_out_sine"),
+        key(4.6, [0, 0, -10], "ease_in_out_sine"),
+        key(6.0, [0, 0, 5], "ease_in_out_sine"),
       ]),
-      kingGasp: track("king", "position", [
-        key(0, [2.35, -0.75, -2.0]),
-        key(1.8, [2.35, -0.62, -2.0], "ease_out_cubic"),
-        key(3.0, [2.35, -0.75, -2.0], "ease_in_out_sine"),
-        key(4.4, [2.35, -0.58, -2.0], "ease_out_cubic"),
-        key(6.0, [2.35, -0.75, -2.0], "ease_in_out_sine"),
+      kingShock: track("king", "position", [
+        key(0, [1.35, -0.1, -1.85]),
+        key(2.6, [1.35, -0.1, -1.85]),
+        key(3.1, [1.35, 0.12, -1.85], "ease_out_cubic"),
+        key(3.8, [1.35, -0.1, -1.85], "ease_in_out_sine"),
+        key(6.0, [1.35, -0.1, -1.85]),
       ]),
     },
   },

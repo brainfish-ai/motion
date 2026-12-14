@@ -133,21 +133,21 @@ function addDimLine(id: string, x: number, y: number, w: number, h: number) {
   };
 }
 // Left vertical 416 dimension
-addDimLine("dim416V", -5.45, 0, 0.025, 4.3);
-addDimLine("dim416T", -4.15, 2.15, 2.7, 0.025);
-addDimLine("dim416B", -4.15, -2.15, 2.7, 0.025);
+addDimLine("dim416V", -5.45, 0, 0.015, 4.3);
+addDimLine("dim416T", -4.15, 2.15, 2.7, 0.015);
+addDimLine("dim416B", -4.15, -2.15, 2.7, 0.015);
 // Bottom horizontal 400 dimension
-addDimLine("dim400H", 2.45, -2.15, 5.4, 0.025);
-addDimLine("dim400L", -0.25, -1.55, 0.025, 1.3);
-addDimLine("dim400R", 5.15, -1.55, 0.025, 1.3);
+addDimLine("dim400H", 2.45, -2.15, 5.4, 0.015);
+addDimLine("dim400L", -0.25, -1.55, 0.015, 1.3);
+addDimLine("dim400R", 5.15, -1.55, 0.015, 1.3);
 // Top horizontal 260 dimension
-addDimLine("dim260H", 1.95, 1.95, 3.6, 0.025);
-addDimLine("dim260L", 0.15, 1.48, 0.025, 1.0);
-addDimLine("dim260R", 3.75, 1.48, 0.025, 1.0);
+addDimLine("dim260H", 1.95, 1.95, 3.6, 0.015);
+addDimLine("dim260L", 0.15, 1.48, 0.015, 1.0);
+addDimLine("dim260R", 3.75, 1.48, 0.015, 1.0);
 // Right vertical 160 dimension
-addDimLine("dim160V", 6.25, 0, 0.025, 1.9);
-addDimLine("dim160T", 5.8, 0.95, 0.95, 0.025);
-addDimLine("dim160B", 5.8, -0.95, 0.95, 0.025);
+addDimLine("dim160V", 6.25, 0, 0.015, 1.9);
+addDimLine("dim160T", 5.8, 0.95, 0.95, 0.015);
+addDimLine("dim160B", 5.8, -0.95, 0.95, 0.015);
 
 nodes.lbl416 = {
   text: { content: "416", size: 0.28, material: "dimLine", font: "jetbrains_mono" },
@@ -228,10 +228,10 @@ const scene = defineScene({
       mode: "depth_normal",
       color: "#ffffff",
       creaseColor: "#bfe0ff",
-      width: 2.0,
-      depthThreshold: 0.015,
-      normalThreshold: 0.25,
-      crease: 0.85,
+      width: 1.35,
+      depthThreshold: 0.018,
+      normalThreshold: 0.28,
+      crease: 0.78,
       objectId: true,
     }),
     passes: [

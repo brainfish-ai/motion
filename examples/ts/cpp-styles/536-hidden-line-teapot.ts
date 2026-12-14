@@ -78,40 +78,40 @@ for (let i = 0; i < 8; i++) {
   };
 }
 
-// --- Wireframe teacup on lower-right (open rim so rising amber tea is visible!) ---
-nodes.cup = { transform: { position: [1.62, -1.08, 0.12], rotation: [18, -18, 0] } };
+// --- Wireframe teacup on lower-right (tall classic teacup silhouette!) ---
+nodes.cup = { transform: { position: [1.58, -1.12, 0.12], rotation: [14, -18, 0] } };
 nodes.cupLower = {
   parent: "cup",
-  mesh: mesh({ sphere: { radius: 0.86, segments: 28 } }, { material: "wireCup" }),
-  transform: { position: [0, -0.18, 0], scale: [1.0, 0.58, 1.0] },
+  mesh: mesh({ sphere: { radius: 0.84, segments: 28 } }, { material: "wireCup" }),
+  transform: { position: [0, -0.18, 0], scale: [1.0, 0.82, 1.0] },
 };
 nodes.cupRim = {
   parent: "cup",
-  mesh: mesh({ torus: { radius: 0.84, tube: 0.065 } }, { material: "wireRim" }),
-  transform: { position: [0, 0.24, 0] },
+  mesh: mesh({ torus: { radius: 0.82, tube: 0.055 } }, { material: "wireRim" }),
+  transform: { position: [0, 0.34, 0] },
 };
 nodes.cupFoot = {
   parent: "cup",
   mesh: mesh({ cylinder: { radius: 0.5, height: 0.18, segments: 20 } }, { material: "wireRim" }),
-  transform: { position: [0, -0.68, 0] },
+  transform: { position: [0, -0.84, 0] },
 };
 nodes.cupHandle = {
   parent: "cup",
-  mesh: mesh({ torus: { radius: 0.34, tube: 0.075 } }, { material: "wireSpout" }),
-  transform: { position: [0.92, 0.0, 0], rotation: [90, 0, 0], scale: [1.05, 0.85, 0.96] },
+  mesh: mesh({ torus: { radius: 0.34, tube: 0.07 } }, { material: "wireSpout" }),
+  transform: { position: [0.92, 0.04, 0], rotation: [90, 0, 0], scale: [1.05, 0.85, 0.96] },
 };
 // Rising amber tea surface visible inside the open teacup rim
 nodes.teaLiquid = {
   parent: "cup",
-  mesh: mesh({ cylinder: { radius: 0.76, height: 0.06, segments: 24 } }, { material: "teaSurface" }),
-  transform: { position: [0, 0.15, 0], scale: [0.001, 1, 0.001] },
+  mesh: mesh({ cylinder: { radius: 0.72, height: 0.04, segments: 24 } }, { material: "teaSurface" }),
+  transform: { position: [0, 0.12, 0], scale: [0.001, 1, 0.001] },
 };
 
 const scene = defineScene({
   environment: { background: { solid: "#040a0c" } },
   camera: {
-    position: [0.05, 0.55, 8.2],
-    target: [0.05, -0.1, 0],
+    position: [0.05, 0.42, 9.2],
+    target: [0.05, -0.05, 0],
     fov: 36,
   },
   lighting: { rig: "studio_soft", rig_intensity: 0.2 },

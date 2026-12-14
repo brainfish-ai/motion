@@ -1,253 +1,254 @@
+/**
+ * 473 — Sumi-e Ink Wash Mountains & Silk Scroll
+ *
+ * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.
+ * Source: https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
+ *
+ * Uses Motion SDK's `inkLines()` + `paper` grain + exponential Xuan-paper
+ * `environment.fog` so tall layered Shan-shui cliffs melt organically into
+ * warm ivory valley mist (zero hard mist outlines), framing the gnarled
+ * ink-wash pines, curved-eave pagoda with a vermilion lantern, and two
+ * traditional figures stretching a billowing white silk scroll on a stilted
+ * wooden deck.
+ */
+import { pathToFileURL } from "node:url";
 import {
   defineScene,
+  inkLines,
+  key,
   mesh,
   track,
-  key,
-  cel,
-  inkLines,
   type Node,
 } from "@motion-sdk/scene";
-import { inkWashPost } from "@motion-sdk/shader";
-
-/**
- * 473 — Ink Wash (Sumi-e Mountain Bridge)
- * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
- * https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
- *
- * Combines pressure-varied brush `inkLines()` with zero-wasm `inkWashPost()`
- * Xuan rice-paper fibre & wet sumi-e bleed over misty mountain cliffs, a
- * right-side wooden pavilion, pine boughs, and two tiny robed figures holding
- * a billowing white cloth sheet on a stilt bridge.
- */
 
 const nodes: Record<string, Node> = {};
 
-// Craggy charcoal sumi-e mountains framing left & right edges (faceted organic crag clusters)
-const leftCrags: Array<[number, number, number, number, [number, number, number]]> = [
-  [-6.9, 3.0, -3.4, 2.2, [1.1, 2.2, 0.7]],
-  [-5.1, 3.4, -4.4, 1.8, [1.0, 1.9, 0.7]],
-  [-6.4, -2.2, -2.1, 2.1, [1.2, 1.9, 0.7]],
-  [-4.4, -2.9, -2.8, 1.5, [1.1, 1.4, 0.7]],
-  [-0.8, 3.3, -6.8, 1.4, [1.1, 1.5, 0.6]],
+// --- Layered Craggy Shan-shui Cliffs (Left & Right Framing — naturally veiled by Xuan-paper fog!) ---
+const leftCrags: Array<[number, number, number, [number, number, number], [number, number, number], string]> = [
+  [-5.9, 1.9, -2.6, [1.8, 3.8, 1.2], [0, 12, -14], "cliffDark"],
+  [-4.6, 2.4, -4.4, [2.1, 4.2, 1.4], [0, -18, -8], "cliffMid"],
+  [-3.2, 2.7, -6.5, [2.2, 4.0, 1.2], [0, 24, -6], "cliffPale"],
+  [-5.2, -1.9, -1.6, [2.0, 2.4, 1.2], [0, -8, -12], "cliffDark"],
+  [-3.7, -2.3, -2.8, [1.6, 2.1, 1.0], [0, 16, -6], "cliffMid"],
 ];
-leftCrags.forEach(([x, y, z, r, sc], i) => {
-  nodes[`cragL${i}`] = {
-    mesh: mesh({ icosahedron: { radius: r } }, { material: i === 4 ? "inkMist" : "inkPeak" }),
-    transform: { position: [x, y, z], scale: sc, rotation: [i * 15, i * 27, -10 + i * 4] },
-  };
-});
-const rightCrags: Array<[number, number, number, number, [number, number, number]]> = [
-  [6.9, 0.4, -2.0, 2.3, [1.1, 2.8, 0.75]],
-  [5.3, -2.1, -2.6, 1.9, [1.1, 1.9, 0.7]],
-  [5.7, 3.6, -4.5, 1.9, [1.1, 1.8, 0.7]],
-];
-rightCrags.forEach(([x, y, z, r, sc], i) => {
-  nodes[`cragR${i}`] = {
-    mesh: mesh({ icosahedron: { radius: r } }, { material: "inkPeak" }),
-    transform: { position: [x, y, z], scale: sc, rotation: [i * 18, i * 32, 8] },
+leftCrags.forEach(([x, y, z, sc, rot, mat], i) => {
+  nodes[`cragL_${i}`] = {
+    mesh: mesh({ sphere: { radius: 1.0, segments: 20 } }, { material: mat }),
+    transform: { position: [x, y, z], scale: sc, rotation: rot },
   };
 });
 
-// Soft pale mist banks drifting across the mountain chasm
-const mistBanks: Array<[number, number, number, number, number]> = [
-  [-1.8, 1.4, -3.6, 8.5, 3.2],
-  [0.5, 0.3, -3.1, 7.6, 2.4],
-  [-3.8, -0.4, -1.8, 5.2, 1.8],
-  [3.6, 1.9, -2.6, 4.8, 1.6],
+const rightCrags: Array<[number, number, number, [number, number, number], [number, number, number], string]> = [
+  [5.4, 1.4, -2.0, [2.0, 4.6, 1.3], [0, -15, 10], "cliffDark"],
+  [4.2, 1.9, -3.6, [2.0, 4.3, 1.2], [0, 18, 6], "cliffMid"],
+  [2.9, 2.5, -5.8, [2.1, 4.0, 1.2], [0, -22, 4], "cliffPale"],
+  [4.8, -2.0, -1.2, [1.9, 2.5, 1.1], [0, 12, 8], "cliffDark"],
 ];
-mistBanks.forEach(([x, y, z, sx, sy], i) => {
-  nodes[`mist${i}`] = {
-    mesh: mesh({ sphere: { radius: 1.0 } }, { material: "riceMist" }),
-    transform: { position: [x, y, z], scale: [sx, sy, 0.35] },
+rightCrags.forEach(([x, y, z, sc, rot, mat], i) => {
+  nodes[`cragR_${i}`] = {
+    mesh: mesh({ sphere: { radius: 1.0, segments: 20 } }, { material: mat }),
+    transform: { position: [x, y, z], scale: sc, rotation: rot },
   };
 });
 
-// Traditional wooden mountain pavilion nestled on the right cliff + red paper lantern
-nodes.pavRoof = {
-  mesh: mesh({ cone: { radius: 1.75, height: 1.0, segments: 6 } }, { material: "inkDark" }),
-  transform: { position: [3.95, -0.15, -1.6], scale: [1.35, 0.85, 0.8] },
-};
-nodes.pavBody = {
-  mesh: mesh({ box: { size: [2.2, 1.4, 1.2] } }, { material: "inkMid" }),
-  transform: { position: [3.95, -1.15, -1.7] },
+// Distant veiled canyon summits receding into the warm ivory fog
+for (let m = 0; m < 4; m++) {
+  nodes[`farCrag_${m}`] = {
+    mesh: mesh({ sphere: { radius: 1.0, segments: 18 } }, { material: "cliffPale" }),
+    transform: { position: [-2.2 + m * 1.5, 2.8 - (m % 2) * 0.4, -9.2 - (m % 2) * 1.4], scale: [1.8, 3.6, 1.0] },
+  };
+}
+
+// --- Gnarled Sumi-e Pine Trees Clinging to the Cliffs ---
+function addSumiPine(id: string, x: number, y: number, z: number, dir: number) {
+  nodes[`${id}_trunk`] = {
+    mesh: mesh({ capsule: { radius: 0.055, length: 0.95 } }, { material: "inkBranch" }),
+    transform: { position: [x, y, z], rotation: [0, 0, dir * 60] },
+  };
+  for (let t = 0; t < 3; t++) {
+    nodes[`${id}_tuft_${t}`] = {
+      mesh: mesh({ sphere: { radius: 0.36 - t * 0.05, segments: 10 } }, { material: "pineInk" }),
+      transform: { position: [x + dir * (0.4 + t * 0.25), y + 0.22 + t * 0.16, z + 0.06], scale: [1.85, 0.32, 0.7] },
+    };
+  }
+}
+addSumiPine("pineL", -4.15, -1.15, -0.9, 1);
+addSumiPine("pineR1", 2.95, 1.25, -1.55, -1);
+addSumiPine("pineR2", 3.35, 2.4, -2.8, -1);
+
+// --- Curved-Eave Chinese Pagoda & Glowing Red Lantern Tucked Against the Right Cliff ---
+nodes.pagodaBody = {
+  mesh: mesh({ box: { size: [1.65, 1.15, 1.1] } }, { material: "pagodaWall" }),
+  transform: { position: [2.55, -0.35, -1.35] },
 };
 for (let p = 0; p < 5; p++) {
-  nodes[`pavPillar${p}`] = {
-    mesh: mesh({ cylinder: { radius: 0.055, height: 1.45, segments: 6 } }, { material: "inkDark" }),
-    transform: { position: [3.1 + p * 0.42, -1.15, -1.05] },
+  nodes[`pagodaLat_${p}`] = {
+    mesh: mesh({ box: { size: [0.055, 0.88, 0.06] } }, { material: "inkBranch" }),
+    transform: { position: [1.95 + p * 0.3, -0.35, -0.78] },
   };
 }
+nodes.pagodaRoofMain = {
+  mesh: mesh({ cone: { radius: 1.5, height: 0.72, segments: 4 } }, { material: "roofInk" }),
+  transform: { position: [2.55, 0.56, -1.35], rotation: [0, 45, 0], scale: [1.22, 1.0, 0.86] },
+};
+nodes.pagodaRoofTipL = {
+  mesh: mesh({ box: { size: [0.46, 0.09, 0.78] } }, { material: "roofInk" }),
+  transform: { position: [1.55, 0.28, -1.35], rotation: [0, 0, -18] },
+};
+// Single iconic vermilion red lantern hanging visibly under the pagoda eave
 nodes.lantern = {
-  mesh: mesh({ sphere: { radius: 0.16 } }, { material: "lanternRed" }),
-  transform: { position: [3.08, -0.92, -0.95], scale: [0.85, 1.25, 0.85] },
+  mesh: mesh({ sphere: { radius: 0.18, segments: 12 } }, { material: "lanternRed" }),
+  transform: { position: [1.95, 0.06, 0.18], scale: [0.85, 1.25, 0.85] },
 };
 
-// Delicate pine branches jutting out from left & right cliffs
-for (const [id, x, y, z, rot] of [
-  ["pineL", -4.2, -1.35, -1.2, 14],
-  ["pineR", 3.5, 0.65, -1.4, -18],
-  ["pineTop", 4.1, 2.05, -2.1, -10],
-] as const) {
-  nodes[`${id}Stem`] = {
-    mesh: mesh({ box: { size: [1.6, 0.07, 0.07] } }, { material: "inkDark" }),
-    transform: { position: [x, y, z], rotation: [0, 0, rot] },
-  };
-  nodes[`${id}Pad`] = {
-    mesh: mesh({ sphere: { radius: 0.42 } }, { material: "inkDark" }),
-    transform: { position: [x + (x < 0 ? 0.65 : -0.65), y + 0.15, z], scale: [1.5, 0.28, 0.8] },
-  };
-}
-
-// Wooden stilt bridge deck in the lower right foreground
-nodes.bridgeDeck = {
-  mesh: mesh({ box: { size: [5.4, 0.28, 1.55] } }, { material: "inkMid" }),
-  transform: { position: [1.85, -2.35, 0.2] },
+// --- Rustic Stilted Wooden Cliffside Deck & Railing ---
+nodes.deck = {
+  mesh: mesh({ box: { size: [4.6, 0.24, 1.55] } }, { material: "woodDark" }),
+  transform: { position: [0.65, -1.46, 0.0] },
 };
-nodes.bridgeBeam = {
-  mesh: mesh({ box: { size: [5.6, 0.18, 0.2] } }, { material: "inkDark" }),
-  transform: { position: [1.85, -2.58, 0.88] },
+for (const px of [-1.3, -0.3, 0.7, 1.7, 2.6]) {
+  nodes[`stilt_${px}`] = {
+    mesh: mesh({ cylinder: { radius: 0.08, height: 2.3, segments: 8 } }, { material: "inkBranch" }),
+    transform: { position: [px, -2.65, 0.42] },
+  };
+}
+nodes.railTop = {
+  mesh: mesh({ box: { size: [1.15, 0.075, 0.075] } }, { material: "woodDark" }),
+  transform: { position: [3.2, -0.92, -0.25] },
 };
-for (let s = 0; s < 5; s++) {
-  nodes[`stilt${s}`] = {
-    mesh: mesh({ box: { size: [0.16, 2.2, 0.16] } }, { material: "inkDark" }),
-    transform: { position: [-0.55 + s * 1.18, -3.65, 0.72] },
+
+// --- Two Traditional Figures Stretching a Single Smooth Billowing White Silk Sheet ---
+function addFigure(id: string, x: number, robeMat: string, dir: number) {
+  nodes[id] = { transform: { position: [x, -1.34, 0.2] } };
+  nodes[`${id}_robe`] = {
+    parent: id,
+    mesh: mesh({ cone: { radius: 0.28, height: 0.82, segments: 10 } }, { material: robeMat }),
+    transform: { position: [0, 0.44, 0] },
+  };
+  nodes[`${id}_sash`] = {
+    parent: id,
+    mesh: mesh({ cylinder: { radius: 0.22, height: 0.1, segments: 10 } }, { material: dir > 0 ? "inkBranch" : "lanternRed" }),
+    transform: { position: [0, 0.44, 0] },
+  };
+  nodes[`${id}_head`] = {
+    parent: id,
+    mesh: mesh({ sphere: { radius: 0.16, segments: 10 } }, { material: "skinPaper" }),
+    transform: { position: [0, 0.98, 0] },
+  };
+  nodes[`${id}_cap`] = {
+    parent: id,
+    mesh: mesh({ sphere: { radius: 0.15, segments: 10 } }, { material: "inkBranch" }),
+    transform: { position: [-dir * 0.04, 1.08, -0.02], scale: [1.0, 0.72, 1.0] },
+  };
+  nodes[`${id}_arm`] = {
+    parent: id,
+    mesh: mesh({ capsule: { radius: 0.062, length: 0.54 } }, { material: robeMat }),
+    transform: { position: [dir * 0.26, 0.72, 0.08], rotation: [0, 0, -dir * 62] },
   };
 }
+addFigure("figLeft", -1.1, "hanfuCoral", 1);
+addFigure("figRight", 2.0, "hanfuTeal", -1);
 
-// Two tiny figures (vermilion left, teal right) holding up a billowing white cloth sheet!
-function addFigure(id: string, x: number, facing: 1 | -1, robe: string) {
-  nodes[id] = { transform: { position: [x, -2.2, 0.35] } };
-  nodes[`${id}LegF`] = {
-    parent: id,
-    mesh: mesh({ capsule: { radius: 0.07, length: 0.36 } }, { material: "inkDark" }),
-    transform: { position: [facing * 0.14, 0.22, 0], rotation: [0, 0, facing * -22] },
-  };
-  nodes[`${id}LegB`] = {
-    parent: id,
-    mesh: mesh({ capsule: { radius: 0.07, length: 0.36 } }, { material: "inkDark" }),
-    transform: { position: [facing * -0.14, 0.22, 0], rotation: [0, 0, facing * 24] },
-  };
-  nodes[`${id}Robe`] = {
-    parent: id,
-    mesh: mesh({ cone: { radius: 0.28, height: 0.62, segments: 8 } }, { material: robe }),
-    transform: { position: [0, 0.62, 0] },
-  };
-  nodes[`${id}Arm`] = {
-    parent: id,
-    mesh: mesh({ capsule: { radius: 0.07, length: 0.42 } }, { material: robe }),
-    transform: { position: [facing * 0.25, 0.76, 0.06], rotation: [0, 0, facing * 74] },
-  };
-  nodes[`${id}Head`] = {
-    parent: id,
-    mesh: mesh({ sphere: { radius: 0.15 } }, { material: "skinSoft" }),
-    transform: { position: [0, 1.02, 0] },
-  };
-  nodes[`${id}Bun`] = {
-    parent: id,
-    mesh: mesh({ sphere: { radius: 0.12 } }, { material: "inkDark" }),
-    transform: { position: [facing * -0.08, 1.14, -0.04] },
-  };
-}
-addFigure("figRed", -0.25, 1, "robeRed");
-addFigure("figTeal", 3.35, -1, "robeTeal");
-
-// Large billowing white cloth banner suspended between the two figures
-nodes.cloth = { transform: { position: [1.55, -0.62, 0.36] } };
+// One continuous sculpted billowing white silk canvas (zero segmented vertical seams!)
+nodes.cloth = { transform: { position: [0.46, 0.08, 0.14] } };
 nodes.clothSheet = {
   parent: "cloth",
-  mesh: mesh({ box: { size: [3.2, 2.05, 0.06] } }, { material: "clothWhite" }),
-  transform: { rotation: [0, 6, -4] },
+  mesh: mesh({ rounded_box: { size: [2.85, 1.72, 0.05], radius: 0.02 } }, { material: "silkBright" }),
+  transform: { position: [0, 0, 0], rotation: [4, -4, -2] },
 };
-nodes.clothTrimTop = {
+nodes.clothTopRim = {
   parent: "cloth",
-  mesh: mesh({ box: { size: [3.24, 0.06, 0.08] } }, { material: "inkDark" }),
-  transform: { position: [0, 1.0, 0.02], rotation: [0, 6, -4] },
+  mesh: mesh({ box: { size: [2.92, 0.04, 0.06] } }, { material: "inkBranch" }),
+  transform: { position: [0, 0.87, 0.02], rotation: [0, 0, -2] },
 };
-nodes.clothTrimBot = {
+nodes.clothBotRim = {
   parent: "cloth",
-  mesh: mesh({ box: { size: [3.24, 0.06, 0.08] } }, { material: "inkDark" }),
-  transform: { position: [0, -1.0, 0.02], rotation: [0, 6, -4] },
+  mesh: mesh({ box: { size: [2.92, 0.04, 0.06] } }, { material: "inkBranch" }),
+  transform: { position: [0, -0.87, 0.02], rotation: [0, 0, 1] },
 };
 
-export default defineScene({
+const scene = defineScene({
   camera: {
-    position: [0.0, 0.25, 11.4],
-    target: [0.0, 0.05, 0],
+    position: [0.0, 0.45, 8.6],
+    target: [0.0, 0.25, -0.5],
     fov: 38,
   },
   environment: {
-    background: { solid: "#f3f0e4" },
-    fog: { color: "#f3f0e4", density: 0.048 },
+    background: { solid: "#f3efe0" },
+    fog: {
+      color: "#f3efe0",
+      density: 0.135,
+    },
   },
   lighting: {
-    rig: "high_key",
-    rig_intensity: 0.78,
+    rig: "studio_soft",
+    rig_intensity: 0.56,
     lights: {
       key: {
         directional: {
-          direction: [-0.45, -0.65, -0.6],
-          color: "#fffcf2",
-          intensity: 1.25,
+          direction: [-0.45, -0.7, -0.55],
+          color: "#fff8eb",
+          intensity: 1.45,
         },
       },
     },
   },
   materials: {
-    inkDark: { ...cel({ color: "#282c2a", thresholds: [0.35, 0.72], shadow_color: "#141816", softness: 0.14 }) },
-    inkPeak: { ...cel({ color: "#767c78", thresholds: [0.32, 0.7], shadow_color: "#383e3b", softness: 0.22 }) },
-    inkMid: { ...cel({ color: "#5e6460", thresholds: [0.35, 0.72], shadow_color: "#343836", softness: 0.16 }) },
-    inkMist: { ...cel({ color: "#b8bcb4", thresholds: [0.4, 0.78], shadow_color: "#8a9088", softness: 0.25 }) },
-    riceMist: { color: "#f6f4e8", emissive: "#f4f1e2", emissive_intensity: 0.55, opacity: 0.84 },
-    clothWhite: { ...cel({ color: "#f4f2e8", thresholds: [0.35, 0.72], shadow_color: "#c8c8be", softness: 0.18 }) },
-    robeRed: { ...cel({ color: "#d65246", thresholds: [0.35, 0.7], shadow_color: "#882a26", softness: 0.12 }) },
-    robeTeal: { ...cel({ color: "#327a74", thresholds: [0.35, 0.7], shadow_color: "#1c4a46", softness: 0.12 }) },
-    lanternRed: { color: "#d83834", emissive: "#b82422", emissive_intensity: 0.45 },
-    skinSoft: { color: "#deb08c", roughness: 0.85 },
+    cliffDark: { color: "#4e5454", roughness: 0.98, surface: { pattern: "rock", bump: 0.9, scale: 3.0, contrast: 0.52 } },
+    cliffMid: { color: "#808682", roughness: 0.98, surface: { pattern: "rock", bump: 0.8, scale: 3.4, contrast: 0.45 } },
+    cliffPale: { color: "#b6bbb4", roughness: 0.98, surface: { pattern: "rock", bump: 0.65, scale: 4.0, contrast: 0.35 } },
+    inkBranch: { color: "#1d2222", roughness: 0.95 },
+    pineInk: { color: "#32443c", roughness: 0.95 },
+    pagodaWall: { color: "#c8c9be", roughness: 0.94 },
+    roofInk: { color: "#2d3436", roughness: 0.92 },
+    woodDark: { color: "#3e3c38", roughness: 0.95 },
+    lanternRed: { color: "#d62c24", emissive: "#b82018", emissive_intensity: 0.35, roughness: 0.55 },
+    hanfuCoral: { color: "#d65c4a", roughness: 0.9 },
+    hanfuTeal: { color: "#267478", roughness: 0.9 },
+    skinPaper: { color: "#ebdac4", roughness: 0.88 },
+    silkBright: { color: "#f6f3e8", roughness: 0.86 },
   },
   nodes,
   post: {
-    exposure: 1.04,
+    bloom: 0,
+    vignette: 0.05,
+    exposure: 0.98,
     stylise: {
       ...inkLines({
-        mode: "depth_normal",
-        width: 1.8,
-        color: "#333936",
-        depthThreshold: 0.055,
-        normalThreshold: 0.42,
-        crease: 0.72,
-        pressure: 0.75,
+        strength: 0.48,
+        mode: "silhouette",
+        width: 1.25,
+        color: "#222626",
+        depthThreshold: 0.18,
       }),
-      paper: 0.36,
-      paper_scale: 1.6,
+      paper: 0.45,
+      paper_scale: 9,
     },
-    passes: [
-      inkWashPost({
-        paper: 0.65,
-        bleed: 2.1,
-      }),
-    ],
   },
   timeline: {
     duration: 6,
     loop: "loop",
     tracks: {
       clothBillow: track("cloth", "rotation", [
-        key(0, [0, -8, -4]),
-        key(1.5, [6, 10, 3], "ease_in_out_sine"),
-        key(3.0, [-4, -6, -3], "ease_in_out_sine"),
-        key(4.5, [5, 10, 4], "ease_in_out_sine"),
-        key(6.0, [0, -8, -4], "ease_in_out_sine"),
+        key(0, [2, -5, -2]),
+        key(1.5, [-3, 5, 2], "ease_in_out_sine"),
+        key(3.0, [2, -4, -1], "ease_in_out_sine"),
+        key(4.5, [-2, 4, 2], "ease_in_out_sine"),
+        key(6.0, [2, -5, -2], "ease_in_out_sine"),
       ]),
-      mistDrift0: track("mist0", "position", [
-        key(0, [-2.4, 1.4, -3.6]),
-        key(3.0, [-1.2, 1.55, -3.6], "ease_in_out_sine"),
-        key(6.0, [-2.4, 1.4, -3.6], "ease_in_out_sine"),
-      ]),
-      mistDrift1: track("mist1", "position", [
-        key(0, [0.9, 0.3, -3.1]),
-        key(3.0, [-0.1, 0.45, -3.1], "ease_in_out_sine"),
-        key(6.0, [0.9, 0.3, -3.1], "ease_in_out_sine"),
+      lanternSway: track("lantern", "position", [
+        key(0, [1.95, 0.06, 0.18]),
+        key(1.5, [2.01, 0.07, 0.18], "ease_in_out_sine"),
+        key(3.0, [1.91, 0.06, 0.18], "ease_in_out_sine"),
+        key(4.5, [1.99, 0.07, 0.18], "ease_in_out_sine"),
+        key(6.0, [1.95, 0.06, 0.18], "ease_in_out_sine"),
       ]),
     },
   },
 });
+
+export default scene;
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  console.log(JSON.stringify(scene));
+}

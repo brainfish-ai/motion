@@ -1,213 +1,250 @@
 /**
- * 534 — One-Bit Bayer Dither Lighthouse & Puffins
+ * 534 — One-Bit Dither Lighthouse & Bowing Puffins
  *
  * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.
  * Source: https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  *
- * Demonstrates strictly 2-colour ordered 8×8 Bayer dithering (`oneBitDither`)
- * turning a moody moonlit lighthouse beam, rocky ocean shore, starry night sky,
- * and three puffins into crisp retro 1-bit pixel halftone.
+ * Demonstrates Motion SDK's crisp 1-pixel 8×8 Bayer ordered 1-bit dithering
+ * (`oneBitDither({ matrix: 8, scale: 1 })`) reducing the night sky, rippling
+ * sea, sweeping lighthouse beam, rocky jetty, and three puffins to strictly
+ * two ink/paper colours.
  */
 import { pathToFileURL } from "node:url";
-import { defineScene, key, mesh, oneBitDither, track, type Node } from "@motion-sdk/scene";
+import {
+  defineScene,
+  key,
+  mesh,
+  oneBitDither,
+  track,
+  type Node,
+} from "@motion-sdk/scene";
 
 const nodes: Record<string, Node> = {};
 
-// --- Night sky backdrop plane with scattered stars ---
-nodes.skyBack = {
-  mesh: mesh({ plane: { size: [60, 26] } }, { material: "skyDark" }),
-  transform: { position: [0, 8.5, -20] },
+// Pitch-black night sky backdrop (zero sRGB luminance so sky stays pure ink with crisp stars!)
+nodes.skyBackdrop = {
+  mesh: mesh({ box: { size: [48, 22, 0.3] } }, { material: "skyBlack" }),
+  transform: { position: [0, 8.2, -16] },
 };
-for (let i = 0; i < 42; i++) {
-  const sx = -18 + ((i * 73) % 360) * 0.1;
-  const sy = 4.2 + ((i * 37) % 100) * 0.085;
-  nodes[`star${i}`] = {
-    mesh: mesh({ sphere: { radius: i % 5 === 0 ? 0.11 : 0.065 } }, { material: "starBright" }),
-    transform: { position: [sx, sy, -19.2] },
+// Tiny crisp 1-bit stars scattered in the upper night sky
+const starCoords: Array<[number, number]> = [
+  [-9.8, 6.2], [-8.4, 5.4], [-6.8, 6.6], [-4.9, 5.8], [-3.2, 6.4], [-1.5, 5.7],
+  [0.2, 6.3], [1.9, 5.9], [3.6, 6.5], [5.4, 5.6], [7.2, 6.3], [8.8, 5.8],
+  [-7.5, 4.4], [-2.1, 4.7], [2.8, 4.8], [6.2, 4.5], [9.4, 4.9], [-9.2, 3.8],
+];
+starCoords.forEach(([sx, sy], i) => {
+  nodes[`star_${i}`] = {
+    mesh: mesh({ sphere: { radius: 0.045, segments: 6 } }, { material: "starBright" }),
+    transform: { position: [sx, sy, -14.8] },
   };
-}
+});
 
-// --- Ocean & shimmering moonlight reflection strip ---
+// Mid-grey dithered ocean with bright horizontal specular wave glints on the left!
 nodes.ocean = {
-  mesh: mesh({ plane: { size: [60, 26] } }, { material: "ocean" }),
-  transform: { position: [0, -0.95, -8], rotation: [-90, 0, 0] },
+  mesh: mesh({ box: { size: [48, 0.2, 26] } }, { material: "oceanMid" }),
+  transform: { position: [0, -1.6, -4] },
 };
-for (let i = 0; i < 9; i++) {
-  const z = -12 + i * 1.3;
-  nodes[`shimmer${i}`] = {
-    mesh: mesh({ box: { size: [1.8 + (i % 3) * 0.7, 0.04, 0.26] } }, { material: "waterGleam" }),
-    transform: { position: [-5.0 + Math.sin(i * 1.3) * 0.5, -0.9, z] },
+for (let i = 0; i < 16; i++) {
+  const z = -9.5 + i * 0.72;
+  const x = -4.2 + ((i * 19) % 7) * 0.38 - 1.2;
+  const w = 1.6 + (i % 4) * 0.9;
+  nodes[`seaGlint_${i}`] = {
+    mesh: mesh({ box: { size: [w, 0.04, 0.14] } }, { material: i % 3 === 0 ? "waterBright" : "waterLight" }),
+    transform: { position: [x, -1.48, z] },
   };
 }
 
-// --- Distant lighthouse rock & classic striped tower (left) ---
-nodes.lhRock = {
-  mesh: mesh({ cylinder: { radius: 2.3, height: 1.5, segments: 9 } }, { material: "rockMid" }),
-  transform: { position: [-5.1, -0.1, -8.8] },
+// Distant dark rocky islet + classic striped black-and-white lighthouse on the left
+nodes.islandA = {
+  mesh: mesh({ sphere: { radius: 2.3, segments: 12 } }, { material: "rockDark" }),
+  transform: { position: [-4.6, -1.9, -4.6], scale: [1.6, 0.58, 1.0] },
 };
-const stripeY = [0.7, 1.45, 2.2, 2.95, 3.7, 4.45];
-stripeY.forEach((y, i) => {
-  const r = 0.88 - i * 0.07;
-  nodes[`lhBand${i}`] = {
-    mesh: mesh({ cylinder: { radius: r, height: 0.76, segments: 16 } }, { material: i % 2 === 0 ? "lightWhite" : "darkInk" }),
-    transform: { position: [-5.1, y, -8.8] },
+nodes.islandB = {
+  mesh: mesh({ sphere: { radius: 1.5, segments: 10 } }, { material: "rockMid" }),
+  transform: { position: [-6.0, -1.6, -4.3], scale: [1.3, 0.45, 0.9] },
+};
+
+nodes.lighthouse = { transform: { position: [-4.7, -1.0, -4.4] } };
+// Alternating white/black bands tapering up to the lantern gallery
+const bands: Array<[number, number, number, string]> = [
+  [0.5, 0.74, 0.85, "lightWhite"],
+  [1.3, 0.68, 0.72, "darkInk"],
+  [2.05, 0.62, 0.76, "lightWhite"],
+  [2.8, 0.57, 0.68, "darkInk"],
+  [3.48, 0.53, 0.65, "lightWhite"],
+];
+bands.forEach(([y, r, h, mat], idx) => {
+  nodes[`lhBand_${idx}`] = {
+    parent: "lighthouse",
+    mesh: mesh({ cylinder: { radius: r, height: h, segments: 16 } }, { material: mat }),
+    transform: { position: [0, y, 0] },
   };
 });
 nodes.lhGallery = {
-  mesh: mesh({ cylinder: { radius: 0.72, height: 0.22, segments: 16 } }, { material: "darkInk" }),
-  transform: { position: [-5.1, 4.92, -8.8] },
+  parent: "lighthouse",
+  mesh: mesh({ cylinder: { radius: 0.64, height: 0.16, segments: 16 } }, { material: "darkInk" }),
+  transform: { position: [0, 3.88, 0] },
 };
 nodes.lhLantern = {
-  mesh: mesh({ cylinder: { radius: 0.44, height: 0.68, segments: 12 } }, { material: "beamCore" }),
-  transform: { position: [-5.1, 5.34, -8.8] },
+  parent: "lighthouse",
+  mesh: mesh({ cylinder: { radius: 0.42, height: 0.56, segments: 16 } }, { material: "beamCore" }),
+  transform: { position: [0, 4.24, 0] },
 };
 nodes.lhDome = {
-  mesh: mesh({ cone: { radius: 0.56, height: 0.58, segments: 12 } }, { material: "darkInk" }),
-  transform: { position: [-5.1, 5.95, -8.8] },
-};
-// Glowing halo around lantern
-nodes.lhHalo = {
-  mesh: mesh({ sphere: { radius: 0.95 } }, { material: "beamHalo" }),
-  transform: { position: [-5.1, 5.35, -8.8] },
+  parent: "lighthouse",
+  mesh: mesh({ cone: { radius: 0.54, height: 0.46, segments: 14 } }, { material: "darkInk" }),
+  transform: { position: [0, 4.72, 0] },
 };
 
-// --- Dramatic sweeping searchlight beam cone ---
-nodes.beamPivot = { transform: { position: [-5.1, 5.34, -8.8] } };
-nodes.beamCone = {
+// Wide luminous lighthouse beam fanning horizontally/slightly down across the mid-sky & puffins!
+nodes.beamPivot = { parent: "lighthouse", transform: { position: [0, 4.24, 0] } };
+nodes.beamOuter = {
   parent: "beamPivot",
-  mesh: mesh({ cone: { radius: 2.35, height: 22, segments: 16 } }, { material: "beamSheet" }),
-  transform: { position: [10.8, -0.25, 0], rotation: [0, 0, 88] },
+  mesh: mesh({ cone: { radius: 2.6, height: 15.5, segments: 20 } }, { material: "beamOuter" }),
+  transform: { position: [7.6, -1.65, 0.4], rotation: [0, 0, 81] },
 };
-nodes.beamCore = {
+nodes.beamInner = {
   parent: "beamPivot",
-  mesh: mesh({ cone: { radius: 1.05, height: 21, segments: 12 } }, { material: "beamCoreSoft" }),
-  transform: { position: [10.3, -0.25, 0], rotation: [0, 0, 88] },
+  mesh: mesh({ cone: { radius: 1.35, height: 14.5, segments: 18 } }, { material: "beamInner" }),
+  transform: { position: [7.2, -1.35, 0.4], rotation: [0, 0, 82] },
 };
 
-// --- Foreground rocky cliff ledge ---
-nodes.ledgeTop = {
-  mesh: mesh({ box: { size: [11.5, 0.52, 2.6] } }, { material: "ledgeLight" }),
-  transform: { position: [1.7, -0.68, 0.3] },
+// Rugged dark rocky foreground jetty / ledge with timber pilings underneath
+nodes.ledgeBase = {
+  mesh: mesh({ box: { size: [9.4, 0.62, 2.0] } }, { material: "rockMid" }),
+  transform: { position: [1.0, -1.42, 0.45] },
 };
-nodes.ledgeCliff = {
-  mesh: mesh({ box: { size: [11.0, 2.8, 2.3] } }, { material: "ledgeDark" }),
-  transform: { position: [1.7, -2.32, 0.3] },
-};
-for (let i = 0; i < 6; i++) {
-  nodes[`boulder${i}`] = {
-    mesh: mesh({ sphere: { radius: 0.52 + (i % 3) * 0.18 } }, { material: "ledgeLight" }),
-    transform: { position: [-3.1 + i * 1.9, -0.58, 0.7 - (i % 2) * 0.5], scale: [1.35, 0.45, 0.85] },
+// Organic rough stone boulders shaping the irregular top edge of the jetty
+for (let r = 0; r < 11; r++) {
+  nodes[`ledgeRock_${r}`] = {
+    mesh: mesh({ sphere: { radius: 0.55 + (r % 3) * 0.14, segments: 10 } }, { material: r % 2 === 0 ? "ledgeLight" : "rockMid" }),
+    transform: { position: [-3.1 + r * 0.82, -1.08 + (r % 2) * 0.06, 0.45 + ((r * 7) % 3 - 1) * 0.2], scale: [1.25, 0.55, 0.9] },
+  };
+}
+// Dark timber jetty pilings plunging into the dithered sea
+for (const [px, tag] of [
+  [-2.1, "L"],
+  [0.8, "C"],
+  [3.6, "R"],
+] as const) {
+  nodes[`piling_${tag}`] = {
+    mesh: mesh({ box: { size: [0.46, 2.4, 0.46] } }, { material: "darkInk" }),
+    transform: { position: [px, -2.55, 0.95] },
   };
 }
 
-// --- Three charming chunky puffins perched on the foreground ledge ---
-function addPuffin(id: string, x: number, scale: number) {
-  nodes[id] = { transform: { position: [x, -0.44, 0.45], scale: [scale, scale, scale] } };
-  nodes[`${id}Pivot`] = { parent: id, transform: { position: [0, 0.35, 0] } };
-  // Plump dark back + white belly
-  nodes[`${id}Body`] = {
+// Expressive sculpted puffins (dark back & head cap, soft shaded white belly, striped triangular beak, bright cheek!)
+function addPuffin(id: string, x: number, z: number, facingLeft: boolean) {
+  const dir = facingLeft ? -1 : 1;
+  nodes[`${id}Pivot`] = { transform: { position: [x, -0.78, z] } };
+  // Plump black back & upper plumage
+  nodes[`${id}Back`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.68 } }, { material: "darkInk" }),
-    transform: { position: [0.08, 0.58, 0], scale: [1.02, 1.24, 0.88], rotation: [0, 0, -14] },
+    mesh: mesh({ sphere: { radius: 0.64, segments: 18 } }, { material: "darkInk" }),
+    transform: { position: [-dir * 0.12, 0.72, 0], scale: [0.95, 1.15, 0.82] },
   };
+  // Softly shaded bright white belly
   nodes[`${id}Belly`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.58 } }, { material: "lightWhite" }),
-    transform: { position: [-0.22, 0.52, 0.18], scale: [0.85, 1.15, 0.82], rotation: [0, 0, -10] },
+    mesh: mesh({ sphere: { radius: 0.58, segments: 18 } }, { material: "lightWhite" }),
+    transform: { position: [dir * 0.08, 0.66, 0.14], scale: [0.85, 1.05, 0.78] },
   };
+  // Tucked wing flipper
   nodes[`${id}Wing`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.46 } }, { material: "rockDark" }),
-    transform: { position: [0.38, 0.48, 0.24], scale: [1.15, 0.62, 0.5], rotation: [0, 0, -32] },
+    mesh: mesh({ sphere: { radius: 0.48, segments: 14 } }, { material: "darkInk" }),
+    transform: { position: [-dir * 0.24, 0.66, 0.26], rotation: [0, 0, dir * 18], scale: [0.68, 1.12, 0.44] },
   };
-  // Head + prominent pale cheek patch + button eye + triangular puffin beak
+  // Rounded head with black crown & bright white cheek patch
   nodes[`${id}Head`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.48 } }, { material: "darkInk" }),
-    transform: { position: [-0.14, 1.38, 0.04] },
+    mesh: mesh({ sphere: { radius: 0.48, segments: 18 } }, { material: "darkInk" }),
+    transform: { position: [dir * 0.02, 1.48, 0.04], scale: [1.04, 0.96, 0.92] },
   };
   nodes[`${id}Cheek`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.36 } }, { material: "faceWhite" }),
-    transform: { position: [-0.24, 1.34, 0.32], scale: [1.05, 0.95, 0.65] },
+    mesh: mesh({ sphere: { radius: 0.36, segments: 14 } }, { material: "faceWhite" }),
+    transform: { position: [dir * 0.16, 1.44, 0.2], scale: [0.96, 0.92, 0.72] },
   };
+  // Dark expressive eye with tiny white catchlight
   nodes[`${id}Eye`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ sphere: { radius: 0.1 } }, { material: "darkInk" }),
-    transform: { position: [-0.32, 1.44, 0.56] },
+    mesh: mesh({ sphere: { radius: 0.095, segments: 10 } }, { material: "darkInk" }),
+    transform: { position: [dir * 0.22, 1.54, 0.45] },
   };
-  nodes[`${id}BeakA`] = {
+  nodes[`${id}EyeSpec`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ cone: { radius: 0.28, height: 0.55, segments: 8 } }, { material: "beakMid" }),
-    transform: { position: [-0.66, 1.34, 0.22], rotation: [0, 0, 95] },
+    mesh: mesh({ sphere: { radius: 0.032, segments: 8 } }, { material: "starBright" }),
+    transform: { position: [dir * 0.25, 1.57, 0.53] },
+  };
+  // Iconic puffin striped triangular beak
+  nodes[`${id}Beak`] = {
+    parent: `${id}Pivot`,
+    mesh: mesh({ cone: { radius: 0.24, height: 0.56, segments: 12 } }, { material: "beakMid" }),
+    transform: { position: [dir * 0.56, 1.4, 0.14], rotation: [0, 0, -dir * 94], scale: [0.75, 1.0, 1.1] },
   };
   nodes[`${id}BeakTip`] = {
     parent: `${id}Pivot`,
-    mesh: mesh({ cone: { radius: 0.18, height: 0.34, segments: 8 } }, { material: "faceWhite" }),
-    transform: { position: [-0.88, 1.32, 0.22], rotation: [0, 0, 95] },
+    mesh: mesh({ cone: { radius: 0.16, height: 0.32, segments: 10 } }, { material: "lightWhite" }),
+    transform: { position: [dir * 0.68, 1.38, 0.14], rotation: [0, 0, -dir * 94], scale: [0.75, 1.0, 1.05] },
   };
-  // Webbed feet
-  nodes[`${id}FootL`] = {
-    parent: id,
-    mesh: mesh({ box: { size: [0.42, 0.1, 0.24] } }, { material: "ledgeLight" }),
-    transform: { position: [-0.1, 0.06, 0.18] },
-  };
-  nodes[`${id}FootR`] = {
-    parent: id,
-    mesh: mesh({ box: { size: [0.42, 0.1, 0.24] } }, { material: "ledgeLight" }),
-    transform: { position: [0.16, 0.06, -0.1] },
+  // Tiny feet gripping the rocky ledge
+  nodes[`${id}Foot`] = {
+    parent: `${id}Pivot`,
+    mesh: mesh({ box: { size: [0.34, 0.1, 0.3] } }, { material: "rockMid" }),
+    transform: { position: [dir * 0.05, 0.05, 0.08] },
   };
 }
 
-addPuffin("puffinA", -1.45, 0.96);
-addPuffin("puffinB", 1.15, 1.05);
-addPuffin("puffinC", 3.65, 0.94);
+addPuffin("puffinA", -1.9, 0.55, true);
+addPuffin("puffinB", 0.75, 0.5, true);
+addPuffin("puffinC", 3.15, 0.45, true);
 
 const scene = defineScene({
-  environment: { background: { solid: "#0b1116" } },
   camera: {
-    position: [0.3, 1.35, 10.6],
-    target: [-0.15, 0.78, -1.2],
+    position: [0.0, 1.0, 8.6],
+    target: [-0.2, 0.5, 0],
     fov: 38,
   },
+  environment: {
+    background: { solid: "#000000" },
+  },
   lighting: {
-    rig: "moonlight",
-    rig_intensity: 0.35,
+    rig: "studio_soft",
+    rig_intensity: 0.18,
     lights: {
-      moon: {
+      key: {
         directional: {
-          direction: [-0.4, -0.55, -0.7],
+          direction: [-0.72, -0.45, -0.52],
           color: "#ffffff",
-          intensity: 2.2,
-          cast_shadows: false,
+          intensity: 2.3,
         },
       },
       rim: {
         directional: {
-          direction: [0.7, -0.25, 0.4],
-          color: "#d4dce6",
-          intensity: 0.9,
+          direction: [0.65, -0.2, 0.55],
+          color: "#c8d4e0",
+          intensity: 0.65,
         },
       },
     },
   },
   materials: {
-    skyDark: { color: "#0b1015", unlit: true },
+    skyBlack: { color: "#000000", unlit: true },
     starBright: { color: "#ffffff", unlit: true },
-    ocean: { color: "#4a535c", roughness: 0.85 },
-    waterGleam: { color: "#d6dce0", unlit: true },
-    rockDark: { color: "#283038", roughness: 0.95 },
-    rockMid: { color: "#5e6870", roughness: 0.95 },
-    ledgeDark: { color: "#222930", roughness: 0.95 },
-    ledgeLight: { color: "#c8cfd4", roughness: 0.92 },
-    darkInk: { color: "#151a20", roughness: 0.9 },
-    lightWhite: { color: "#eef2f0", roughness: 0.85 },
-    faceWhite: { color: "#ffffff", roughness: 0.7, emissive: "#b8c0c4", emissive_intensity: 0.45 },
-    beakMid: { color: "#9da8b2", roughness: 0.8 },
-    beamCore: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 2.2, unlit: true },
-    beamCoreSoft: { color: "#b6c0c8", unlit: true, opacity: 0.34 },
-    beamSheet: { color: "#76828c", unlit: true, opacity: 0.2 },
-    beamHalo: { color: "#9ba6b0", unlit: true, opacity: 0.16 },
+    oceanMid: { color: "#3d4650", roughness: 0.88 },
+    waterLight: { color: "#8c96a0", unlit: true },
+    waterBright: { color: "#dce2e8", unlit: true },
+    rockDark: { color: "#1c2228", roughness: 0.96 },
+    rockMid: { color: "#545e68", roughness: 0.95 },
+    ledgeLight: { color: "#a8b2bc", roughness: 0.92 },
+    darkInk: { color: "#0c1015", roughness: 0.9 },
+    lightWhite: { color: "#d8dfe4", roughness: 0.86 },
+    faceWhite: { color: "#eef2f4", roughness: 0.75 },
+    beakMid: { color: "#98a4b0", roughness: 0.82 },
+    beamCore: { color: "#ffffff", emissive: "#ffffff", emissive_intensity: 2.4, unlit: true },
+    beamOuter: { color: "#68727c", unlit: true, opacity: 0.42 },
+    beamInner: { color: "#b2bcc4", unlit: true, opacity: 0.42 },
   },
   nodes,
   post: {
@@ -215,51 +252,49 @@ const scene = defineScene({
     vignette: 0,
     tone_mapping: "none",
     stylise: {
-      ink: 0.55,
+      ink: 0.6,
       ink_mode: "silhouette",
-      ink_width: 1.8,
-      ink_color: "#0b1116",
+      ink_width: 1.5,
+      ink_color: "#090f16",
       ink_depth_threshold: 0.08,
       ...oneBitDither({
         matrix: 8,
-        scale: 2,
-        ink: "#0b1116",
-        paper: "#eef0ea",
-        bias: 0.01,
+        scale: 1,
+        ink: "#090f16",
+        paper: "#eef1e8",
+        bias: 0.0,
       }),
     },
   },
   timeline: {
     duration: 6,
     tracks: {
-      // Lighthouse beam sweeps steadily across sky
       beamYaw: track("beamPivot", "rotation", [
-        key(0, [0, 12, 0]),
-        key(1.5, [0, 0, 0], "ease_in_out_cubic"),
-        key(3.0, [0, -18, 0], "ease_in_out_cubic"),
-        key(4.5, [0, -68, 0], "ease_in_out_cubic"),
-        key(6.0, [0, 12, 0], "ease_in_out_cubic"),
+        key(0, [0, 8, 0]),
+        key(1.5, [0, 2, 0], "ease_in_out_cubic"),
+        key(3.0, [0, -10, 0], "ease_in_out_cubic"),
+        key(4.5, [0, -45, 0], "ease_in_out_cubic"),
+        key(6.0, [0, 8, 0], "ease_in_out_cubic"),
       ]),
-      // Puffins react with quirky sequential bows as the beam passes
       pA: track("puffinAPivot", "rotation", [
         key(0, [0, 0, 0]),
-        key(3.1, [0, 0, 0]),
-        key(4.3, [0, 0, 38], "ease_in_out_cubic"),
+        key(3.2, [0, 0, 0]),
+        key(4.3, [0, 0, 34], "ease_in_out_cubic"),
         key(5.4, [0, 0, 0], "ease_in_out_cubic"),
         key(6, [0, 0, 0]),
       ]),
       pB: track("puffinBPivot", "rotation", [
         key(0, [0, 0, 0]),
-        key(1.6, [0, 0, 0]),
-        key(2.9, [0, 0, 42], "ease_in_out_cubic"),
-        key(4.1, [0, 0, 0], "ease_in_out_cubic"),
+        key(1.5, [0, 0, 0]),
+        key(2.9, [0, 0, 44], "ease_in_out_cubic"),
+        key(4.2, [0, 0, 0], "ease_in_out_cubic"),
         key(6, [0, 0, 0]),
       ]),
       pC: track("puffinCPivot", "rotation", [
         key(0, [0, 0, 0]),
         key(1.9, [0, 0, 0]),
-        key(3.1, [0, 0, 34], "ease_in_out_cubic"),
-        key(4.3, [0, 0, 0], "ease_in_out_cubic"),
+        key(3.1, [0, 0, 36], "ease_in_out_cubic"),
+        key(4.4, [0, 0, 0], "ease_in_out_cubic"),
         key(6, [0, 0, 0]),
       ]),
     },

@@ -4,445 +4,463 @@ import {
   track,
   key,
   cel,
-  celPost,
-  onTwos,
+  inkLines,
+  lineBoil,
+  type Color,
   type Node,
 } from "@motion-sdk/scene";
 
+const celBand = (o: { color: Color }) => cel({ color: o.color, thresholds: [0.32, 0.7], rim: 0.14 });
+
 /**
- * 475 — Hand-Inked Cel (Cathedral Wedding)
+ * 475 — Hand-Inked Cel (Wedding Pew Reaction)
  * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
  * https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  *
- * Showcases hand-inked pressure-varied outlines + animated line boil
- * (`celPost({ width: 2.8, pressure: 0.65, boil: 0.55, boilFps: 8 })`) combined
- * with animate-on-twos (`onTwos(12)`) timing.
+ * Uses Motion SDK's `handInked()` wobble/line-boil + warm `celBand()` shading:
+ * sunlit arched cathedral stained-glass windows, continuous drooping pine
+ * garland swags with red & gold ornaments, warm chestnut-oak pew, bride with
+ * lush red rose bouquet, groom with floating top hat, and expressive guests
+ * culminating in the mustachioed gentleman on the right!
  */
 
 const nodes: Record<string, Node> = {};
 
-// Bright sunlit cathedral stained-glass arched windows + teal stone pillars
+// --- Warm Cathedral Stained-Glass Arch Background ---
 nodes.backWall = {
-  mesh: mesh({ box: { size: [24, 13, 0.5] } }, { material: "stoneWall" }),
-  transform: { position: [0, 3.0, -5.2] },
-};
-nodes.wainscot = {
-  mesh: mesh({ box: { size: [24, 2.4, 0.65] } }, { material: "woodDark" }),
-  transform: { position: [0, -1.4, -4.6] },
+  mesh: mesh({ box: { size: [22, 11, 0.3] } }, { material: "cathedralWall" }),
+  transform: { position: [0, 3.0, -3.5] },
 };
 nodes.floor = {
-  mesh: mesh({ box: { size: [24, 0.4, 12] } }, { material: "stoneFloor" }),
-  transform: { position: [0, -2.8, 0] },
+  mesh: mesh({ box: { size: [22, 0.16, 10] } }, { material: "floorStone" }),
+  transform: { position: [0, -2.02, 0.5] },
 };
-
-for (let w = 0; w < 6; w++) {
-  const x = -6.75 + w * 2.7;
-  nodes[`win${w}`] = {
-    mesh: mesh({ box: { size: [1.55, 6.4, 0.16] } }, { material: "stainedCream" }),
-    transform: { position: [x, 2.5, -4.9] },
+for (let i = 0; i < 5; i++) {
+  const x = -5.4 + i * 2.7;
+  // Warm golden sunlit arched window pane
+  nodes[`winRect_${i}`] = {
+    mesh: mesh({ box: { size: [1.65, 5.2, 0.08] } }, { material: "glassCream" }),
+    transform: { position: [x, 1.8, -3.3] },
   };
-  nodes[`winTop${w}`] = {
-    mesh: mesh({ cylinder: { radius: 0.78, height: 0.18, segments: 14 } }, { material: "stainedCream" }),
-    transform: { position: [x, 5.7, -4.9], rotation: [90, 0, 0] },
+  nodes[`winArch_${i}`] = {
+    mesh: mesh({ cylinder: { radius: 0.825, height: 0.08, segments: 18 } }, { material: "glassCream" }),
+    transform: { position: [x, 4.4, -3.3], rotation: [90, 0, 0] },
   };
-  for (let m = 0; m < 3; m++) {
-    nodes[`medRing_${w}_${m}`] = {
-      mesh: mesh({ torus: { radius: 0.42, tube: 0.06 } }, { material: "stainedBlue" }),
-      transform: { position: [x, 1.3 + m * 1.45, -4.78], rotation: [90, 0, 0] },
+  // Soft pastel stained-glass roundels & golden mullions (un-outlined delicate color accents)
+  for (let r = 0; r < 3; r++) {
+    nodes[`roundel_${i}_${r}`] = {
+      mesh: mesh({ cylinder: { radius: 0.34, height: 0.09, segments: 14 } }, { material: r % 2 === 0 ? "glassSky" : "glassCoral" }),
+      transform: { position: [x, 1.1 + r * 1.4, -3.28], rotation: [90, 0, 0] },
     };
-    nodes[`medDot_${w}_${m}`] = {
-      mesh: mesh({ sphere: { radius: 0.2 } }, { material: m % 2 === 0 ? "stainedCoral" : "stainedGold" }),
-      transform: { position: [x, 1.3 + m * 1.45, -4.76], scale: [1, 1, 0.3] },
+    nodes[`roundelIn_${i}_${r}`] = {
+      mesh: mesh({ cylinder: { radius: 0.16, height: 0.1, segments: 12 } }, { material: r % 2 === 0 ? "glassGold" : "glassMint" }),
+      transform: { position: [x, 1.1 + r * 1.4, -3.27], rotation: [90, 0, 0] },
     };
   }
-  // Stone pillar + gold capital bands
-  nodes[`pillar${w}`] = {
-    mesh: mesh({ cylinder: { radius: 0.38, height: 9.0, segments: 12 } }, { material: "tealPillar" }),
-    transform: { position: [x - 1.35, 3.0, -4.5] },
+  // Teal-slate church columns with golden trim bands
+  nodes[`col_${i}`] = {
+    mesh: mesh({ cylinder: { radius: 0.32, height: 8.6, segments: 14 } }, { material: "pillarTeal" }),
+    transform: { position: [x - 1.35, 2.4, -2.9] },
   };
-  nodes[`band${w}`] = {
-    mesh: mesh({ cylinder: { radius: 0.44, height: 0.18, segments: 12 } }, { material: "goldBand" }),
-    transform: { position: [x - 1.35, 2.4, -4.5] },
-  };
-}
-
-// Festooned evergreen garlands with red/white berries across top
-for (let g = 0; g < 16; g++) {
-  const x = -7.2 + g * 0.96;
-  const arcY = 3.45 + Math.abs(Math.sin((g / 4) * Math.PI)) * 1.35;
-  nodes[`garland${g}`] = {
-    mesh: mesh({ sphere: { radius: 0.32 } }, { material: "garlandGreen" }),
-    transform: { position: [x, arcY, -3.5], scale: [1.45, 0.82, 0.8] },
-  };
-  if (g % 2 === 0) {
-    nodes[`berry${g}`] = {
-      mesh: mesh({ sphere: { radius: 0.13 } }, { material: g % 4 === 0 ? "bouquetRed" : "gownWhite" }),
-      transform: { position: [x, arcY + 0.05, -3.18] },
+  for (const ry of [1.8, 2.25]) {
+    nodes[`colRing_${i}_${ry}`] = {
+      mesh: mesh({ cylinder: { radius: 0.37, height: 0.14, segments: 14 } }, { material: "gold" }),
+      transform: { position: [x - 1.35, ry, -2.9] },
     };
   }
 }
 
-// Wooden church pew on right
-nodes.pewSeat = {
-  mesh: mesh({ box: { size: [7.6, 0.36, 1.35] } }, { material: "woodWarm" }),
-  transform: { position: [2.1, -1.75, -0.6] },
-};
+// --- Smooth Continuous Drooping Pine Garland Swags with Red & Gold Ornaments ---
+for (let s = 0; s < 4; s++) {
+  const x0 = -5.4 + s * 2.7;
+  const segs = 10;
+  for (let k = 0; k < segs; k++) {
+    const t0 = k / segs;
+    const t1 = (k + 1) / segs;
+    const tm = (t0 + t1) * 0.5;
+    const gx = x0 + tm * 2.7;
+    const gy = 4.15 - Math.sin(tm * Math.PI) * 1.65;
+    const dy = -Math.cos(tm * Math.PI) * Math.PI * 1.65 / 2.7;
+    const ang = (Math.atan(dy) * 180) / Math.PI;
+    nodes[`garland_${s}_${k}`] = {
+      mesh: mesh({ capsule: { radius: 0.13, length: 0.34 } }, { material: "pineGreen" }),
+      transform: { position: [gx, gy, -2.35], rotation: [0, 0, 90 + ang] },
+    };
+    if (k % 3 === 1) {
+      nodes[`orn_${s}_${k}`] = {
+        mesh: mesh({ sphere: { radius: 0.095, segments: 8 } }, { material: k % 2 === 0 ? "gold" : "roseRed" }),
+        transform: { position: [gx, gy - 0.04, -2.2] },
+      };
+    }
+  }
+}
+
+// --- Warm Chestnut-Oak Church Pew with Brass Finials ---
 nodes.pewBack = {
-  mesh: mesh({ box: { size: [7.4, 2.2, 0.28] } }, { material: "pewPlum" }),
-  transform: { position: [2.1, -0.55, -1.2] },
+  mesh: mesh({ box: { size: [6.8, 1.55, 0.22] } }, { material: "pewWood" }),
+  transform: { position: [1.25, -0.35, -0.55] },
 };
-nodes.pewRail = {
-  mesh: mesh({ box: { size: [7.6, 0.24, 0.34] } }, { material: "woodWarm" }),
-  transform: { position: [2.1, 0.62, -1.2] },
+nodes.pewSeat = {
+  mesh: mesh({ box: { size: [6.8, 0.24, 1.25] } }, { material: "pewSeat" }),
+  transform: { position: [1.25, -1.2, 0.0] },
 };
-for (const side of [-1, 1]) {
-  nodes[`pewKnob${side > 0 ? "R" : "L"}`] = {
-    mesh: mesh({ sphere: { radius: 0.24 } }, { material: "goldBand" }),
-    transform: { position: [2.1 + side * 3.75, 0.78, -1.2] },
+for (const [px, tag] of [
+  [-2.05, "L"],
+  [4.55, "R"],
+] as const) {
+  nodes[`pewEnd_${tag}`] = {
+    mesh: mesh({ box: { size: [0.28, 2.25, 1.35] } }, { material: "pewWood" }),
+    transform: { position: [px, -0.92, -0.05] },
+  };
+  nodes[`pewBall_${tag}`] = {
+    mesh: mesh({ sphere: { radius: 0.2, segments: 10 } }, { material: "gold" }),
+    transform: { position: [px, 0.35, -0.55] },
   };
 }
 
-// --- 1. Groom (far left) + popping navy top hat ---
-nodes.groom = { transform: { position: [-5.35, -2.5, 0.1] } };
+// --- Groom (left) with Floating Top Hat ---
+nodes.groom = { transform: { position: [-4.55, -1.9, 0.3] } };
 nodes.groomBody = {
   parent: "groom",
-  mesh: mesh({ capsule: { radius: 0.56, length: 1.55 } }, { material: "suitNavy" }),
-  transform: { position: [0, 1.35, 0], scale: [1.1, 1.0, 0.75] },
+  mesh: mesh({ capsule: { radius: 0.44, length: 1.3 } }, { material: "suitNavy" }),
+  transform: { position: [0, 1.0, 0], scale: [1.1, 1.0, 0.78] },
 };
 nodes.groomShirt = {
   parent: "groom",
-  mesh: mesh({ cone: { radius: 0.34, height: 1.05, segments: 6 } }, { material: "gownWhite" }),
-  transform: { position: [0.05, 1.65, 0.36], rotation: [0, 0, 180] },
+  mesh: mesh({ cone: { radius: 0.22, height: 0.62, segments: 6 } }, { material: "brideWhite" }),
+  transform: { position: [0, 1.48, 0.3], rotation: [180, 0, 0], scale: [1.0, 1.0, 0.35] },
 };
 nodes.groomBow = {
   parent: "groom",
-  mesh: mesh({ box: { size: [0.46, 0.2, 0.16] } }, { material: "bouquetRed" }),
-  transform: { position: [0.08, 2.25, 0.44] },
+  mesh: mesh({ box: { size: [0.34, 0.14, 0.1] } }, { material: "roseRed" }),
+  transform: { position: [0, 1.76, 0.34] },
 };
 nodes.groomHead = {
   parent: "groom",
-  mesh: mesh({ sphere: { radius: 0.54 } }, { material: "skinTan" }),
-  transform: { position: [0.05, 3.05, 0.05], scale: [0.92, 1.08, 0.88] },
+  mesh: mesh({ sphere: { radius: 0.44, segments: 14 } }, { material: "skinTan" }),
+  transform: { position: [0, 2.28, 0.02], scale: [0.92, 1.12, 0.92] },
+};
+nodes.groomHair = {
+  parent: "groom",
+  mesh: mesh({ sphere: { radius: 0.42, segments: 12 } }, { material: "hairBrown" }),
+  transform: { position: [-0.08, 2.44, -0.08], scale: [0.96, 0.85, 0.96] },
 };
 nodes.groomNose = {
   parent: "groom",
-  mesh: mesh({ sphere: { radius: 0.18 } }, { material: "rosyNose" }),
-  transform: { position: [0.36, 3.12, 0.44] },
+  mesh: mesh({ sphere: { radius: 0.13, segments: 10 } }, { material: "noseCoral" }),
+  transform: { position: [0.16, 2.3, 0.4] },
 };
-nodes.groomHat = {
-  parent: "groom",
-  transform: { position: [-0.08, 4.45, 0.1], rotation: [0, 0, 16] },
-};
+for (const ex of [-0.02, 0.2]) {
+  nodes[`groomEye_${ex}`] = {
+    parent: "groom",
+    mesh: mesh({ sphere: { radius: 0.1, segments: 8 } }, { material: "brideWhite" }),
+    transform: { position: [ex, 2.44, 0.34] },
+  };
+  nodes[`groomPup_${ex}`] = {
+    parent: "groom",
+    mesh: mesh({ sphere: { radius: 0.045, segments: 6 } }, { material: "inkDark" }),
+    transform: { position: [ex + 0.02, 2.45, 0.43] },
+  };
+}
+// Groom's startled floating top hat!
+nodes.groomHat = { transform: { position: [-4.72, 1.38, 0.3], rotation: [0, 0, 12] } };
 nodes.groomHatBrim = {
   parent: "groomHat",
-  mesh: mesh({ cylinder: { radius: 0.68, height: 0.1, segments: 16 } }, { material: "suitNavy" }),
+  mesh: mesh({ cylinder: { radius: 0.56, height: 0.08, segments: 14 } }, { material: "suitNavy" }),
+  transform: { position: [0, 0, 0] },
 };
 nodes.groomHatCrown = {
   parent: "groomHat",
-  mesh: mesh({ cylinder: { radius: 0.46, height: 0.78, segments: 16 } }, { material: "suitNavy" }),
-  transform: { position: [0, 0.42, 0] },
+  mesh: mesh({ cylinder: { radius: 0.36, height: 0.72, segments: 14 } }, { material: "suitNavy" }),
+  transform: { position: [0, 0.38, 0] },
 };
 
-// --- 2. Bride in white gown with lush red bouquet ---
-nodes.bride = { transform: { position: [-3.5, -2.55, 0.35] } };
-nodes.brideSkirt = {
+// --- Bride with Flowing Gown, Bun, & Lush Red Rose Bouquet ---
+nodes.bride = { transform: { position: [-3.15, -1.9, 0.45] } };
+nodes.brideGown = {
   parent: "bride",
-  mesh: mesh({ cone: { radius: 1.18, height: 2.0, segments: 14 } }, { material: "gownWhite" }),
+  mesh: mesh({ cone: { radius: 0.98, height: 1.95, segments: 16 } }, { material: "brideWhite" }),
   transform: { position: [0, 0.98, 0] },
 };
 nodes.brideBodice = {
   parent: "bride",
-  mesh: mesh({ capsule: { radius: 0.42, length: 0.72 } }, { material: "gownWhite" }),
-  transform: { position: [0.05, 2.22, 0] },
+  mesh: mesh({ capsule: { radius: 0.34, length: 0.6 } }, { material: "brideLilac" }),
+  transform: { position: [0, 1.72, 0] },
 };
 nodes.brideHead = {
   parent: "bride",
-  mesh: mesh({ sphere: { radius: 0.48 } }, { material: "skinWarm" }),
-  transform: { position: [0.12, 3.02, 0.08] },
+  mesh: mesh({ sphere: { radius: 0.42, segments: 14 } }, { material: "skinPeach" }),
+  transform: { position: [0.06, 2.28, 0.05] },
 };
 nodes.brideHair = {
   parent: "bride",
-  mesh: mesh({ sphere: { radius: 0.52 } }, { material: "hairBrown" }),
-  transform: { position: [-0.06, 3.24, -0.02], scale: [1.05, 0.92, 0.95] },
+  mesh: mesh({ sphere: { radius: 0.44, segments: 14 } }, { material: "hairBrown" }),
+  transform: { position: [-0.08, 2.42, -0.05] },
 };
-nodes.bouquet = {
+nodes.brideBun = {
   parent: "bride",
-  transform: { position: [0.85, 2.48, 0.52] },
+  mesh: mesh({ sphere: { radius: 0.24, segments: 10 } }, { material: "hairBrown" }),
+  transform: { position: [-0.28, 2.74, -0.08] },
 };
-for (let r = 0; r < 6; r++) {
+// Lush clustered red rose bouquet!
+for (let r = 0; r < 7; r++) {
   const a = (r / 6) * Math.PI * 2;
-  nodes[`rose${r}`] = {
-    parent: "bouquet",
-    mesh: mesh({ sphere: { radius: 0.28 } }, { material: "bouquetRed" }),
-    transform: { position: [Math.cos(a) * 0.28, Math.sin(a) * 0.22, 0.06] },
+  const rad = r === 6 ? 0 : 0.26;
+  nodes[`rose_${r}`] = {
+    parent: "bride",
+    mesh: mesh({ sphere: { radius: 0.2, segments: 9 } }, { material: r % 2 === 0 ? "roseRed" : "rosePink" }),
+    transform: { position: [0.58 + Math.cos(a) * rad, 1.98 + Math.sin(a) * rad * 0.8, 0.42 + (r % 2) * 0.06] },
   };
 }
-
-// --- 3. Bespectacled teal-jacket guest on pew ---
-nodes.guest1 = { transform: { position: [-1.15, -1.65, 0.15] } };
-nodes.g1Body = {
-  parent: "guest1",
-  mesh: mesh({ capsule: { radius: 0.52, length: 1.1 } }, { material: "tealCoat" }),
-  transform: { position: [0, 0.78, 0], scale: [1.05, 1.0, 0.72] },
-};
-nodes.g1Shirt = {
-  parent: "guest1",
-  mesh: mesh({ cone: { radius: 0.3, height: 0.85, segments: 6 } }, { material: "gownWhite" }),
-  transform: { position: [0, 1.02, 0.34], rotation: [0, 0, 180] },
-};
-nodes.g1Bow = {
-  parent: "guest1",
-  mesh: mesh({ box: { size: [0.42, 0.18, 0.14] } }, { material: "bouquetRed" }),
-  transform: { position: [0, 1.54, 0.42] },
-};
-nodes.g1Head = {
-  parent: "guest1",
-  mesh: mesh({ sphere: { radius: 0.48 } }, { material: "skinOrange" }),
-  transform: { position: [0.05, 2.25, 0.05], scale: [0.86, 1.12, 0.85] },
-};
-for (const side of [-1, 1]) {
-  nodes[`g1Glass${side > 0 ? "R" : "L"}`] = {
-    parent: "guest1",
-    mesh: mesh({ torus: { radius: 0.16, tube: 0.035 } }, { material: "inkBlack" }),
-    transform: { position: [0.05 + side * 0.17, 2.42, 0.46], rotation: [90, 0, 0] },
-  };
-}
-
-// --- 4. Blonde sage-jacket guest on pew ---
-nodes.guest2 = { transform: { position: [0.85, -1.65, 0.18] } };
-nodes.g2Body = {
-  parent: "guest2",
-  mesh: mesh({ capsule: { radius: 0.48, length: 0.95 } }, { material: "sageCoat" }),
-  transform: { position: [0, 0.68, 0], scale: [1.05, 1.0, 0.72] },
-};
-nodes.g2Bow = {
-  parent: "guest2",
-  mesh: mesh({ box: { size: [0.38, 0.16, 0.14] } }, { material: "tealCoat" }),
-  transform: { position: [-0.04, 1.32, 0.38] },
-};
-nodes.g2Head = {
-  parent: "guest2",
-  mesh: mesh({ sphere: { radius: 0.46 } }, { material: "skinPeach" }),
-  transform: { position: [0.04, 1.98, 0.06] },
-};
-nodes.g2Hair = {
-  parent: "guest2",
-  mesh: mesh({ sphere: { radius: 0.34 } }, { material: "goldBand" }),
-  transform: { position: [0.02, 2.38, 0.12], scale: [1.2, 0.45, 0.9] },
-};
-nodes.g2Nose = {
-  parent: "guest2",
-  mesh: mesh({ sphere: { radius: 0.15 } }, { material: "rosyNose" }),
-  transform: { position: [0.16, 2.02, 0.46] },
+nodes.bouquetStem = {
+  parent: "bride",
+  mesh: mesh({ cylinder: { radius: 0.09, height: 0.46, segments: 8 } }, { material: "pineGreen" }),
+  transform: { position: [0.52, 1.62, 0.38], rotation: [0, 0, 14] },
 };
 
-// --- 5. Portly distinguished top-hat gentleman (right foreground) ---
-nodes.gent = { transform: { position: [3.65, -1.55, 0.55] } };
-nodes.gentBody = {
-  parent: "gent",
-  mesh: mesh({ sphere: { radius: 1.25 } }, { material: "suitNavy" }),
-  transform: { position: [0, 0.95, 0], scale: [1.25, 0.98, 0.75] },
-};
-nodes.gentVest = {
-  parent: "gent",
-  mesh: mesh({ sphere: { radius: 0.78 } }, { material: "gownWhite" }),
-  transform: { position: [0, 0.95, 0.48], scale: [0.78, 0.95, 0.6] },
-};
-nodes.gentBow = {
-  parent: "gent",
-  mesh: mesh({ box: { size: [0.76, 0.3, 0.2] } }, { material: "bouquetRed" }),
-  transform: { position: [-0.04, 1.66, 0.85] },
-};
-nodes.gentHead = {
-  parent: "gent",
-  mesh: mesh({ sphere: { radius: 0.92 } }, { material: "skinPeach" }),
-  transform: { position: [-0.1, 2.52, 0.18], scale: [1.14, 0.96, 0.88] },
-};
-nodes.gentNose = {
-  parent: "gent",
-  mesh: mesh({ sphere: { radius: 0.3 } }, { material: "rosyNose" }),
-  transform: { position: [-0.36, 2.66, 0.96], scale: [1.15, 0.92, 0.85] },
-};
-nodes.gentStacheL = {
-  parent: "gent",
-  mesh: mesh({ capsule: { radius: 0.18, length: 0.64 } }, { material: "hairBrown" }),
-  transform: { position: [-0.72, 2.34, 0.94], rotation: [0, 0, 74] },
-};
-nodes.gentStacheR = {
-  parent: "gent",
-  mesh: mesh({ capsule: { radius: 0.18, length: 0.64 } }, { material: "hairBrown" }),
-  transform: { position: [0.04, 2.34, 0.94], rotation: [0, 0, -74] },
-};
-nodes.gentHatBrim = {
-  parent: "gent",
-  mesh: mesh({ cylinder: { radius: 1.08, height: 0.14, segments: 20 } }, { material: "suitNavy" }),
-  transform: { position: [-0.08, 3.42, 0.16], rotation: [0, 0, 4] },
-};
-nodes.gentHatBand = {
-  parent: "gent",
-  mesh: mesh({ cylinder: { radius: 0.74, height: 0.2, segments: 20 } }, { material: "bouquetRed" }),
-  transform: { position: [-0.08, 3.58, 0.16], rotation: [0, 0, 4] },
-};
-nodes.gentHatCrown = {
-  parent: "gent",
-  mesh: mesh({ cylinder: { radius: 0.72, height: 1.15, segments: 20 } }, { material: "suitNavy" }),
-  transform: { position: [-0.1, 4.18, 0.16], rotation: [0, 0, 4] },
-};
-
-// Add eyes, smiles & seated legs to bring the 5 hand-inked characters to life
-for (const [id, x, y, z] of [
-  ["groom", 0.08, 3.22, 0.48],
-  ["guest1", 0.05, 2.42, 0.45],
-  ["guest2", 0.04, 2.12, 0.45],
-] as const) {
-  nodes[`${id}EyeL`] = {
+// --- Two Seated Surprised Wedding Guests on the Pew ---
+function addSeatedGuest(id: string, x: number, coatMat: string, skinMat: string, glasses: boolean) {
+  nodes[id] = { transform: { position: [x, -1.12, 0.2] } };
+  nodes[`${id}_body`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.08 } }, { material: "gownWhite" }),
-    transform: { position: [x - 0.14, y, z] },
+    mesh: mesh({ capsule: { radius: 0.42, length: 0.9 } }, { material: coatMat }),
+    transform: { position: [0, 0.56, 0], scale: [1.05, 1.0, 0.78] },
   };
-  nodes[`${id}EyeR`] = {
+  nodes[`${id}_shirt`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.08 } }, { material: "gownWhite" }),
-    transform: { position: [x + 0.14, y, z] },
+    mesh: mesh({ cone: { radius: 0.22, height: 0.56, segments: 6 } }, { material: "brideWhite" }),
+    transform: { position: [0, 0.8, 0.3], rotation: [180, 0, 0], scale: [1.0, 1.0, 0.32] },
   };
-  nodes[`${id}PupilL`] = {
+  nodes[`${id}_bow`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.045 } }, { material: "inkBlack" }),
-    transform: { position: [x - 0.12, y, z + 0.07] },
+    mesh: mesh({ box: { size: [0.3, 0.13, 0.08] } }, { material: glasses ? "roseRed" : "pillarTeal" }),
+    transform: { position: [0, 1.08, 0.34] },
   };
-  nodes[`${id}PupilR`] = {
+  nodes[`${id}_head`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.045 } }, { material: "inkBlack" }),
-    transform: { position: [x + 0.16, y, z + 0.07] },
+    mesh: mesh({ sphere: { radius: 0.42, segments: 14 } }, { material: skinMat }),
+    transform: { position: [0, 1.54, 0.04], scale: [0.88, 1.12, 0.88] },
   };
-  nodes[`${id}Mouth`] = {
+  nodes[`${id}_nose`] = {
     parent: id,
-    mesh: mesh({ sphere: { radius: 0.08 } }, { material: "inkBlack" }),
-    transform: { position: [x + 0.04, y - 0.36, z + 0.02] },
+    mesh: mesh({ sphere: { radius: 0.11, segments: 8 } }, { material: "noseCoral" }),
+    transform: { position: [0.06, 1.54, 0.4] },
   };
-}
-// Seated legs dangling from the pew
-for (const [id, xOff] of [
-  ["guest1", 0],
-  ["guest2", 0],
-  ["gent", 0],
-] as const) {
-  for (const side of [-1, 1]) {
-    const s = side < 0 ? "L" : "R";
-    nodes[`${id}Leg${s}`] = {
+  nodes[`${id}_mouth`] = {
+    parent: id,
+    mesh: mesh({ sphere: { radius: 0.09, segments: 8 } }, { material: "inkDark" }),
+    transform: { position: [0.02, 1.32, 0.36], scale: [1.0, 0.8, 0.4] },
+  };
+  for (const s of [-1, 1] as const) {
+    nodes[`${id}_eye_${s}`] = {
       parent: id,
-      mesh: mesh({ capsule: { radius: id === "gent" ? 0.28 : 0.19, length: 0.95 } }, { material: "suitNavy" }),
-      transform: { position: [xOff + side * (id === "gent" ? 0.56 : 0.26), -0.45, 0.35] },
+      mesh: mesh({ sphere: { radius: 0.11, segments: 8 } }, { material: "brideWhite" }),
+      transform: { position: [s * 0.13, 1.68, 0.32] },
+    };
+    nodes[`${id}_pup_${s}`] = {
+      parent: id,
+      mesh: mesh({ sphere: { radius: 0.048, segments: 6 } }, { material: "inkDark" }),
+      transform: { position: [s * 0.13, 1.7, 0.42] },
+    };
+    if (glasses) {
+      nodes[`${id}_gl_${s}`] = {
+        parent: id,
+        mesh: mesh({ torus: { radius: 0.13, tube: 0.024 } }, { material: "inkDark" }),
+        transform: { position: [s * 0.14, 1.68, 0.41], rotation: [90, 0, 0] },
+      };
+    }
+    nodes[`${id}_leg_${s}`] = {
+      parent: id,
+      mesh: mesh({ capsule: { radius: 0.13, length: 0.72 } }, { material: "suitNavy" }),
+      transform: { position: [s * 0.2, -0.35, 0.36] },
+    };
+    nodes[`${id}_hand_${s}`] = {
+      parent: id,
+      mesh: mesh({ sphere: { radius: 0.12, segments: 8 } }, { material: "brideWhite" }),
+      transform: { position: [s * 0.36, 0.1, 0.42] },
     };
   }
 }
 
+addSeatedGuest("guestA", -1.45, "coatTeal", "skinWarm", true);
+addSeatedGuest("guestB", 0.05, "coatSage", "skinPeach", false);
+
+// --- Large Jolly Gentleman on the Right (Top Hat, Big Red Nose, Curled Moustache, Watch Chain!) ---
+nodes.gentleman = { transform: { position: [2.45, -1.12, 0.25] } };
+nodes.gentTorso = {
+  parent: "gentleman",
+  mesh: mesh({ sphere: { radius: 1.05, segments: 18 } }, { material: "suitNavy" }),
+  transform: { position: [0, 0.65, 0], scale: [1.28, 0.96, 0.85] },
+};
+nodes.gentVest = {
+  parent: "gentleman",
+  mesh: mesh({ sphere: { radius: 0.68, segments: 14 } }, { material: "brideWhite" }),
+  transform: { position: [-0.05, 0.62, 0.56], scale: [0.85, 1.12, 0.55] },
+};
+for (let b = 0; b < 3; b++) {
+  nodes[`gentBtn_${b}`] = {
+    parent: "gentleman",
+    mesh: mesh({ sphere: { radius: 0.055, segments: 6 } }, { material: "gold" }),
+    transform: { position: [-0.06, 0.9 - b * 0.22, 0.92] },
+  };
+}
+nodes.gentChain = {
+  parent: "gentleman",
+  mesh: mesh({ torus: { radius: 0.42, tube: 0.025 } }, { material: "gold" }),
+  transform: { position: [0.22, 0.46, 0.88], rotation: [82, 0, 18] },
+};
+nodes.gentBow = {
+  parent: "gentleman",
+  mesh: mesh({ box: { size: [0.58, 0.22, 0.14] } }, { material: "roseRed" }),
+  transform: { position: [-0.04, 1.38, 0.62] },
+};
+nodes.gentHead = {
+  parent: "gentleman",
+  mesh: mesh({ sphere: { radius: 0.86, segments: 18 } }, { material: "skinPeach" }),
+  transform: { position: [-0.04, 2.08, 0.08], scale: [1.14, 0.92, 0.95] },
+};
+nodes.gentNose = {
+  parent: "gentleman",
+  mesh: mesh({ sphere: { radius: 0.28, segments: 12 } }, { material: "roseRed" }),
+  transform: { position: [-0.28, 2.04, 0.82], scale: [1.15, 0.9, 0.9] },
+};
+for (const [ex, tag] of [
+  [-0.36, "L"],
+  [-0.02, "R"],
+] as const) {
+  nodes[`gentEye_${tag}`] = {
+    parent: "gentleman",
+    mesh: mesh({ capsule: { radius: 0.04, length: 0.22 } }, { material: "inkDark" }),
+    transform: { position: [ex, 2.34, 0.78], rotation: [0, 0, tag === "L" ? 76 : -76] },
+  };
+}
+for (const s of [-1, 1] as const) {
+  nodes[`gentStache_${s}`] = {
+    parent: "gentleman",
+    mesh: mesh({ sphere: { radius: 0.34, segments: 10 } }, { material: "hairBrown" }),
+    transform: { position: [-0.14 + s * 0.34, 1.82, 0.78], rotation: [0, 0, -s * 18], scale: [1.35, 0.52, 0.56] },
+  };
+  nodes[`gentArm_${s}`] = {
+    parent: "gentleman",
+    mesh: mesh({ capsule: { radius: 0.28, length: 0.95 } }, { material: "suitNavy" }),
+    transform: { position: [s * 1.18, 0.58, 0.26], rotation: [0, 0, -s * 34] },
+  };
+  nodes[`gentHand_${s}`] = {
+    parent: "gentleman",
+    mesh: mesh({ sphere: { radius: 0.22, segments: 10 } }, { material: "brideWhite" }),
+    transform: { position: [s * 0.92, 0.14, 0.68] },
+  };
+  nodes[`gentLeg_${s}`] = {
+    parent: "gentleman",
+    mesh: mesh({ capsule: { radius: 0.24, length: 0.8 } }, { material: "suitNavy" }),
+    transform: { position: [s * 0.42, -0.35, 0.42] },
+  };
+}
+nodes.gentHat = { parent: "gentleman", transform: { position: [-0.04, 2.86, 0.08], rotation: [0, 0, 5] } };
+nodes.gentHatBrim = {
+  parent: "gentHat",
+  mesh: mesh({ cylinder: { radius: 1.02, height: 0.12, segments: 18 } }, { material: "suitNavy" }),
+  transform: { position: [0, 0, 0] },
+};
+nodes.gentHatCrown = {
+  parent: "gentHat",
+  mesh: mesh({ cylinder: { radius: 0.66, height: 0.96, segments: 18 } }, { material: "suitNavy" }),
+  transform: { position: [0, 0.52, 0] },
+};
+nodes.gentHatBand = {
+  parent: "gentHat",
+  mesh: mesh({ cylinder: { radius: 0.68, height: 0.16, segments: 18 } }, { material: "roseRed" }),
+  transform: { position: [0, 0.16, 0] },
+};
+
 export default defineScene({
   camera: {
-    position: [-0.2, 0.65, 11.4],
-    target: [-0.2, 0.55, 0],
+    position: [-0.25, 0.45, 9.6],
+    target: [-0.25, 0.35, -0.3],
     fov: 38,
   },
   environment: {
-    background: { solid: "#f2e6b0" },
+    background: { solid: "#a8c2c8" },
   },
   lighting: {
-    rig: "golden_hour",
-    rig_intensity: 0.62,
+    rig: "studio_soft",
+    rig_intensity: 0.42,
     lights: {
-      key: {
+      sun: {
         directional: {
-          direction: [-0.3, -0.65, -0.68],
-          color: "#fff0c8",
-          intensity: 1.65,
-          cast_shadows: true,
+          direction: [0.32, -0.58, -0.74],
+          color: "#fff0d0",
+          intensity: 1.9,
         },
       },
       fill: {
         directional: {
-          direction: [0.6, -0.25, -0.5],
-          color: "#b4c8e8",
-          intensity: 0.52,
+          direction: [-0.55, 0.2, 0.72],
+          color: "#d4e2f4",
+          intensity: 0.55,
         },
       },
     },
   },
   materials: {
-    stoneWall: { color: "#8ba4ab", roughness: 0.92 },
-    stoneFloor: { color: "#6c8a96", roughness: 0.9 },
-    stainedCream: { color: "#faf0be", emissive: "#f4df92", emissive_intensity: 0.55 },
-    stainedBlue: { color: "#76b8d8", emissive: "#5ca2c8", emissive_intensity: 0.4 },
-    stainedGold: { color: "#f4c842", emissive: "#e8b428", emissive_intensity: 0.45 },
-    stainedCoral: { color: "#e8846c", emissive: "#d86c54", emissive_intensity: 0.35 },
-    tealPillar: { ...cel({ color: "#3d6a7a", thresholds: [0.32, 0.7], shadow_color: "#23404c" }) },
-    goldBand: { ...cel({ color: "#f0c238", thresholds: [0.3, 0.68], shadow_color: "#a67818" }) },
-    garlandGreen: { ...cel({ color: "#3d7a58", thresholds: [0.3, 0.68], shadow_color: "#224a34" }) },
-    woodDark: { ...cel({ color: "#683c34", thresholds: [0.32, 0.7], shadow_color: "#3e201e" }) },
-    woodWarm: { ...cel({ color: "#c27846", thresholds: [0.3, 0.68], shadow_color: "#784222" }) },
-    pewPlum: { ...cel({ color: "#683854", thresholds: [0.32, 0.7], shadow_color: "#3d1e32" }) },
-    suitNavy: { ...cel({ color: "#1d2c56", thresholds: [0.3, 0.68], shadow_color: "#0e1632" }) },
-    tealCoat: { ...cel({ color: "#1c747a", thresholds: [0.3, 0.68], shadow_color: "#10444a" }) },
-    sageCoat: { ...cel({ color: "#6c7c72", thresholds: [0.3, 0.68], shadow_color: "#424e48" }) },
-    gownWhite: { ...cel({ color: "#f6efe4", thresholds: [0.35, 0.72], shadow_color: "#c8b8b0" }) },
-    bouquetRed: { ...cel({ color: "#dc243c", thresholds: [0.28, 0.65], shadow_color: "#861224" }) },
-    skinTan: { ...cel({ color: "#b87452", thresholds: [0.32, 0.7], shadow_color: "#7a4430" }) },
-    skinWarm: { ...cel({ color: "#d88a62", thresholds: [0.32, 0.7], shadow_color: "#945234" }) },
-    skinOrange: { ...cel({ color: "#df7e46", thresholds: [0.32, 0.7], shadow_color: "#984a22" }) },
-    skinPeach: { ...cel({ color: "#eba878", thresholds: [0.32, 0.7], shadow_color: "#b46c44" }) },
-    rosyNose: { ...cel({ color: "#e6524c", thresholds: [0.3, 0.68], shadow_color: "#a22c2c" }) },
-    hairBrown: { ...cel({ color: "#5c2c24", thresholds: [0.32, 0.7], shadow_color: "#321412" }) },
-    inkBlack: { color: "#18101c", roughness: 0.9 },
+    cathedralWall: celBand({ color: "#9eb8be" }),
+    floorStone: celBand({ color: "#767286" }),
+    glassCream: { color: "#f8eab6", unlit: true },
+    glassSky: { color: "#a6d6e2", unlit: true },
+    glassCoral: { color: "#eb9684", unlit: true },
+    glassGold: { color: "#f0c862", unlit: true },
+    glassMint: { color: "#a4d4a8", unlit: true },
+    pillarTeal: celBand({ color: "#447882" }),
+    pineGreen: celBand({ color: "#2d7c58" }),
+    gold: celBand({ color: "#e8b434" }),
+    pewWood: celBand({ color: "#8c4a32" }),
+    pewSeat: celBand({ color: "#b66b46" }),
+    suitNavy: celBand({ color: "#243058" }),
+    coatTeal: celBand({ color: "#1d7a72" }),
+    coatSage: celBand({ color: "#687a6a" }),
+    brideWhite: celBand({ color: "#f4ede2" }),
+    brideLilac: celBand({ color: "#dcd2e8" }),
+    skinPeach: celBand({ color: "#f2b886" }),
+    skinWarm: celBand({ color: "#e69658" }),
+    skinTan: celBand({ color: "#b67452" }),
+    noseCoral: celBand({ color: "#e66454" }),
+    roseRed: celBand({ color: "#e02c40" }),
+    rosePink: celBand({ color: "#f2586c" }),
+    hairBrown: celBand({ color: "#4e2618" }),
+    inkDark: celBand({ color: "#1a141c" }),
   },
   nodes,
   post: {
+    exposure: 1.0,
+    bloom: 0.05,
     stylise: {
-      ...celPost({
-        width: 2.8,
-        color: "#1c1222",
-        depthThreshold: 0.04,
-        normalThreshold: 0.34,
-        crease: 0.7,
-        pressure: 0.62,
-        boil: 0.55,
-        boilFps: 8,
+      ...inkLines({
+        strength: 0.88,
+        mode: "silhouette",
+        width: 2.0,
+        color: "#1b141e",
+        depthThreshold: 0.08,
       }),
-      paper: 0.14,
+      ...lineBoil(10, 0.4),
     },
-    exposure: 1.06,
   },
   timeline: {
     duration: 6,
     loop: "loop",
-    ...onTwos(12),
     tracks: {
-      hatPop: track("groomHat", "position", [
-        key(0, [-0.06, 3.68, 0.1]),
-        key(1.2, [-0.06, 3.68, 0.1]),
-        key(2.0, [-0.14, 4.75, 0.1], "ease_out_cubic"),
-        key(3.0, [-0.08, 4.48, 0.1], "ease_in_out_sine"),
-        key(4.2, [-0.06, 3.68, 0.1], "ease_in_cubic"),
-        key(6.0, [-0.06, 3.68, 0.1]),
+      groomHatFloat: track("groomHat", "position", [
+        key(0, [-4.72, 1.02, 0.3]),
+        key(1.5, [-4.72, 1.5, 0.3], "ease_out_cubic"),
+        key(3.0, [-4.72, 1.38, 0.3], "ease_in_out_sine"),
+        key(4.5, [-4.72, 1.06, 0.3], "ease_in_out_cubic"),
+        key(6.0, [-4.72, 1.02, 0.3], "ease_in_out_sine"),
       ]),
-      hatTilt: track("groomHat", "rotation", [
-        key(0, [0, 0, 4]),
-        key(2.0, [0, 0, 22], "ease_out_cubic"),
-        key(3.0, [0, 0, 16], "ease_in_out_sine"),
-        key(4.2, [0, 0, 4], "ease_in_cubic"),
-        key(6.0, [0, 0, 4]),
-      ]),
-      bouquetSway: track("bouquet", "rotation", [
-        key(0, [0, 0, -4]),
-        key(1.5, [0, 0, 8], "ease_in_out_sine"),
-        key(3.0, [0, 0, -6], "ease_in_out_sine"),
-        key(4.5, [0, 0, 6], "ease_in_out_sine"),
-        key(6.0, [0, 0, -4], "ease_in_out_sine"),
-      ]),
-      gentNod: track("gent", "rotation", [
-        key(0, [0, 0, 0]),
+      gentNod: track("gentleman", "rotation", [
+        key(0, [0, 0, -2]),
         key(1.5, [0, 0, 3], "ease_in_out_sine"),
-        key(3.0, [0, 0, -3], "ease_in_out_sine"),
-        key(4.5, [0, 0, 3], "ease_in_out_sine"),
-        key(6.0, [0, 0, 0], "ease_in_out_sine"),
+        key(3.0, [0, 0, -4], "ease_in_out_sine"),
+        key(4.5, [0, 0, 2], "ease_in_out_sine"),
+        key(6.0, [0, 0, -2], "ease_in_out_sine"),
       ]),
     },
   },

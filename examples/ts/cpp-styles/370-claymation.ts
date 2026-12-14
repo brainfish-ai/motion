@@ -26,20 +26,24 @@ for (let c = 0; c < 11; c++) {
     transform: { position: [-7.5 + c * 1.5, 1.5, -5.2] },
   };
 }
-// Red/cream striped tent canopy overhead
+// Red/cream striped tent canopy overhead + crimson draped fairy-light swags!
 for (let r = 0; r < 11; r++) {
   nodes[`canopy${r}`] = {
-    mesh: mesh({ box: { size: [1.55, 1.4, 3.2] } }, { material: r % 2 === 0 ? "tentCrimson" : "tentCream" }),
-    transform: { position: [-7.5 + r * 1.5, 4.4, -3.8], rotation: [24, 0, 0] },
+    mesh: mesh({ box: { size: [1.55, 1.0, 2.6] } }, { material: r % 2 === 0 ? "tentCrimson" : "tentCream" }),
+    transform: { position: [-7.5 + r * 1.5, 4.95, -4.4], rotation: [30, 0, 0] },
   };
 }
-// Draped string of warm glowing circus bulbs behind strongman
-for (let b = 0; b < 15; b++) {
-  const bx = -6.8 + b * 0.96;
-  const by = 1.65 - Math.cos((b / 14) * Math.PI * 2) * 0.65;
+// Draped crimson ribbon & warm glowing circus bulbs behind strongman
+for (let b = 0; b < 17; b++) {
+  const bx = -6.8 + b * 0.85;
+  const by = 1.95 - Math.sin((b / 16) * Math.PI * 2) * 0.75;
+  nodes[`swagRib${b}`] = {
+    mesh: mesh({ box: { size: [0.95, 0.24, 0.08] } }, { material: "fezRed" }),
+    transform: { position: [bx, by + 0.14, -3.7], rotation: [0, 0, -Math.cos((b / 16) * Math.PI * 2) * 26] },
+  };
   nodes[`fairy${b}`] = {
-    mesh: mesh({ sphere: { radius: 0.16 } }, { material: "bulbGlow" }),
-    transform: { position: [bx, by, -3.5] },
+    mesh: mesh({ sphere: { radius: 0.14 } }, { material: "bulbGlow" }),
+    transform: { position: [bx, by, -3.55] },
   };
 }
 
@@ -152,7 +156,12 @@ nodes.jaw = {
 nodes.mouth = {
   parent: "head",
   mesh: mesh({ sphere: { radius: 0.44 } }, { material: "mouthDark" }),
-  transform: { position: [0, -0.62, 0.85], scale: [1.05, 0.88, 0.45] },
+  transform: { position: [0, -0.62, 0.85], scale: [1.05, 0.9, 0.45] },
+};
+nodes.teeth = {
+  parent: "head",
+  mesh: mesh({ rounded_box: { size: [0.58, 0.16, 0.16], radius: 0.05 } }, { material: "clayWhite" }),
+  transform: { position: [0, -0.4, 1.02] },
 };
 nodes.tongue = {
   parent: "head",
@@ -161,6 +170,16 @@ nodes.tongue = {
 };
 for (const side of [-1, 1]) {
   const s = side < 0 ? "L" : "R";
+  nodes[`hairSide${s}`] = {
+    parent: "head",
+    mesh: mesh({ capsule: { radius: 0.24, length: 0.85 } }, { material: "clayBlack" }),
+    transform: { position: [side * 0.98, 0.46, 0.3], rotation: [0, 0, side * 14] },
+  };
+  nodes[`cheekRosy${s}`] = {
+    parent: "head",
+    mesh: mesh({ sphere: { radius: 0.28 } }, { material: "clayNose" }),
+    transform: { position: [side * 0.72, -0.05, 0.82], scale: [1.1, 0.85, 0.6] },
+  };
   nodes[`eyeW${s}`] = {
     parent: "head",
     mesh: mesh({ sphere: { radius: 0.42 } }, { material: "clayWhite" }),
@@ -175,6 +194,11 @@ for (const side of [-1, 1]) {
     parent: "head",
     mesh: mesh({ capsule: { radius: 0.26, length: 0.95 } }, { material: "clayBlack" }),
     transform: { position: [side * 0.66, -0.22, 1.02], rotation: [0, 0, side * -78] },
+  };
+  nodes[`stacheCurl${s}`] = {
+    parent: "head",
+    mesh: mesh({ capsule: { radius: 0.16, length: 0.48 } }, { material: "clayBlack" }),
+    transform: { position: [side * 1.24, -0.02, 1.0], rotation: [0, 0, side * -18] },
   };
 }
 nodes.brow = {
@@ -235,27 +259,27 @@ export default defineScene({
     },
   },
   materials: {
-    tentNavy: { color: "#1c2640", roughness: 0.92 },
-    tentTeal: { color: "#28445c", roughness: 0.92 },
-    tentCrimson: { color: "#782436", roughness: 0.9 },
-    tentCream: { color: "#9c7c76", roughness: 0.9 },
-    goldFrame: { color: "#e4ad2c", roughness: 0.35, metalness: 0.45 },
-    stageWood: { color: "#682c22", roughness: 0.88 },
+    tentNavy: { color: "#151d34", roughness: 0.96 },
+    tentTeal: { color: "#1f324c", roughness: 0.96 },
+    tentCrimson: { color: "#681c2e", roughness: 0.95 },
+    tentCream: { color: "#8a6d66", roughness: 0.95 },
+    goldFrame: { color: "#e6af2c", roughness: 0.32, metalness: 0.48 },
+    stageWood: { color: "#5e241b", roughness: 0.92 },
     bulbGlow: { color: "#fff8d4", emissive: "#ffe082", emissive_intensity: 3.2 },
-    claySkin: { color: "#e29854", roughness: 0.88 },
-    clayNose: { color: "#dc6a34", roughness: 0.86 },
-    clayWhite: { color: "#efe8dc", roughness: 0.88 },
-    clayBlack: { color: "#1e1a20", roughness: 0.86 },
-    mouthDark: { color: "#2a1218", roughness: 0.92 },
-    fezRed: { color: "#d4342e", roughness: 0.82 },
-    singletCream: { color: "#e8e2d6", roughness: 0.88 },
-    singletNavy: { color: "#1e2640", roughness: 0.88 },
+    claySkin: { color: "#df944f", roughness: 0.96, surface: { pattern: "stucco", bump: 0.75, scale: 12, contrast: 0.14, roughness_variation: 0.22 } },
+    clayNose: { color: "#d66230", roughness: 0.95, surface: { pattern: "stucco", bump: 0.65, scale: 12, contrast: 0.12, roughness_variation: 0.2 } },
+    clayWhite: { color: "#ede6da", roughness: 0.94, surface: { pattern: "stucco", bump: 0.45, scale: 14, contrast: 0.08, roughness_variation: 0.18 } },
+    clayBlack: { color: "#1c181e", roughness: 0.94, surface: { pattern: "stucco", bump: 0.55, scale: 14, contrast: 0.1, roughness_variation: 0.18 } },
+    mouthDark: { color: "#2a1218", roughness: 0.95 },
+    fezRed: { color: "#d4342e", roughness: 0.94, surface: { pattern: "stucco", bump: 0.55, scale: 14, contrast: 0.1, roughness_variation: 0.2 } },
+    singletCream: { color: "#e6dfd2", roughness: 0.95, surface: { pattern: "stucco", bump: 0.45, scale: 14, contrast: 0.08, roughness_variation: 0.18 } },
+    singletNavy: { color: "#1b233c", roughness: 0.95, surface: { pattern: "stucco", bump: 0.45, scale: 14, contrast: 0.08, roughness_variation: 0.18 } },
   },
   nodes,
   post: {
     exposure: 0.94,
-    bloom: 0.35,
-    grain: 0.14,
+    bloom: 0.3,
+    grain: 0.22,
   },
   timeline: {
     duration: 6,
