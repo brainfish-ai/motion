@@ -2,7 +2,9 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
-## Unreleased
+## 0.3.0 (2026-12-14)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.3.0 on npm (plus `@motion-sdk/shader` 0.3.0 in the workspace). A minor release adding native custom shaders (`custom_shader` WGSL hooks, `post.passes`, and the pure-TypeScript `@motion-sdk/shader` node API), opt-in outdoor wasm bundles (`webgpu-outdoor` / `webgl-outdoor`), outdoor scene kits, the `world-taste` valley and meadow demos (credited to Prasenjit / [@prasenx](https://x.com/prasenx)), and rendering fixes. All new features are opt-in and every existing bundle stays under its `size-limit.json` cap.
 
 ### Added: native custom shaders, outdoor bundles, scene kits and world-taste demos (#220)
 
