@@ -218,6 +218,8 @@ export interface GlitchPostOptions {
   scanlines?: number;
   /** Glitch jump rate in Hz (default `12`). */
   rate?: number;
+  /** Optional time window `[startSec, endSec]` during which the glitch bursts (default always on). */
+  burstWindow?: [number, number];
   /** Optional pass order (default `10`). */
   order?: number;
 }
@@ -229,18 +231,30 @@ export function glitchPost(options: GlitchPostOptions = {}): PostPassPreset {
   const bands = options.bands ?? 36;
   const scan = options.scanlines ?? 0.18;
   const rate = options.rate ?? 12;
+  const bStart = options.burstWindow ? options.burstWindow[0] : -1;
+  const bEnd = options.burstWindow ? options.burstWindow[1] : -1;
   return {
     name: "glitch",
     order: options.order ?? 10,
     stage: "post",
-    params: [amt, shift, bands, scan, rate],
+    params: [amt, shift, bands, scan, rate, bStart, bEnd],
     wgsl: `
-let amt = post_u.p0.x;
+let t_now = post_u.timing.x;
+let b_s = post_u.p1.y;
+let b_e = post_u.p1.z;
+var env = 1.0;
+if (b_e > b_s && b_e > 0.0) {
+  let mid = 0.5 * (b_s + b_e);
+  let half_w = max(0.5 * (b_e - b_s), 0.15);
+  let d = abs(t_now - mid) / half_w;
+  env = 1.0 - smoothstep(0.45, 1.05, d);
+}
+let amt = post_u.p0.x * env;
 let chroma = post_u.p0.y * amt;
 let nbands = max(post_u.p0.z, 4.0);
-let scan = post_u.p0.w;
+let scan = post_u.p0.w * (0.25 + 0.75 * env);
 let rate = max(post_u.p1.x, 1.0);
-let tstep = floor(post_u.timing.x * rate);
+let tstep = floor(t_now * rate);
 let band = floor(uv.y * nbands);
 let row = floor(uv.y * post_u.size.y * 0.5);
 let h_band = fract(sin(band * 127.1 + tstep * 311.7) * 43758.5453);
@@ -248,22 +262,22 @@ let h_fine = fract(sin(row * 269.5 + tstep * 183.3) * 43758.5453);
 let h_burst = fract(sin(floor(uv.y * 9.0) * 91.7 + tstep * 73.1) * 43758.5453);
 var dx = 0.0;
 if (h_band > 0.72) {
-  dx = dx + (h_band - 0.86) * 0.28 * amt;
+  dx = dx + (h_band - 0.86) * 0.24 * amt;
 }
 if (h_burst > 0.84) {
-  dx = dx + (fract(h_burst * 17.3) - 0.5) * 0.16 * amt;
+  dx = dx + (fract(h_burst * 17.3) - 0.5) * 0.14 * amt;
 }
 if (h_fine > 0.94) {
-  dx = dx + (h_fine - 0.97) * 0.45 * amt;
+  dx = dx + (h_fine - 0.97) * 0.35 * amt;
 }
-let uv_g = vec2<f32>(fract(uv.x + dx), uv.y);
+let uv_g = vec2<f32>(clamp(uv.x + dx, 0.0, 1.0), uv.y);
 let split = chroma * (0.45 + 1.35 * step(0.66, h_band) + 0.9 * step(0.86, h_burst));
-let r_c = pp_sample(vec2<f32>(fract(uv_g.x + split), uv_g.y)).r;
+let r_c = pp_sample(vec2<f32>(clamp(uv_g.x + split, 0.0, 1.0), uv_g.y)).r;
 let g_c = pp_sample(uv_g).g;
-let b_c = pp_sample(vec2<f32>(fract(uv_g.x - split * 1.15), uv_g.y)).b;
+let b_c = pp_sample(vec2<f32>(clamp(uv_g.x - split * 1.15, 0.0, 1.0), uv_g.y)).b;
 var out_c = vec3<f32>(r_c, g_c, b_c);
-if (h_band > 0.92 && fract(uv.x * 5.0 + h_band * 7.0) > 0.55) {
-  let tint = select(vec3<f32>(0.05, 0.95, 1.0), vec3<f32>(1.0, 0.08, 0.55), h_fine > 0.5);
+if (amt > 0.15 && h_band > 0.93 && fract(uv.x * 5.0 + h_band * 7.0) > 0.58) {
+  let tint = select(vec3<f32>(0.05, 0.95, 1.0), vec3<f32>(1.0, 0.1, 0.35), h_fine > 0.5);
   out_c = mix(out_c, tint, 0.55 * amt);
 }
 let sl = 1.0 - scan * (0.5 + 0.5 * sin(uv.y * post_u.size.y * 3.14159));
@@ -273,13 +287,13 @@ color = out_c * sl;
 }
 
 export interface AsciiPostOptions {
-  /** Character grid columns across the frame width (default `128`). */
+  /** Character grid columns across the frame width (default `160`). */
   cols?: number;
   /** Colour saturation multiplier: `1.25` vivid full-colour ASCII, `0.0` monochrome (default `1.25`). */
   color?: number;
   /** Contrast / brightness boost for glyphs (default `1.35`). */
   boost?: number;
-  /** Background darkness RGB `0..1` (default `[0.02, 0.03, 0.04]`). */
+  /** Background darkness RGB `0..1` (default `[0.01, 0.015, 0.02]`). */
   bg?: [number, number, number];
   /** Monochrome tint RGB `0..1` used when `color === 0` (default `[0.25, 1.0, 0.55]`). */
   tint?: [number, number, number];
@@ -287,12 +301,12 @@ export interface AsciiPostOptions {
   order?: number;
 }
 
-/** Procedural 5×7 monospace bitmap ASCII renderer (`stage: "post"`, zero wasm bytes). */
+/** Procedural 5×7 monospace bitmap ASCII renderer with sub-cell feature preservation (`stage: "post"`, zero wasm bytes). */
 export function asciiPost(options: AsciiPostOptions = {}): PostPassPreset {
-  const cols = options.cols ?? 128;
+  const cols = options.cols ?? 160;
   const sat = options.color ?? 1.25;
   const boost = options.boost ?? 1.35;
-  const bg = options.bg ?? [0.02, 0.03, 0.04];
+  const bg = options.bg ?? [0.01, 0.015, 0.02];
   const tint = options.tint ?? [0.25, 1.0, 0.55];
   return {
     name: "ascii",
@@ -302,29 +316,49 @@ export function asciiPost(options: AsciiPostOptions = {}): PostPassPreset {
     wgsl: `
 let cols = max(post_u.p0.x, 24.0);
 let aspect = post_u.size.x / max(post_u.size.y, 1.0);
-let rows = max(floor(cols / aspect * 0.56), 12.0);
+let rows = max(floor(cols / aspect * 0.62), 16.0);
 let grid = vec2<f32>(cols, rows);
 let cell = floor(uv * grid);
 let sub = fract(uv * grid);
-let cuv = (cell + vec2<f32>(0.5)) / grid;
-let sample_c = pp_sample(cuv).rgb;
-let lum = clamp(dot(sample_c, vec3<f32>(0.2126, 0.7152, 0.0722)) * post_u.p0.z, 0.0, 1.0);
-let lvl = i32(clamp(floor(lum * 9.99), 0.0, 9.0));
+let step_uv = vec2<f32>(1.0) / grid;
+let c0 = pp_sample((cell + vec2<f32>(0.5, 0.5)) / grid).rgb;
+let c1 = pp_sample((cell + vec2<f32>(0.2, 0.25)) / grid).rgb;
+let c2 = pp_sample((cell + vec2<f32>(0.8, 0.25)) / grid).rgb;
+let c3 = pp_sample((cell + vec2<f32>(0.2, 0.75)) / grid).rgb;
+let c4 = pp_sample((cell + vec2<f32>(0.8, 0.75)) / grid).rgb;
+let c5 = pp_sample((cell + vec2<f32>(0.5, 0.15)) / grid).rgb;
+let c6 = pp_sample((cell + vec2<f32>(0.5, 0.85)) / grid).rgb;
+let avg_c = (c0 * 2.0 + c1 + c2 + c3 + c4 + c5 + c6) * 0.125;
+let l_avg = dot(avg_c, vec3<f32>(0.2126, 0.7152, 0.0722));
+var max_c = c0;
+var max_l = dot(c0, vec3<f32>(0.2126, 0.7152, 0.0722));
+let s1 = dot(c1, vec3<f32>(0.2126, 0.7152, 0.0722)); if (s1 > max_l) { max_l = s1; max_c = c1; }
+let s2 = dot(c2, vec3<f32>(0.2126, 0.7152, 0.0722)); if (s2 > max_l) { max_l = s2; max_c = c2; }
+let s3 = dot(c3, vec3<f32>(0.2126, 0.7152, 0.0722)); if (s3 > max_l) { max_l = s3; max_c = c3; }
+let s4 = dot(c4, vec3<f32>(0.2126, 0.7152, 0.0722)); if (s4 > max_l) { max_l = s4; max_c = c4; }
+let s5 = dot(c5, vec3<f32>(0.2126, 0.7152, 0.0722)); if (s5 > max_l) { max_l = s5; max_c = c5; }
+let s6 = dot(c6, vec3<f32>(0.2126, 0.7152, 0.0722)); if (s6 > max_l) { max_l = s6; max_c = c6; }
+// Preserve thin bright strokes (like cat whiskers) on dark backgrounds as crisp horizontal glyphs.
+let is_thin = (max_l > 0.14) && (l_avg < max_l * 0.62);
+let sample_c = select(avg_c, max_c, is_thin);
+let lum = clamp(select(l_avg, max_l, is_thin) * post_u.p0.z, 0.0, 1.0);
+let lvl = select(i32(clamp(floor(lum * 10.99), 0.0, 10.0)), 3, is_thin);
 let gx = i32(floor(sub.x * 6.0));
 let gy = i32(floor(sub.y * 8.0));
 var bit = 0u;
 if (gx < 5 && gy < 7) {
   let ry = min(gy, 5);
   var mask = 0u;
-  if (lvl == 1) { mask = 0x00004000u; }
-  else if (lvl == 2) { mask = 0x00400400u; }
-  else if (lvl == 3) { mask = 0x0001c000u; }
-  else if (lvl == 4) { mask = 0x00380e00u; }
-  else if (lvl == 5) { mask = 0x0047c400u; }
-  else if (lvl == 6) { mask = 0x0151c540u; }
-  else if (lvl == 7) { mask = 0x0a7f5f4au; }
-  else if (lvl == 8) { mask = 0x1b5d775bu; }
-  else if (lvl >= 9) { mask = 0x1f5f7d5fu; }
+  if (lvl == 1) { mask = 0x00004000u; }      // .
+  else if (lvl == 2) { mask = 0x00400400u; } // :
+  else if (lvl == 3) { mask = 0x0001f000u; } // - (full horizontal whisker dash!)
+  else if (lvl == 4) { mask = 0x003e0f80u; } // =
+  else if (lvl == 5) { mask = 0x0047c400u; } // +
+  else if (lvl == 6) { mask = 0x0151c540u; } // *
+  else if (lvl == 7) { mask = 0x01151150u; } // x
+  else if (lvl == 8) { mask = 0x00e8c620u; } // o
+  else if (lvl == 9) { mask = 0x0a7f5f4au; } // #
+  else if (lvl >= 10) { mask = 0x1b5f775bu; } // @
   let idx = u32(ry * 5 + gx);
   bit = (mask >> idx) & 1u;
 }
@@ -333,7 +367,8 @@ let mono = vec3<f32>(post_u.p1.z, post_u.p1.w, 0.55) * (0.25 + 0.9 * lum);
 let l0 = dot(sample_c, vec3<f32>(0.299, 0.587, 0.114));
 let vivid = max(vec3<f32>(0.0), mix(vec3<f32>(l0), sample_c, post_u.p0.y)) * (0.35 + 0.95 * post_u.p0.z);
 let fg_c = mix(mono, vivid, clamp(post_u.p0.y, 0.0, 1.0));
-color = select(bg_c + fg_c * 0.04, fg_c, bit == 1u);
+let fill_bg = select(bg_c + fg_c * 0.06, bg_c, is_thin);
+color = select(fill_bg, fg_c, bit == 1u);
 `.trim(),
   };
 }

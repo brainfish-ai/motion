@@ -878,22 +878,33 @@ fn pixel_art(pos: vec2<f32>, cen: vec2<f32>) -> vec4<f32> {
     if (dc > 0.0) {
         let d0 = textureSampleLevel(gbuf_local, samp, cen, 0.0).w;
         if (d0 > 0.0) {
+            let gn0 = textureSampleLevel(gbuf_norm, samp, cen, 0.0);
+            let n0 = normalize(gn0.xyz + vec3<f32>(1e-5));
+            let id0 = gn0.w;
             let h = 1.0 / g;
             let dthr = max(post.prt[4].w, 0.001);
-            var hit = false;
+            var hit_sil = false;
+            var hit_cre = false;
             for (var i = 0; i < 4; i = i + 1) {
                 let step_ = select(vec2<f32>(h.x, 0.0), vec2<f32>(0.0, h.y), i >= 2) * select(1.0, -1.0, (i & 1) == 1);
                 let q = cen + step_;
                 if (all(q > vec2<f32>(0.0)) && all(q < vec2<f32>(1.0))) {
                     let dn = textureSampleLevel(gbuf_local, samp, q, 0.0).w;
+                    let gnn = textureSampleLevel(gbuf_norm, samp, q, 0.0);
                     if (dn <= 0.0 || (dn - d0) / max(d0, 0.25) > dthr) {
-                        hit = true;
+                        hit_sil = true;
+                    } else if (d0 <= dn + 0.06) {
+                        let nn = normalize(gnn.xyz + vec3<f32>(1e-5));
+                        if (1.0 - dot(n0, nn) > 0.42 || abs(gnn.w - id0) > 0.25) {
+                            hit_cre = true;
+                        }
                     }
                 }
             }
-            if (hit) {
+            if (hit_sil || hit_cre) {
                 let c_ink = select(max(color * 0.32, vec3<f32>(0.015)), post.prt[6].rgb, post.prt[5].w > 0.5);
-                color = mix(color, c_ink, dc);
+                let str_ = select(dc * 0.62, dc, hit_sil);
+                color = mix(color, c_ink, str_);
             }
         }
     }

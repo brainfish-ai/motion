@@ -1543,18 +1543,21 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let w_puddles = pm_w.hl_a.z;
         var wet_k = 1.0;
         var wn = n;
+        var rip_glint = 0.0;
         if (w_ripples > 0.001) {
             let rg = rain_ripple_grad(in.world_pos.xz, frame.cam_pos.w);
-            wn = normalize(wn + vec3<f32>(rg.x, 0.0, rg.y) * w_ripples * 0.35);
+            wn = normalize(wn + vec3<f32>(rg.x, 0.0, rg.y) * w_ripples * 0.48);
+            rip_glint = clamp(length(rg) * w_ripples * 0.65, 0.0, 1.0);
         }
         if (w_puddles > 0.001) {
             let pm_mask = wet_puddle_mask(in.world_pos.xz);
-            wet_k = mix(1.0, mix(0.28, 1.0, pm_mask), w_puddles);
-            let grit = sin(in.world_pos.x * 53.0) * cos(in.world_pos.z * 47.0) * (1.0 - pm_mask) * w_puddles * 0.08;
+            wet_k = mix(1.0, mix(0.22, 1.0, pm_mask), w_puddles);
+            let grit = sin(in.world_pos.x * 53.0) * cos(in.world_pos.z * 47.0) * (1.0 - pm_mask) * w_puddles * 0.12;
             wn = normalize(wn + vec3<f32>(grit, 0.0, -grit));
+            color = color * mix(0.62, 0.22, pm_mask * w_puddles);
         }
         if (w_stretch > 0.001) {
-            fres = mix(0.08, 0.96, pow(1.0 - nv, 2.8)) * mix(0.45, 1.0, wet_k);
+            fres = mix(0.22, 0.98, pow(1.0 - nv, 1.65)) * mix(0.32, 1.0, wet_k);
         }
         // #endif
         // #if outdoor
@@ -1567,13 +1570,13 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
             uv.x = 1.0 - uv.x;
             // #if print
             if (w_stretch > 0.001) {
-                let jitter = vec2<f32>(wn.x * 0.045, wn.z * 0.04);
-                let step_y = 0.011 * w_stretch * (1.0 + 0.9 * (1.0 - wet_k));
+                let jitter = vec2<f32>(wn.x * 0.055, wn.z * 0.048);
+                let step_y = 0.015 * w_stretch * (1.0 + 1.15 * (1.0 - wet_k));
                 var rsum = vec3<f32>(0.0);
                 var asum = 0.0;
                 var wtot = 0.0;
-                for (var si = -3; si <= 3; si = si + 1) {
-                    let wt = exp(-f32(si * si) * 0.22);
+                for (var si = -4; si <= 4; si = si + 1) {
+                    let wt = exp(-f32(si * si) * 0.16);
                     let suv = clamp(uv + jitter + vec2<f32>(0.0, f32(si) * step_y), vec2<f32>(0.002), vec2<f32>(0.998));
                     let m = textureSampleLevel(refl_tex, tex_samp, suv, 0.0);
                     rsum = rsum + m.rgb * wt;
@@ -1582,7 +1585,7 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
                 }
                 let mrgb = rsum / wtot;
                 let ma = asum / wtot;
-                refl = mrgb + frame.fog_color.rgb * (1.0 - ma);
+                refl = mrgb * (1.0 + rip_glint * 0.45) + frame.fog_color.rgb * (1.0 - ma) * 0.55;
             } else {
             // #endif
             // #if outdoor

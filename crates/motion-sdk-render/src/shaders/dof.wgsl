@@ -41,11 +41,11 @@ fn coc_at(p: vec2<i32>, full: vec2<f32>) -> vec2<f32> {
     let z = select(n + d * (f - n), n * f / (f - d * (f - n)), dof.a.z > 0.5);
     // #if print
     if (dof.b.w > 0.5 && dof.b.w < 1.5) {
-        // Screen-space tilt-shift: blur grows with perpendicular distance from
-        // the tilted sharp band passing through `tilt_center`.
+        // Screen-space tilt-shift: steep real-lens optical ramp away from the
+        // tilted sharp band passing through `tilt_center`.
         let uv = (vec2<f32>(p) + 0.5) / full;
         let band = max(abs(dot(uv - dof.c.zw, dof.c.xy)) - dof.b.z, 0.0);
-        let c = clamp(band * dof.b.y * 2.5, 0.0, dof.b.y);
+        let c = clamp(band * dof.b.y * 4.4, 0.0, dof.b.y);
         return vec2<f32>(c, z);
     }
     if (dof.b.w >= 1.5) {
@@ -90,16 +90,43 @@ fn fs_dof(in: VsOut) -> Out {
     var spread = own;
     let radius = dof.b.y;
     // #if print
-    let taps = select(24, 32, dof.b.w > 0.5);
-    for (var i = 0; i < 32; i = i + 1) {
-        if (i >= taps) { break; }
-        let fi = f32(i) + 0.5;
-        let r = sqrt(fi / f32(taps)) * radius;
-        let ang = fi * 2.39996323;
-        let uv = in.uv + vec2<f32>(cos(ang), sin(ang)) * r / full;
-        let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
-        let ci = coc_at(pi, full);
-        let nearer = ci.y < c0.y || dof.b.w > 0.5;
+    if (dof.b.w > 0.5) {
+        // Smooth 64-tap disk gather scaled to the local tilt-shift CoC so the
+        // top and bottom blur into creamy miniature bokeh with zero sparse taps.
+        let cr = max(c0.x, 0.0);
+        if (cr > 0.4) {
+            for (var i = 0; i < 64; i = i + 1) {
+                let fi = f32(i) + 0.5;
+                let rn = sqrt(fi / 64.0);
+                let r = rn * cr;
+                let ang = fi * 2.39996323;
+                let uv = in.uv + vec2<f32>(cos(ang), sin(ang)) * r / full;
+                let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
+                let ci = coc_at(pi, full);
+                let w = smoothstep(1.05, 0.55, rn) * smoothstep(0.25, 1.5, ci.x);
+                sum = sum + textureLoad(color_tex, pi, 0) * w;
+                wsum = wsum + w;
+            }
+            spread = cr;
+        }
+    } else {
+        for (var i = 0; i < 24; i = i + 1) {
+            let fi = f32(i) + 0.5;
+            let r = sqrt(fi / 24.0) * radius;
+            let ang = fi * 2.39996323;
+            let uv = in.uv + vec2<f32>(cos(ang), sin(ang)) * r / full;
+            let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
+            let ci = coc_at(pi, full);
+            let nearer = ci.y < c0.y;
+            let coc = select(min(ci.x, c0.x), ci.x, nearer);
+            let w = clamp(coc - r + 1.0, 0.0, 1.0);
+            sum = sum + textureLoad(color_tex, pi, 0) * w;
+            wsum = wsum + w;
+            if (nearer) {
+                spread = max(spread, coc * w);
+            }
+        }
+    }
     // #else
     for (var i = 0; i < 24; i = i + 1) {
         let fi = f32(i) + 0.5;
@@ -109,7 +136,6 @@ fn fs_dof(in: VsOut) -> Out {
         let pi = clamp(vec2<i32>(uv * full), vec2<i32>(0), hi);
         let ci = coc_at(pi, full);
         let nearer = ci.y < c0.y;
-    // #endif
         let coc = select(min(ci.x, c0.x), ci.x, nearer);
         let w = clamp(coc - r + 1.0, 0.0, 1.0);
         sum = sum + textureLoad(color_tex, pi, 0) * w;
@@ -118,6 +144,7 @@ fn fs_dof(in: VsOut) -> Out {
             spread = max(spread, coc * w);
         }
     }
+    // #endif
     var out: Out;
     out.color = sum / wsum;
     out.blend = vec4<f32>(smoothstep(0.5, 2.0, spread));

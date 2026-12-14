@@ -1814,6 +1814,12 @@ export interface PixelArtPostOptions {
   contourColor?: Color;
   /** Optional explicit palette of hex colours. */
   palette?: Color[];
+  /** Colour quantisation levels per channel when no palette is supplied. */
+  levels?: number;
+  /** Ordered Bayer dithering between quantised palette entries 0..1. */
+  dither?: number;
+  /** Silhouette dark outline strength 0..1. */
+  outline?: number;
 }
 
 /** Crisp pixel-art post pass with internal near-side depth contours. */
@@ -1826,6 +1832,9 @@ export function pixelArtPost(options: PixelArtPostOptions = {}): PixelArt {
     contour_color: options.contourColor ?? "#241918",
   };
   if (options.palette !== undefined) out.palette = options.palette;
+  if (options.levels !== undefined) out.levels = options.levels;
+  if (options.dither !== undefined) out.dither = options.dither;
+  if (options.outline !== undefined) out.outline = options.outline;
   return out;
 }
 
