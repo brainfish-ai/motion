@@ -596,7 +596,10 @@ fn strip(d: vec3<f32>, l: vec3<f32>, rough: f32) -> f32 {
     let z = dot(d, ln);
     let w = mix(0.06, 0.9, rough);
     let h = mix(0.35, 1.2, rough);
-    let m = smoothstep(w, w * 0.5, abs(x)) * smoothstep(h, h * 0.6, abs(y)) * step(0.0, z);
+    // A rough strip spreads to the horizon, so it fades there: a hard cut draws a line across
+    // every normal-mapped surface lit by it.
+    let r = 0.45 * rough + 1e-3;
+    let m = smoothstep(w, w * 0.5, abs(x)) * smoothstep(h, h * 0.6, abs(y)) * smoothstep(-r, r, z);
     return m * mix(1.0, 0.25, rough);
 }
 
