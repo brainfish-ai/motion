@@ -145,7 +145,7 @@ export function humanHand(o: HumanHandOptions = {}): HumanHand {
   const skinMesh: Mesh = { positions: toMetres(flat.pos), normals, uvs: flat.uv, indices: flat.tris };
   const targets: GlbTarget[] = curlTargets(shape, flat.pos, normals, skinW).map((t) => ({ name: t.name, positions: toMetres(t.pos), normals: t.normals }));
 
-  const nails = nailPlates(nailFrames, (x, y, z) => shape.bare(x, y, z));
+  const nails = nailPlates(nailFrames);
   const nn = nails.pos.length / 3;
   const nailSkin: GlbSkin = { joints: new Uint8Array(nn * 4), weights: new Float32Array(nn * 4) };
   const perNail = nn / nailFrames.length;
