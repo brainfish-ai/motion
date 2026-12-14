@@ -4718,9 +4718,9 @@ impl MeshPass {
             return [v.x, v.y, v.z];
         }
         let n = (self.frame.env[1] as usize).min(MAX_LIGHTS);
-        for i in 0..n {
-            if (self.frame.lights[i].pos_type[3] - 1.0).abs() < 0.5 {
-                let d = self.frame.lights[i].dir_range;
+        for light in self.frame.lights.iter().take(n) {
+            if (light.pos_type[3] - 1.0).abs() < 0.5 {
+                let d = light.dir_range;
                 let v = (-Vec3::new(d[0], d[1], d[2])).normalize_or(Vec3::Y);
                 return [v.x, v.y, v.z];
             }

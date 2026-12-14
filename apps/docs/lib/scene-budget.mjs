@@ -15,7 +15,7 @@
 export const MAX_SLOTS = 64
 export const MAX_MATERIALS = 128
 export const MAX_DRAW_NODES = 1200
-export const MAX_INSTANCES = 50000
+export const MAX_INSTANCES = 150000
 
 /** Texture-map references under a material (`map`, `normal_map`, layers, ...). */
 function mapsIn(value) {

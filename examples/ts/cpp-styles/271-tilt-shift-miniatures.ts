@@ -82,8 +82,8 @@ nodes.roadMarkings = {
 };
 
 // GPU-instanced top-edge market stalls (counters, dark backdrops, 48 produce crates, 64 striped awning panels + valances)
-const topStallPalette = ["#b88c28", "#1f6a72", "#284c7c", "#98345c", "#b84e1c", "#326c2a", "#9c2a24"];
-const producePalette = ["#b42c20", "#3a7a28", "#d86e14", "#c49422", "#8e2d5a", "#4e8a38"];
+const topStallPalette = ["#b88c28", "#1f6a72", "#284c7c", "#98345c", "#b84e1c", "#326c2a", "#9c2a24"] as const;
+const producePalette = ["#b42c20", "#3a7a28", "#d86e14", "#c49422", "#8e2d5a", "#4e8a38"] as const;
 const counterInst: Instance[] = [];
 const backInst: Instance[] = [];
 const binInst: Instance[] = [];
@@ -119,7 +119,7 @@ for (let si = 0; si < 7; si++) {
 }
 
 // Foreground bottom-edge stalls + terracotta roof tiles (softly defocused by tilt-shift)
-const botStallPalette = ["#2e6a26", "#b84e1c", "#a42822", "#be8e24", "#244c7e", "#1e666e"];
+const botStallPalette = ["#2e6a26", "#b84e1c", "#a42822", "#be8e24", "#244c7e", "#1e666e"] as const;
 const roofInst: Instance[] = [];
 const ribInst: Instance[] = [];
 for (let si = 0; si < 6; si++) {
@@ -168,7 +168,7 @@ nodes.foregroundRibs = {
 const shopperTorsos: Instance[] = [];
 const shopperHeads: Instance[] = [];
 const shopperLegs: Instance[] = [];
-const coatColors = ["#38546e", "#8e3c32", "#4e6446", "#9a7638", "#58486c", "#2e646e", "#6e5242"];
+const coatColors = ["#38546e", "#8e3c32", "#4e6446", "#9a7638", "#58486c", "#2e646e", "#6e5242"] as const;
 for (let p = 0; p < 18; p++) {
   const px = -11.8 + p * 1.38 + ((p * 17) % 5) * 0.12;
   const pz = -4.25 + ((p * 11) % 3) * 0.22;
@@ -276,7 +276,7 @@ addCyclist("cyc9", -9.0, 1.4, 8, "stallYellow", "stallOrange", "stallRed");
 addCyclist("cyc10", 8.8, 1.1, 176, "stallTeal", "stallBlue", "strawHat");
 
 // 14 additional GPU-instanced commuter cyclists packing both lanes (24 total cyclists, only 4 extra draw calls!)
-const extraSpecs: Array<[number, number, number, string, string, string]> = [
+const extraSpecs: Array<[number, number, number, `#${string}`, `#${string}`, `#${string}`]> = [
   [-11.4, -2.8, -165, "#286478", "#a83828", "#d8d0c0"],
   [-8.0, -3.1, -172, "#a8382c", "#285888", "#c8a048"],
   [0.9, -2.9, -175, "#347028", "#b48824", "#d8d0c0"],
