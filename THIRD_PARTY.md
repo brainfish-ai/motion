@@ -141,6 +141,14 @@ natively in Motion SDK's WGSL renderer and TypeScript packages.
   C2RMF scan. Used by the Mona Lisa demo (`apps/docs/public/showcase/mona-lisa/`).
   Derived: eye-socket openings cut into the painting plane, eyeball textures
   projected from the painting. See the LICENSE.md next to the files.
+- **Full Plate Medieval Knight** (`136-knight.glb`) from
+  [Stuffin3D](https://stuffin3d.com/en/model/medieval-knight), licensed
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Used by the
+  `136-cel-shading-duel` visual-language demo
+  (`apps/docs/public/showcase/cpp-styles/136-knight.glb`). Derived: stripped
+  2K PNG textures and broadsword, partitioned into 7 named submeshes for native
+  `cel()` shading, added plume/trim/faulds/rapier, and rigged with a 20-bone
+  glTF 2.0 skeleton + 6 fencing clips. See the LICENSE.md next to the file.
 - **Humanoid animation library and example characters**: Universal Animation
   Library 1 and 2 (free editions) by [Quaternius](https://quaternius.com) and
   Mini Characters by [Kenney](https://kenney.nl), all

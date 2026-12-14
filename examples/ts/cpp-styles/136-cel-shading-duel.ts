@@ -13,357 +13,473 @@ import {
   type Node,
 } from "@motion-sdk/scene";
 
-const MODEL = "/showcase/cpp-styles/136.glb";
-const part = (name: string) => ({ model: { src: MODEL, mesh: name } });
-const celBand = (o: { color: Color; shadow?: Color }) =>
-  cel({
+const KNIGHT_MODEL = "/showcase/cpp-styles/136-knight.glb";
+
+const celBand = (o: { color: Color; shadow?: Color; opacity?: number; rim?: number }) => ({
+  ...cel({
     color: o.color,
-    thresholds: [0.3, 0.66, 0.88],
-    shadow_color: o.shadow ?? "#1a1430",
-    softness: 0.03,
-    rim: 0.28,
-  });
+    thresholds: [0.26, 0.6, 0.86],
+    shadow_color: o.shadow ?? "#1a1332",
+    softness: 0.025,
+    rim: o.rim ?? 0.3,
+  }),
+  ...(o.opacity !== undefined ? { opacity: o.opacity } : {}),
+});
 
 /**
  * 136 — Cel Shading Duel (Gothic Hall Knights with Speed-Clone Ghosts)
- * Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
- * https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
+ *
+ * Look inspired by cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
+ *   https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
+ *
+ * Sculpted plate-armour knight geometry derived from "Full Plate Medieval Knight"
+ * by Stuffin3D (https://stuffin3d.com/en/model/medieval-knight), CC0 1.0 Public Domain,
+ * rigged with a 20-bone glTF 2.0 skeleton and fencing clips for Motion SDK cel shaders.
  */
 
 const nodes: Record<string, Node> = {};
 
-// --- Gothic Hall: 5 Pointed-Arch Window Bays with Rose Tracery (baked gothic_arch mesh) ---
-nodes.backWall = {
-  mesh: mesh({ box: { size: [34, 14, 0.4] } }, { material: "hallIndigo", cast_shadows: false }),
-  transform: { position: [0, 4.8, -4.4] },
+// Stage root enables smooth Dutch-angle roll & yaw reversals across the 3 camera beats
+nodes.stage = {
+  transform: { position: [0, 0, 0], rotation: [0, 0, 0] },
 };
-for (let i = 0; i < 5; i++) {
-  const x = -7.6 + i * 3.8;
+
+// --- Gothic Hall: 7 Pointed-Arch Window Bays with Rose Tracery & Subdivided Mullions ---
+nodes.backWall = {
+  parent: "stage",
+  mesh: mesh({ box: { size: [42, 16, 0.4] } }, { material: "hallIndigo", cast_shadows: false }),
+  transform: { position: [0, 5.2, -4.35] },
+};
+for (let i = 0; i < 7; i++) {
+  const x = -11.4 + i * 3.8;
+  // Cooler smoky-indigo window glazing so foreground white/gold armor & sunlit peach tiles pop
   nodes[`winGlass_${i}`] = {
-    mesh: mesh({ box: { size: [2.85, 6.2, 0.08] } }, { material: "winGlass", cast_shadows: false }),
-    transform: { position: [x, 2.7, -4.1] },
+    parent: "stage",
+    mesh: mesh({ box: { size: [3.4, 8.5, 0.06] } }, { material: "winGlass", cast_shadows: false }),
+    transform: { position: [x, 2.8, -4.08] },
   };
-  nodes[`gothicArch_${i}`] = {
-    mesh: mesh(part("gothic_arch"), { material: "hallStone" }),
-    transform: { position: [x, -1.5, -3.75] },
+  // Open pointed Gothic ogive ribs in front of full-height glazing (matching Peter's airy cathedral glass)
+  for (let seg = 0; seg < 7; seg++) {
+    const t0 = seg / 7;
+    const t1 = (seg + 1) / 7;
+    const tm = (t0 + t1) * 0.5;
+    // Left & right pointed ogive ribs curving smoothly from springline (y=1.7) to apex (y=4.15)
+    const rx = 1.62 * (1 - tm ** 1.35);
+    const ry = 1.7 + 2.45 * Math.sin(tm * Math.PI * 0.5);
+    const slope = Math.atan2(2.45 * Math.cos(tm * Math.PI * 0.5) * Math.PI * 0.5, 1.62 * 1.35 * Math.max(tm, 0.08) ** 0.35) * (180 / Math.PI);
+    for (const side of [-1, 1]) {
+      nodes[`archRib_${i}_${seg}_${side}`] = {
+        parent: "stage",
+        mesh: mesh({ box: { size: [0.46, 0.22, 0.18] } }, { material: "hallStone", cast_shadows: false }),
+        transform: { position: [x + side * rx, ry, -3.92], rotation: [0, 0, -side * slope] },
+      };
+    }
+  }
+  // Circular Gothic rose medallion + 6-petal floral tracery cleanly framed at y = 2.68
+  nodes[`roseRing_${i}`] = {
+    parent: "stage",
+    mesh: mesh({ torus: { radius: 0.62, tube: 0.085 } }, { material: "hallStone", cast_shadows: false }),
+    transform: { position: [x, 2.68, -3.86], rotation: [90, 0, 0] },
   };
+  for (let p = 0; p < 6; p++) {
+    const a = (p * Math.PI) / 3;
+    nodes[`rosePetal_${i}_${p}`] = {
+      parent: "stage",
+      mesh: mesh({ torus: { radius: 0.21, tube: 0.048 } }, { material: "hallStone", cast_shadows: false }),
+      transform: { position: [x + Math.cos(a) * 0.3, 2.68 + Math.sin(a) * 0.3, -3.88], rotation: [90, 0, 0] },
+    };
+  }
+  // Subtle recessed Gothic mullions subdividing each window bay
+  for (const mx of [-0.95, -0.32, 0.32, 0.95]) {
+    nodes[`mullionV_${i}_${mx}`] = {
+      parent: "stage",
+      mesh: mesh({ box: { size: [0.065, 8.0, 0.04] } }, { material: "hallStone", cast_shadows: false }),
+      transform: { position: [x + mx, 2.6, -4.02] },
+    };
+  }
+  for (const my of [-0.2, 0.9, 1.95]) {
+    nodes[`mullionH_${i}_${my}`] = {
+      parent: "stage",
+      mesh: mesh({ box: { size: [3.15, 0.065, 0.04] } }, { material: "hallStone", cast_shadows: false }),
+      transform: { position: [x, my, -4.02] },
+    };
+  }
+  // Gothic stone pier between window bays
   nodes[`pillar_${i}`] = {
-    mesh: mesh({ box: { size: [0.68, 10.6, 0.72] } }, { material: "hallStone" }),
-    transform: { position: [x - 1.9, 3.8, -3.55] },
+    parent: "stage",
+    mesh: mesh({ box: { size: [0.62, 11.5, 0.66] } }, { material: "hallStone", cast_shadows: false }),
+    transform: { position: [x - 1.9, 3.8, -3.6] },
   };
 }
-
-// --- Warm Peach Checkered Hall Floor + Deep Crimson Carpet Runner + Crisp Diagonal Window Shadows ---
-nodes.floorBase = {
-  mesh: mesh({ box: { size: [34, 0.14, 16] } }, { material: "tilePeach", cast_shadows: false }),
-  transform: { position: [0, -1.62, 1.2] },
+// Lower Gothic wainscot base molding separating wall from sunlit floor
+nodes.wallPlinth = {
+  parent: "stage",
+  mesh: mesh({ box: { size: [42, 0.75, 0.32] } }, { material: "hallStone", cast_shadows: false }),
+  transform: { position: [0, -1.18, -3.7] },
 };
-for (let r = 0; r < 7; r++) {
-  for (let c = 0; c < 14; c++) {
+
+// --- Luminous Warm Peach Checkered Hall Floor + Saturated Crimson Runner Carpet ---
+nodes.floorBase = {
+  parent: "stage",
+  mesh: mesh({ box: { size: [42, 0.14, 18] } }, { material: "tilePeach", cast_shadows: false }),
+  transform: { position: [0, -1.62, 1.4] },
+};
+for (let r = 0; r < 8; r++) {
+  for (let c = 0; c < 18; c++) {
     if ((r + c) % 2 === 0) {
       nodes[`tile_${r}_${c}`] = {
-        mesh: mesh({ box: { size: [1.58, 0.015, 1.58] } }, { material: "tileSalmon", cast_shadows: false }),
-        transform: { position: [-10.4 + c * 1.62, -1.545, -3.0 + r * 1.62] },
+        parent: "stage",
+        mesh: mesh({ box: { size: [1.59, 0.002, 1.59] } }, { material: "tileSalmon", cast_shadows: false }),
+        transform: { position: [-13.6 + c * 1.6, -1.549, -3.2 + r * 1.6] },
       };
     }
   }
 }
 nodes.carpet = {
-  mesh: mesh({ box: { size: [30, 0.036, 2.55] } }, { material: "carpetRed", cast_shadows: false }),
-  transform: { position: [0, -1.51, 0.25] },
+  parent: "stage",
+  mesh: mesh({ box: { size: [38, 0.006, 2.35] } }, { material: "carpetRed", cast_shadows: false }),
+  transform: { position: [0, -1.543, 0.35] },
 };
 nodes.carpetGoldF = {
-  mesh: mesh({ box: { size: [30, 0.04, 0.09] } }, { material: "gold", cast_shadows: false }),
-  transform: { position: [0, -1.505, 1.48] },
+  parent: "stage",
+  mesh: mesh({ box: { size: [38, 0.007, 0.085] } }, { material: "gold", cast_shadows: false }),
+  transform: { position: [0, -1.542, 1.48] },
 };
 nodes.carpetGoldB = {
-  mesh: mesh({ box: { size: [30, 0.04, 0.09] } }, { material: "gold", cast_shadows: false }),
-  transform: { position: [0, -1.505, -0.98] },
+  parent: "stage",
+  mesh: mesh({ box: { size: [38, 0.007, 0.085] } }, { material: "gold", cast_shadows: false }),
+  transform: { position: [0, -1.542, -0.78] },
 };
-// Crisp diagonal violet architectural window shadows across floor & carpet
-for (let s = 0; s < 6; s++) {
-  nodes[`diagShadow_${s}`] = {
-    mesh: mesh({ box: { size: [1.35, 0.012, 18.0] } }, { material: "floorShadow", cast_shadows: false }),
-    transform: { position: [-9.0 + s * 3.8, -1.485, 1.2], rotation: [0, -34, 0] },
+
+// Crisp projected diagonal Gothic pier & window-mullion shadows across sunlit floor & carpet
+for (let s = 0; s < 8; s++) {
+  const sx = -12.8 + s * 3.8;
+  // Wide pier shadow band
+  nodes[`pierShadow_${s}`] = {
+    parent: "stage",
+    mesh: mesh({ box: { size: [1.05, 0.002, 18.0] } }, { material: "floorShadow", cast_shadows: false }),
+    transform: { position: [sx, -1.536, 1.3], rotation: [0, -26, 0] },
   };
+  // Secondary thin mullion shadow bars between pier shadows
+  for (const mo of [1.1, 2.1]) {
+    nodes[`mullShadow_${s}_${mo}`] = {
+      parent: "stage",
+      mesh: mesh({ box: { size: [0.16, 0.002, 18.0] } }, { material: "floorShadowSoft", cast_shadows: false }),
+      transform: { position: [sx + mo, -1.537, 1.3], rotation: [0, -26, 0] },
+    };
+  }
 }
 
-// --- Articulated Faceted Plate-Armour Knight Builder (loaded from 136.glb) ---
-function addKnight(
+// --- Skinned Plate-Armour Knight Builder (loads 7 semantic cel submeshes from 136-knight.glb) ---
+interface KnightPalette {
+  plate: string;
+  secondary: string;
+  cape?: string;
+  trim: string;
+  plume: string;
+  visor: string;
+  blade: string;
+  castShadows?: boolean;
+}
+
+function addSkinnedKnight(
   id: string,
-  x: number,
+  pos: [number, number, number],
   facingRight: boolean,
-  armorMat: string,
-  secondaryMat: string,
-  trimMat: string,
-  plumeMat: string,
-  bladeMat: string,
-  opts?: { leanZ?: number },
+  clip: string,
+  palette: KnightPalette,
+  opts?: { offset?: number; scale?: number; yawBias?: number },
 ) {
-  const dir = facingRight ? 1 : -1;
-  const yaw = facingRight ? 90 : -90;
-  nodes[id] = { transform: { position: [x, -1.48, 0.25], rotation: [0, 0, opts?.leanZ ?? 0] } };
+  const yaw = (facingRight ? 90 : -90) + (opts?.yawBias ?? 0);
+  const sc = opts?.scale ?? 1.56;
+  const cast = palette.castShadows ?? true;
 
-  // Front & back lunging armored legs + pointed sabatons + armoured pelvis/thighs (seamless hip-to-knee connection!)
-  nodes[`${id}_legF`] = {
-    parent: id,
-    mesh: mesh(part("knight_leg"), { material: armorMat }),
-    transform: { position: [dir * 0.14, 0, 0.08], scale: [dir * 1.05, 1.22, 1.05] },
-  };
-  nodes[`${id}_legB`] = {
-    parent: id,
-    mesh: mesh(part("knight_leg"), { material: secondaryMat }),
-    transform: { position: [-dir * 0.16, 0, -0.08], rotation: [0, 0, dir * 18], scale: [-dir * 1.02, 1.2, 1.02] },
-  };
-  nodes[`${id}_pelvis`] = {
-    parent: id,
-    mesh: mesh({ cylinder: { radius: 0.34, height: 0.36, segments: 10 } }, { material: armorMat }),
-    transform: { position: [0, 1.16, 0], scale: [1.05, 1.0, 0.88] },
-  };
-  nodes[`${id}_thighF`] = {
-    parent: id,
-    mesh: mesh({ capsule: { radius: 0.16, length: 0.42 } }, { material: armorMat }),
-    transform: { position: [dir * 0.15, 0.9, 0.08], rotation: [0, 0, -dir * 12] },
-  };
-  nodes[`${id}_thighB`] = {
-    parent: id,
-    mesh: mesh({ capsule: { radius: 0.15, length: 0.42 } }, { material: secondaryMat }),
-    transform: { position: [-dir * 0.16, 0.88, -0.08], rotation: [0, 0, dir * 18] },
+  nodes[id] = {
+    parent: "stage",
+    transform: {
+      position: pos,
+      rotation: [0, yaw, 0],
+      scale: [sc, sc, sc],
+    },
   };
 
-  // Faceted cuirass breastplate + flared faulds skirt
-  nodes[`${id}_torso`] = {
-    parent: id,
-    mesh: mesh(part("knight_torso"), { material: armorMat }),
-    transform: { position: [0, 1.48, 0], rotation: [0, yaw, 0], scale: [1.08, 1.06, 1.08] },
-  };
-  nodes[`${id}_belt`] = {
-    parent: id,
-    mesh: mesh({ cylinder: { radius: 0.3, height: 0.1, segments: 10 } }, { material: trimMat }),
-    transform: { position: [0, 1.38, 0], scale: [1.05, 1.0, 0.85] },
-  };
-  // Layered shoulder pauldrons
-  nodes[`${id}_pauldronF`] = {
-    parent: id,
-    mesh: mesh(part("knight_pauldron"), { material: trimMat }),
-    transform: { position: [dir * 0.24, 1.94, 0.2], rotation: [0, yaw, 0], scale: [1.15, 1.05, 1.15] },
-  };
-  nodes[`${id}_pauldronB`] = {
-    parent: id,
-    mesh: mesh(part("knight_pauldron"), { material: armorMat }),
-    transform: { position: [-dir * 0.24, 1.9, -0.18], rotation: [0, yaw, 0], scale: [1.05, 1.0, 1.05] },
-  };
-  // Flowing Verlet-draped knight cape
-  nodes[`${id}_cape`] = {
-    parent: id,
-    mesh: mesh(part("knight_cape"), { material: secondaryMat }),
-    transform: { position: [-dir * 0.24, 1.88, -0.02], rotation: [0, yaw, 0], scale: [1.0, 1.12, 1.0] },
-  };
+  const parts: Array<[string, string]> = [
+    ["armor_plate", palette.plate],
+    ["armor_secondary", palette.secondary],
+    ...(palette.cape ? [["cape_cloth", palette.cape] as [string, string]] : []),
+    ["gold_trim", palette.trim],
+    ["plume", palette.plume],
+    ["visor_glow", palette.visor],
+    ["rapier_blade", palette.blade],
+  ];
 
-  // Angular faceted sallet/close-helm + sweeping curved plume
-  nodes[`${id}_helm`] = {
-    parent: id,
-    mesh: mesh(part("knight_helm"), { material: armorMat }),
-    transform: { position: [dir * 0.06, 2.34, 0], rotation: [0, yaw, 0], scale: [1.16, 1.16, 1.16] },
-  };
-  nodes[`${id}_visor`] = {
-    parent: id,
-    mesh: mesh({ box: { size: [0.32, 0.055, 0.22] } }, { material: "visorDark" }),
-    transform: { position: [dir * 0.22, 2.34, 0.03] },
-  };
-  nodes[`${id}_plume`] = {
-    parent: id,
-    mesh: mesh(part("knight_plume"), { material: plumeMat }),
-    transform: { position: [dir * 0.02, 2.38, 0], rotation: [0, yaw, 0], scale: [1.15, 1.15, 1.15] },
-  };
-
-  // Articulated sword arm pivot + gauntlets + slender tapered sword
-  nodes[`${id}_swordPivot`] = {
-    parent: id,
-    transform: { position: [dir * 0.24, 1.9, 0.2], rotation: [0, 0, 0] },
-  };
-  nodes[`${id}_armF`] = {
-    parent: `${id}_swordPivot`,
-    mesh: mesh(part("knight_arm"), { material: armorMat }),
-    transform: { position: [0, 0, 0], scale: [dir * 1.12, 1.08, 1.08] },
-  };
-  nodes[`${id}_sword`] = {
-    parent: `${id}_swordPivot`,
-    mesh: mesh(part("knight_sword"), { material: bladeMat }),
-    transform: { position: [dir * 0.72, -0.06, 0.3], rotation: [0, 0, -dir * 52], scale: [1.15, 1.38, 1.15] },
-  };
-  // Rear balance arm
-  nodes[`${id}_armB`] = {
-    parent: id,
-    mesh: mesh(part("knight_arm"), { material: armorMat }),
-    transform: { position: [-dir * 0.22, 1.84, -0.18], rotation: [0, 0, dir * 28], scale: [-dir * 0.96, 0.96, 0.96] },
-  };
+  for (const [partName, mat] of parts) {
+    nodes[`${id}_${partName}`] = {
+      parent: id,
+      mesh: mesh(
+        {
+          model: {
+            src: KNIGHT_MODEL,
+            mesh: partName,
+            animation: {
+              clip,
+              ...(opts?.offset !== undefined ? { offset: opts.offset } : {}),
+              loop: true,
+            },
+          },
+        },
+        { material: mat, cast_shadows: cast },
+      ),
+    };
+  }
 }
 
-// Left: Crimson & Dark-Steel Opponent (deep lunge at 3.0s)
-addKnight("redKnight", -3.6, true, "darkSteel", "crimsonCloth", "crimsonTrim", "gold", "steelBlade", { leanZ: -12 });
-// Hero: Cobalt-Indigo & Gold Plate Knight (right at 1.5s, lunging center at 3.0s, backward-leaning flourish at 4.5s)
-addKnight("blueKnight", 1.8, false, "cobaltArmor", "indigoCloth", "gold", "crimsonTrim", "steelBlade");
-// Three translucent smoky-blue speed echoes trailing cleanly (one residual fading echo remains at 4.5s!)
-addKnight("ghost1", 3.1, false, "ghostBlueA", "ghostBlueA", "ghostBlueA", "ghostBlueB", "ghostBlade");
-addKnight("ghost2", 4.4, false, "ghostBlueB", "ghostBlueB", "ghostBlueB", "ghostBlueB", "ghostBlade");
+const HERO_PALETTE: KnightPalette = {
+  plate: "heroPlate",
+  secondary: "heroNavy",
+  trim: "gold",
+  plume: "crimsonPlume",
+  visor: "visorGlow",
+  blade: "steelBlade",
+};
+
+const RED_PALETTE: KnightPalette = {
+  plate: "darkSteel",
+  secondary: "crimsonCloth",
+  cape: "crimsonDark",
+  trim: "crimsonTrim",
+  plume: "gold",
+  visor: "visorGlow",
+  blade: "steelBlade",
+};
+
+const GHOST_A_PALETTE: KnightPalette = {
+  plate: "ghostPlateA",
+  secondary: "ghostNavyA",
+  trim: "ghostTrimA",
+  plume: "ghostNavyA",
+  visor: "ghostVisor",
+  blade: "ghostBladeA",
+  castShadows: false,
+};
+
+const GHOST_B_PALETTE: KnightPalette = {
+  plate: "ghostPlateB",
+  secondary: "ghostNavyB",
+  trim: "ghostTrimB",
+  plume: "ghostNavyB",
+  visor: "ghostVisor",
+  blade: "ghostBladeB",
+  castShadows: false,
+};
+
+// 1. Far-left Red & Dark-Steel Opponent (peeks in at 1.5s, explosive low fencing lunge at 3.0s, exits by 4.5s)
+addSkinnedKnight("redKnight", [-4.6, -1.49, 0.35], true, "RedLunge", RED_PALETTE, {
+  scale: 1.56,
+  yawBias: 6,
+});
+
+// 2. Opaque Intermediate Attacking Hero (clashes blades directly with redKnight at 3.0s; offstage otherwise)
+addSkinnedKnight("heroClash", [-14.0, -1.49, 0.35], false, "Clash", HERO_PALETTE, {
+  scale: 1.56,
+  yawBias: -6,
+});
+
+// 3. Cel-Shaded Blue Speed-Clone Echo #1 (mid-left at 1.5s, center at 3.0s, fading residual at 4.5s)
+addSkinnedKnight("ghost1", [-0.8, -1.49, 0.25], false, "HeroDuel", GHOST_A_PALETTE, {
+  offset: -0.22,
+  scale: 1.55,
+  yawBias: -6,
+});
+
+// 4. Cel-Shaded Blue Speed-Clone Echo #2 (center-right at 1.5s & 3.0s, exits by 4.5s)
+addSkinnedKnight("ghost2", [1.0, -1.49, 0.2], false, "HeroDuel", GHOST_B_PALETTE, {
+  offset: -0.42,
+  scale: 1.55,
+  yawBias: -6,
+});
+
+// 5. Principal Opaque White/Cobalt/Gold Hero (far-right guard at 1.5s & 3.0s, center overhead flourish at 4.5s)
+addSkinnedKnight("blueKnight", [3.0, -1.49, 0.38], false, "HeroDuel", HERO_PALETTE, {
+  scale: 1.58,
+  yawBias: -6,
+});
 
 export default defineScene({
   camera: {
-    position: [1.2, 2.35, 8.2],
-    target: [0.85, 0.45, 0.2],
-    fov: 37,
+    position: [0.8, 1.35, 8.2],
+    target: [0.55, 0.35, 0.15],
+    fov: 35,
   },
   environment: {
-    background: { solid: "#2b2248" },
+    background: { solid: "#261d42" },
     fog: atmosphericFog({
-      color: "#3a2f5c",
-      density: 0.01,
-      height: 0.9,
-      heightFalloff: 6.5,
-      start: 10.0,
-      maxOpacity: 0.22,
-      shafts: 0.26,
-      shaftColor: "#ffe0a4",
-      anisotropy: 0.72,
+      color: "#322652",
+      density: 0.008,
+      height: 0.8,
+      heightFalloff: 6.0,
+      start: 11.5,
+      maxOpacity: 0.18,
+      shafts: 0.22,
+      shaftColor: "#ffdea0",
+      anisotropy: 0.7,
     }),
   },
   lighting: {
     rig: null,
-    shadows: softShadows({ lightSize: 1.0, softness: 0.85, strength: 0.88 }),
+    shadows: softShadows({ lightSize: 0.85, softness: 0.78, strength: 0.9 }),
     lights: {
-      amb: { ambient: { color: "#9e8ea8", intensity: 0.44 } },
+      amb: { ambient: { color: "#9a8aa8", intensity: 0.42 } },
       sun: {
         directional: {
-          direction: [0.58, -0.58, -0.56],
-          color: "#ffe4b0",
-          intensity: 3.1,
+          direction: [0.52, -0.58, -0.62],
+          color: "#ffe6b8",
+          intensity: 3.25,
           cast_shadows: true,
         },
       },
       rim: {
         directional: {
-          direction: [-0.68, 0.24, 0.68],
-          color: "#d4e6ff",
-          intensity: 0.85,
+          direction: [-0.66, 0.28, 0.7],
+          color: "#dceaff",
+          intensity: 0.92,
         },
       },
     },
   },
   materials: {
-    hallIndigo: celBand({ color: "#3d3164", shadow: "#231a42" }),
-    hallStone: celBand({ color: "#2d234e", shadow: "#191334" }),
-    winGlass: { color: "#88799e", emissive: "#706288", emissive_intensity: 0.28, unlit: true },
-    tilePeach: celBand({ color: "#f6ad75", shadow: "#b8684e" }),
-    tileSalmon: celBand({ color: "#dc845e", shadow: "#964a40" }),
-    carpetRed: celBand({ color: "#a42838", shadow: "#581628" }),
-    floorShadow: { color: "#2e1e4c", unlit: true, opacity: 0.36 },
-    darkSteel: celBand({ color: "#342c4c", shadow: "#18132a" }),
-    // Bright ivory-silver highlights with cobalt midtones & violet shadows (NOT flat royal blue plastic!)
-    cobaltArmor: celBand({ color: "#dce4f4", shadow: "#36589e" }),
-    indigoCloth: celBand({ color: "#264894", shadow: "#14224e" }),
-    crimsonCloth: celBand({ color: "#9e2436", shadow: "#521220" }),
-    crimsonTrim: celBand({ color: "#dc3044", shadow: "#741628" }),
-    gold: celBand({ color: "#f0c868", shadow: "#946624" }),
-    visorDark: celBand({ color: "#0b0916", shadow: "#05040a" }),
-    steelBlade: { color: "#f6faff", emissive: "#cce2ff", emissive_intensity: 0.46, roughness: 0.16, metalness: 0.84 },
-    ghostBlueA: { color: "#6898e6", emissive: "#3868c0", emissive_intensity: 0.28, opacity: 0.36, unlit: true },
-    ghostBlueB: { color: "#4c7cd0", emissive: "#2850a0", emissive_intensity: 0.18, opacity: 0.2, unlit: true },
-    ghostBlade: { color: "#b2e2ff", emissive: "#78c4ff", emissive_intensity: 0.7, unlit: true, opacity: 0.42 },
+    hallIndigo: { color: "#332b50", unlit: true },
+    hallStone: { color: "#2d254b", unlit: true },
+    winGlass: { color: "#68627e", emissive: "#585470", emissive_intensity: 0.24, unlit: true },
+    tilePeach: celBand({ color: "#ffa668", shadow: "#ce6b4a", rim: 0.05 }),
+    tileSalmon: celBand({ color: "#de7b52", shadow: "#a44b3a", rim: 0.05 }),
+    carpetRed: celBand({ color: "#a41432", shadow: "#4e0a20", rim: 0.06 }),
+    floorShadow: { color: "#3e284c", unlit: true, opacity: 0.42 },
+    floorShadowSoft: { color: "#4a3258", unlit: true, opacity: 0.22 },
+    // Hero White/Ivory Plate with crisp cobalt shadow band & gold accents
+    heroPlate: celBand({ color: "#edf1fa", shadow: "#3a5ca4", rim: 0.34 }),
+    heroNavy: celBand({ color: "#224a9c", shadow: "#12204c", rim: 0.28 }),
+    // Opponent Dark Gunmetal Steel & Deep Crimson
+    darkSteel: celBand({ color: "#322a4c", shadow: "#161128", rim: 0.36 }),
+    crimsonCloth: celBand({ color: "#c4243c", shadow: "#5c1022", rim: 0.26 }),
+    crimsonDark: celBand({ color: "#8e1c30", shadow: "#440d1a", rim: 0.2 }),
+    crimsonTrim: celBand({ color: "#dc3046", shadow: "#6c1426", rim: 0.3 }),
+    crimsonPlume: celBand({ color: "#e03448", shadow: "#721628", rim: 0.32 }),
+    gold: celBand({ color: "#f4cb66", shadow: "#96641e", rim: 0.38 }),
+    visorGlow: { color: "#fff8b8", emissive: "#ffee80", emissive_intensity: 1.5, unlit: true },
+    steelBlade: { color: "#ffffff", emissive: "#eaf4ff", emissive_intensity: 0.95, unlit: true },
+    // Fully cel-shaded translucent cobalt speed-clone ghost materials (deep royal-blue shadows, not flat cyan)
+    ghostPlateA: celBand({ color: "#4e86de", shadow: "#18367e", opacity: 0.72, rim: 0.36 }),
+    ghostNavyA: celBand({ color: "#1e4aa4", shadow: "#0e1e4e", opacity: 0.68, rim: 0.28 }),
+    ghostTrimA: celBand({ color: "#76a8e8", shadow: "#264a90", opacity: 0.7, rim: 0.3 }),
+    ghostPlateB: celBand({ color: "#3d72c8", shadow: "#142c6a", opacity: 0.5, rim: 0.32 }),
+    ghostNavyB: celBand({ color: "#183e8e", shadow: "#0c1842", opacity: 0.46, rim: 0.24 }),
+    ghostTrimB: celBand({ color: "#6294da", shadow: "#1e3e80", opacity: 0.48, rim: 0.26 }),
+    ghostVisor: { color: "#b6e6ff", emissive: "#70c4ff", emissive_intensity: 1.1, opacity: 0.68, unlit: true },
+    ghostBladeA: { color: "#c2ecff", emissive: "#6cc2ff", emissive_intensity: 0.85, opacity: 0.75, unlit: true },
+    ghostBladeB: { color: "#a4dcff", emissive: "#58b0f8", emissive_intensity: 0.7, opacity: 0.52, unlit: true },
   },
   nodes,
   post: {
-    exposure: 0.46,
-    bloom: 0.1,
+    exposure: 0.44,
+    bloom: 0.11,
     vignette: 0.12,
     tone_mapping: "filmic",
-    ao: ambientOcclusion({ strength: 0.78, radius: 0.75, bias: 0.03, power: 1.4, contactShadows: 0.72, contactLength: 0.6 }),
+    ao: ambientOcclusion({
+      strength: 0.74,
+      radius: 0.72,
+      bias: 0.03,
+      power: 1.35,
+      contactShadows: 0.78,
+      contactLength: 0.65,
+    }),
     grade: colorGrade({
-      contrast: 1.14,
-      saturation: 1.08,
-      temperature: 0.12,
-      shadows: "#281c44",
+      contrast: 1.05,
+      saturation: 1.02,
+      temperature: 0.1,
+      shadows: "#2e254c",
       highlights: "#ffe8c6",
-      split: 0.22,
+      split: 0.2,
     }),
     stylise: {
       ...inkLines({
-        strength: 0.9,
+        strength: 0.85,
         mode: "silhouette",
-        width: 1.8,
-        color: "#140e24",
-        depthThreshold: 0.08,
+        width: 1.5,
+        color: "#1e163c",
+        depthThreshold: 0.16,
       }),
-      paper: 0.06,
+      paper: 0.04,
     },
   },
   timeline: {
     duration: 6,
     loop: "loop",
     tracks: {
-      // Corrected choreography: principal knight starts far-right (x=415 -> 435 -> 275) with echoes TRAILING to his LEFT!
+      // Smooth camera zoom + elevation across the 3 iconic framing beats
       camPos: track("$camera", "position", [
-        key(0, [1.5, 2.3, 8.3]),
-        key(1.5, [1.0, 2.25, 8.1], "ease_in_out_sine"),
-        key(3.0, [0.2, 3.1, 10.6], "ease_in_out_cubic"),
-        key(4.5, [0.2, 2.55, 7.8], "ease_in_out_cubic"),
-        key(6.0, [1.5, 2.3, 8.3], "ease_in_out_cubic"),
+        key(0, [0.85, 1.32, 8.0]),
+        key(1.5, [0.6, 1.28, 7.9], "ease_in_out_sine"),
+        key(3.0, [0.3, 1.85, 10.6], "ease_in_out_cubic"),
+        key(4.5, [0.25, 1.32, 9.15], "ease_in_out_cubic"),
+        key(6.0, [0.85, 1.32, 8.0], "ease_in_out_cubic"),
       ]),
       camTarget: track("$camera", "look_at", [
-        key(0, [1.05, 0.25, 0.2]),
-        key(1.5, [0.65, 0.22, 0.2], "ease_in_out_sine"),
-        key(3.0, [0.1, 0.14, -0.15], "ease_in_out_cubic"),
-        key(4.5, [0.1, 0.85, 0.2], "ease_in_out_cubic"),
-        key(6.0, [1.05, 0.25, 0.2], "ease_in_out_cubic"),
+        key(0, [0.6, 0.35, 0.25]),
+        key(1.5, [0.4, 0.32, 0.25], "ease_in_out_sine"),
+        key(3.0, [0.15, 0.38, 0.15], "ease_in_out_cubic"),
+        key(4.5, [0.15, 0.48, 0.25], "ease_in_out_cubic"),
+        key(6.0, [0.6, 0.35, 0.25], "ease_in_out_cubic"),
       ]),
+      // Animated Dutch-angle roll & yaw reversal: level at 1.5s -> +5.2 deg upward-right at 3.0s -> -4.8 deg downward-right at 4.5s!
+      stageRot: track("stage", "rotation", [
+        key(0, [0, 2, 0]),
+        key(1.5, [0, 3, 0.4], "ease_in_out_sine"),
+        key(3.0, [0, 11, 5.2], "ease_in_out_cubic"),
+        key(4.5, [0, -7, -4.8], "ease_in_out_cubic"),
+        key(6.0, [0, 2, 0], "ease_in_out_cubic"),
+      ]),
+      // Opponent enters from far-left at 1.5s, lunges deeply into combat at 3.0s, exits left by 4.5s
       redPos: track("redKnight", "position", [
-        key(0, [-4.8, -1.48, 0.25]),
-        key(1.5, [-4.4, -1.48, 0.25], "ease_in_out_cubic"),
-        key(3.0, [-3.35, -1.48, 0.25], "ease_in_out_cubic"),
-        key(4.5, [-8.2, -1.48, 0.25], "ease_in_out_cubic"),
-        key(6.0, [-4.8, -1.48, 0.25], "ease_in_out_cubic"),
+        key(0, [-4.3, -1.53, 0.35]),
+        key(1.5, [-3.85, -1.53, 0.35], "ease_in_out_sine"),
+        key(3.0, [-3.55, -1.53, 0.35], "ease_in_out_cubic"),
+        key(4.5, [-11.5, -1.53, 0.35], "ease_in_out_cubic"),
+        key(6.0, [-4.3, -1.53, 0.35], "ease_in_out_cubic"),
       ]),
-      redRot: track("redKnight", "rotation", [
-        key(0, [0, 0, -8]),
-        key(1.5, [0, 0, -10], "ease_in_out_sine"),
-        key(3.0, [0, 0, -19], "ease_in_out_cubic"),
-        key(4.5, [0, 0, -6], "ease_in_out_cubic"),
-        key(6.0, [0, 0, -8], "ease_in_out_cubic"),
+      // Opaque intermediate attacking white knight dashes forward to clash blades against redKnight at 3.0s!
+      heroClashPos: track("heroClash", "position", [
+        key(0, [16.0, -1.53, 0.35]),
+        key(2.2, [16.0, -1.53, 0.35], "linear"),
+        key(2.22, [1.8, -1.53, 0.35], "linear"),
+        key(3.0, [-1.62, -1.53, 0.35], "ease_out_cubic"),
+        key(3.55, [-1.75, -1.53, 0.35], "ease_in_cubic"),
+        key(3.57, [16.0, -1.53, 0.35], "linear"),
+        key(6.0, [16.0, -1.53, 0.35], "linear"),
       ]),
+      // Principal white hero: far-right at 1.5s & 3.0s (wide 83% ensemble!), leaps center-right for overhead flourish at 4.5s
       bluePos: track("blueKnight", "position", [
-        key(0, [3.2, -1.48, 0.25]),
-        key(1.5, [3.05, -1.48, 0.25], "ease_out_cubic"),
-        key(3.0, [3.15, -1.48, 0.25], "ease_in_out_cubic"),
-        key(4.5, [0.15, -1.48, 0.25], "ease_in_out_cubic"),
-        key(6.0, [3.2, -1.48, 0.25], "ease_in_out_cubic"),
+        key(0, [3.05, -1.53, 0.38]),
+        key(1.5, [2.75, -1.53, 0.38], "ease_out_cubic"),
+        key(3.0, [4.25, -1.53, 0.38], "ease_in_out_cubic"),
+        key(4.5, [0.55, -1.53, 0.38], "ease_in_out_cubic"),
+        key(6.0, [3.05, -1.53, 0.38], "ease_in_out_cubic"),
       ]),
-      blueRot: track("blueKnight", "rotation", [
-        key(0, [0, 0, 8]),
-        key(1.5, [0, 0, 10], "ease_in_out_sine"),
-        key(3.0, [0, 0, 14], "ease_in_out_cubic"),
-        key(4.5, [0, 0, -16], "ease_out_cubic"),
-        key(6.0, [0, 0, 8], "ease_in_out_cubic"),
-      ]),
-      blueSword: track("blueKnight_swordPivot", "rotation", [
-        key(0, [0, 0, -8]),
-        key(1.5, [0, 0, -10], "ease_in_out_sine"),
-        key(3.0, [0, 0, 10], "ease_in_out_cubic"),
-        key(4.5, [0, 0, -56], "ease_out_cubic"),
-        key(6.0, [0, 0, -8], "ease_in_out_cubic"),
-      ]),
+      // Echo #1: center-left at 1.5s, center-left of hero at 3.0s, lingering residual fade to hero's left at 4.5s
       ghost1Pos: track("ghost1", "position", [
-        key(0, [1.8, -1.48, 0.25]),
-        key(1.5, [1.75, -1.48, 0.25], "ease_out_cubic"),
-        key(3.0, [1.25, -1.48, 0.25], "ease_in_out_cubic"),
-        key(4.5, [-1.95, -1.48, 0.25], "ease_in_out_cubic"),
-        key(6.0, [1.8, -1.48, 0.25], "ease_in_out_cubic"),
+        key(0, [-0.5, -1.53, 0.25]),
+        key(1.5, [-0.65, -1.53, 0.25], "ease_out_cubic"),
+        key(3.0, [0.65, -1.53, 0.25], "ease_in_out_cubic"),
+        key(4.5, [-1.75, -1.53, 0.25], "ease_in_out_cubic"),
+        key(6.0, [-0.5, -1.53, 0.25], "ease_in_out_cubic"),
       ]),
+      // Echo #2: center-right at 1.5s, between ghost1 & blueKnight at 3.0s, offstage by 4.5s
       ghost2Pos: track("ghost2", "position", [
-        key(0, [0.4, -1.48, 0.25]),
-        key(1.5, [0.55, -1.48, 0.25], "ease_out_cubic"),
-        key(3.0, [-0.55, -1.48, 0.25], "ease_in_out_cubic"),
-        key(4.5, [-7.8, -1.48, 0.25], "ease_in_out_cubic"),
-        key(6.0, [0.4, -1.48, 0.25], "ease_in_out_cubic"),
+        key(0, [1.2, -1.53, 0.2]),
+        key(1.5, [1.1, -1.53, 0.2], "ease_out_cubic"),
+        key(3.0, [2.45, -1.53, 0.2], "ease_in_out_cubic"),
+        key(4.5, [-11.5, -1.53, 0.2], "ease_in_out_cubic"),
+        key(6.0, [1.2, -1.53, 0.2], "ease_in_out_cubic"),
       ]),
     },
   },
