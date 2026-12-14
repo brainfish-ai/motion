@@ -1,15 +1,17 @@
 /**
- * Physics-driven human hand: the MIT-licensed WebXR generic-hand right.glb
- * (25 skeletal joints) skinned live by NVIDIA SCA 2020 unified XPBD rigid-body
- * phalanges with universal/hinge joints, anatomical tendon coupling
- * (DIP = 0.72 * PIP), and positional static friction grasping and lifting a
- * golden sphere.
+ * Physics-driven human hand: the procedural hand from `@motion-sdk/scene/kits`
+ * (`humanHand`, baked by scripts/gen-human-hand.ts: a 44k-triangle skin, separate
+ * nail plates and 2K skin maps on the 25 WebXR hand joints) skinned live by NVIDIA
+ * SCA 2020 unified XPBD rigid-body phalanges with universal/hinge joints,
+ * anatomical tendon coupling (DIP = 0.72 * PIP), and positional static friction
+ * grasping and lifting a golden sphere. Native renders shade the skin with
+ * subsurface scattering; browsers draw the same maps without it.
  */
 import { defineScene, key, mesh, track, type Node, type Track } from "@motion-sdk/scene";
 
 // Deliberate 8.5× enlargement of the meter-based glTF hand, not a unit conversion.
 const S = 8.5;
-const HAND_POS: [number, number, number] = [0.06, 0.92, -0.05];
+const HAND_POS: [number, number, number] = [0.105, 0.92, -0.067];
 // EulerRot::XYZ [0, -90, 90] maps glTF (x, y, z) -> (-z, x, -y):
 //   +X (back of hand) -> +Y (up, palm faces -Y down)
 //   -Y (fingers)      -> +Z (forward)
@@ -20,37 +22,34 @@ function toWorld(g: [number, number, number]): [number, number, number] {
   return [-g[2] * S + HAND_POS[0], g[0] * S + HAND_POS[1], -g[1] * S + HAND_POS[2]];
 }
 
-// Extracted from crates/motion-sdk-render/assets/models/webxr-right-hand.glb.
-// All 25 joints are siblings under an identity Armature, so these translations
-// are also model-space rest origins. Local bytes match upstream generic-hand/right.glb:
-// https://github.com/immersive-web/webxr-input-profiles/tree/f4992299601614adbfefd398dc8e281556bb7444/packages/assets/profiles/generic-hand
-// SHA-256: 291790c14f7f88a7f9bd35330c47392ed8e8d395ae6728f4bb7089f1bc1f2b96
+// Model-space rest origins of the joints in crates/motion-sdk-render/assets/models/human-hand.glb,
+// as scripts/gen-human-hand.ts prints them (exact f32 values: a render test compares the two).
 const GLTF_JOINTS = {
-  wrist: [0.03912608325481415, 0.0557754710316658, 0.009157166816294193],
-  "thumb-metacarpal": [0.019968364387750626, 0.019817044958472252, -0.018871333450078964],
-  "thumb-phalanx-proximal": [0.00481843389570713, -0.003443179652094841, -0.035798557102680206],
-  "thumb-phalanx-distal": [-0.004585755988955498, -0.027347808703780174, -0.05775536596775055],
-  "thumb-tip": [-0.009786000475287437, -0.035902559757232666, -0.06874145567417145],
-  "index-finger-metacarpal": [0.03206225484609604, 0.026562729850411415, -0.0010055825114250183],
-  "index-finger-phalanx-proximal": [0.031809624284505844, -0.03277326375246048, -0.014393509365618229],
-  "index-finger-phalanx-intermediate": [0.028575610369443893, -0.07797905057668686, -0.012864758260548115],
-  "index-finger-phalanx-distal": [0.026357045397162437, -0.10214458405971527, -0.011534457094967365],
-  "index-finger-tip": [0.02696692943572998, -0.11364199221134186, -0.010267862118780613],
-  "middle-finger-metacarpal": [0.03307197242975235, 0.02666912041604519, 0.005729736760258675],
-  "middle-finger-phalanx-proximal": [0.03658292442560196, -0.035871148109436035, 0.0074312640354037285],
-  "middle-finger-phalanx-intermediate": [0.032104648649692535, -0.08233999460935593, 0.011797464452683926],
-  "middle-finger-phalanx-distal": [0.029333308339118958, -0.1095801442861557, 0.014843099750578403],
-  "middle-finger-tip": [0.030362674966454506, -0.12163221836090088, 0.016459546983242035],
-  "ring-finger-metacarpal": [0.03307197242975235, 0.028784943744540215, 0.017254691570997238],
-  "ring-finger-phalanx-proximal": [0.03259677812457085, -0.028918316587805748, 0.026622410863637924],
-  "ring-finger-phalanx-intermediate": [0.028241273015737534, -0.0705389752984047, 0.03591826930642128],
-  "ring-finger-phalanx-distal": [0.02495747059583664, -0.09611240774393082, 0.04234936088323593],
-  "ring-finger-tip": [0.024183854460716248, -0.10779665410518646, 0.04467983543872833],
-  "pinky-finger-metacarpal": [0.029706250876188278, 0.021701911464333534, 0.03215574100613594],
-  "pinky-finger-phalanx-proximal": [0.02543490007519722, -0.01812036707997322, 0.044211260974407196],
-  "pinky-finger-phalanx-intermediate": [0.021008837968111038, -0.05162744224071503, 0.05152463912963867],
-  "pinky-finger-phalanx-distal": [0.018154209479689598, -0.07062774151563644, 0.05811206251382828],
-  "pinky-finger-tip": [0.01736442930996418, -0.08213148266077042, 0.06108821928501129],
+  wrist: [0.031, 0.056, 0.008],
+  "thumb-metacarpal": [0.022, 0.026000002, -0.011999999],
+  "thumb-phalanx-proximal": [0.0035509225, -0.0043384805, -0.032498974],
+  "thumb-phalanx-distal": [-0.005757925, -0.030403255, -0.046462245],
+  "thumb-tip": [-0.010950141, -0.04653621, -0.053879697],
+  "index-finger-metacarpal": [0.033999998, 0.025000002, 0.0030000005],
+  "index-finger-phalanx-proximal": [0.033499997, -0.032999996, -0.0074999994],
+  "index-finger-phalanx-intermediate": [0.027654726, -0.07453425, -0.009676717],
+  "index-finger-phalanx-distal": [0.019104224, -0.09799437, -0.01090621],
+  "index-finger-tip": [0.012528656, -0.11145781, -0.011611799],
+  "middle-finger-metacarpal": [0.035, 0.024, 0.013],
+  "middle-finger-phalanx-proximal": [0.034, -0.036, 0.0125],
+  "middle-finger-phalanx-intermediate": [0.027598038, -0.08155233, 0.0125],
+  "middle-finger-phalanx-distal": [0.017850464, -0.108333565, 0.0125],
+  "middle-finger-tip": [0.010836526, -0.122714266, 0.0125],
+  "ring-finger-metacarpal": [0.033999998, 0.026000002, 0.0225],
+  "ring-finger-phalanx-proximal": [0.031999998, -0.031499997, 0.0315],
+  "ring-finger-phalanx-intermediate": [0.025273316, -0.07389138, 0.03409277],
+  "ring-finger-phalanx-distal": [0.015158937, -0.09887865, 0.035621054],
+  "ring-finger-tip": [0.0076443884, -0.11240997, 0.036448665],
+  "pinky-finger-metacarpal": [0.031999998, 0.028, 0.0315],
+  "pinky-finger-phalanx-proximal": [0.028499998, -0.022999998, 0.0485],
+  "pinky-finger-phalanx-intermediate": [0.02259596, -0.056157604, 0.053159997],
+  "pinky-finger-phalanx-distal": [0.014257859, -0.07470303, 0.055766385],
+  "pinky-finger-tip": [0.00683899, -0.08646016, 0.05741874],
 } as const satisfies Record<string, [number, number, number]>;
 
 type Vec3 = [number, number, number];
@@ -240,7 +239,7 @@ for (const f of FINGERS) {
   modelBones[`${f.prefix}-tip`] = distId;
 }
 
-// Opposing thumb aligned along its real WebXR bone vectors.
+// Opposing thumb aligned along its bone vectors.
 // Axis hint [-0.2, -0.85, 0.45] ensures right-hand-rule +rotation sweeps +Y inward (-X, +Z)
 // to oppose the four fingers and cradle the orb.
 const pThCmc = toWorld(GLTF_JOINTS["thumb-metacarpal"]);
@@ -258,7 +257,7 @@ const thDistSeg = len(vThDist);
 
 const THUMB_AXIS_HINT: Vec3 = [-0.2, -0.85, 0.45];
 const restThumbRot = basisToEulerXYZ(vThMeta, THUMB_AXIS_HINT);
-const graspThumbRot = curledEulerXYZ(vThMeta, THUMB_AXIS_HINT, 42);
+const graspThumbRot = curledEulerXYZ(vThMeta, THUMB_AXIS_HINT, 20);
 
 fingerNodes.thumb_meta = {
   visible: false,
@@ -324,53 +323,125 @@ modelBones["thumb-phalanx-proximal"] = "thumb_prox";
 modelBones["thumb-phalanx-distal"] = "thumb_dist";
 modelBones["thumb-tip"] = "thumb_dist";
 
+// Both parts of the asset share its skin maps (the nails have their own box in the atlas).
+const MAPS = {
+  map: { texture: "hand_albedo" },
+  normal_map: { texture: "hand_normal" },
+  normal_scale: 1,
+  metallic_roughness_map: { texture: "hand_orm" },
+  occlusion_map: { texture: "hand_orm" },
+};
+
+function handPart(part: "skin" | "nails", material: string): Node {
+  return {
+    transform: { position: HAND_POS, rotation: HAND_ROT, scale: [S, S, S] },
+    mesh: mesh({ model: { src: "/models/human-hand.glb", mesh: part, bones: modelBones } }, { material }),
+  };
+}
+
 export const scene = defineScene({
   version: "0.1",
   meta: {
     title: "Articulated hand",
     description:
-      "Anatomical WebXR human hand mesh skinned live by 16 XPBD articulated physics bodies grasping and lifting a golden sphere.",
+      "Procedural human hand with subsurface-scattered skin and glossy nails, skinned live by 16 XPBD articulated physics bodies grasping and lifting a golden sphere.",
   },
   canvas: { width: 1280, height: 720, fps: 30 },
-  lighting: { rig: "studio_soft", rig_intensity: 1.35 },
+  environment: {
+    background: { radial_gradient: { inner: "#2e3034", outer: "#0b0c0d" } },
+    reflections: "studio",
+  },
+  lighting: {
+    rig: null,
+    lights: {
+      key: {
+        directional: { direction: [-0.3, -0.72, -0.62], color: "#e9eef6", intensity: 2.0, cast_shadows: true },
+      },
+      rim: {
+        spot: {
+          position: [-1.7, 2.7, -1.5],
+          target: [0.05, 1.5, 0.25],
+          color: "#ffc493",
+          intensity: 18,
+          angle: 16,
+          penumbra: 0.8,
+        },
+      },
+      fill: { ambient: { color: "#d5dae2", intensity: 0.2 } },
+    },
+    shadows: { softness: 3, strength: 0.7 },
+  },
   post: {
     tone_mapping: "aces",
-    bloom: 0.22,
+    bloom: 0.06,
+    vignette: 0.22,
   },
   physics: {
     gravity: [0, -9.81, 0],
     ground: 0,
   },
+  textures: {
+    hand_albedo: { src: "/models/human-hand/albedo.jpg", size: 2048 },
+    hand_normal: { src: "/models/human-hand/normal.jpg" },
+    hand_orm: { src: "/models/human-hand/orm.jpg" },
+    hand_shape: { src: "/models/human-hand/shape.png" },
+    hand_zones: { src: "/models/human-hand/zones.png" },
+  },
   materials: {
     skin: {
-      color: "#d9a384",
-      roughness: 0.54,
-      metalness: 0.0,
+      color: "#ffffff",
+      roughness: 1,
+      metalness: 0,
+      ...MAPS,
+      skin: {
+        scatter: 0.8,
+        translucency: 0.16,
+        color: "#e8806a",
+        thickness: 40,
+        back_scatter: 0.16,
+        thin_transmission: 0.05,
+        gloss: 0.08,
+        gloss_roughness: 0.34,
+        oil: 0.9,
+        matte: 1.2,
+        shape: { texture: "hand_shape" },
+        zones: { map: { texture: "hand_zones" }, t_zone: 1.2 },
+        pores: { strength: 0.14, scale: 16 },
+        cavity: { from_occlusion: 0.25 },
+      },
+    },
+    nail: {
+      color: "#ffffff",
+      roughness: 1,
+      metalness: 0,
+      ...MAPS,
+      clearcoat: 0.3,
+      clearcoat_roughness: 0.22,
     },
     orb: {
       preset: "gold",
       roughness: 0.18,
     },
     plinth: {
-      color: "#1e2638",
-      roughness: 0.45,
-      metalness: 0.15,
+      color: "#26272a",
+      roughness: 0.85,
+      metalness: 0,
     },
     floor: {
-      color: "#111622",
-      roughness: 0.78,
-      metalness: 0.05,
+      color: "#161718",
+      roughness: 0.85,
+      metalness: 0,
     },
   },
   camera: {
-    position: [2.5, 2.0, 2.3],
-    target: [0.05, 1.05, 0.25],
-    fov: 36,
+    position: [1.3, 2.3, 3.6],
+    target: [0.2, 1.4, 0.2],
+    fov: 32,
   },
   nodes: {
     floor: {
       transform: { position: [0, -0.02, 0] },
-      mesh: mesh({ box: { size: [12, 0.04, 12] } }, { material: "floor" }),
+      mesh: mesh({ box: { size: [40, 0.04, 40] } }, { material: "floor" }),
     },
     plinth: {
       transform: { position: [0.08, 0.24, 0.34] },
@@ -392,23 +463,9 @@ export const scene = defineScene({
       mesh: mesh({ box: { size: [0.68, 0.14, 0.58] } }),
       body: { type: "kinematic", friction: 1.2 },
     },
-    // Real WebXR human hand mesh skinned live by the 16 XPBD physics bodies
-    hand_mesh: {
-      transform: {
-        position: HAND_POS,
-        rotation: HAND_ROT,
-        scale: [S, S, S],
-      },
-      mesh: mesh(
-        {
-          model: {
-            src: "/models/webxr-right-hand.glb",
-            bones: modelBones,
-          },
-        },
-        { material: "skin" },
-      ),
-    },
+    // The skin and nails, skinned live by the 16 XPBD physics bodies
+    hand_skin: handPart("skin", "skin"),
+    hand_nails: handPart("nails", "nail"),
     ...fingerNodes,
   },
   timeline: {

@@ -332,5 +332,11 @@ mod tests {
         assert!(m.is_ok(), "{m:?}");
         let e = from_value::<crate::ModelAnimation>(&json!({"plant_foot": true}));
         assert!(e.is_err(), "other unknown fields still fail");
+        let skin = json!({"color": "#d9a384", "skin": {"scatter": 0.6, "zones": {"t_zone": 1.5}}});
+        let s = from_value::<crate::Material>(&skin);
+        assert!(s.is_ok(), "{s:?}");
+        #[cfg(feature = "face")]
+        assert_eq!(s.unwrap().skin.unwrap().scatter, 0.6);
+        assert!(from_value::<crate::Material>(&json!({"skins": {}})).is_err());
     }
 }

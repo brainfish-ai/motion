@@ -198,6 +198,12 @@ pub struct Material {
     #[cfg(feature = "face")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skin: Option<crate::SkinMaterial>,
+    /// Read and ignored: only native builds act on it, so browser bundles
+    /// shade the same material without the skin layer.
+    #[cfg(all(feature = "authoring", not(feature = "face")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub skin: serde::de::IgnoredAny,
     /// An eyeball: a glossy cornea over a recessed iris seen through it
     /// (parallax, light on the far side of the iris), a soft limbal ring
     /// and the upper lid's shade (see `EyeMaterial`). Native renders.

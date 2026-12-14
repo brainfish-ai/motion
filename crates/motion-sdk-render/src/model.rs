@@ -1514,6 +1514,14 @@ mod rig_verification {
         .expect("valid WebXR hand")
     }
 
+    fn human_hand() -> Model {
+        Model::parse(
+            include_bytes!("../assets/models/human-hand.glb"),
+            &mut |_| Err("hand fixture must be self-contained".into()),
+        )
+        .expect("valid procedural hand")
+    }
+
     // Explicit Three.js r180 Skeleton.update / skinning_vertex.glsl.js equations.
     // The imported mesh uses identity bindMatrix; attached bindMatrixInverse is
     // inverse(meshWorld). Compare world positions, not unlike local spaces.
@@ -1579,7 +1587,30 @@ mod rig_verification {
 
     #[test]
     fn rig_hand_posed_vertices_match_three_under_placement_and_fit() {
-        let model = hand();
+        for model in [hand(), human_hand()] {
+            posed_matches_three(&model);
+        }
+    }
+
+    #[test]
+    fn rig_human_hand_skin_and_nails_share_the_webxr_rig() {
+        let model = human_hand();
+        assert_eq!(model.skins.len(), 2);
+        assert!(model
+            .skins
+            .iter()
+            .all(|s| s.joints == model.skins[0].joints));
+        assert_eq!(model.skins[0].joints.len(), 25);
+        assert!(!model.select(Some("skin"), None).indices.is_empty());
+        assert!(!model.select(Some("nails"), None).indices.is_empty());
+        assert_eq!(
+            model.morph_targets(Some("skin")),
+            [["grip".to_string()].as_slice()]
+        );
+        check_three(&model, &model.rest_world(), Mat4::IDENTITY);
+    }
+
+    fn posed_matches_three(model: &Model) {
         let rest = model.rest_world();
         let fit = model.fit_matrix(None, Some(0.7));
         let mut posed: Vec<_> = rest.iter().map(|j| fit * *j).collect();
@@ -1594,12 +1625,12 @@ mod rig_verification {
             Quat::from_rotation_y(-0.6),
             Vec3::new(0.06, 0.92, -0.05),
         );
-        check_three(&model, &posed, placement);
+        check_three(model, &posed, placement);
     }
 
     #[test]
     fn rig_demo_coordinates_match_asset_rest_origins() {
-        let model = hand();
+        let model = human_hand();
         let source = include_str!("../../../examples/ts/physics-hand.ts");
         let block = source
             .split("const GLTF_JOINTS = {")
