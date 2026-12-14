@@ -415,14 +415,15 @@ class Detail {
         u1 = s * 0.77 + a * 0.64;
         u2 = s * 0.77 - a * 0.64;
       }
-      const wob = noise3(x * 0.6, y * 0.6, z * 0.6, c.seed + 3) * 0.35;
+      const wob = gnoise3(x * 0.6, y * 0.6, z * 0.6, c.seed + 3) * 0.35;
       const f1 = Math.abs(((u1 / 0.95 + wob) % 1 + 1) % 1 - 0.5) * 2;
       const f2 = Math.abs(((u2 / 0.95 - wob) % 1 + 1) % 1 - 0.5) * 2;
-      // Broken into short runs so the lattice reads as skin, not scales.
-      const m1 = sstep(-0.15, 0.35, noise3(u1 * 0.8, u2 * 0.3, z * 0.3, c.seed + 11));
-      const m2 = sstep(-0.15, 0.35, noise3(u1 * 0.3, u2 * 0.8, z * 0.3, c.seed + 13));
+      // Fading in and out along each run so the lattice reads as skin, not scales; never cut off
+      // sharply, or a raking light picks out the patches.
+      const m1 = 0.5 + 0.5 * gnoise3(u1 * 0.8, u2 * 0.3, z * 0.3, c.seed + 11);
+      const m2 = 0.5 + 0.5 * gnoise3(u1 * 0.3, u2 * 0.8, z * 0.3, c.seed + 13);
       const hatch = Math.exp(-(((1 - f1) / 0.22) ** 2)) * m1 + Math.exp(-(((1 - f2) / 0.22) ** 2)) * m2;
-      h -= 0.0032 * hatch * c.dorsal * (0.6 + 0.4 * noise3(x * 0.2, y * 0.2, z * 0.2, c.seed + 5));
+      h -= 0.0024 * hatch * c.dorsal * (0.6 + 0.4 * gnoise3(x * 0.2, y * 0.2, z * 0.2, c.seed + 5));
     }
     if (c.palmar > 0) h += 0.007 * (Math.abs(gnoise3(x * 0.75, y * 0.75, z * 0.75, c.seed + 9)) - 0.35) * c.palmar;
     out.crease = Math.min(1, crease);
