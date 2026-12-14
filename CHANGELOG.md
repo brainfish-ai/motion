@@ -2,6 +2,17 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.3.1 (2026-12-14)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.3.1 on npm (plus `@motion-sdk/shader` 0.3.1 in the workspace). A patch release delivering major CPU and GPU performance wins for dense outdoor scenes without growing any lean or XR bundle.
+
+### Fixed: valley/outdoor static instance cache, shadow-caster and reflection filtering - big perf win (#222)
+
+- **Static instance cache & dirty-tracked GPU uploads:** `MeshPass` caches static `draws` and `instance_data` via an allocation-free per-node state hash (`static_items_hash`), skipping per-frame rebuilds and multi-megabyte `instance_buf` uploads when static geometry hasn't moved (cutting `world-taste-valley` GPU uploads from `11.2 MB/frame` / `31.27 GB` over 54s down to `~4.0 kB/frame` / `14.93 MB`, a `2,094×` reduction, and WASM `cpuMs` p50 from `14.2 ms` to `1.0 ms`).
+- **CPU shadow-caster filtering:** `encode_shadow()` skips non-shadow-casting draws on CPU across all four shadow cascades instead of invoking vertex shading on dense non-casting grass and terrain.
+- **Planar reflection ground-cover filtering:** `encode_reflection()` skips dense non-shadow-casting instanced ground cover (`count > 1024`, matching world-taste `LAYER.NO_REFLECT`) in half-res planar water mirrors.
+- Gated to `outdoor` / native builds so lean `webgpu` and `webgpu-xr` WASM bundles keep a 0-byte delta and every `size-limit.json` cap is unchanged.
+
 ## 0.3.0 (2026-12-14)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.3.0 on npm (plus `@motion-sdk/shader` 0.3.0 in the workspace). A minor release adding native custom shaders (`custom_shader` WGSL hooks, `post.passes`, and the pure-TypeScript `@motion-sdk/shader` node API), opt-in outdoor wasm bundles (`webgpu-outdoor` / `webgl-outdoor`), outdoor scene kits, the `world-taste` valley and meadow demos (credited to Prasenjit / [@prasenx](https://x.com/prasenx)), and rendering fixes. All new features are opt-in and every existing bundle stays under its `size-limit.json` cap.
