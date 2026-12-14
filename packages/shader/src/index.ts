@@ -414,6 +414,7 @@ if (depth <= 0.0001) {
   let g_maj = 1.0 - smoothstep(0.65, 1.35, min(m1.x, m1.y));
   out_c = mix(out_c, ink, max(g_min * gop * 0.55, g_maj * gop * 1.15));
 }
+let has_frame = step(0.5, margin);
 let d_edge = min(min(px.x, post_u.size.x - px.x), min(px.y, post_u.size.y - px.y));
 let b_outer = 1.0 - smoothstep(0.5, 1.4, abs(d_edge - margin));
 let b_inner = 1.0 - smoothstep(0.5, 1.3, abs(d_edge - (margin + 5.0)));
@@ -423,7 +424,7 @@ let by = post_u.size.y - margin - 52.0;
 let tb_h = (1.0 - smoothstep(0.5, 1.3, abs(px.y - by))) * step(bx, px.x) * step(px.x, post_u.size.x - margin);
 let tb_v = (1.0 - smoothstep(0.5, 1.3, abs(px.x - bx))) * step(by, px.y) * step(px.y, post_u.size.y - margin);
 let tb_mid = (1.0 - smoothstep(0.5, 1.2, abs(px.y - (by + 24.0)))) * step(bx, px.x) * step(px.x, post_u.size.x - margin);
-let line_a = max(max(b_outer * 0.72, b_inner * 0.35 * in_frame), max(max(tb_h, tb_v), tb_mid * 0.6) * 0.7);
+let line_a = has_frame * max(max(b_outer * 0.72, b_inner * 0.35 * in_frame), max(max(tb_h, tb_v), tb_mid * 0.6) * 0.7);
 color = mix(out_c, vec3<f32>(0.92, 0.97, 1.0), line_a);
 `.trim(),
   };
