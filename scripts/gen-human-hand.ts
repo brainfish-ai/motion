@@ -5,8 +5,7 @@
 //
 // Writes `crates/motion-sdk-render/assets/models/human-hand.glb` and `human-hand/*` beside it
 // (served at /models/ by the playground and the docs), then prints the joint block the demo keeps
-// in `GLTF_JOINTS` and the stats. Takes a few minutes; needs `ffmpeg` (with libwebp) on PATH for the
-// maps.
+// in `GLTF_JOINTS` and the stats. Takes a few minutes; needs `ffmpeg` on PATH for the JPEGs.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -39,18 +38,17 @@ const half = (img: MapImage): MapImage => {
       }
   return { width: w, height: h, data };
 };
-// Lossless: the maps are smooth enough that a block codec (JPEG, lossy WebP) leaves its block grid
-// in them, which the normal map turns into faceted squares under a raking light.
-const webp = (name: string, img: MapImage) =>
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${img.width}x${img.height}`, "-i", "-", "-c:v", "libwebp", "-lossless", "1", "-compression_level", "6", "-pix_fmt", "bgra", join(dir, `${name}.webp`)], {
+// Full chroma: the normal and ORM channels carry unrelated data that subsampling would smear.
+const jpeg = (name: string, img: MapImage) =>
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${img.width}x${img.height}`, "-i", "-", "-pix_fmt", "yuvj444p", "-q:v", "2", join(dir, `${name}.jpg`)], {
     input: img.data,
   });
 const png = (name: string, img: MapImage) => writeFileSync(join(dir, `${name}.png`), pngRgba(img.width, img.height, img.data, (b) => new Uint8Array(deflateSync(b, { level: 9 }))));
 
 const maps = hand.maps!;
-webp("albedo", maps.albedo);
-webp("normal", maps.normal);
-webp("orm", maps.orm);
+jpeg("albedo", maps.albedo);
+jpeg("normal", maps.normal);
+jpeg("orm", maps.orm);
 // Thickness, curvature and the zones change slowly: half size is plenty.
 png("shape", size > 1024 ? half(maps.shape) : maps.shape);
 png("zones", size > 1024 ? half(maps.zones) : maps.zones);
