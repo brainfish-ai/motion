@@ -61,7 +61,7 @@ film = ["authoring"]
 # field (browser hosts resolve with `@motion-sdk/assets` first).
 assets = ["authoring"]
 # Real-time motion blur (`post.motion_blur`). Native tools keep it; browser
-# bundles opt in via the physics pair (and size-check `webgpu-mb` / `webgl-mb`).
+# bundles opt in via the physics pair (and size-check `webgpu-motion-blur` / `webgl-motion-blur`).
 motion-blur = []
 
 [dependencies]

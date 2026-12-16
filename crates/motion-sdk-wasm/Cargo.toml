@@ -60,7 +60,7 @@ stylise = ["authoring", "motion-sdk-render/stylise"]
 # the player, authoring and WebGL2 bundles do not grow.
 xr = ["motion-sdk-render/xr"]
 # Real-time motion blur (`post.motion_blur`). Opt-in browser bundles only
-# (physics pair and `webgpu-mb` / `webgl-mb`), not authoring, player or XR.
+# (physics pair and `webgpu-motion-blur` / `webgl-motion-blur`), not authoring, player or XR.
 motion-blur = ["motion-sdk-render/motion-blur", "motion-sdk-spec/motion-blur"]
 # Gaussian splats (`splats` nodes, .ply/.splat files). Only in the opt-in
 # splat bundles (`webgpu-splat`, `webgl-splat`) that the loader picks when a
