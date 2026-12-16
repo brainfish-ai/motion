@@ -226,3 +226,14 @@ binary or WASM package.
     (`output/best/new/joints_coarse.pth`, `output/best/new/bw.pth`)
 - **rembg / U²-Net** — MIT License (`rembg`) / Apache-2.0 License (`u2net` weights), used optionally offline for studio foreground segmentation.
 - **Blender (`bpy`)** — GPL-3.0-or-later external offline tool invoked strictly at build time by `scripts/blender-vlm-loop.py` to generate original CAD meshes (`526-cad.glb`); not linked or bundled into Motion SDK, and output `.glb` geometry is licensed MIT OR Apache-2.0.
+
+## Polar Explorer showcase assets
+
+The assets in `apps/docs/public/showcase/polar-explorer/` were created using
+commercial-safe models and tools:
+[Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo)
+(Apache-2.0),
+[microsoft/TRELLIS.2-4B](https://huggingface.co/microsoft/TRELLIS.2-4B) (MIT),
+Blender 5.0, and
+[@gltf-transform/cli](https://github.com/donmccurdy/glTF-Transform) (MIT).
+See `apps/docs/public/showcase/polar-explorer/CREDITS.md` and `LICENSE.md`.
