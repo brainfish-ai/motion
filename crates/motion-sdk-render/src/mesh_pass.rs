@@ -4608,26 +4608,14 @@ fn mesh_pipeline(
     _motion_blur_mrt: bool,
 ) -> wgpu::RenderPipeline {
     let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
-
-    // Create target arrays as bindings to avoid temporary borrow errors
-    let outline_targets = [Some(wgpu::ColorTargetState {
+    // Single HDR target: mesh shaders return `@location(0) vec4<f32>`.
+    // Real-time motion blur reconstructs velocity from depth when the mesh
+    // pass is not writing an MRT velocity buffer.
+    let targets = [Some(wgpu::ColorTargetState {
         format: HDR_FORMAT,
         blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
         write_mask: wgpu::ColorWrites::ALL,
     })];
-
-    let mrt_targets = [
-        Some(wgpu::ColorTargetState {
-            format: HDR_FORMAT,
-            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-            write_mask: wgpu::ColorWrites::ALL,
-        }),
-        Some(wgpu::ColorTargetState {
-            format: wgpu::TextureFormat::Rg16Float,
-            blend: None,
-            write_mask: wgpu::ColorWrites::empty(),
-        }),
-    ];
 
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -4683,14 +4671,7 @@ fn mesh_pipeline(
                     _ => "fs_mesh",
                 }),
                 compilation_options: Default::default(),
-                targets: if outline {
-                    // Outline shader returns a single vec4<f32>, not FsOut
-                    &outline_targets
-                } else {
-                    // Always provide 2 targets to match render pass with velocity_att
-                    // When motion blur is disabled, second target writes nothing
-                    &mrt_targets
-                },
+                targets: &targets,
             }),
             multiview_mask: None,
             cache: None,

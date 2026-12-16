@@ -1198,9 +1198,8 @@ impl Renderer {
                     &self.gpu.device,
                     &targets.hdr,
                     &targets.depth,
-                    #[cfg(feature = "motion-blur")]
-                    targets.velocity.as_ref().map(|(_, one)| one),
-                    #[cfg(not(feature = "motion-blur"))]
+                    // Depth-based velocity until mesh MRT targets match the
+                    // scene pass attachment list (None vs Some(Rg16Float)).
                     None,
                     sw,
                     sh,
@@ -1669,49 +1668,26 @@ impl Renderer {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
-            // Velocity attachment (MRT) for motion blur if enabled.
-            #[cfg(feature = "motion-blur")]
-            let velocity_att = t.velocity.as_ref().map(|(ms, one)| {
-                let (view, resolve) = match ms {
-                    Some(ms) => (ms, Some(one)),
-                    None => (one, None),
-                };
-                wgpu::RenderPassColorAttachment {
+            // Single HDR color target. Motion blur reconstructs velocity from
+            // depth in its own pass (mesh MRT would need a matching second
+            // pipeline target whenever the attachment is present).
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view,
                     depth_slice: None,
                     resolve_target: resolve,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        // Only the resolved copy is read afterwards: don't
+                        // write the multisampled samples back to memory.
                         store: if resolve.is_some() {
                             wgpu::StoreOp::Discard
                         } else {
                             wgpu::StoreOp::Store
                         },
                     },
-                }
-            });
-            #[cfg(not(feature = "motion-blur"))]
-            let velocity_att: Option<wgpu::RenderPassColorAttachment> = None;
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("scene"),
-                color_attachments: &[
-                    Some(wgpu::RenderPassColorAttachment {
-                        view,
-                        depth_slice: None,
-                        resolve_target: resolve,
-                        ops: wgpu::Operations {
-                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                            // Only the resolved copy is read afterwards: don't
-                            // write the multisampled samples back to memory.
-                            store: if resolve.is_some() {
-                                wgpu::StoreOp::Discard
-                            } else {
-                                wgpu::StoreOp::Store
-                            },
-                        },
-                    }),
-                    velocity_att,
-                ],
+                })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations {
