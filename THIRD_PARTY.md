@@ -195,3 +195,34 @@ when it is installed, and reads its JSON output. It is not bundled, linked or
 built into any Motion SDK binary or bundle, and none of its code is copied.
 The viseme letters `A`-`H` and `X` follow its mouth-shape set. Without it, the
 command uses an original built-in estimator.
+
+## Offline realistic-shapes pipeline (build-time tools only, 0 runtime bytes)
+
+The offline build-time scripts (`scripts/bake-img2glb.py`,
+`scripts/autorig-glb.py`, `scripts/optimize-glb.mjs`,
+`scripts/blender-vlm-loop.py`) use permissive MIT / Apache-2.0 models and tools
+exclusively — no non-commercial or region-restricted weights are ever fetched
+or invoked. None of these tools or model weights are bundled in any Motion SDK
+binary or WASM package.
+
+- **meshoptimizer** ([zeux/meshoptimizer](https://github.com/zeux/meshoptimizer),
+  MIT License, Copyright (c) 2016-2025 Arseny Kapoulkine). The pure-Rust
+  `EXT_meshopt_compression` decoder (`crates/motion-sdk-render/src/model/meshopt.rs`)
+  implements the Khronos `EXT_meshopt_compression` specification independently;
+  `scripts/optimize-glb.mjs` uses the MIT `meshoptimizer` JS encoder offline.
+- **VAST-AI/TripoSG** — MIT License
+  - Weights: `https://huggingface.co/VAST-AI/TripoSG` @ `2c1c516d22d58db486a058d98d31bb6177344e06`
+  - Code: `https://github.com/VAST-AI-Research/TripoSG` @ `fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c`
+  - Used offline to generate `apps/docs/public/showcase/cpp-styles/136-knight-img2glb.glb`.
+- **wgsxm/PartCrafter** — MIT License (optional multi-part backend in `scripts/bake-img2glb.py`)
+  - Weights: `https://huggingface.co/wgsxm/PartCrafter` @ `69a0ffc1dad5e48e7e5ed91c0609f2b1276eb31f`
+  - Code: `https://github.com/wgsxm/PartCrafter` @ `3d773bf02fad51c7ab31a5615573fec93b287b30`
+- **microsoft/TRELLIS-image-large** — MIT License (optional CUDA backend in `scripts/bake-img2glb.py`)
+  - Weights: `https://huggingface.co/microsoft/TRELLIS-image-large` @ `25e0d31ffbebe4b5a97464dd851910efc3002d96`
+- **jasongzy/Make-It-Animatable** — MIT License (code) / Apache-2.0 License (weights)
+  - Code: `https://github.com/jasongzy/Make-It-Animatable` @ `edbe5b8ddda1cc4b45e54b8ccf383a264591de29`
+  - Weights: `https://huggingface.co/jasongzy/Make-It-Animatable` @ `ca0daf6cb164f939e77bf32667513fc7558d5f98`
+    (`output/best/new/joints_coarse.pth`, `output/best/new/bw.pth`)
+  - Used offline to auto-rig `136-knight-img2glb.glb` onto Motion SDK's canonical humanoid skeleton.
+- **rembg / U²-Net** — MIT License (`rembg`) / Apache-2.0 License (`u2net` weights), used optionally offline for studio foreground segmentation.
+- **Blender (`bpy`)** — GPL-3.0-or-later external offline tool invoked strictly at build time by `scripts/blender-vlm-loop.py` to generate original CAD meshes (`526-cad.glb`); not linked or bundled into Motion SDK, and output `.glb` geometry is licensed MIT OR Apache-2.0.
