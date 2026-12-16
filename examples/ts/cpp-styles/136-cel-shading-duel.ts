@@ -13,15 +13,16 @@ import {
   type Node,
 } from "@motion-sdk/scene";
 
-const KNIGHT_MODEL = "/showcase/cpp-styles/136-knight.glb";
+const KNIGHT_MODEL = "/showcase/cpp-styles/136-knight-img2glb.glb";
 
-const celBand = (o: { color: Color; shadow?: Color; opacity?: number; rim?: number }) => ({
+const celBand = (o: { color: Color; shadow?: Color; opacity?: number; rim?: number; normalSmooth?: number }) => ({
   ...cel({
     color: o.color,
     thresholds: [0.26, 0.6, 0.86],
     shadow_color: o.shadow ?? "#1a1332",
     softness: 0.025,
     rim: o.rim ?? 0.3,
+    normal_smooth: o.normalSmooth ?? 0.35,
   }),
   ...(o.opacity !== undefined ? { opacity: o.opacity } : {}),
 });
@@ -32,9 +33,9 @@ const celBand = (o: { color: Color; shadow?: Color; opacity?: number; rim?: numb
  * Look inspired by cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed:
  *   https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  *
- * Sculpted plate-armour knight geometry derived from "Full Plate Medieval Knight"
- * by Stuffin3D (https://stuffin3d.com/en/model/medieval-knight), CC0 1.0 Public Domain,
- * rigged with a 20-bone glTF 2.0 skeleton and fencing clips for Motion SDK cel shaders.
+ * Stylized anime plate-armour knight generated offline via VAST-AI/TripoSG (MIT)
+ * and auto-rigged via jasongzy/Make-It-Animatable (MIT code / Apache-2.0 weights),
+ * packaged with KHR_mesh_quantization + EXT_meshopt_compression.
  */
 
 const nodes: Record<string, Node> = {};
@@ -408,6 +409,8 @@ export default defineScene({
         width: 1.5,
         color: "#1e163c",
         depthThreshold: 0.16,
+        materialId: true,
+        creaseAngle: 42,
       }),
       paper: 0.04,
     },
