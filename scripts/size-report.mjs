@@ -66,12 +66,15 @@ if (existsSync(wasm("webgpu"))) {
     });
     const files = readdirSync(out).filter((f) => f.endsWith(".js"));
     const entry = readFileSync(join(out, "index.js"));
-    // The WebGPU glue is the chunk that calls navigator.gpu (the WebGL2 build has no WebGPU backend).
+    // Default WebGPU page loads the lean player glue. Every opt-in webgpu-*
+    // chunk also mentions requestAdapter; pick the smallest so we don't
+    // accidentally measure physics/print/etc. (readdir order is not stable).
     const webgpuGlue =
       files
         .filter((f) => f !== "index.js")
         .map((f) => readFileSync(join(out, f)))
-        .find((b) => b.includes("requestAdapter")) ?? Buffer.alloc(0);
+        .filter((b) => b.includes("requestAdapter"))
+        .sort((a, b) => a.length - b.length)[0] ?? Buffer.alloc(0);
     measured["@motion-sdk/core (loader js, gzip)"] = sizes(entry);
     measured["@motion-sdk/core (js, gzip)"] = sizes(Buffer.concat([entry, webgpuGlue]));
   } finally {
