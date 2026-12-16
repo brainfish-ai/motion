@@ -301,7 +301,12 @@ jobs:
           $bin render examples/motion-blur.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/after.png 2>&1 | tee -a exports/log.txt
           node -e 'const s=require("./examples/motion-blur.json"); delete s.post.motion_blur; require("fs").writeFileSync("/tmp/motion-blur-off.json", JSON.stringify(s));'
           $bin render /tmp/motion-blur-off.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/before.png 2>&1 | tee -a exports/log.txt
-          test -f exports/motion-blur-frames/after.png && test -f exports/motion-blur-frames/before.png
+          # The spinning box's top-right corner at 1280x720, 4x nearest-neighbour, to judge ghosting.
+          $bin render examples/motion-blur.json --t 1.0 --width 1280 --height 720 -o /tmp/motion-blur-after-hd.png 2>&1 | tee -a exports/log.txt
+          $bin render /tmp/motion-blur-off.json --t 1.0 --width 1280 --height 720 -o /tmp/motion-blur-before-hd.png 2>&1 | tee -a exports/log.txt
+          node scripts/crop-png.mjs /tmp/motion-blur-after-hd.png exports/motion-blur-frames/after_crop.png 330 170 130 130 4
+          node scripts/crop-png.mjs /tmp/motion-blur-before-hd.png exports/motion-blur-frames/before_crop.png 330 170 130 130 4
+          for f in after before after_crop before_crop; do test -f exports/motion-blur-frames/$f.png; done
       - name: Export the example film as MP4, and one frame a second
         if: matrix.part == 'film'
         run: |
