@@ -177,15 +177,19 @@ fn pack_print_mat(m: &Material, legacy: bool) -> (PrintMatRaw, bool) {
         pm.cel_b[3] = cel.specular_power.clamp(2.0, 256.0);
         pm.cel_c[0] = cel.rim.clamp(0.0, 2.0);
         pm.cel_c[1] = cel.rim_threshold.clamp(0.0, 1.0);
+        let ns = cel.normal_smooth.clamp(0.0, 1.0);
         if cel.ramp.len() >= 2 {
             let n = cel.ramp.len().min(4);
             pm.cel_c[2] = n as f32;
+            pm.cel_c[3] = ns;
             for (k, c) in cel.ramp.iter().take(4).enumerate() {
                 pm.cel_col[k] = pack_rgb(rgb(*c));
             }
         } else if let Some(sh) = cel.shadow_color {
-            pm.cel_c[3] = 1.0;
+            pm.cel_c[3] = 2.0 + ns;
             pm.cel_col[0] = pack_rgb(rgb(sh));
+        } else {
+            pm.cel_c[3] = ns;
         }
         if let Some(rc) = cel.rim_color {
             rim_rgb = rgb(rc);

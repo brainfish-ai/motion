@@ -1585,6 +1585,10 @@ export interface InkLinesOptions {
   crease?: number;
   /** Also outline where two distinct objects meet (default `true`). */
   objectId?: boolean;
+  /** Also ink boundaries between distinct material IDs (default `false`). */
+  materialId?: boolean;
+  /** Minimum dihedral crease angle in degrees (`0..180`; overrides `normalThreshold` when > 0). */
+  creaseAngle?: number;
   /** Nib pressure width modulation 0..1: thicker on underside, finer on top (default `0`). */
   pressure?: number;
 }
@@ -1602,6 +1606,8 @@ export function inkLines(options: InkLinesOptions = {}): Stylise {
     ink_id: options.objectId ?? true,
     ink_pressure: options.pressure ?? 0,
   };
+  if (options.materialId !== undefined) out.ink_material_id = options.materialId;
+  if (options.creaseAngle !== undefined) out.ink_crease_angle = options.creaseAngle;
   if (options.creaseColor !== undefined) out.ink_color_crease = options.creaseColor;
   return out;
 }

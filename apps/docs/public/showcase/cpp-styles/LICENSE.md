@@ -18,7 +18,15 @@ No third-party scans, models, or textures are included in the 16 procedural
   added helmet plume, gold trim accents, flared skirt faulds, and cup-hilt
   fencing rapier, rigged with a 20-bone glTF 2.0 humanoid skeleton, and baked
   with 6 fencing animation clips (`HeroDuel`, `RedLunge`, `Guard`, `Clash`,
-  `Flourish`, `Lunge`).
+  `Flourish`, `Lunge`), and compressed with `KHR_mesh_quantization` +
+  `EXT_meshopt_compression` via `scripts/optimize-glb.mjs` (MIT
+  `meshoptimizer`).
+
+- **`526-cad.glb`** — Original hard-surface parametric CAD assembly generated
+  offline via headless Blender (`bpy 5.0.1`) and refined through the Astra VLM
+  loop in `scripts/blender-vlm-loop.py`, compressed with
+  `KHR_mesh_quantization` + `EXT_meshopt_compression` via
+  `scripts/optimize-glb.mjs`. Licensed MIT OR Apache-2.0.
 
 Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed
 (`https://github.com/petergpt/cpp-3d-styles`).

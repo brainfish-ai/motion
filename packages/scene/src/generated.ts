@@ -850,6 +850,15 @@ export interface Cavity {
  */
 export interface Cel {
   /**
+   * Smooth geometric normals before cel band quantization (`0..=1`, default `0`).
+   *
+   * Blends high-frequency surface micro-facets toward a locally smoothed
+   * normal so dense sculpted or high-poly meshes hold clean anime cel planes.
+   *
+   * Range: min 0, max 1.
+   */
+  normal_smooth?: number;
+  /**
    * Explicit band colours from shadow to highlight (2 to 4 colours). When
    * set, each band takes its exact colour instead of darkening `color`.
    */
@@ -8170,6 +8179,14 @@ export interface Stylise {
    */
   ink_crease?: number;
   /**
+   * Minimum surface crease angle in degrees (`0..=180`, `0` = use
+   * `ink_normal_threshold`). Filters out smooth micro-bevels on dense
+   * meshes while keeping crisp structural creases.
+   *
+   * Range: min 0, max 180.
+   */
+  ink_crease_angle?: number;
+  /**
    * Relative linear-depth jump threshold for silhouette ink lines (0.001..2).
    *
    * Range: min 0.001, max 2.
@@ -8179,6 +8196,11 @@ export interface Stylise {
    * Draw lines at object-ID boundaries when using G-buffer ink modes.
    */
   ink_id?: boolean;
+  /**
+   * Draw lines at material-ID boundaries (e.g. armour plate vs gold trim)
+   * when using G-buffer ink modes, independently of object-ID silhouettes.
+   */
+  ink_material_id?: boolean;
   /**
    * Edge source for `ink`: `luma` (default), `depth_normal`, `silhouette`,
    * `crease`, or `all`.

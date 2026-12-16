@@ -642,6 +642,13 @@ pub struct Cel {
     /// Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).
     #[schemars(range(min = 0.0, max = 0.25))]
     pub softness: f32,
+    /// Smooth geometric normals before cel band quantization (`0..=1`, default `0`).
+    ///
+    /// Blends high-frequency surface micro-facets toward a locally smoothed
+    /// normal so dense sculpted or high-poly meshes hold clean anime cel planes.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub normal_smooth: f32,
 }
 
 #[cfg(feature = "print")]
@@ -658,6 +665,7 @@ impl Default for Cel {
             rim_threshold: 0.65,
             rim_color: None,
             softness: 0.02,
+            normal_smooth: 0.0,
         }
     }
 }

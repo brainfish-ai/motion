@@ -5,10 +5,10 @@
  * Source: https://github.com/petergpt/cpp-3d-styles · https://x.com/petergostev
  */
 import { pathToFileURL } from "node:url";
-import { blueprintMaterial, colorGrade, defineScene, inkLines, key, mesh, track, type Instance, type Node } from "@motion-sdk/scene";
+import { colorGrade, defineScene, inkLines, key, mesh, track, type Instance, type Node } from "@motion-sdk/scene";
 import { blueprintGridPost } from "@motion-sdk/shader";
 
-const MODEL = "/showcase/cpp-styles/526.glb";
+const MODEL = "/showcase/cpp-styles/526-cad.glb";
 const part = (name: string) => ({ model: { src: MODEL, mesh: name } });
 
 const nodes: Record<string, Node> = {};
@@ -22,86 +22,59 @@ const WHEEL_Y = -0.08;
 const CRANK_R = 1.5;
 const ROD_L = 4.54;
 
-// --- Cast 6-Spoke Flared Flywheel + Hex Hub Nut + Stacked Eccentric Crankpin Collar (526.glb!) ---
+// --- Headless Blender CAD 6-Spoke Multi-Ring Flywheel + Hex Hub Nut + 3-Tier Crankpin Collar (526-cad.glb) ---
 nodes.flywheel = { parent: "assembly", transform: { position: [WHEEL_X, WHEEL_Y, 0] } };
 nodes.flywheelCast = {
   parent: "flywheel",
   mesh: mesh(part("flywheel_cast"), { material: "bpMain" }),
-  transform: { position: [0, 0, 0], scale: [1.06, 1.06, 1.0] },
+  transform: { position: [0, 0, 0], scale: [1.02, 1.02, 1.0] },
 };
 nodes.hubHexNut = {
   parent: "flywheel",
-  mesh: mesh(part("hub_hex_nut"), { material: "bpMain" }),
+  mesh: mesh(part("hub_hex_nut"), { material: "bpFine" }),
   transform: { position: [0, 0, 0.24] },
 };
 nodes.crankCollar = {
   parent: "flywheel",
-  mesh: mesh(part("crank_collar"), { material: "bpMain" }),
-  transform: { position: [CRANK_R, 0, 0.16] },
+  mesh: mesh(part("crank_collar"), { material: "bpFine" }),
+  transform: { position: [CRANK_R, 0, 0.14] },
 };
 
-// --- Twin Horizontal Guide Rails, Bolted Flanges & Compact Terminal Bracket ---
+// --- Twin Horizontal Guide Rails + Headless Blender CAD Flanged Pillow-Block Brackets & Threaded Terminal Frame ---
 for (const [tag, y] of [
   ["Top", 0.92],
   ["Bot", -0.92],
 ] as const) {
   nodes[`rail${tag}`] = {
     parent: "assembly",
-    mesh: mesh({ cylinder: { radius: 0.095, height: 4.35, segments: 16 } }, { material: "bpFine" }),
+    mesh: mesh({ cylinder: { radius: 0.095, height: 4.35, segments: 20 } }, { material: "bpFine" }),
     transform: { position: [2.62, WHEEL_Y + y, -0.14], rotation: [0, 0, 90] },
   };
   nodes[`mountL${tag}`] = {
     parent: "assembly",
-    mesh: mesh({ box: { size: [0.36, 0.36, 0.44] } }, { material: "bpMain" }),
-    transform: { position: [0.52, WHEEL_Y + y, -0.14] },
-  };
-  nodes[`mountR${tag}`] = {
-    parent: "assembly",
-    mesh: mesh({ box: { size: [0.38, 0.38, 0.46] } }, { material: "bpMain" }),
-    transform: { position: [4.72, WHEEL_Y + y, -0.14] },
+    mesh: mesh(part(tag === "Top" ? "frame_left_top" : "frame_left_bot"), { material: "bpMain" }),
+    transform: { position: [0.54, WHEEL_Y + y, -0.14] },
   };
 }
-nodes.endPlate = {
+nodes.endFrame = {
   parent: "assembly",
-  mesh: mesh({ box: { size: [0.44, 2.24, 0.5] } }, { material: "bpMain" }),
-  transform: { position: [4.96, WHEEL_Y, -0.14] },
+  mesh: mesh(part("frame_right"), { material: "bpMain" }),
+  transform: { position: [4.88, WHEEL_Y, -0.14] },
 };
-nodes.endBoss = {
-  parent: "assembly",
-  mesh: mesh({ cylinder: { radius: 0.32, height: 0.4, segments: 16 } }, { material: "bpFine" }),
-  transform: { position: [5.24, WHEEL_Y, -0.14], rotation: [0, 0, 90] },
-};
-nodes.pistonShaft = {
-  parent: "assembly",
-  mesh: mesh({ cylinder: { radius: 0.16, height: 0.72, segments: 16 } }, { material: "bpMain" }),
-  transform: { position: [5.56, WHEEL_Y, -0.14], rotation: [0, 0, 90] },
-};
-for (let th = 0; th < 4; th++) {
-  nodes[`thread_${th}`] = {
-    parent: "assembly",
-    mesh: mesh({ torus: { radius: 0.17, tube: 0.022 } }, { material: "bpFine" }),
-    transform: { position: [5.46 + th * 0.11, WHEEL_Y, -0.14], rotation: [0, 90, 0] },
-  };
-}
 
-// --- Cast Articulated Crosshead (526.glb — rounded cylindrical bearing collars!) ---
+// --- Headless Blender CAD Articulated Crosshead (linear-bearing sleeves, 4 socket bolts, wrist-pin hub) ---
 nodes.carriage = { parent: "assembly", transform: { position: [WHEEL_X + CRANK_R + ROD_L, WHEEL_Y, 0] } };
 nodes.crossheadMesh = {
   parent: "carriage",
   mesh: mesh(part("crosshead_cast"), { material: "bpMain" }),
   transform: { position: [0, 0, 0] },
 };
-nodes.carriagePin = {
-  parent: "carriage",
-  mesh: mesh({ cylinder: { radius: 0.22, height: 0.6, segments: 16 } }, { material: "bpFine" }),
-  transform: { position: [0, 0, 0.18], rotation: [90, 0, 0] },
-};
 
-// --- Forged Tapered Connecting Rod with Eye Bearings (526.glb!) ---
+// --- Headless Blender CAD Forged Double-Flanged I-Beam Connecting Rod with Concentric Eye Bearings ---
 nodes.rod = { parent: "assembly", transform: { position: [0, WHEEL_Y, 0.3] } };
 nodes.conrodMesh = {
   parent: "rod",
-  mesh: mesh(part("conrod_cast"), { material: "bpMain" }),
+  mesh: mesh(part("conrod_cast"), { material: "bpFine" }),
   transform: { position: [0, 0, 0], scale: [ROD_L / 4.18, 1.0, 1.0] },
 };
 
@@ -206,59 +179,52 @@ const scene = defineScene({
   camera: {
     projection: "orthographic",
     ortho_height: 7.3,
-    position: [0.65, 0.85, 16],
+    position: [2.35, 1.55, 16],
     target: [0.75, -0.08, 0],
     near: 0.5,
     far: 50,
   },
-  lighting: { rig: "studio_soft", rig_intensity: 0.1 },
+  lighting: { rig: "studio_soft", rig_intensity: 0.08 },
   materials: {
-    // Rich cobalt blueprint substrate (#104888) preserved through component interiors, crisp icy-white (#E0F4FF) lines!
-    bpMain: blueprintMaterial({
-      mode: "edges",
-      color: "#e0f4ff",
-      fill: "#104888",
-      back_color: "#2c68a8",
-      width: 0.9,
-      glow: 0.14,
-      dash: [6, 5],
-    }),
-    bpFine: blueprintMaterial({
-      mode: "edges",
-      color: "#b0dcf6",
-      fill: "#104888",
-      back_color: "#26609e",
-      width: 0.7,
-      glow: 0.1,
-      dash: [5, 5],
-    }),
+    // Pure deep cobalt blueprint substrate (#104888) on flat faces so dense CAD meshes
+    // stay crisp and transparent-looking while depth+normal+creaseAngle ink draws pure white CAD lines!
+    bpMain: {
+      color: "#114c8e",
+      unlit: true,
+    },
+    bpFine: {
+      color: "#145398",
+      unlit: true,
+    },
     dimLine: { color: "#8ac4eb", unlit: true },
   },
   nodes,
   post: {
-    bloom: 0.01,
+    bloom: 0.015,
     vignette: 0.04,
     exposure: 1.0,
     tone_mapping: "none",
     grade: colorGrade({
-      contrast: 1.02,
-      saturation: 1.02,
+      contrast: 1.04,
+      saturation: 1.04,
     }),
     stylise: inkLines({
       mode: "depth_normal",
-      color: "#dcf2ff",
-      creaseColor: "#5092cc",
-      width: 0.78,
-      depthThreshold: 0.018,
-      normalThreshold: 0.28,
-      crease: 0.52,
+      color: "#eef9ff",
+      creaseColor: "#bce6ff",
+      width: 0.85,
+      depthThreshold: 0.0014,
+      normalThreshold: 0.14,
+      crease: 0.88,
       objectId: true,
+      materialId: true,
+      creaseAngle: 22,
     }),
     passes: [
       blueprintGridPost({
         minorPx: 14,
         majorStride: 4,
-        gridOpacity: 0.014,
+        gridOpacity: 0.025,
         marginPx: 0,
       }),
     ],

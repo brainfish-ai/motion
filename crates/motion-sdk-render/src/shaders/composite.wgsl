@@ -635,7 +635,9 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
             let gl0 = textureSampleLevel(gbuf_local, samp, uv, 0.0);
             let d0 = gl0.w;
             let n0 = normalize(gn0.xyz + vec3<f32>(1e-5));
-            let id0 = gn0.w;
+            let id0_u = u32(round(gn0.w));
+            let obj0 = id0_u >> 5u;
+            let mat0 = id0_u & 31u;
             let press = post.prt[1].y;
             let nib = select(1.0, mix(1.65, 0.52, clamp(n0.y * 0.5 + 0.5, 0.0, 1.0)), press > 0.001 && d0 > 0.0);
             let w_px = max(post.sty[1].z * k * mix(1.0, nib, press), 1.0);
@@ -643,7 +645,10 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
             var max_dz = 0.0;
             var max_dn = 0.0;
             var id_hit = 0.0;
-            let use_id = post.prt[1].x > 0.5;
+            var mat_hit = 0.0;
+            let id_flags = u32(post.prt[1].x + 0.5);
+            let use_id = (id_flags & 1u) != 0u;
+            let use_mat_id = (id_flags & 2u) != 0u;
             var offs = array<vec2<f32>, 8>(
                 vec2<f32>(1.0, 0.0), vec2<f32>(-1.0, 0.0), vec2<f32>(0.0, 1.0), vec2<f32>(0.0, -1.0),
                 vec2<f32>(0.707, 0.707), vec2<f32>(-0.707, 0.707), vec2<f32>(0.707, -0.707), vec2<f32>(-0.707, -0.707)
@@ -660,17 +665,23 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
                     if (dz > 0.0) {
                         max_dz = max(max_dz, dz);
                     }
-                    if (use_id && abs(gni.w - id0) > 0.25 && d0 <= di + 0.03) {
-                        id_hit = 1.0;
+                    let idi_u = u32(round(gni.w));
+                    if (d0 <= di + 0.03) {
+                        if (use_id && (idi_u >> 5u) != obj0) {
+                            id_hit = 1.0;
+                        }
+                        if (use_mat_id && (idi_u & 31u) != mat0) {
+                            mat_hit = 1.0;
+                        }
                     }
                     let ni = normalize(gni.xyz + vec3<f32>(1e-5));
                     max_dn = max(max_dn, 1.0 - dot(n0, ni));
                 }
             }
             let d_thr = max(post.prt[0].y, 0.001);
-            let n_thr = max(post.prt[0].z, 0.05);
+            let n_thr = max(post.prt[0].z, 0.02);
             let sil = max(smoothstep(d_thr * 0.55, d_thr * 1.35, max_dz), id_hit);
-            let cre = smoothstep(n_thr * 0.55, n_thr * 1.35, max_dn) * post.prt[0].w;
+            let cre = max(smoothstep(n_thr * 0.55, n_thr * 1.35, max_dn), mat_hit) * post.prt[0].w;
             let cre_col = select(ink, post.prt[2].rgb, post.prt[2].w > 0.5);
             if (imode == 2) {
                 c = mix(c, ink, sil * edge);

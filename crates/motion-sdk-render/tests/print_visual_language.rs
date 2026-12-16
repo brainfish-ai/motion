@@ -401,3 +401,82 @@ fn filmic_reinhard_cdl_and_lut_presets_grade_distinctly() {
         "expected teal_noir + cool lift/gain to shift blue vs red: filmic=({fr:.1},{fb:.1}) teal=({tr:.1},{tb:.1})"
     );
 }
+
+#[test]
+fn cel_normal_smooth_and_ink_material_id_crease_angle_render() {
+    let cel_tpl = r##"{
+        "environment": { "background": { "solid": "#d8dce2" } },
+        "lighting": {
+            "rig": null,
+            "lights": {
+                "sun": { "directional": { "color": "#ffffff", "intensity": 2.2, "direction": [-0.6, -0.7, -0.4] } }
+            }
+        },
+        "materials": {
+            "m": {
+                "color": "#4870b8",
+                "shading": "toon",
+                "cel": { "thresholds": [0.25, 0.72], "softness": 0.02, "normal_smooth": __NS__ }
+            }
+        },
+        "nodes": {
+            "s": { "mesh": { "geometry": { "sphere": { "radius": 1.15 } }, "material": "m" } }
+        },
+        "post": { "bloom": 0, "vignette": 0, "tone_mapping": "none" }
+    }"##;
+    let raw = render_json(&cel_tpl.replace("__NS__", "0.0"), 0.0);
+    let smooth = render_json(&cel_tpl.replace("__NS__", "0.85"), 0.0);
+    let cel_diff = raw
+        .data
+        .chunks_exact(4)
+        .zip(smooth.data.chunks_exact(4))
+        .filter(|(a, b)| {
+            a[0].abs_diff(b[0]) > 4 || a[1].abs_diff(b[1]) > 4 || a[2].abs_diff(b[2]) > 4
+        })
+        .count();
+    assert!(
+        cel_diff > 50,
+        "expected cel.normal_smooth to shift cel band distribution (cel_diff={cel_diff})"
+    );
+
+    let ink_tpl = r##"{
+        "environment": { "background": { "solid": "#f0eee8" } },
+        "materials": {
+            "a": { "color": "#d6d2c8", "shading": "flat" },
+            "b": { "color": "#d6d2c8", "shading": "flat" }
+        },
+        "nodes": {
+            "left": { "mesh": { "geometry": { "box": { "size": [1.0, 1.4, 0.6] } }, "material": "a" }, "transform": { "position": [-0.5, 0, 0] } },
+            "right": { "mesh": { "geometry": { "box": { "size": [1.0, 1.4, 0.6] } }, "material": "b" }, "transform": { "position": [0.5, 0, 0] } }
+        },
+        "post": {
+            "bloom": 0,
+            "vignette": 0,
+            "tone_mapping": "none",
+            "stylise": {
+                "ink": 1.0,
+                "ink_mode": "depth_normal",
+                "ink_width": 2.5,
+                "ink_color": "#101018",
+                "ink_id": false,
+                "ink_material_id": __MAT_ID__,
+                "ink_crease": 1.0,
+                "ink_crease_angle": 65.0
+            }
+        }
+    }"##;
+    let no_mat = render_json(&ink_tpl.replace("__MAT_ID__", "false"), 0.0);
+    let with_mat = render_json(&ink_tpl.replace("__MAT_ID__", "true"), 0.0);
+    let dark_px = |img: &motion_sdk_render::Image| -> usize {
+        img.data
+            .chunks_exact(4)
+            .filter(|p| p[0] < 45 && p[1] < 45 && p[2] < 55)
+            .count()
+    };
+    assert!(
+        dark_px(&with_mat) > dark_px(&no_mat) + 20,
+        "expected ink_material_id to ink the seam between distinct materials (no_mat={}, with_mat={})",
+        dark_px(&no_mat),
+        dark_px(&with_mat)
+    );
+}
