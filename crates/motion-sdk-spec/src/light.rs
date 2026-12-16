@@ -1052,7 +1052,8 @@ pub struct RealTimeMotionBlur {
     /// (1 = blur a moving pixel across its full distance; 0.5 = 180° shutter).
     #[schemars(range(min = 0.0, max = 2.0))]
     pub shutter: f32,
-    /// Quality: how many samples the blur gathers per pixel (5..40).
+    /// Quality: the most samples the blur gathers per pixel (5..40). Short
+    /// smears use fewer, and WebGL2 stops at 12.
     #[schemars(range(min = 5, max = 40))]
     pub samples: u32,
 }

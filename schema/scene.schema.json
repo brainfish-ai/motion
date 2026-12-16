@@ -9163,7 +9163,7 @@
       "properties": {
         "samples": {
           "default": 16,
-          "description": "Quality: how many samples the blur gathers per pixel (5..40).",
+          "description": "Quality: the most samples the blur gathers per pixel (5..40). Short\nsmears use fewer, and WebGL2 stops at 12.",
           "format": "uint32",
           "maximum": 40,
           "minimum": 5,
