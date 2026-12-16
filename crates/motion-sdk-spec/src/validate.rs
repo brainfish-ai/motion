@@ -1220,6 +1220,7 @@ fn check_post(cx: &mut Ctx) {
             }
         }
     }
+    #[cfg(feature = "motion-blur")]
     if let Some(mb) = &p.motion_blur {
         cx.range(
             "/post/motion_blur/shutter".into(),
@@ -5541,6 +5542,7 @@ mod tests {
         assert!(issues(ok, Mode::Final).is_empty());
     }
 
+    #[cfg(feature = "motion-blur")]
     #[test]
     fn motion_blur_ranges() {
         let v = json!({"post": {"motion_blur": {"shutter": 2.5, "samples": 50}}});

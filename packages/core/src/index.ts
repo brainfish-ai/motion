@@ -20,6 +20,7 @@ import type { Engine } from "../wasm/webgpu/motion_sdk.js";
 import type { AudioSync } from "./audio";
 import { needsAuthoring } from "./needs-authoring";
 import { needsOutdoor } from "./needs-outdoor";
+import { needsMotionBlur } from "./needs-motion-blur";
 import { needsPrint } from "./needs-print";
 
 export type { PatchOp, Scene };
@@ -58,9 +59,12 @@ export interface PlayerOptions {
    * lights, height fog, terrain valleys/bowls, grass transmission/rim,
    * spectral haze, dual-lobe water glitter). Separate download that includes
    * authoring; `"auto"` (default) picks it when the initial scene uses those
-   * fields. Priority when several opt-ins match: splats > outdoor > physics.
+   * fields. Priority when several opt-ins match: splats > outdoor > print >
+   * motion blur > physics.
    */
   outdoor?: boolean | "auto";
+  /** Real-time `post.motion_blur` bundle; `"auto"` when the scene sets it. */
+  motionBlur?: boolean | "auto";
   /**
    * Load the print/visual-language bundle (G-buffer ink, cel, halftone/riso,
    * 1-bit/Bayer dither, tilt-shift DOF, hidden-line wireframes, wet streets,
@@ -168,6 +172,7 @@ async function decodeImage(url: string, n: number) {
 
 export { needsAuthoring } from "./needs-authoring";
 export { needsOutdoor } from "./needs-outdoor";
+export { needsMotionBlur } from "./needs-motion-blur";
 export { needsPrint } from "./needs-print";
 
 /** Whether a scene has Gaussian splats (cheap, may over-report). */
@@ -201,9 +206,10 @@ async function loadBundle(
   physics = false,
   outdoor = false,
   print = false,
+  motionBlur = false,
 ) {
   // Literal imports so bundlers emit one chunk each; only one is fetched.
-  // Priority: splats > outdoor > print > physics > authoring > lean.
+  // Priority: splats > outdoor > print > motion blur > physics > authoring > lean.
   const mod =
     backend === "webgl2"
       ? splats
@@ -212,20 +218,24 @@ async function loadBundle(
           ? await import("../wasm/webgl-outdoor/motion_sdk.js")
           : print
             ? await import("../wasm/webgl-print/motion_sdk.js")
-            : physics
-              ? await import("../wasm/webgl-physics/motion_sdk.js")
-              : await import("../wasm/webgl/motion_sdk.js")
+            : motionBlur
+              ? await import("../wasm/webgl-motion-blur/motion_sdk.js")
+              : physics
+                ? await import("../wasm/webgl-physics/motion_sdk.js")
+                : await import("../wasm/webgl/motion_sdk.js")
       : splats
         ? await import("../wasm/webgpu-splat/motion_sdk.js")
         : outdoor
           ? await import("../wasm/webgpu-outdoor/motion_sdk.js")
           : print
             ? await import("../wasm/webgpu-print/motion_sdk.js")
-            : physics
-              ? await import("../wasm/webgpu-physics/motion_sdk.js")
-              : authoring
-                ? await import("../wasm/webgpu-authoring/motion_sdk.js")
-                : await import("../wasm/webgpu/motion_sdk.js");
+            : motionBlur
+              ? await import("../wasm/webgpu-motion-blur/motion_sdk.js")
+              : physics
+                ? await import("../wasm/webgpu-physics/motion_sdk.js")
+                : authoring
+                  ? await import("../wasm/webgpu-authoring/motion_sdk.js")
+                  : await import("../wasm/webgpu/motion_sdk.js");
   const wasm = await mod.default();
   return { Engine: mod.Engine, memory: wasm.memory };
 }
@@ -279,6 +289,7 @@ async function startEngine(
     pick(options.physics, needsPhysics),
     pick(options.outdoor, needsOutdoor),
     pick(options.print, needsPrint),
+    pick(options.motionBlur, needsMotionBlur),
   );
   return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }

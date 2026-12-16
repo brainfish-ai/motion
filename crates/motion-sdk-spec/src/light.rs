@@ -694,6 +694,7 @@ pub struct PostFx {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dof: Option<Dof>,
     /// Real-time motion blur in the live view from camera and object motion.
+    #[cfg(feature = "motion-blur")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub motion_blur: Option<RealTimeMotionBlur>,
     /// Edge darkening, 0..1.
@@ -1043,6 +1044,7 @@ impl Default for Dof {
 /// Real-time motion blur in the live view, reconstructed from per-pixel
 /// velocity (camera and animated nodes). Exported frames use subframe
 /// averaging instead ([`crate::MotionBlur`]).
+#[cfg(feature = "motion-blur")]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct RealTimeMotionBlur {
@@ -1055,6 +1057,7 @@ pub struct RealTimeMotionBlur {
     pub samples: u32,
 }
 
+#[cfg(feature = "motion-blur")]
 impl Default for RealTimeMotionBlur {
     fn default() -> Self {
         Self {
@@ -1082,6 +1085,7 @@ impl Default for PostFx {
             exposure: 0.0,
             grade: None,
             dof: None,
+            #[cfg(feature = "motion-blur")]
             motion_blur: None,
             vignette: 0.2,
             grain: 0.0,

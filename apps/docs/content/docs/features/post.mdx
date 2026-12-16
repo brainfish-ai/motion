@@ -32,6 +32,10 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 `range` keeps a band of depth around the focus fully sharp. With an orthographic (2D) camera the blur is the plain depth gap, so blur a background by pushing it back: focus on the drawing, set `range` to cover its layers (a drawing's layers stack up to 10 units toward the camera), and move the background group back with `transform.position` z.
 
+## Live Motion Blur
+
+`motion_blur` on `post` reconstructs blur in the live browser view from camera and object motion (`shutter` as a fraction of the frame interval, `samples` for quality). It loads the opt-in `webgpu-motion-blur` / `webgl-motion-blur` bundle. Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
+
 ## Finishing
 
 `grain`, `vignette` and `chromatic_aberration` finish the image. `msaa` sets antialiasing samples. `color_management: "legacy"` reproduces old three.js colour handling.
@@ -45,3 +49,4 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 <SchemaTable def="Grade" />
 <SchemaTable def="LutPreset" />
 <SchemaTable def="Dof" />
+<SchemaTable def="RealTimeMotionBlur" />

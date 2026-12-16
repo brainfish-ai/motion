@@ -39,6 +39,8 @@ for (const [key, bundle] of [
   ["@motion-sdk/core (wasm, webgl2 physics, brotli, opt-in)", "webgl-physics"],
   ["@motion-sdk/core (wasm, webgpu outdoor, brotli, opt-in)", "webgpu-outdoor"],
   ["@motion-sdk/core (wasm, webgl2 outdoor, brotli, opt-in)", "webgl-outdoor"],
+  ["@motion-sdk/core (wasm, webgpu motion-blur, brotli, opt-in)", "webgpu-motion-blur"],
+  ["@motion-sdk/core (wasm, webgl2 motion-blur, brotli, opt-in)", "webgl-motion-blur"],
   ["@motion-sdk/core (wasm, webgpu print, brotli, opt-in)", "webgpu-print"],
   ["@motion-sdk/core (wasm, webgl2 print, brotli, opt-in)", "webgl-print"],
   ["@motion-sdk/core/fur (wasm, webgpu fur, brotli, opt-in)", "webgpu-fur"],

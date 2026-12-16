@@ -10,7 +10,7 @@ authors.workspace = true
 publish = false
 
 [features]
-default = ["authoring", "svg", "html", "stylise", "print", "fur", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film", "assets"]
+default = ["authoring", "svg", "html", "stylise", "print", "fur", "splat", "shader-graph", "shader-graph-validate", "humanoid", "face", "film", "assets", "motion-blur"]
 # Prefab/repeat expansion, the semantic validator and JSON-Pointer error
 # paths. Native tools keep it; the lean browser player drops it.
 authoring = []
@@ -60,6 +60,9 @@ film = ["authoring"]
 # into prefabs of model parts before validating; no browser bundle has the
 # field (browser hosts resolve with `@motion-sdk/assets` first).
 assets = ["authoring"]
+# Real-time motion blur (`post.motion_blur`). Native tools keep it; browser
+# bundles opt in via `webgpu-motion-blur` / `webgl-motion-blur`.
+motion-blur = []
 
 [dependencies]
 serde.workspace = true

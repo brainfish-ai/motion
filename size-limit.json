@@ -11,6 +11,8 @@
   "@motion-sdk/core (wasm, webgl2 physics, brotli, opt-in)": 1050000,
   "@motion-sdk/core (wasm, webgpu outdoor, brotli, opt-in)": 520000,
   "@motion-sdk/core (wasm, webgl2 outdoor, brotli, opt-in)": 1025000,
+  "@motion-sdk/core (wasm, webgpu motion-blur, brotli, opt-in)": 490000,
+  "@motion-sdk/core (wasm, webgl2 motion-blur, brotli, opt-in)": 965000,
   "@motion-sdk/core (wasm, webgpu print, brotli, opt-in)": 535000,
   "@motion-sdk/core (wasm, webgl2 print, brotli, opt-in)": 1040000,
   "@motion-sdk/core/fur (wasm, webgpu fur, brotli, opt-in)": 515000,
