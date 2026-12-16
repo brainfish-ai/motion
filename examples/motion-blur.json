@@ -10,7 +10,7 @@
     "bloom": 0.6,
     "exposure": 0.2,
     "tone_mapping": "neutral",
-    "motion_blur": { "shutter": 0.5, "samples": 16 }
+    "motion_blur": { "shutter": 1, "samples": 24 }
   },
   "materials": {
     "red": { "preset": "glossy_plastic", "color": "#ff3366", "emissive_intensity": 0.3 },
@@ -30,7 +30,7 @@
       }
     },
     "sphere1": {
-      "transform": { "position": [0, 0.6, 0] },
+      "transform": { "position": [0.6, 0.6, 0] },
       "mesh": {
         "geometry": { "sphere": { "radius": 0.6 } },
         "material": "cyan"
@@ -60,7 +60,27 @@
         "property": "rotation",
         "keyframes": [
           {"t": 0, "value": [0, 0, 0], "easing": "linear"},
-          {"t": 2, "value": [0, 360, 0]}
+          {"t": 2, "value": [0, 2880, 0]}
+        ]
+      },
+      "dash": {
+        "target": "sphere1",
+        "property": "position",
+        "keyframes": [
+          {"t": 0, "value": [0.6, 0.6, 0], "easing": "linear"},
+          {"t": 0.8, "value": [0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
+          {"t": 1.2, "value": [-0.6, 0.6, 0], "easing": "linear"},
+          {"t": 1.5, "value": [-0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
+          {"t": 1.9, "value": [0.6, 0.6, 0], "easing": "linear"},
+          {"t": 2, "value": [0.6, 0.6, 0]}
+        ]
+      },
+      "tumble": {
+        "target": "torus1",
+        "property": "rotation",
+        "keyframes": [
+          {"t": 0, "value": [0, 0, 0], "easing": "linear"},
+          {"t": 2, "value": [1440, 0, 0]}
         ]
       }
     }
