@@ -1,0 +1,126 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/candles-cluster",
+  "name": "Candle cluster",
+  "category": "fx",
+  "kind": "model",
+  "description": "A cluster of five candles of different heights on one brass tray, each with a flame, lighting the area around them.",
+  "tags": [
+    "candle",
+    "candles",
+    "cluster",
+    "flame",
+    "light",
+    "cosy",
+    "interior",
+    "ritual"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "candle",
+      "seed": 3,
+      "params": {
+        "count": 5
+      }
+    }
+  },
+  "build": {
+    "sha256": "4d52517f8c45fdf91a72a9d59215fb1ea37e9cc4a247c548f9c1dd8321396cec",
+    "bytes": 76712,
+    "pivot": "ground_center",
+    "size": [
+      0.326,
+      0.25,
+      0.326
+    ],
+    "bounds": {
+      "min": [
+        -0.163,
+        0.0,
+        -0.163
+      ],
+      "max": [
+        0.163,
+        0.25,
+        0.163
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 2358,
+        "vertices": 2934,
+        "bytes": 76712,
+        "sha256": "4d52517f8c45fdf91a72a9d59215fb1ea37e9cc4a247c548f9c1dd8321396cec"
+      },
+      {
+        "level": 1,
+        "triangles": 778,
+        "vertices": 1130,
+        "bytes": 31132,
+        "sha256": "3f4147a9a0c80445e806902efde672109a359fe54e4b145c8d487f29ec37f490"
+      }
+    ],
+    "materials": {
+      "flame": {
+        "material": {
+          "color": "#fff2c8",
+          "emissive": "#ffb347",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "holder": {
+        "material": {
+          "color": "#a8834a",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "wax": {
+        "tint": true,
+        "material": {
+          "color": "#f3ead8",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "wick": {
+        "material": {
+          "color": "#1a1612",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffae55",
+          "intensity": 2.012461179749811,
+          "position": [
+            0.0,
+            0.237,
+            0.0
+          ],
+          "range": 4.0
+        }
+      }
+    ],
+    "params": {
+      "color": "#f3ead8",
+      "count": 5,
+      "holder": "dish",
+      "intensity": 0.9,
+      "light": "#ffae55"
+    },
+    "thumbnail": {
+      "file": "candles-cluster.png",
+      "sha256": "1a2b577a9f66d414f4e8d4964dc27531a0db80904035eacf6dc50e41695040fb",
+      "key": "777c8686ecc0882b5550e877af4dd4376ddee2d2d66734264f464befd74428b4"
+    }
+  }
+}

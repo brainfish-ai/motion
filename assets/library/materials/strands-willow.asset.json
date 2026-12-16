@@ -1,0 +1,62 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/strands-willow",
+  "name": "Willow strand card",
+  "category": "materials",
+  "kind": "material",
+  "description": "Hanging weeping-willow strands for alpha-tested curtain cards.",
+  "tags": [
+    "willow",
+    "weeping",
+    "foliage",
+    "card",
+    "cutout",
+    "alpha"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Long hanging weeping willow branches with narrow light green leaves, falling from the top edge to the bottom edge, filling the frame. Isolated on a pure flat white background (#ffffff) with nothing else, crisp edges, flat even lighting, front view, no shadow on the background, no text, no logos, no watermark, photoreal, high detail.",
+      "process": "alpha keyed from the white background, colours bled under transparent pixels, 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "strands-willow.albedo.webp",
+          "sha256": "b79969897557f9cb13da7fe5bf7f4b2106413dba7ff228b77eb830c3104e858b",
+          "bytes": 583054,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "alpha_cutoff": 0.5,
+        "color": "#ffffff",
+        "double_sided": true,
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.7,
+        "sheen": 0.2
+      },
+      "fallback": {
+        "color": "#9aa872"
+      }
+    }
+  },
+  "build": {
+    "sha256": "8888d26c8e09a0fec3943e8db0b52d57dbefe603a92f744619519fa5a8b415b2",
+    "bytes": 583054,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "strands-willow.png",
+      "sha256": "c9c99487d5907d77f12c9126e9ad0da7d00060436dc5310955ce03bfc90054c0",
+      "key": "226b2ee81440a82ce0528576fc360115712a4124898038040c34ff3a2d663a08"
+    }
+  }
+}

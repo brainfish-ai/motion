@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { Analytics } from "@/components/analytics"
+import { buildStars } from "@/lib/github-stars"
 import { openGraphFor, twitterFor } from "@/lib/og"
 import "./global.css"
 
@@ -34,7 +35,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <head><script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('motion-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}` }} /></head>
       <body className="flex min-h-dvh flex-col bg-background font-sans text-foreground antialiased">
         <a href="#main-content" className="skip-link">Skip to content</a>
-        <SiteHeader />
+        <SiteHeader stars={buildStars()} />
         {children}
         <SiteFooter />
         <Analytics />

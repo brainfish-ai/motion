@@ -1,0 +1,89 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/table-coffee",
+  "name": "Coffee table",
+  "category": "interior",
+  "kind": "model",
+  "description": "Low light-oak coffee table with a thick top and a lower shelf for magazines.",
+  "tags": [
+    "table",
+    "coffee table",
+    "low table",
+    "wood",
+    "living room",
+    "furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "table",
+      "seed": 0,
+      "params": {
+        "style": "coffee"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2",
+    "bytes": 12084,
+    "pivot": "ground_center",
+    "size": [
+      1.1,
+      0.42,
+      0.6
+    ],
+    "bounds": {
+      "min": [
+        -0.55,
+        0.0,
+        -0.3
+      ],
+      "max": [
+        0.55,
+        0.42,
+        0.3
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 456,
+        "vertices": 408,
+        "bytes": 12084,
+        "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2"
+      },
+      {
+        "level": 1,
+        "triangles": 456,
+        "vertices": 408,
+        "bytes": 12084,
+        "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2"
+      }
+    ],
+    "materials": {
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "color": "#a77b50",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "height": 0.42,
+      "length": 1.1,
+      "style": "coffee",
+      "width": 0.6,
+      "wood": "#a77b50"
+    },
+    "thumbnail": {
+      "file": "table-coffee.png",
+      "sha256": "64165a7b7e181f92e4dd30aa840f44564cdacf7bff65a42e71188e62e761032d",
+      "key": "67292cdbd4ba33078e7b328eb4442feee55d74ce865455187379ce70fd37aad8"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bollard-iron",
+  "name": "Iron bollard",
+  "category": "street",
+  "kind": "model",
+  "description": "Cast-iron bollard with a domed cap and collar rings, for kerbs, plazas and old-town lanes.",
+  "tags": [
+    "bollard",
+    "post",
+    "iron",
+    "pavement",
+    "old town",
+    "street furniture"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bollard",
+      "seed": 0,
+      "params": {
+        "style": "iron"
+      }
+    }
+  },
+  "build": {
+    "sha256": "e1c6432c9a4b2a39b540c2f315d4dd53133379392c62f855ac33cf7ac74af54d",
+    "bytes": 12068,
+    "pivot": "ground_center",
+    "size": [
+      0.256,
+      0.9,
+      0.26
+    ],
+    "bounds": {
+      "min": [
+        -0.128,
+        0.0,
+        -0.13
+      ],
+      "max": [
+        0.128,
+        0.9,
+        0.13
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 360,
+        "vertices": 436,
+        "bytes": 12068,
+        "sha256": "e1c6432c9a4b2a39b540c2f315d4dd53133379392c62f855ac33cf7ac74af54d"
+      },
+      {
+        "level": 1,
+        "triangles": 180,
+        "vertices": 256,
+        "bytes": 7388,
+        "sha256": "15235858a559c7f0fb4d622b07bbbc0b2283909032b0b48591bd6e07d2dd26a5"
+      }
+    ],
+    "materials": {
+      "metal": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "params": {
+      "style": "iron"
+    },
+    "thumbnail": {
+      "file": "bollard-iron.png",
+      "sha256": "94ab92adc46fc3e6281217f52135f17398d63d1f5601eb991bcab4645622678e",
+      "key": "d5337ec9a4f7e5aa362be966f115994ee56caf71b8a00145d0c7a4290d36c977"
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-willow",
+  "name": "Weeping willow",
+  "category": "nature",
+  "kind": "model",
+  "description": "Weeping willow with a short leaning trunk and long curtains of trailing leaves that hang almost to the ground.",
+  "tags": [
+    "tree",
+    "willow",
+    "weeping willow",
+    "deciduous",
+    "pond",
+    "river",
+    "park"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 6,
+      "params": {
+        "species": "willow"
+      }
+    }
+  },
+  "build": {
+    "sha256": "35634317f844c9df7a49864ca84f651548da88f5ceabb67daf4abc4184565e86",
+    "bytes": 255964,
+    "pivot": "ground_center",
+    "size": [
+      9.953,
+      10.161,
+      10.29
+    ],
+    "bounds": {
+      "min": [
+        -4.976,
+        0.0,
+        -5.145
+      ],
+      "max": [
+        4.976,
+        10.161,
+        5.145
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 9996,
+        "vertices": 9694,
+        "bytes": 255964,
+        "sha256": "35634317f844c9df7a49864ca84f651548da88f5ceabb67daf4abc4184565e86"
+      },
+      {
+        "level": 1,
+        "triangles": 5052,
+        "vertices": 4942,
+        "bytes": 131256,
+        "sha256": "55a061122b0735bab67d3a8ac4a7037fa6c20651919f4e07a90262d2872a6bb7"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "library": "materials/bark-oak",
+        "material": {
+          "color": "#4d4136",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 1.3,
+            "color": "#2c241d",
+            "contrast": 0.6,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "library": "materials/strands-willow",
+        "material": {
+          "alpha_cutoff": 0.5,
+          "color": "#718f3a",
+          "double_sided": false,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#4d6a26",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 10.0,
+      "species": "willow"
+    },
+    "thumbnail": {
+      "file": "tree-willow.png",
+      "sha256": "bb8ddda934e3480a25e6e39d8248956ab2dd3beb691f3c5804ddebe265ddb834",
+      "key": "dff8214b5623948b8dc1444819be1adfd052ed5450359c84cfa496fcdb3e160f"
+    }
+  }
+}

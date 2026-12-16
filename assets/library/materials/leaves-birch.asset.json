@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/leaves-birch",
+  "name": "Birch leaf card",
+  "category": "materials",
+  "kind": "material",
+  "description": "Small light-green birch leaves on fine drooping twigs, for alpha-tested leaf cards.",
+  "tags": [
+    "leaves",
+    "foliage",
+    "birch",
+    "card",
+    "tree",
+    "cutout",
+    "alpha"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "A cluster of small light green serrated birch leaves on fine drooping twigs, filling the frame. Isolated on a pure flat white background (#ffffff) with nothing else, crisp edges, flat even lighting, front view, no shadow on the background, no text, no logos, no watermark, photoreal, high detail.",
+      "process": "alpha keyed from the white background, colours bled under transparent pixels, 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "leaves-birch.albedo.webp",
+          "sha256": "4bf88aa8e4418d6a15d40e51288c87d65b8c3faf7a14c64fb6f5d3d785629909",
+          "bytes": 227002,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "alpha_cutoff": 0.5,
+        "color": "#ffffff",
+        "double_sided": true,
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.7,
+        "sheen": 0.2
+      },
+      "fallback": {
+        "color": "#7f9345"
+      }
+    }
+  },
+  "build": {
+    "sha256": "bb2ef84ac1a200a813c22b4fcfa94ec4c466bff3b9dc9596fe399269e01dbcb7",
+    "bytes": 227002,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "leaves-birch.png",
+      "sha256": "19f1c385e206e199b826ed83302d9d61c7cad61a5fbda0f2f03f9316d8147744",
+      "key": "b2bd360ac3e1a2bcb45503a90767796121bf320903a2317dedd84b8f4b0c9170"
+    }
+  }
+}

@@ -112,7 +112,7 @@ Several materials: a group, then one node per glTF mesh (or node) name with its 
 "cups":  { "parent": "hero", "mesh": { "geometry": { "model": { "src": "headphones.glb", "mesh": "Cups" } }, "material": "leather" } }
 ```
 
-glTF models face +z and sit with their base at y = 0 after `fit`. glTF materials aren't read: give each part a scene material, and map the file's images through `textures`. No model? Build one from primitives or load `motion-sdk-modelling` (extrude, lathe, loft, booleans, GLB writer).
+glTF models face +z and sit with their base at y = 0 after `fit`. Leave `material` out and the CLI and video export shade a model with the file's own materials; for browser playback or a restyle, give each part a scene material and map the file's images through `textures`. No model? Build one from primitives or load `motion-sdk-modelling` (extrude, lathe, loft, booleans, GLB writer).
 
 ## Taste rules
 

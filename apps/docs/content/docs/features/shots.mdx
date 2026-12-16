@@ -16,12 +16,13 @@ description: An ordered shot list with hard cuts, camera flights through waypoin
 - `follow`: a node id. `position` and `target` become offsets from it, for chase cams.
 - `move`: a camera move preset for this shot.
 - `name`: for your own reference.
-- `transition`: how the cut into this shot looks: a flash, fade, wipe or whip pan. It's an authoring feature (see [Shot Transitions](/docs/features/motion-graphics#shot-transitions)).
+- `transition`: how the cut into this shot looks: a flash, fade, wipe or whip pan (an authoring feature, see [Shot Transitions](/docs/features/motion-graphics#shot-transitions)), or a cross-dissolve or dip to a colour (film builds, see [Films](/docs/guides/films#dissolves-and-dips)).
+- `remap`: slow motion, a speed ramp, a freeze frame or a rewind (film builds, see [Time Remaps](/docs/guides/films#time-remaps)).
+- `post` and `sequence`: the shot's own look, and the sequence whose look it shares (film builds, see [A Look per Sequence and per Shot](/docs/guides/films#a-look-per-sequence-and-per-shot)).
+- `nodes`: the node roots this shot owns. Only they draw while it plays, and only their textures stay loaded (film builds, see [Shot-Owned Nodes](/docs/guides/films#shot-owned-nodes-and-textures)).
 - `motion_blur`: `{"samples": 12, "shutter": 0.5}` blurs exported frames inside this shot and overrides the export's setting. Previews draw sharp.
 
 The shots' total should match the timeline's `duration`: later shots are never seen, and the validator warns.
-
-<Callout type="todo">Per-shot post settings (grade, bloom) are on the roadmap.</Callout>
 
 ## Per-Shot Look
 

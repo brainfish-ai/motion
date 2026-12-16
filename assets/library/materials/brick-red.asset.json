@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/brick-red",
+  "name": "Red brick",
+  "category": "materials",
+  "kind": "material",
+  "description": "Weathered red clay brick in running bond with recessed lime mortar.",
+  "tags": [
+    "brick",
+    "wall",
+    "facade",
+    "masonry",
+    "red",
+    "victorian",
+    "terrace"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Weathered red clay brick wall in running bond with recessed pale lime mortar joints, slightly uneven bricks with chips and soot. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.15,
+        1.15
+      ],
+      "files": {
+        "albedo": {
+          "file": "brick-red.albedo.webp",
+          "sha256": "0b574efafa9d899fa44f08fc0155423dcf2a978e4721af2fff56d17001c61800",
+          "bytes": 284812,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "brick-red.normal.webp",
+          "sha256": "d6fba31918ed957f2c28c34d70acee79334faee1a4b6f0273356881f25d9bfb0",
+          "bytes": 75880,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "brick-red.orm.webp",
+          "sha256": "c246746adc3ad0a58ff78426a48f2143a23c00abd8bcb2e52b7b0fd5649b8b8c",
+          "bytes": 15496,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#a17765",
+        "metalness": 0.0,
+        "roughness": 0.868
+      }
+    }
+  },
+  "build": {
+    "sha256": "61058e4cc2a20d5f1508ba17549a1eab22ad585773fa2495ce043b36a937dc40",
+    "bytes": 376188,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "brick-red.png",
+      "sha256": "71144eb8c5b635c006373605662c78249b5866092569c08a2af76b54e7e5f817",
+      "key": "c7395c1a93639249828bca6286c3c22d35de2186d0a12fac7d114b9b76183302"
+    }
+  }
+}

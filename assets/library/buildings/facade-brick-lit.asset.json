@@ -1,0 +1,146 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/facade-brick-lit",
+  "name": "Brick facade bay, lit",
+  "category": "buildings",
+  "kind": "model",
+  "description": "The red brick facade bay with its sash window glowing warm from inside, for night streets. Tiles and stacks with the unlit bay.",
+  "tags": [
+    "facade",
+    "wall",
+    "brick",
+    "terrace",
+    "window",
+    "lit",
+    "night",
+    "modular",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "facade",
+      "seed": 0,
+      "params": {
+        "lit": true,
+        "style": "brick"
+      }
+    }
+  },
+  "build": {
+    "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823",
+    "bytes": 20272,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      3.2,
+      0.36
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.18
+      ],
+      "max": [
+        1.5,
+        3.2,
+        0.18
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 338,
+        "vertices": 676,
+        "bytes": 20272,
+        "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
+      },
+      {
+        "level": 1,
+        "triangles": 338,
+        "vertices": 676,
+        "bytes": 20272,
+        "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
+      }
+    ],
+    "materials": {
+      "brick": {
+        "preset": "brick",
+        "library": "materials/brick-red",
+        "material": {
+          "color": "#8c4a34",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "tile": [
+            1.0,
+            1.0667
+          ]
+        }
+      },
+      "frame": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#ece8de",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#2a2a2c",
+          "metalness": 0.3,
+          "opacity": 0.3,
+          "roughness": 0.04
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ffe1b8",
+          "emissive_intensity": 0.7,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#cdc5b3",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a8a293",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "brick": "red",
+      "head": 2.6,
+      "height": 3.2,
+      "lit": true,
+      "sill": 0.9,
+      "style": "brick",
+      "width": 3.0,
+      "window_width": 1.1
+    },
+    "thumbnail": {
+      "file": "facade-brick-lit.png",
+      "sha256": "c5adf6b27741a5e2f8e46e02ef9679e2f74a40286e2f9b858850caa393d4c217",
+      "key": "e812e95d7b8144bdabd59ae689b65056ed612c3ffccd437012a8d8ec6257d0af"
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/paint-wood",
+  "name": "Painted timber",
+  "category": "materials",
+  "kind": "material",
+  "description": "Off-white gloss-painted timber with grain showing through and small chips; tint it with `color`.",
+  "tags": [
+    "wood",
+    "painted",
+    "timber",
+    "door",
+    "shopfront",
+    "panel",
+    "joinery"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Off-white gloss painted timber boards with vertical wood grain visible through the paint, a few small chips and scuffs, very light neutral colour. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "paint-wood.albedo.webp",
+          "sha256": "86e03b0ba0dd967fda3cf85b2ac9094c32636fd0f89241e628eead04fc8a256c",
+          "bytes": 33596,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "paint-wood.normal.webp",
+          "sha256": "cb8467b7a387807dfbb97360c15bec3a62bdf19a7b69c379b577cd9dd6224f0e",
+          "bytes": 11230,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "paint-wood.orm.webp",
+          "sha256": "5317a04e7abeb293c5957eb825be89cbdafc5dfa6b01379677ede5fb85a747be",
+          "bytes": 3496,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#dad6ce",
+        "metalness": 0.0,
+        "roughness": 0.474
+      }
+    }
+  },
+  "build": {
+    "sha256": "131b122ec1843ed9b6a814eff8b7eb01ffb56846e92c47e5d9c7f9523b7f0d81",
+    "bytes": 48322,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "paint-wood.png",
+      "sha256": "2f6cae1fc22e3c386235c016deec6bb4d33f8db3a02ee576a1958a70af1d1ec7",
+      "key": "928591f3060a1e7684a9d21593bbea219404306e4ec0f83c388022b5d62e5795"
+    }
+  }
+}

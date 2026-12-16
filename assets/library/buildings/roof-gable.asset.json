@@ -1,0 +1,166 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/roof-gable",
+  "name": "Gable roof",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Pitched clay tile roof (slate with `tiles`) with the ridge along its width, brick gable ends, white bargeboards and fascias, and a brick chimney stack with clay pots. Sits on top of a house's walls.",
+  "tags": [
+    "roof",
+    "gable",
+    "tiles",
+    "pitched",
+    "chimney",
+    "house",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "roof",
+      "seed": 0,
+      "params": {
+        "style": "gable"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4e9495fadca7f98984e8df2d59a57f0ddf3e1792e401a85ecb18be47d57d31fb",
+    "bytes": 28752,
+    "pivot": "ground_center",
+    "size": [
+      6.68,
+      3.929,
+      5.756
+    ],
+    "bounds": {
+      "min": [
+        -3.34,
+        0.0,
+        -2.878
+      ],
+      "max": [
+        3.34,
+        3.929,
+        2.878
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 588,
+        "vertices": 934,
+        "bytes": 28752,
+        "sha256": "4e9495fadca7f98984e8df2d59a57f0ddf3e1792e401a85ecb18be47d57d31fb"
+      },
+      {
+        "level": 1,
+        "triangles": 414,
+        "vertices": 752,
+        "bytes": 24072,
+        "sha256": "9b253cd48093773706b5933c512f9b53080ee5d32e263e96986a294de0105e83"
+      }
+    ],
+    "materials": {
+      "brick": {
+        "preset": "brick",
+        "library": "materials/brick-red",
+        "material": {
+          "color": "#8a4a35",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.04
+          }
+        }
+      },
+      "pot": {
+        "material": {
+          "color": "#b0603c",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.05
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#c3bba9",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a0998b",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "tile": {
+        "library": "materials/roof-tiles-clay",
+        "material": {
+          "color": "#a2513a",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "tile_dark": {
+        "library": "materials/roof-tiles-clay",
+        "material": {
+          "color": "#7c3b29",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "trim": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#ebe6da",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "underlay": {
+        "material": {
+          "color": "#2a2420",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "chimney": true,
+      "depth": 5.0,
+      "overhang": 0.3,
+      "pitch": 40.0,
+      "style": "gable",
+      "tiles": "clay",
+      "width": 6.0
+    },
+    "thumbnail": {
+      "file": "roof-gable.png",
+      "sha256": "0d7cebcda22a36cd83f716e8e7422cdd0eb3c452e1f60f0096bdee9acc425623",
+      "key": "47954ce0f22c8935abfe8c709e5d78ab35d28fb2a89df6c8ef06e49642589d5e"
+    }
+  }
+}

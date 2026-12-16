@@ -1,0 +1,85 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/roof-tiles-clay",
+  "name": "Clay roof tiles",
+  "category": "materials",
+  "kind": "material",
+  "description": "Overlapping terracotta plain roof tiles with moss in the gaps.",
+  "tags": [
+    "roof",
+    "tiles",
+    "clay",
+    "terracotta",
+    "plain tiles"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Overlapping rows of weathered terracotta plain clay roof tiles seen straight on, a little moss and lichen in the gaps. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.4,
+        1.4
+      ],
+      "files": {
+        "albedo": {
+          "file": "roof-tiles-clay.albedo.webp",
+          "sha256": "eb6eb3a0bd071d983589c3e12fc688f5edad0fe0360d3dcbed02e4e53488c1b5",
+          "bytes": 257708,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "roof-tiles-clay.normal.webp",
+          "sha256": "043ca15f09797d44266e708592c8074ba1ccbdef9e46187963d20711c6564161",
+          "bytes": 78296,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "roof-tiles-clay.orm.webp",
+          "sha256": "a061ff9d0fd256d2656b0f3b8784a5507e2329e216ff19ade7d659bbe993b6fa",
+          "bytes": 11196,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#a97e66",
+        "metalness": 0.0,
+        "roughness": 0.806
+      }
+    }
+  },
+  "build": {
+    "sha256": "f8f0d3cc82600cb7bf05a8d7d9b917432e304e2f672a75924acbbd0668a47c42",
+    "bytes": 347200,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "roof-tiles-clay.png",
+      "sha256": "7f5acff6a61ac823229237cc3da7d30ebaccc67465d5477ea0ef24827f19066f",
+      "key": "d0819ef138de602b40ee71003f4556f95fda51c0c0a063a5b01197604fc16eea"
+    }
+  }
+}

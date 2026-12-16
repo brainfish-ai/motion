@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/grime",
+  "name": "Grime and wear",
+  "category": "materials",
+  "kind": "material",
+  "description": "Dark rain streaks and splash-back dirt for the bottom of walls and street furniture (alpha).",
+  "tags": [
+    "grime",
+    "dirt",
+    "wear",
+    "stain",
+    "decal",
+    "weathering",
+    "streaks"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Dark grey dirt and rain splash grime stains rising from the bottom edge, fading upwards, with a few vertical drip streaks, on a pure flat white background, no objects, no text. Isolated on a pure flat white background (#ffffff) with nothing else, crisp edges, flat even lighting, front view, no shadow on the background, no text, no logos, no watermark, photoreal, high detail.",
+      "process": "alpha keyed from the white background, colours bled under transparent pixels, 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "grime.albedo.webp",
+          "sha256": "5c050f00f827bc777f4a1adad20c7e99c41215112f345c34a0db62d8562ca432",
+          "bytes": 293198,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.9
+      },
+      "fallback": {
+        "color": "#8d8b86"
+      }
+    }
+  },
+  "build": {
+    "sha256": "a70cc6c7979f79697c21775d216f95f515a13f60835da7f80ce762d181b25751",
+    "bytes": 293198,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "grime.png",
+      "sha256": "f5ac23bae0af8dd1239542a1dce320074cf3061c1209e1b7c68620f4156c42f2",
+      "key": "143e11e10a0599af11f4eb450508a6e75d97c9cb5b56e852578d4c56062bf2f9"
+    }
+  }
+}

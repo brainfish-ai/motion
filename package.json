@@ -13,13 +13,17 @@
     "gen:svg-ids": "node scripts/gen-svg-ids.mjs",
     "dev": "npm run dev -w @motion-sdk/playground",
     "build": "npm run build -w @motion-sdk/playground && npm run build -w @motion-sdk/city-game",
-    "typecheck": "tsc -p packages/core && tsc -p packages/scene && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts && tsc -p examples/ts/prompts && tsc -p examples/ts/browser && tsc -p packages/plugin-img2scene && tsc -p packages/mcp",
+    "typecheck": "tsc -p packages/core && tsc -p packages/scene && tsc -p packages/shader && tsc -p packages/mesh-gen && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts && tsc -p examples/ts/prompts && tsc -p examples/ts/browser && tsc -p packages/plugin-img2scene && tsc -p packages/mcp",
     "test:e2e": "npm exec -w @motion-sdk/playground -- playwright test && npm exec -w @motion-sdk/city-game -- playwright test",
     "size": "node scripts/size-report.mjs",
     "dev:game": "npm run dev -w @motion-sdk/city-game",
     "test:unit": "npm test -w @motion-sdk/city-game",
     "test:scene": "npm test -w @motion-sdk/scene",
+    "test:mesh-gen": "npm test -w @motion-sdk/mesh-gen",
+    "build:cpp-meshes": "node --experimental-strip-types --no-warnings examples/scripts/build-cpp-meshes.ts",
+    "verify:cpp-meshes": "node --experimental-strip-types --no-warnings examples/scripts/build-cpp-meshes.ts --check",
     "test:plugins": "npm test -w @motion-sdk/plugin-img2scene",
+    "test:assets": "npm test -w @motion-sdk/assets",
     "build:mcp": "npm run build -w @motion-sdk/mcp",
     "test:mcp": "npm test -w @motion-sdk/mcp",
     "mcp": "node packages/mcp/dist/cli.js",
@@ -27,13 +31,13 @@
     "release": "bash scripts/release.sh"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^24.10.0",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/webxr": "^0.5.24",
     "@webgpu/types": "^0.1.60",
     "esbuild": "^0.28.2",
     "pngjs": "^7.0.0",
     "typescript": "~5.9.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }

@@ -30,19 +30,30 @@
  * `shots`, each set and each take becomes a node group that is only visible
  * (scale 1) during its shots, beats and shot-local tracks become timeline
  * keyframes, and clips become `exports` entries with `start` and `duration`.
- * Nothing new is needed in the engine. `short.timeline` is the film's
- * structure in master time (sequence, scene, shot, beat and clip ranges) for
- * editors and timeline UIs.
+ * `short.timeline` is the film's structure in master time (sequence, scene,
+ * shot, beat and clip ranges) for editors and timeline UIs.
+ *
+ * Films that dissolve between shots, remap a shot's time or map more
+ * textures than one frame holds compile in owned mode instead: each shot
+ * lists the set and take roots it shows (`shots[].nodes`), and only those
+ * are drawn and kept loaded while it plays. A sequence's `post` and a
+ * shot's `post` grade them. These render with the native tools (CLI,
+ * export), not the browser player.
  */
 import type {
   AudioClip,
   Caption,
+  Color,
   Easing,
   ExportTarget,
   Node,
+  PostOverride,
+  RemapKey,
   Scene,
+  Sequence,
   Shot,
   ShotTransition,
+  TimeRemap,
   Timeline,
   Track,
   Vec3,
@@ -108,7 +119,7 @@ export interface FilmBeat {
 }
 
 /** One shot: a camera, a set, the cast and its beats. */
-export interface FilmShot extends Omit<Shot, "name" | "duration"> {
+export interface FilmShot extends Omit<Shot, "name" | "duration" | "nodes" | "sequence"> {
   name: string;
   /** Seconds. `duration * fps` must be whole, so cuts land on frames. */
   duration: number;
@@ -138,6 +149,8 @@ export interface FilmSequence {
   name: string;
   /** Act number in a three-act structure, for people and timeline UIs. */
   act?: number;
+  /** Post for every shot in the sequence (exposure, grade, bloom, depth of field, vignette, grain); a shot's own `post` wins. */
+  post?: PostOverride;
   scenes: FilmScene[];
 }
 
@@ -170,7 +183,7 @@ export interface FilmClip {
   captions?: boolean;
 }
 
-export interface FilmInput extends Omit<Scene, "shots" | "timeline" | "nodes" | "audio" | "meta" | "clips"> {
+export interface FilmInput extends Omit<Scene, "shots" | "timeline" | "nodes" | "audio" | "meta" | "clips" | "sequences"> {
   title: string;
   /** One sentence: who wants what, and what stands in the way. */
   logline?: string;
@@ -185,6 +198,12 @@ export interface FilmInput extends Omit<Scene, "shots" | "timeline" | "nodes" | 
   clips?: Record<string, FilmClip>;
   /** The scene's reusable timeline clips (`Scene.clips`), passed through. */
   timeline_clips?: Scene["clips"];
+  /**
+   * Compile with shot-owned nodes (`shots[].nodes`) instead of visibility
+   * keyframes. Defaults to on when the edit dissolves, a shot remaps time,
+   * or the materials map more than 64 textures.
+   */
+  owned?: boolean;
 }
 
 /** A range of the master timeline, in seconds. */
@@ -225,6 +244,36 @@ export function character<T = void>(id: string, build: (take: T, shot: TakeConte
 /** A prop: like a character, usually with simpler takes. */
 export function prop<T = void>(id: string, build: (take: T, shot: TakeContext) => Record<string, Node>): FilmActor<T> {
   return { kind: "prop", id, build };
+}
+
+/** Cross-dissolve into a shot: both shots render and blend over `duration` seconds, centred on the cut. */
+export function dissolve(duration = 0.5): ShotTransition {
+  return { dissolve: { duration } };
+}
+
+/** Dip through a colour: the outgoing shot fades to `color`, holds for `hold` seconds, then the next fades up. */
+export function dip(color: Color = "#000000", duration = 1, hold = 0): ShotTransition {
+  return { dip: { color, duration, hold } };
+}
+
+/** A shot's time played at a constant `speed` (0.25 is quarter-speed slow motion). */
+export function speed(rate: number): TimeRemap {
+  return { speed: rate };
+}
+
+/** A speed ramp: `[shot time, action time]` pairs, eased between (linear by default). */
+export function ramp(keys: [number, number, Easing?][]): TimeRemap {
+  return { keys: keys.map(([t, source, easing]): RemapKey => ({ t, source, ...(easing ? { easing } : {}) })) };
+}
+
+/** Hold the picture from `at` shot seconds on (optionally after a remap). */
+export function freeze(at: number, remap: TimeRemap = {}): TimeRemap {
+  return { ...remap, freeze: at };
+}
+
+/** Play a shot backwards (optionally after a remap). */
+export function reverse(remap: TimeRemap = {}): TimeRemap {
+  return { ...remap, reverse: true };
 }
 
 /** Put an actor in a shot with a take and staging. */
@@ -315,7 +364,7 @@ function rewire(node: Node, local: Set<string>, prefix: string): Node {
 
 /** Compile a film to a scene document and its timeline. Throws on a broken reference or an off-frame cut. */
 export function film(input: FilmInput): Film {
-  const { title, logline, sequences, nodes: worldNodes, timeline: tl, edit, audio, clips, exports, timeline_clips, ...rest } = input;
+  const { title, logline, sequences, nodes: worldNodes, timeline: tl, edit, audio, clips, exports, timeline_clips, owned: ownedIn, ...rest } = input;
   const fps = input.canvas?.fps ?? 30;
 
   // Story order, with unique names.
@@ -359,6 +408,12 @@ export function film(input: FilmInput): Film {
     placed.push({ ...s, start, end: clock });
   }
   const duration = clock;
+  const mapped = Object.values(rest.materials ?? {}).reduce(
+    (n, m) => n + [m.map, m.emissive_map, m.occlusion_map, m.alpha_map, m.normal_map, m.metallic_roughness_map].filter((x) => x && rest.textures?.[x.texture]).length,
+    0,
+  );
+  const owned = ownedIn ?? (placed.some((p, i) => (i > 0 && !!p.transition && "dissolve" in p.transition) || !!p.shot.remap) || mapped > 64);
+  const ownedBy = placed.map((): string[] => []);
   const keyOf = (p: Placed, i: number) => `${slug(p.scene.name)}_${slug(p.shot.name)}${placed.filter((q) => q.id === p.id).length > 1 ? `_${i}` : ""}`;
 
   const nodes: Record<string, Node> = {};
@@ -381,6 +436,10 @@ export function film(input: FilmInput): Film {
     const root = `set_${s.id}`;
     add(root, {}, `set "${s.id}"`);
     for (const [id, n] of Object.entries(s.nodes)) add(id, n.parent ? n : { ...n, parent: root }, `set "${s.id}"`);
+    if (owned) {
+      placed.forEach((p, i) => (p.shot.set ?? p.scene.set) === s && ownedBy[i].push(root));
+      continue;
+    }
     const v = visibility(root, windows, [1, 1, 1], duration);
     if (v) tracks[`vis_${root}`] = v;
   }
@@ -407,8 +466,11 @@ export function film(input: FilmInput): Film {
         node.parent = n.parent ? (local.has(n.parent) ? `${prefix}${n.parent}` : n.parent) : root;
         add(`${prefix}${id}`, node, `${a.kind} "${a.id}" in ${p.id}`);
       }
-      const v = visibility(root, [{ start: p.start, end: p.end }], sc, duration);
-      if (v) tracks[`vis_${root}`] = v;
+      if (owned) ownedBy[i].push(root);
+      else {
+        const v = visibility(root, [{ start: p.start, end: p.end }], sc, duration);
+        if (v) tracks[`vis_${root}`] = v;
+      }
       if (st.moves?.length) {
         const ks = [...st.moves].sort((x, y) => x.t - y.t);
         const pos = ks.filter((k) => k.at);
@@ -494,9 +556,18 @@ export function film(input: FilmInput): Film {
     return { ...s, start: Math.max(0, t + (delay ?? 0)) };
   });
 
-  const shots: Shot[] = placed.map((p) => {
+  const looks: Record<string, Sequence> = {};
+  for (const q of sequences) if (q.post) looks[q.name] = { post: q.post };
+  const shots: Shot[] = placed.map((p, i) => {
     const { name, set: _set, cast: _cast, beats: _beats, tracks: _tracks, note: _note, transition: _t, ...shot } = p.shot;
-    return { ...shot, name: p.id, duration: p.end - p.start, ...(p.transition ? { transition: p.transition } : {}) };
+    return {
+      ...shot,
+      name: p.id,
+      duration: p.end - p.start,
+      ...(p.transition ? { transition: p.transition } : {}),
+      ...(looks[p.sequence.name] ? { sequence: p.sequence.name } : {}),
+      ...(owned && ownedBy[i].length ? { nodes: ownedBy[i] } : {}),
+    };
   });
 
   const scene: Scene = {
@@ -505,6 +576,7 @@ export function film(input: FilmInput): Film {
     shots,
     nodes,
     timeline: { loop: "once", ...tl, duration, tracks },
+    ...(Object.keys(looks).length ? { sequences: looks } : {}),
     ...(Object.keys(outExports).length ? { exports: outExports } : {}),
     ...(sound.length ? { audio: sound } : {}),
     ...(timeline_clips ? { clips: timeline_clips } : {}),

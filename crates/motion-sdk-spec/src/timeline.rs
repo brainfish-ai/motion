@@ -20,8 +20,7 @@ pub struct Timeline {
     /// What happens after `duration`.
     #[serde(rename = "loop")]
     pub loop_mode: LoopMode,
-    /// Start playing immediately (main timeline) / when the state is entered
-    /// (clips).
+    /// Start playing immediately (main timeline) / when the state is entered (clips).
     pub autoplay: bool,
     /// Tracks keyed by id (patch-friendly: `/timeline/tracks/<id>`).
     pub tracks: BTreeMap<String, Track>,
@@ -29,6 +28,17 @@ pub struct Timeline {
     #[cfg(feature = "authoring")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub beats: Option<crate::Beats>,
+    /// Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
+    #[cfg(feature = "face")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub lipsync: BTreeMap<String, crate::LipSync>,
+    /// Animate-on-twos / stepped playback rate in frames per second (e.g. `12`
+    /// for animating on twos at 24 fps, or `8` for claymation threes). `None`
+    /// evaluates smoothly at every render frame.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.5, max = 120.0))]
+    pub hold_fps: Option<f32>,
 }
 
 impl Default for Timeline {
@@ -40,6 +50,10 @@ impl Default for Timeline {
             tracks: BTreeMap::new(),
             #[cfg(feature = "authoring")]
             beats: None,
+            #[cfg(feature = "face")]
+            lipsync: BTreeMap::new(),
+            #[cfg(feature = "print")]
+            hold_fps: None,
         }
     }
 }
@@ -57,14 +71,14 @@ pub enum LoopMode {
 }
 
 impl Timeline {
-    /// Map a global time in seconds to local timeline time, honoring the
-    /// loop mode.
+    /// Map a global time in seconds to local timeline time, honoring the loop mode
+    /// and optional `hold_fps` stepped playback.
     pub fn local_time(&self, t: f64) -> f64 {
         let d = self.duration;
         if d <= 0.0 || t <= 0.0 {
             return 0.0;
         }
-        match self.loop_mode {
+        let lt = match self.loop_mode {
             LoopMode::Once => t.min(d),
             LoopMode::Loop => t.rem_euclid(d),
             LoopMode::PingPong => {
@@ -75,7 +89,15 @@ impl Timeline {
                     2.0 * d - p
                 }
             }
+        };
+        #[cfg(feature = "print")]
+        if let Some(fps) = self.hold_fps {
+            if fps.is_finite() && fps > 0.0 {
+                let f = fps as f64;
+                return ((lt * f + 1e-9).floor() / f).clamp(0.0, d);
+            }
         }
+        lt
     }
 }
 
@@ -102,11 +124,10 @@ pub struct Track {
     #[cfg(all(feature = "authoring", feature = "stylise"))]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wiggle: Option<crate::Wiggle>,
-    /// How the value travels between keys. `linear` (default) goes from key
-    /// to key, each key's `easing` shaping the timing. `smooth` draws one
-    /// flowing curve through every key with no corners or stops in between
-    /// (it eases in at the first key and out at the last; when the first
-    /// and last values match it loops seamlessly). Keys' easings are ignored.
+    /// How the value travels between keys. `linear` (default) goes from key to key, each key's
+    /// `easing` shaping the timing. `smooth` draws one flowing curve through every key with no
+    /// corners or stops in between (it eases in at the first key and out at the last; when the
+    /// first and last values match it loops seamlessly). Keys' easings are ignored.
     #[serde(default, skip_serializing_if = "Curve::is_linear")]
     pub curve: Curve,
     /// Follow-through: the value chases the keyed curve like a mass on a
@@ -115,6 +136,12 @@ pub struct Track {
     /// mass)). The spring starts at rest on the first key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub spring: Option<Spring>,
+    /// Per-track stepped playback rate in frames per second (e.g. `12` to
+    /// animate this node on twos while the camera moves smoothly on ones).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.5, max = 120.0))]
+    pub hold_fps: Option<f32>,
 }
 
 /// Interpolation between keyframes.
@@ -152,18 +179,16 @@ pub enum Property {
     LookAt,
     /// Number, degrees (camera only).
     Fov,
-    /// Number: blend a shape through its `morph` outlines (0 is the shape's
-    /// own points, 1 the first morph, 1.5 halfway to the second, ...).
-    /// Authoring builds.
+    /// Number: blend a shape through its `morph` outlines (0 is the shape's own points, 1 the first
+    /// morph, 1.5 halfway to the second, ...). Authoring builds.
     #[cfg(feature = "authoring")]
     Morph,
     /// Number 0..1: where a shape's stroke starts, as a fraction of its
     /// length (overrides `trim[0]`). Authoring builds.
     #[cfg(feature = "authoring")]
     TrimStart,
-    /// Number 0..1: where a shape's stroke ends, as a fraction of its length
-    /// (overrides `trim[1]`); animate 0 to 1 to draw a stroke on. Authoring
-    /// builds.
+    /// Number 0..1: where a shape's stroke ends, as a fraction of its length (overrides `trim[1]`);
+    /// animate 0 to 1 to draw a stroke on. Authoring builds.
     #[cfg(feature = "authoring")]
     TrimEnd,
     /// Number, degrees: curl a skinned limb. On a bone in a mesh's
@@ -173,9 +198,8 @@ pub enum Property {
     /// those bones when the scene expands. Authoring builds.
     #[cfg(feature = "authoring")]
     Bend,
-    /// Number 0..1: how much a node's `ik` wins over its keyed pose
-    /// (overrides `ik.mix`): 0 is keyed (FK) motion, 1 the full solve.
-    /// Authoring builds.
+    /// Number 0..1: how much a node's `ik` wins over its keyed pose (overrides `ik.mix`): 0 is
+    /// keyed (FK) motion, 1 the full solve. Authoring builds.
     #[cfg(feature = "authoring")]
     IkMix,
 }
@@ -328,6 +352,14 @@ impl Track {
     /// Sample the track at local time `t`. Holds the first/last value outside
     /// the keyframe range. Returns `None` if there are no keyframes.
     pub fn sample(&self, t: f64) -> Option<AnimValue> {
+        #[cfg(feature = "print")]
+        let t = match self.hold_fps {
+            Some(fps) if fps.is_finite() && fps > 0.0 => {
+                let f = fps as f64;
+                ((t * f + 1e-9).floor() / f).max(0.0)
+            }
+            _ => t,
+        };
         match &self.spring {
             Some(s) => self.sample_spring(s, t),
             None => self.sample_curve(t),

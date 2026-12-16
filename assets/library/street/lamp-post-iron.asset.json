@@ -1,0 +1,115 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/lamp-post-iron",
+  "name": "Iron lamp post",
+  "category": "street",
+  "kind": "model",
+  "description": "Cast-iron Victorian street lamp with a four-sided glass lantern that glows warm and carries its own point light.",
+  "tags": [
+    "lamp",
+    "street light",
+    "lantern",
+    "victorian",
+    "cast iron",
+    "night",
+    "old town",
+    "lighting"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "lamp_post",
+      "seed": 0,
+      "params": {
+        "style": "lantern"
+      }
+    }
+  },
+  "build": {
+    "sha256": "3b09271aab7f00fffbe5499848ca97479e7c3a5cd15e23bf007ddaa44e12b67e",
+    "bytes": 20396,
+    "pivot": "ground_center",
+    "size": [
+      0.6,
+      3.82,
+      0.481
+    ],
+    "bounds": {
+      "min": [
+        -0.3,
+        0.0,
+        -0.24
+      ],
+      "max": [
+        0.3,
+        3.82,
+        0.24
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 540,
+        "vertices": 754,
+        "bytes": 20396,
+        "sha256": "3b09271aab7f00fffbe5499848ca97479e7c3a5cd15e23bf007ddaa44e12b67e"
+      },
+      {
+        "level": 1,
+        "triangles": 340,
+        "vertices": 550,
+        "bytes": 15112,
+        "sha256": "af402b891254a0e4c0c3588999512304a948c7ffe3cc3fbb3001c03d7677d3e2"
+      }
+    ],
+    "materials": {
+      "glass": {
+        "material": {
+          "color": "#fff1d6",
+          "emissive": "#ffc27a",
+          "emissive_intensity": 5.0,
+          "roughness": 0.4
+        }
+      },
+      "metal": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#202428",
+          "metalness": 0.65,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffc27a",
+          "intensity": 18.0,
+          "position": [
+            0.0,
+            3.27,
+            0.0
+          ],
+          "range": 10.0
+        }
+      }
+    ],
+    "params": {
+      "height": 3.6,
+      "intensity": 18.0,
+      "light_color": "#ffc27a",
+      "style": "lantern"
+    },
+    "thumbnail": {
+      "file": "lamp-post-iron.png",
+      "sha256": "25363b1be6a7a1d476a9d0a7fa135f75880d33e70ae77c7aeb6bc0944fa8d244",
+      "key": "2a430b4a64a7030d4f24b8b4c54990ab4720936139e3ef0e7b30bada39c3879a"
+    }
+  }
+}

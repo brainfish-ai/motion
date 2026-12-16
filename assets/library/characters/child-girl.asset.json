@@ -1,0 +1,191 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "characters/child-girl",
+  "name": "Child, girl",
+  "category": "characters",
+  "kind": "character",
+  "description": "Rigged child with child proportions, a long-sleeved top, a skirt and a ponytail. Plays every library clip; idles by default. Tint the top.",
+  "tags": [
+    "character",
+    "person",
+    "human",
+    "child",
+    "kid",
+    "girl",
+    "rigged",
+    "animated",
+    "family"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+  "source": {
+    "procedural": {
+      "generator": "humanoid",
+      "seed": 0,
+      "params": {
+        "bottom_color": "#6b3550",
+        "child": true,
+        "figure": "female",
+        "hair": "ponytail",
+        "hair_color": "#a8682a",
+        "height": 1.2,
+        "outfit": "skirt",
+        "skin": "#f0c4a4",
+        "sleeves": "long",
+        "top_color": "#6c8f4e"
+      }
+    }
+  },
+  "build": {
+    "sha256": "16d6f29a44411d36cef423b7db73ef33f454643741c9ead83f408659723037b0",
+    "bytes": 299188,
+    "pivot": "ground_center",
+    "size": [
+      0.625,
+      1.211,
+      0.365
+    ],
+    "bounds": {
+      "min": [
+        -0.313,
+        0.0,
+        -0.182
+      ],
+      "max": [
+        0.313,
+        1.211,
+        0.182
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 10076,
+        "vertices": 7060,
+        "bytes": 299188,
+        "sha256": "16d6f29a44411d36cef423b7db73ef33f454643741c9ead83f408659723037b0"
+      },
+      {
+        "level": 1,
+        "triangles": 5388,
+        "vertices": 4268,
+        "bytes": 181696,
+        "sha256": "b76ec090a6298fdd584ef74a9d6ece81dbdb6cd67c2adbff32a6aec873222eef"
+      }
+    ],
+    "materials": {
+      "bottom": {
+        "library": "materials/fabric-twill",
+        "material": {
+          "color": "#6b3550",
+          "roughness": 0.85,
+          "sheen": 0.2
+        }
+      },
+      "eyes": {
+        "material": {
+          "color": "#141414",
+          "metalness": 0.0,
+          "roughness": 0.2
+        }
+      },
+      "hair": {
+        "library": "materials/hair-strands",
+        "material": {
+          "color": "#a8682a",
+          "roughness": 0.55,
+          "sheen": 0.5
+        }
+      },
+      "lips": {
+        "material": {
+          "color": "#a35f58",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "sclera": {
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#e9e4dc",
+          "roughness": 0.25
+        }
+      },
+      "shoes": {
+        "library": "materials/leather",
+        "material": {
+          "color": "#1d1b1a",
+          "metalness": 0.0,
+          "roughness": 0.5
+        }
+      },
+      "skin": {
+        "library": "materials/skin",
+        "material": {
+          "color": "#f0c4a4",
+          "roughness": 0.6,
+          "sheen": 0.2
+        }
+      },
+      "top": {
+        "tint": true,
+        "library": "materials/fabric-cotton",
+        "material": {
+          "color": "#6c8f4e",
+          "roughness": 0.8,
+          "sheen": 0.3
+        }
+      }
+    },
+    "rig": {
+      "skeleton": "humanoid",
+      "joints": 21,
+      "humanoid": {
+        "chest": "Chest",
+        "head": "Head",
+        "hips": "Hips",
+        "left_foot": "LeftFoot",
+        "left_hand": "LeftHand",
+        "left_lower_arm": "LeftLowerArm",
+        "left_lower_leg": "LeftLowerLeg",
+        "left_shoulder": "LeftShoulder",
+        "left_toes": "LeftToes",
+        "left_upper_arm": "LeftUpperArm",
+        "left_upper_leg": "LeftUpperLeg",
+        "neck": "Neck",
+        "right_foot": "RightFoot",
+        "right_hand": "RightHand",
+        "right_lower_arm": "RightLowerArm",
+        "right_lower_leg": "RightLowerLeg",
+        "right_shoulder": "RightShoulder",
+        "right_toes": "RightToes",
+        "right_upper_arm": "RightUpperArm",
+        "right_upper_leg": "RightUpperLeg",
+        "spine": "Spine"
+      },
+      "default_clip": "library:idle"
+    },
+    "params": {
+      "bottom_color": "#6b3550",
+      "build": 1.0,
+      "child": true,
+      "clip": "library:idle",
+      "figure": "female",
+      "hair": "ponytail",
+      "hair_color": "#a8682a",
+      "heads": 5.4,
+      "height": 1.2,
+      "outfit": "skirt",
+      "shoe_color": "#1d1b1a",
+      "skin": "#f0c4a4",
+      "sleeves": "long",
+      "top_color": "#6c8f4e"
+    },
+    "thumbnail": {
+      "file": "child-girl.png",
+      "sha256": "53c9674dcdb555582fdf307a56f29da273a3f31b1ba32a0933ad3f69ffa0af61",
+      "key": "526e7ca7527ba179c3203f9b52717d9de33737bd5fd1cc5aeaf58801237b2cb5"
+    }
+  }
+}

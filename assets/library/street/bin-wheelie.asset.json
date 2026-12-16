@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/bin-wheelie",
+  "name": "Wheelie bin",
+  "category": "street",
+  "kind": "model",
+  "description": "Green two-wheeled household wheelie bin with a hinged lid; tint it for recycling colours.",
+  "tags": [
+    "bin",
+    "trash",
+    "wheelie",
+    "rubbish",
+    "recycling",
+    "alley",
+    "kerbside"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "bin",
+      "seed": 0,
+      "params": {
+        "style": "wheelie"
+      }
+    }
+  },
+  "build": {
+    "sha256": "dac6495c09b44caec5b8c3c0365a426dade60225e0aa40eef32262ed42f207a3",
+    "bytes": 21960,
+    "pivot": "ground_center",
+    "size": [
+      0.672,
+      1.025,
+      0.805
+    ],
+    "bounds": {
+      "min": [
+        -0.336,
+        0.0,
+        -0.403
+      ],
+      "max": [
+        0.336,
+        1.025,
+        0.403
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 852,
+        "vertices": 738,
+        "bytes": 21960,
+        "sha256": "dac6495c09b44caec5b8c3c0365a426dade60225e0aa40eef32262ed42f207a3"
+      },
+      {
+        "level": 1,
+        "triangles": 756,
+        "vertices": 642,
+        "bytes": 19464,
+        "sha256": "bab75764b581bf6a520970137796c511ee7b8af583cfbed9b12a23d8b3a549c9"
+      }
+    ],
+    "materials": {
+      "body": {
+        "tint": true,
+        "material": {
+          "color": "#2f5d3a",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      },
+      "rubber": {
+        "library": "materials/rubber",
+        "material": {
+          "color": "#161616",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "style": "wheelie"
+    },
+    "thumbnail": {
+      "file": "bin-wheelie.png",
+      "sha256": "654573a621491146daffd0667e31c9e946f8482dcfca1c6fecd62d91a0b9b4c1",
+      "key": "e2ef1c2fc710b61d3dfeba8e4a58a610e9aa858133717fe2c6749c9597cfb53c"
+    }
+  }
+}

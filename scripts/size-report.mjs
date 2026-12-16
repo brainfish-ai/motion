@@ -37,6 +37,12 @@ for (const [key, bundle] of [
   ["@motion-sdk/core (wasm, webgl2 splats, brotli, opt-in)", "webgl-splat"],
   ["@motion-sdk/core (wasm, webgpu physics, brotli, opt-in)", "webgpu-physics"],
   ["@motion-sdk/core (wasm, webgl2 physics, brotli, opt-in)", "webgl-physics"],
+  ["@motion-sdk/core (wasm, webgpu outdoor, brotli, opt-in)", "webgpu-outdoor"],
+  ["@motion-sdk/core (wasm, webgl2 outdoor, brotli, opt-in)", "webgl-outdoor"],
+  ["@motion-sdk/core (wasm, webgpu print, brotli, opt-in)", "webgpu-print"],
+  ["@motion-sdk/core (wasm, webgl2 print, brotli, opt-in)", "webgl-print"],
+  ["@motion-sdk/core/fur (wasm, webgpu fur, brotli, opt-in)", "webgpu-fur"],
+  ["@motion-sdk/core/fur (wasm, webgl2 fur, brotli, opt-in)", "webgl-fur"],
 ]) {
   if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));
 }

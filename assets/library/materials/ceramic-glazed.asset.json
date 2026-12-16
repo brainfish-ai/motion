@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/ceramic-glazed",
+  "name": "Glazed ceramic",
+  "category": "materials",
+  "kind": "material",
+  "description": "White glazed stoneware with faint speckles; tint it with `color`.",
+  "tags": [
+    "ceramic",
+    "glaze",
+    "pottery",
+    "mug",
+    "pot",
+    "porcelain"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Close-up of white glazed stoneware ceramic with faint brown speckles and subtle glaze variation. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.3,
+        0.3
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "ceramic-glazed.albedo.webp",
+          "sha256": "e1e64b369d3d918094a094a6bc9c8df98a7198c34b869f3fd9a62e12be3953ce",
+          "bytes": 24198,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "ceramic-glazed.normal.webp",
+          "sha256": "b3de0b9e2f28c5cf3f1cef28e49388b42e9a8cdb48ef48da05a96ab3d0b4bcd0",
+          "bytes": 14352,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "ceramic-glazed.orm.webp",
+          "sha256": "c79ca536aad47d19ffb1343c69e058013339f1ea885e8ac7c10e4d440b0ba4ab",
+          "bytes": 12544,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#e2e0d9",
+        "metalness": 0.0,
+        "roughness": 0.184
+      }
+    }
+  },
+  "build": {
+    "sha256": "b2414eb38b8cbd58a67dd3a05827ae4f6d1b5ba5d63236623d611a2b3bf42829",
+    "bytes": 51094,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "ceramic-glazed.png",
+      "sha256": "864bab212c85ba1390052df0de681ddec6e4b52d638ec76e4a87bf2b63dbbdb0",
+      "key": "1bfb750dd6b5bd6d3241a0e2dec81bdea23eaf79af1a5e6d9caf9e83763df573"
+    }
+  }
+}

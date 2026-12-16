@@ -1,0 +1,260 @@
+---
+title: Shader Node Materials
+description: Procedural shader node graphs for agent-friendly material authoring.
+---
+
+Shader node materials let agents create custom procedural materials by wiring together nodes in JSON. The graph compiles to WGSL when the scene's materials load and runs inside the mesh shader, before lighting. Scenes with a `shader_graph` load the authoring bundle; the lean player leaves graphs out.
+
+<Example name="shader-graph-lava" caption="Cracked lava: dark crust plates with glowing, pulsing seams and bloom." />
+
+## Overview
+
+A shader graph is a directed acyclic graph (DAG) of nodes. Each node has:
+- **Inputs**: references to other nodes by id
+- **Operation**: what it computes (noise, math, color, etc.)
+- **Output**: a typed value (float, vec2, vec3, vec4)
+
+The special `out` node connects the graph's results to material properties:
+
+```ts
+materials: {
+  lava: {
+    shader_graph: {
+      nodes: {
+        time: { input: "time" },
+        pos: { input: "position" },
+        noise: { noise: { fbm: { coord: "pos", scale: 2.0, octaves: 4 } } },
+        out: { output: { emissive: "noise" } }
+      }
+    }
+  }
+}
+```
+
+## Node Types
+
+### Input Nodes
+
+Built-in inputs available to every shader:
+
+```ts
+{ input: "uv" }          // UV coordinates (vec2)
+{ input: "position" }    // World position (vec3)
+{ input: "normal" }      // Surface normal (vec3)
+{ input: "time" }        // Time in seconds (float)
+{ input: "view_dir" }    // Camera direction (vec3)
+{ input: "vertex_color" }// Vertex colors (vec4)
+```
+
+### Math Nodes
+
+Basic arithmetic and interpolation:
+
+```ts
+{ math: { add: { a: "node_a", b: "node_b" } } }
+{ math: { mul: { a: "value", b: "scale" } } }
+{ math: { mix: { a: "min", b: "max", t: "blend" } } }
+{ math: { clamp: { value: "x", min: 0.0, max: 1.0 } } }
+{ math: { smoothstep: { edge0: "low", edge1: "high", x: "value" } } }
+{ math: { remap: { value: "x", from_min: 0, from_max: 1, to_min: 0, to_max: 10 } } }
+{ math: { sin: { value: "angle" } } }
+{ math: { component: { value: "pos", axis: "y" } } } // one axis (x, y, z, w) as a float
+```
+
+Math works on floats and vectors alike: the widest operand wins and a float spreads over every component (`pos + noise` is a vec3, `color * strength` a tinted colour). `mix` blends by a float `t`.
+
+### Noise Nodes
+
+Procedural noise for organic variation:
+
+```ts
+// Value noise (fast, blocky)
+{ noise: { value: { coord: "pos", scale: 1.0, seed: 0 } } }
+
+// Perlin noise (smooth gradients) 
+{ noise: { perlin: { coord: "pos", scale: 2.0, seed: 1 } } }
+
+// Voronoi (cellular patterns)
+{ noise: { voronoi: { coord: "pos", scale: 5.0, seed: 2 } } }
+
+// FBM (layered detail)
+{ noise: { fbm: { coord: "pos", scale: 2.0, octaves: 4, seed: 0 } } }
+```
+
+All noise functions accept vec2 or vec3 coordinates and output a float in [0, 1].
+
+### Color Nodes
+
+Color manipulation:
+
+```ts
+// Color ramp (gradient lookup)
+{ color: { ramp: { 
+  t: "noise_value",
+  colors: ["#000000", "#ff0000", "#ffff00", "#ffffff"]
+} } }
+
+// HSV to RGB
+{ color: { hsv: { h: "hue", s: "saturation", v: "value" } } }
+```
+
+### Texture Node
+
+Sample scene textures:
+
+```ts
+{ texture: "my_texture", uv: "uv_coords" }
+```
+
+Returns vec4 (rgba). The texture must be one the material also maps (`map` or `emissive_map`); any other name samples white.
+
+### Fresnel Node
+
+View-dependent rim lighting:
+
+```ts
+{ fresnel: { 
+  normal: "surface_normal",
+  view_dir: "camera_dir",
+  power: 5.0  // Edge sharpness
+} }
+```
+
+Returns float in [0, 1], where 1 is at grazing angles.
+
+### Output Node
+
+The required `out` node connects results to material properties:
+
+```ts
+{ output: {
+  base_color: "color_node",   // vec3 or vec4
+  roughness: "rough_value",   // float, 0..1
+  metalness: "metal_value",   // float, 0..1  
+  emissive: "glow_color",     // vec3 or vec4, times emissive_intensity (1 when unset)
+  normal: "perturbed_normal", // vec3 (reserved, not drawn yet)
+  alpha: "opacity_value"      // float, 0..1; the material draws see-through
+} }
+```
+
+Omitted outputs use the material's regular properties. Only nodes the `out` node reaches are compiled. Node ids use letters, digits and `_`.
+
+## Example: Animated Hologram
+
+<Example name="shader-graph-hologram" caption="Unlit, additive hologram: scan lines scrolling up the height, a fresnel rim and a faint flicker." />
+
+The hologram is an `unlit` material with `blend: "add"`, so dark parts of the graph are see-through. Scan lines are a sine of the world height (`component` takes `y` of `position`) scrolling with `time`, sharpened with `remap` and `clamp`; the fresnel rim lights the silhouette, and a fast sine flickers the whole thing:
+
+```ts
+height: { math: { component: { value: "pos", axis: "y" } } },
+scroll: { math: { remap: { value: "time", to_max: 0.20944 } } },     // height units per second
+scan_height: { math: { add: { a: "height", b: "scroll" } } },
+scan_phase: { math: { remap: { value: "scan_height", to_max: 60 } } }, // line spacing
+scan_wave: { math: { sin: { value: "scan_phase" } } },
+scan_sharp: { math: { remap: { value: "scan_wave", from_min: 0.55, from_max: 1 } } },
+scan_lines: { math: { clamp: { value: "scan_sharp" } } },              // thin bright lines
+rim: { fresnel: { normal: "normal", view_dir: "view_dir", power: 2.5 } },
+lines_dim: { math: { remap: { value: "scan_lines", to_max: 0.6 } } },
+glow: { math: { add: { a: "lines_dim", b: "rim" } } },
+body: { math: { remap: { value: "glow", to_min: 0.12, to_max: 1 } } }, // faint body between lines
+flicker_phase: { math: { remap: { value: "time", to_max: 23.5619 } } },
+flicker_wave: { math: { sin: { value: "flicker_phase" } } },
+flicker: { math: { remap: { value: "flicker_wave", from_min: -1, to_min: 0.85, to_max: 1 } } },
+strength: { math: { mul: { a: "body", b: "flicker" } } },
+tint: { color: { ramp: { t: "strength", colors: ["#0a2a66", "#00c8ff", "#d8ffff"] } } },
+glow_color: { math: { mul: { a: "tint", b: "strength" } } },
+alpha: { math: { clamp: { value: "strength" } } },
+out: { output: { emissive: "glow_color", alpha: "alpha" } },
+```
+
+The scroll and flicker rates are whole cycles over the 4 s timeline, so the loop is seamless.
+
+## Example: Cracked Lava
+
+The lava on top of this page is dark crust plates with glowing seams. Voronoi distance on a noise-warped position is low inside each plate and high along the borders, so a `remap` + `clamp` of it gives the seams; a slow sine pulses their heat. The crust colour goes to `base_color` (lit as rough clay) and the seams to `emissive`, bright enough for the bloom to pick up:
+
+```ts
+warp: { noise: { fbm: { coord: "pos", scale: 1.6, octaves: 3, seed: 7 } } },
+warped: { math: { add: { a: "pos", b: "warp" } } },
+cells: { noise: { voronoi: { coord: "warped", scale: 2.4, seed: 3 } } },
+seam_edge: { math: { remap: { value: "cells", from_min: 0.55, from_max: 0.85 } } },
+seams: { math: { clamp: { value: "seam_edge" } } },
+heat: { math: { mul: { a: "seams", b: "pulse" } } },  // pulse: sin(time) remapped to 0.7..1
+glow_color: { color: { ramp: { t: "heat", colors: ["#000000", "#7a1000", "#ff3a00", "#ffa020", "#fff2b0"] } } },
+crust_color: { color: { ramp: { t: "crust_noise", colors: ["#160b07", "#33190f", "#52301f"] } } },
+out: { output: { base_color: "crust_color", emissive: "glow_color", roughness: "crust_rough" } },
+```
+
+## Validation
+
+Shader graphs are validated for:
+
+- **Cycles**: circular dependencies are detected and reported
+- **Type mismatches**: inputs must match expected types (float, vec2, vec3, vec4)
+- **Dangling references**: all node references must exist
+- **Missing output**: every graph needs an `out` node
+- **Unreadable nodes**: unknown node kinds, fields or inputs, with the path of the field
+
+Validation errors include JSON Pointer paths and suggested fixes:
+
+```
+error[shader_graph_cycle] /materials/test/shader_graph/nodes:
+nodes depend on each other in a loop
+(fix: break the loop: no node may read itself, directly or through other nodes)
+```
+
+A graph that fails to read or compile draws the material without it.
+
+## Animation
+
+Animate inside the graph with the `time` input (seconds, the same clock as the timeline). The material's regular properties outside the graph animate with timeline tracks as usual.
+
+## Performance
+
+- Graphs compile when the scene's materials load or a patch changes a material; the mesh shader is rebuilt only when a graph changes
+- Each graph is one branch on the material index in the mesh shader; scenes without graphs keep the plain shader
+- Noise functions use fast hash-based algorithms
+- Works identically on WebGPU and WebGL2 (both draw the same WGSL)
+
+## Limitations
+
+- Normal output not drawn yet
+- `surface` and `water` materials ignore the graph
+- The lean player and the splat bundles don't draw graphs
+- No texture write operations
+- No conditionals or loops (use mix/smoothstep for blending)
+- Maximum graph complexity limited by shader compiler
+- Material tracks can't animate individual node parameters
+
+## Best Practices
+
+1. **Keep graphs shallow**: deep nesting can be hard to debug
+2. **Use meaningful node IDs**: `fresnel_rim` not `n7`
+3. **Clamp noise**: raw noise is [0,1] but downstream may expect specific ranges
+4. **Test incrementally**: build complex graphs step by step
+5. **Use presets as base**: shader graphs override, don't replace
+
+## See Also
+
+- [Materials](/docs/features/materials) - PBR materials and presets
+- [Textures](/docs/features/textures) - Using images in materials  
+- [Timeline](/docs/features/timeline) - Animating material properties
+
+## API Reference
+
+<SchemaTable def="ShaderGraph" />
+<SchemaTable def="ShaderNode" />
+<SchemaTable def="ShaderInput" />
+<SchemaTable def="InputKind" />
+<SchemaTable def="ShaderMath" />
+<SchemaTable def="MathOp" />
+<SchemaTable def="VectorAxis" />
+<SchemaTable def="ShaderNoise" />
+<SchemaTable def="NoiseKind" />
+<SchemaTable def="ShaderColor" />
+<SchemaTable def="ColorOp" />
+<SchemaTable def="ShaderFresnel" />
+<SchemaTable def="FresnelParams" />
+<SchemaTable def="ShaderOutput" />
+<SchemaTable def="OutputConnections" />
+<SchemaTable def="ShaderTexture" />

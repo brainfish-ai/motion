@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/cobbles",
+  "name": "Granite cobbles",
+  "category": "materials",
+  "kind": "material",
+  "description": "Worn grey granite setts in rows with dark joints.",
+  "tags": [
+    "cobbles",
+    "setts",
+    "granite",
+    "street",
+    "ground",
+    "old town"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Worn grey granite cobblestone setts laid in rows with dark soil joints, polished tops. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (clean as generated), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.2,
+        1.2
+      ],
+      "files": {
+        "albedo": {
+          "file": "cobbles.albedo.webp",
+          "sha256": "ff27261d5d70f0f2ff327d4d27141c87434502490a4093ecbbbffc883163eec8",
+          "bytes": 309146,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "cobbles.normal.webp",
+          "sha256": "40599198064de9943cf24e9366aa19597cbe2f7b18ac89af9284b7d4611716d3",
+          "bytes": 117356,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "cobbles.orm.webp",
+          "sha256": "80920cdc8189319d886457b85482ab74af2a1fabe3c88406f7e34470e4204d5e",
+          "bytes": 27838,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#777876",
+        "metalness": 0.0,
+        "roughness": 0.716
+      }
+    }
+  },
+  "build": {
+    "sha256": "bc5311029021e35615f6af9beded9e9e0e99628787c17b472aa0d10ce8bff000",
+    "bytes": 454340,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "cobbles.png",
+      "sha256": "841e8d435907763b046e133a92cc7cadc00bacb6d0d4706202152f78bed1d8c6",
+      "key": "4b429d9bb2568a0bfddbec0388b809d1945bc7cec349e540415082af07d71138"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/needles-pine",
+  "name": "Pine needle card",
+  "category": "materials",
+  "kind": "material",
+  "description": "A dark green pine bough for alpha-tested conifer cards.",
+  "tags": [
+    "needles",
+    "pine",
+    "conifer",
+    "foliage",
+    "card",
+    "cutout",
+    "alpha"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "A dark green pine tree bough with dense needles on a brown twig, filling the frame, seen from above. Isolated on a pure flat white background (#ffffff) with nothing else, crisp edges, flat even lighting, front view, no shadow on the background, no text, no logos, no watermark, photoreal, high detail.",
+      "process": "alpha keyed from the white background, colours bled under transparent pixels, 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "needles-pine.albedo.webp",
+          "sha256": "afe94ae3bdccb0a90be31b5ab92efd3ad93e24b1da22882f49d12be9828a356c",
+          "bytes": 323592,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "alpha_cutoff": 0.5,
+        "color": "#ffffff",
+        "double_sided": true,
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.7,
+        "sheen": 0.2
+      },
+      "fallback": {
+        "color": "#737b64"
+      }
+    }
+  },
+  "build": {
+    "sha256": "b3847efafcbdbdaf5fb04b93fede822550b718b24700f9489f2a9c151c029a22",
+    "bytes": 323592,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "needles-pine.png",
+      "sha256": "81e5db16de6ab61666a11777185e3b17877a3a28e36c6b72fbb139d2f1e93c38",
+      "key": "0a9f6e83df0e1f271412e359de22762f6641f4a684b93b30986f6d187134251b"
+    }
+  }
+}

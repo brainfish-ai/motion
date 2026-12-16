@@ -68,7 +68,8 @@ pub(crate) struct FrameRaw {
     pub fog_color: [f32; 4],
     pub shadow_mat: [[f32; 4]; 4],
     pub shadow: [f32; 4],
-    /// Shadow softness, shadow strength, _, _.
+    /// Shadow softness, shadow strength, fog scatter, then MSAA samples
+    /// with `face`, else the wind amount.
     pub style: [f32; 4],
     pub lights: [LightRaw; MAX_LIGHTS],
     /// 1/width, 1/height, mode (0 plain, 1 sample the reflection, 2 the
@@ -78,12 +79,22 @@ pub(crate) struct FrameRaw {
     pub cascades: [[[f32; 4]; 4]; MAX_CASCADES - 1],
     /// World size of one shadow texel in each cascade.
     pub cascade_texel: [f32; 4],
-    /// `reflections: "sky"`: zenith (linear rgb, haze), horizon, ground,
-    /// sun direction (xyz, glow) and sun colour (rgb, 1 with a sun).
+    /// `reflections: "sky"`: zenith (linear rgb, haze), horizon (w: fog
+    /// height), ground (w: fog height falloff), sun direction (xyz, glow)
+    /// and sun colour (rgb, 1 with a sun).
     pub sky: [[f32; 4]; 5],
     /// Open water's rim (see [`OPEN_WATER`]): centre x, z and the plane's
-    /// x axis in xz; then 1 / half width, 1 / half depth, on, _.
+    /// x axis in xz; then 1 / half width, 1 / half depth, on, wind speed.
     pub rim: [[f32; 4]; 2],
+    /// Wind amount, _, _, _ (`style.w` holds the MSAA samples here).
+    #[cfg(feature = "face")]
+    pub aux: [f32; 4],
+    /// Print lighting/atmosphere extensions:
+    /// pfx[0] = [pcss_light_size, fog_start (<0 = default), fog_max_opacity, fog_shafts]
+    /// pfx[1] = [fog_height, fog_height_falloff, fog_anisotropy, fog_has_height]
+    /// pfx[2] = [shaft_color.r, shaft_color.g, shaft_color.b, _]
+    #[cfg(feature = "print")]
+    pub pfx: [[f32; 4]; 3],
 }
 
 /// Water planes at least this wide (world units) are open water: their rim
@@ -123,6 +134,134 @@ fn pack_pair(hi: f32, lo: f32) -> f32 {
     ((q(hi) << 12) | q(lo)) as f32
 }
 
+#[cfg(feature = "print")]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
+struct PrintMatRaw {
+    cel_a: [f32; 4],
+    cel_b: [f32; 4],
+    cel_c: [f32; 4],
+    cel_col: [f32; 4],
+    hl_a: [f32; 4],
+    hl_b: [f32; 4],
+    hl_col: [f32; 4],
+}
+
+#[cfg(feature = "fur")]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
+struct FurMatRaw {
+    a: [f32; 4],
+    b: [f32; 4],
+    root_col: [f32; 4],
+    tip_col: [f32; 4],
+}
+
+#[cfg(feature = "fur")]
+fn pack_fur_mat(m: &Material, legacy: bool) -> FurMatRaw {
+    let Some(f) = m.fur else {
+        return FurMatRaw::default();
+    };
+    let root = working(f.root_color, legacy);
+    let tip = working(f.tip_color, legacy);
+    let d = Vec3::from_array(f.wind_dir).normalize_or(Vec3::X);
+    FurMatRaw {
+        a: [
+            if f.fin { 2.0 } else { 1.0 },
+            f.density.clamp(4.0, 128.0),
+            f.rim_sheen.clamp(0.0, 3.0),
+            f.wind_strength.clamp(0.0, 0.25),
+        ],
+        b: [d.x, d.y, d.z, f.wind_speed.clamp(0.0, 12.0)],
+        root_col: [root[0], root[1], root[2], 0.0],
+        tip_col: [tip[0], tip[1], tip[2], 0.0],
+    }
+}
+
+#[cfg(feature = "print")]
+fn pack_print_mat(m: &Material, legacy: bool) -> (PrintMatRaw, bool) {
+    let rgb = |c: motion_sdk_spec::Color| {
+        let w = working(c, legacy);
+        [w[0], w[1], w[2]]
+    };
+    let mut pm = PrintMatRaw {
+        cel_a: [0.0, 0.02, -1.0, -1.0],
+        cel_b: [-1.0, 0.0, 0.35, 32.0],
+        ..Default::default()
+    };
+    let mut has_back = false;
+    let mut rim_rgb = [1.0f32; 3];
+    if let Some(cel) = &m.cel {
+        pm.cel_a[0] = 1.0;
+        pm.cel_a[1] = cel.softness.clamp(0.0, 0.25);
+        if let Some(&t0) = cel.thresholds.first() {
+            pm.cel_a[2] = t0.clamp(0.0, 1.0);
+        }
+        if let Some(&t1) = cel.thresholds.get(1) {
+            pm.cel_a[3] = t1.clamp(0.0, 1.0);
+        }
+        if let Some(&t2) = cel.thresholds.get(2) {
+            pm.cel_b[0] = t2.clamp(0.0, 1.0);
+        }
+        pm.cel_b[1] = cel.specular_cutoff.clamp(0.0, 1.0);
+        pm.cel_b[2] = cel.specular_strength.clamp(0.0, 2.0);
+        pm.cel_b[3] = cel.specular_power.clamp(2.0, 256.0);
+        pm.cel_c[0] = cel.rim.clamp(0.0, 2.0);
+        pm.cel_c[1] = cel.rim_threshold.clamp(0.0, 1.0);
+        let ns = cel.normal_smooth.clamp(0.0, 1.0);
+        if cel.ramp.len() >= 2 {
+            let n = cel.ramp.len().min(4);
+            pm.cel_c[2] = n as f32;
+            pm.cel_c[3] = ns;
+            for (k, c) in cel.ramp.iter().take(4).enumerate() {
+                pm.cel_col[k] = pack_rgb(rgb(*c));
+            }
+        } else if let Some(sh) = cel.shadow_color {
+            pm.cel_c[3] = 2.0 + ns;
+            pm.cel_col[0] = pack_rgb(rgb(sh));
+        } else {
+            pm.cel_c[3] = ns;
+        }
+        if let Some(rc) = cel.rim_color {
+            rim_rgb = rgb(rc);
+        }
+    }
+    if let Some(w) = &m.water {
+        pm.hl_a = [
+            w.roughness_stretch.clamp(0.0, 4.0),
+            w.ripples.clamp(0.0, 2.0),
+            w.puddles.clamp(0.0, 1.0),
+            0.0,
+        ];
+    } else if let Some(hl) = &m.hidden_line {
+        let mode = match hl.mode {
+            motion_sdk_spec::HiddenLineMode::Grid => 1.0,
+            motion_sdk_spec::HiddenLineMode::Edges => 2.0,
+            motion_sdk_spec::HiddenLineMode::Blueprint => 3.0,
+        };
+        has_back = hl.back_color.is_some();
+        pm.hl_a = [
+            mode,
+            hl.width.clamp(0.3, 8.0),
+            hl.glow.clamp(0.0, 6.0),
+            if has_back { 1.0 } else { 0.0 },
+        ];
+        pm.hl_b = [
+            hl.divisions[0].max(0.0),
+            hl.divisions[1].max(0.0),
+            hl.dash[0].max(1.0),
+            hl.dash[1].max(1.0),
+        ];
+        pm.hl_col[0] = pack_rgb(rgb(hl.color));
+        pm.hl_col[1] = pack_rgb(rgb(hl.fill));
+        if let Some(bc) = hl.back_color {
+            pm.hl_col[2] = pack_rgb(rgb(bc));
+        }
+    }
+    pm.hl_col[3] = pack_rgb(rim_rgb);
+    (pm, has_back)
+}
+
 /// Procedural surface parameters (surface.wgsl `SurfaceParams`), indexed
 /// like the material table.
 #[repr(C)]
@@ -152,6 +291,36 @@ enum Variant {
     Cutout = 4,
     /// Both of the above.
     CutoutTwoSided = 5,
+    /// Soft cut-out (`alpha_to_coverage`, hair): opaque and depth-written,
+    /// two-sided, its edge feathered through MSAA coverage (or a dither).
+    #[cfg(feature = "face")]
+    Coverage = 6,
+}
+
+/// How many `Variant`s there are (one pipeline slot each).
+const VARIANTS: usize = if cfg!(feature = "face") { 7 } else { 6 };
+
+/// A pipeline per variant from the six every build has and the soft
+/// cut-out's (dropped without `face`).
+#[cfg(feature = "face")]
+fn per_variant<T: Copy>(six: [T; 6], coverage: T) -> [T; VARIANTS] {
+    let [a, b, c, d, e, f] = six;
+    [a, b, c, d, e, f, coverage]
+}
+
+#[cfg(not(feature = "face"))]
+fn per_variant<T: Copy>(six: [T; 6], _coverage: T) -> [T; VARIANTS] {
+    six
+}
+
+#[cfg(feature = "face")]
+fn coverage_variant() -> Variant {
+    Variant::Coverage
+}
+
+#[cfg(not(feature = "face"))]
+fn coverage_variant() -> Variant {
+    Variant::Cutout
 }
 
 /// mesh.wgsl, with light scattered by fog spliced into `apply_fog` when
@@ -159,17 +328,113 @@ enum Variant {
 /// `motion-graphics` is (both kept out of the lean player).
 pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
+    #[cfg(feature = "face")]
+    let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned({
+        const ENTRY: &str = "@fragment\nfn fs_mesh(in:VsOut,@builtin(front_facing)front:bool)->@location(0)vec4<f32>{";
+        debug_assert_eq!(src.matches(ENTRY).count(), 1, "fs_mesh anchor");
+        src.replacen(ENTRY, "fn mesh_shade(in:VsOut,front:bool)->vec4<f32>{", 1)
+            + crate::shader!("skin_shading.wgsl")
+            + crate::shader!("eye.wgsl")
+            + crate::shader!("hair.wgsl")
+            + crate::shader!("coverage.wgsl")
+    });
     #[cfg(feature = "motion-graphics")]
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
     let src: std::borrow::Cow<'static, str> = {
-        let from = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
-        debug_assert!(src.contains(from), "fog anchor missing from mesh.wgsl");
-        let to =
-            "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n";
-        std::borrow::Cow::Owned(src.replacen(from, to, 1) + crate::shader!("scatter.wgsl"))
+        let from_std = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
+        let from_out = "\nreturn premul*T+fog_rgb*alpha;\n";
+        debug_assert!(
+            src.contains(from_std) || src.contains(from_out),
+            "fog anchor missing from mesh.wgsl"
+        );
+        let mut s = src.into_owned();
+        if s.contains(from_out) {
+            s = s.replacen(
+                from_out,
+                "\nreturn premul*T+fog_rgb*alpha+fog_scatter(world_pos)*alpha;\n",
+                1,
+            );
+        }
+        if s.contains(from_std) {
+            s = s.replacen(
+                from_std,
+                "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n",
+                1,
+            );
+        }
+        #[cfg(feature = "print")]
+        {
+            let from_prt = "\nreturn print_fog_res;\n";
+            if s.contains(from_prt) {
+                s = s.replacen(
+                    from_prt,
+                    "\nreturn print_fog_res+fog_scatter(world_pos)*alpha;\n",
+                    1,
+                );
+            }
+        }
+        s.push_str(crate::shader!("scatter.wgsl"));
+        std::borrow::Cow::Owned(s)
     };
     src
+}
+
+/// mesh.wgsl with the materials' shader graphs (`graphs`, one
+/// `if(sg_i==N){...}` block each) run after the material inputs are read
+/// in `fs_mesh` and `fs_matte`, and the helpers they call appended.
+#[cfg(feature = "shader-graph")]
+fn splice_graphs(src: &str, graphs: &str) -> String {
+    // mesh.wgsl keeps emissive/opacity as `var` so custom_shader and graphs
+    // can assign later; anchors must match the minified source (build.rs).
+    const EMISSIVE: &str = "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;\n";
+    const PBR: &str =
+        "let metal=clamp(mat.pbr.x*pm_metal,0.0,1.0);\nlet rough=clamp(mat.pbr.y*pm_rough,0.03,1.0);\n";
+    debug_assert!(
+        src.contains(EMISSIVE) && src.contains(PBR) && src.contains("opacity=cut("),
+        "shader graph anchors missing from mesh.wgsl"
+    );
+    let hook = EMISSIVE.to_owned()
+        + "var sg_r=-1.0;\nvar sg_m=-1.0;\nlet sg_i=u32(in.params.x+0.5);\n"
+        + graphs;
+    src.replace(EMISSIVE, &hook)
+        .replacen(
+            PBR,
+            "let metal=select(clamp(mat.pbr.x*pm_metal,0.0,1.0),clamp(sg_m,0.0,1.0),sg_m>=0.0);\n\
+             let rough=select(clamp(mat.pbr.y*pm_rough,0.03,1.0),clamp(sg_r,0.03,1.0),sg_r>=0.0);\n",
+            1,
+        )
+        + crate::shader!("graph.wgsl")
+}
+
+/// Outdoor-only: splice `custom_shader` displace / fragment hooks and builtins.
+#[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+fn splice_custom(src: &str, displace: &str, custom_frag: &str) -> String {
+    let mut out = if displace.is_empty() {
+        src.replace("/*CS_DISPLACE*/", "")
+    } else {
+        src.replace("/*CS_DISPLACE*/", displace)
+    };
+    out = if custom_frag.is_empty() {
+        out.replace("/*CS_FRAG*/", "")
+    } else {
+        // Ensure emissive / opacity stay writable for late fragment hooks
+        // (sources already use `var`; keep the replace for older minified builds).
+        let out = out
+            .replace(
+                "let emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
+                "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
+            )
+            .replace(
+                "let opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.0,1.0);",
+                "var opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.0,1.0);",
+            );
+        out.replace("/*CS_FRAG*/", custom_frag)
+    };
+    if !displace.is_empty() || !custom_frag.is_empty() {
+        out.push_str(motion_sdk_spec::custom_shader::CUSTOM_BUILTINS);
+    }
+    out
 }
 
 /// A model's previous clip, fading out over `anim.fade` seconds of scene
@@ -212,6 +477,14 @@ pub(crate) mod feature {
     pub const SHEEN: u32 = 1 << 11;
     pub const FLIPBOOK: u32 = 1 << 12;
     pub const PBRMAPS: u32 = 1 << 13;
+    #[cfg(feature = "face")]
+    pub const SKIN: u32 = 1 << 14;
+    #[cfg(feature = "face")]
+    pub const HAIR: u32 = 1 << 15;
+    #[cfg(feature = "face")]
+    pub const EYE: u32 = 1 << 16;
+    #[cfg(feature = "face")]
+    pub const COVERAGE: u32 = 1 << 17;
     // Bit order must match MESH_MARKERS in build.rs (`#0` is ENV1, …).
 }
 
@@ -250,80 +523,21 @@ pub(crate) fn surface_source() -> String {
     src
 }
 
-/// Per-instance vertex data (160 bytes with motion-blur, 128 bytes without).
+/// Per-instance vertex data (128 bytes).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub(crate) struct InstanceRaw {
     model: [[f32; 4]; 4],
-    #[cfg(feature = "motion-blur")]
-    prev_model: [[f32; 4]; 4],
     tint: [f32; 4],
     params: [f32; 4],
+    /// 2D clip region (see clip.rs), zero when unclipped.
+    clip: [[f32; 4]; 2],
 }
 
 impl InstanceRaw {
-    #[cfg(feature = "motion-blur")]
-    const ATTRS: [wgpu::VertexAttribute; 10] = wgpu::vertex_attr_array![
-        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4,
-        7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4,
-        11 => Float32x4, 12 => Float32x4
-    ];
-
-    #[cfg(not(feature = "motion-blur"))]
-    const ATTRS: [wgpu::VertexAttribute; 10] = [
-        // model (locations 3-6, offset 0)
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 0,
-            shader_location: 3,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 16,
-            shader_location: 4,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 32,
-            shader_location: 5,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 48,
-            shader_location: 6,
-        },
-        // prev_model (locations 7-10, offset 0 - aliases model!)
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 0,
-            shader_location: 7,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 16,
-            shader_location: 8,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 32,
-            shader_location: 9,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 48,
-            shader_location: 10,
-        },
-        // tint, params (locations 11-12, offset 64)
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 64,
-            shader_location: 11,
-        },
-        wgpu::VertexAttribute {
-            format: wgpu::VertexFormat::Float32x4,
-            offset: 80,
-            shader_location: 12,
-        },
+    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+        3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4,
+        9 => Float32x4, 10 => Float32x4
     ];
 }
 
@@ -332,12 +546,96 @@ struct GpuMesh {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_count: u32,
+    #[cfg(feature = "wireframe")]
+    edges: Option<(wgpu::Buffer, u32)>,
     radius: f32,
     /// Re-posed every frame for one node (a [`Deform`]), so never shared.
     owned: bool,
     /// CPU copy of a 2D shape's triangles, kept to merge shapes into batches.
     #[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
     cpu: Option<Box<geometry::MeshData>>,
+}
+
+/// Build a deduplicated `LineList` index buffer for `material.wireframe: true`,
+/// automatically suppressing internal quad diagonals so retopologised quad
+/// meshes render as crisp quad topology rather than cluttered triangulations.
+#[cfg(feature = "wireframe")]
+fn upload_wireframe_edges(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    verts: &[Vertex],
+    tris: &[u32],
+) -> Option<(wgpu::Buffer, u32)> {
+    if tris.len() < 3 {
+        return None;
+    }
+    let tri_count = tris.len() / 3;
+    // Collect (edge_key, tri_idx, is_longest_in_tri) for every triangle half-edge.
+    let mut half_edges: Vec<(u64, u32, bool)> = Vec::with_capacity(tri_count * 3);
+    let mut normals: Vec<Vec3> = Vec::with_capacity(tri_count);
+    for (ti, tri) in tris.chunks_exact(3).enumerate() {
+        let (a, b, c) = (tri[0], tri[1], tri[2]);
+        let (Some(va), Some(vb), Some(vc)) = (
+            verts.get(a as usize),
+            verts.get(b as usize),
+            verts.get(c as usize),
+        ) else {
+            normals.push(Vec3::Y);
+            continue;
+        };
+        let pa = Vec3::from_array(va.position);
+        let pb = Vec3::from_array(vb.position);
+        let pc = Vec3::from_array(vc.position);
+        let n = (pb - pa).cross(pc - pa).normalize_or_zero();
+        normals.push(n);
+        let l_ab = pa.distance_squared(pb);
+        let l_bc = pb.distance_squared(pc);
+        let l_ca = pc.distance_squared(pa);
+        let push = |out: &mut Vec<(u64, u32, bool)>, u: u32, v: u32, l: f32, o1: f32, o2: f32| {
+            let (lo, hi) = if u < v { (u, v) } else { (v, u) };
+            let key = ((lo as u64) << 32) | (hi as u64);
+            // Strictly longer than both other edges by >10% squared (~5% length),
+            // characteristic of a quad diagonal split into two triangles.
+            let is_diag = l > o1 * 1.12 && l > o2 * 1.12;
+            out.push((key, ti as u32, is_diag));
+        };
+        push(&mut half_edges, a, b, l_ab, l_bc, l_ca);
+        push(&mut half_edges, b, c, l_bc, l_ca, l_ab);
+        push(&mut half_edges, c, a, l_ca, l_ab, l_bc);
+    }
+    half_edges.sort_unstable_by_key(|e| e.0);
+    let mut lines: Vec<u32> = Vec::with_capacity(half_edges.len());
+    let mut i = 0;
+    while i < half_edges.len() {
+        let key = half_edges[i].0;
+        let mut j = i + 1;
+        while j < half_edges.len() && half_edges[j].0 == key {
+            j += 1;
+        }
+        let skip_diag = if j - i == 2 && half_edges[i].2 && half_edges[i + 1].2 {
+            let n0 = normals[half_edges[i].1 as usize];
+            let n1 = normals[half_edges[i + 1].1 as usize];
+            n0.dot(n1) > 0.85
+        } else {
+            false
+        };
+        if !skip_diag {
+            lines.push((key >> 32) as u32);
+            lines.push(key as u32);
+        }
+        i = j;
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    let buf = upload_buffer(
+        device,
+        queue,
+        "wireframe-edges",
+        bytemuck::cast_slice(&lines),
+        wgpu::BufferUsages::INDEX,
+    );
+    Some((buf, lines.len() as u32))
 }
 
 /// A mesh whose vertices are recomputed every frame: a model playing a
@@ -405,7 +703,7 @@ enum DeformKind {
         name: Option<String>,
         fit: Option<f32>,
         clip: usize,
-        anim: motion_sdk_spec::ModelAnimation,
+        anim: Box<motion_sdk_spec::ModelAnimation>,
         /// The node's `model.morph` weights.
         morph: BTreeMap<String, f32>,
         /// Node matrices and weights of the last pose (only changed parts
@@ -423,6 +721,15 @@ enum DeformKind {
         /// bind offset, inverse rest)` (see [`bound_joints`]), and the
         /// per-frame deltas (reused). Boxed: most clips have none.
         bones: Option<Box<ClipBones>>,
+        /// Root motion: the clip's ground travel per play (fitted model
+        /// space; zero in place), and this frame's offset.
+        #[cfg(feature = "humanoid")]
+        travel: Vec3,
+        #[cfg(feature = "humanoid")]
+        root: Vec3,
+        /// Posed on the GPU instead, when the device can.
+        #[cfg(feature = "gpu-skin")]
+        gpu: Option<Box<crate::skin_gpu::SkinDeform>>,
     },
     /// A glTF model whose skin joints are driven by scene nodes (`model.bones`).
     #[cfg(feature = "models")]
@@ -437,7 +744,19 @@ enum DeformKind {
         bones: Vec<(usize, u32, Mat4)>,
         /// Preallocated per-frame fitted joint matrices (zero-alloc update).
         work: Vec<Mat4>,
+        #[cfg(feature = "gpu-skin")]
+        gpu: Option<Box<crate::skin_gpu::SkinDeform>>,
     },
+}
+
+#[cfg(feature = "gpu-skin")]
+impl DeformKind {
+    fn skin(&self) -> Option<&crate::skin_gpu::SkinDeform> {
+        match self {
+            DeformKind::Clip { gpu, .. } | DeformKind::ModelBones { gpu, .. } => gpu.as_deref(),
+            _ => None,
+        }
+    }
 }
 
 /// `model.bones` on a model playing a clip.
@@ -465,11 +784,11 @@ fn morph_weight(map: &BTreeMap<String, f32>, name: &str, k: usize) -> Option<f32
 
 /// A live (host-set) weight for node `node`'s target `name` or index `k`.
 #[cfg(feature = "models")]
-fn live_weight(live: &[(u32, String, f32)], node: u32, name: &str, k: usize) -> Option<f32> {
+fn live_weight((live, frame, map): Live, node: u32, name: &str, k: usize) -> Option<f32> {
     live.iter()
         .filter(|(n, _, _)| *n == node)
         .find(|(_, t, _)| (!name.is_empty() && t == name) || t.parse::<usize>() == Ok(k))
-        .map(|(_, _, w)| *w)
+        .map_or_else(|| face_weight(frame, map, node, name, k), |r| Some(r.2))
 }
 
 // Keep the body-center -> glTF joint-origin bridge explicit and independently
@@ -660,6 +979,8 @@ struct Item {
     interactive: bool,
     /// Drawn with a water material (sets the reflection plane).
     water: bool,
+    /// 2D clip region from this node or an ancestor.
+    clip: crate::clip::ClipSpec,
     /// Local instance transforms and color multipliers (one identity entry
     /// for a plain mesh).
     instances: Vec<(Mat4, [f32; 3])>,
@@ -725,6 +1046,8 @@ struct Draw {
     first: u32,
     count: u32,
     variant: Variant,
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    casts_shadow: bool,
 }
 
 /// Frustum planes (xyz normal, w distance), extracted from view-projection.
@@ -767,6 +1090,12 @@ pub(crate) struct MeshPass {
     /// The two-sided opaque pipeline and the cut-out shadow pipeline, built
     /// on first use of `double_sided` or `alpha_cutoff`.
     cutout_pipelines: Option<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,
+    /// The soft cut-out pipeline (`Variant::Coverage`), built on first use.
+    #[cfg(feature = "face")]
+    coverage_pipeline: Option<wgpu::RenderPipeline>,
+    /// Some mesh is a strand groom (`hair` geometry).
+    #[cfg(feature = "face")]
+    has_strands: bool,
     /// Some material is double-sided or a cut-out.
     has_cutout: bool,
     /// A texture slot plays a flipbook by time or angle (shader feature).
@@ -796,14 +1125,44 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "models")]
     models: Vec<(String, crate::model::Model)>,
     wanted_models: Vec<String>,
+    /// The bundled humanoid animation library and its bone map, parsed
+    /// the first time a scene plays a `library:` clip.
+    #[cfg(feature = "humanoid")]
+    library: Option<Option<(crate::model::Model, crate::humanoid::BoneMap)>>,
+    /// Some clip moves its model by root motion (see `DeformKind::Clip`).
+    #[cfg(feature = "humanoid")]
+    root_motion: bool,
     bind_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
     /// Some material has an outline: run the outline pass.
     has_outline: bool,
+    /// Some material uses `hidden_line.back_color`: run occluded dashed back-line pass.
+    #[cfg(feature = "print")]
+    has_hidden_back: bool,
+    /// Single-sample G-buffer pipeline (`vs_gbuf` / `fs_gbuf`), created lazily.
+    #[cfg(feature = "print")]
+    gbuf_pipeline: Option<wgpu::RenderPipeline>,
+    /// Occluded dashed back-line pipeline (`fs_hidden_back`), created lazily.
+    #[cfg(feature = "print")]
+    hidden_back_pipeline: Option<wgpu::RenderPipeline>,
+    /// Some material sets `wireframe: true`: run the real-topology `LineList` pass.
+    #[cfg(feature = "wireframe")]
+    has_wireframe: bool,
+    /// Real-topology `LineList` wireframe pipeline (`vs_wire` / `fs_wire`), created lazily.
+    #[cfg(feature = "wireframe")]
+    wireframe_pipeline: Option<wgpu::RenderPipeline>,
     /// Legacy color management: colors are used as-is.
     legacy: bool,
     pub frame_buf: wgpu::Buffer,
     material_buf: wgpu::Buffer,
+    #[cfg(feature = "print")]
+    print_mat_buf: wgpu::Buffer,
+    #[cfg(feature = "print")]
+    print_mats: Vec<PrintMatRaw>,
+    #[cfg(feature = "fur")]
+    fur_mat_buf: wgpu::Buffer,
+    #[cfg(feature = "fur")]
+    fur_mats: Vec<FurMatRaw>,
     pub bind_group: wgpu::BindGroup,
     /// The mirrored pass above water: its frame uniform and bind group.
     mirror_buf: wgpu::Buffer,
@@ -827,6 +1186,11 @@ pub(crate) struct MeshPass {
     /// What each model played before the last rebuild (see `ClipWas`).
     #[cfg(feature = "models")]
     clip_was: Vec<ClipWas>,
+    /// Skinning on the GPU, when the device can, and whether it is on.
+    #[cfg(feature = "gpu-skin")]
+    skin: Option<crate::skin_gpu::SkinPipeline>,
+    #[cfg(feature = "gpu-skin")]
+    skin_on: bool,
     items: Vec<Item>,
     /// Merged static 2D shapes, and whether each is still in place this frame.
     #[cfg(feature = "motion-graphics")]
@@ -834,12 +1198,25 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "motion-graphics")]
     batch_ok: Vec<bool>,
     materials: Vec<MaterialRaw>,
+    /// The materials' compiled shader graphs (see `splice_graphs`), and
+    /// the ones the mesh module was last built with.
+    #[cfg(feature = "shader-graph")]
+    graphs: String,
+    #[cfg(feature = "shader-graph")]
+    graphs_built: String,
+    /// Vertex `custom_shader.displace` blocks (outdoor + shader-graph).
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    displaces: String,
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    displaces_built: String,
+    /// Fragment `custom_shader` blocks after normals (outdoor + shader-graph).
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    customs: String,
+    #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+    customs_built: String,
     // Per-frame scratch, reused (allocation-free once warmed up).
     instance_data: Vec<InstanceRaw>,
     blend_scratch: Vec<(f32, u32, Variant, InstanceRaw, bool)>,
-    /// Previous frame's model matrices for motion blur, indexed by node.
-    #[cfg(feature = "motion-blur")]
-    prev_models: Vec<Mat4>,
     draws: Vec<Draw>,
     opaque_draws: usize,
     /// Draws from here on are overlays (drawn after the stylise pass).
@@ -852,6 +1229,18 @@ pub(crate) struct MeshPass {
     flat: bool,
     instance_buf: wgpu::Buffer,
     instance_capacity: usize,
+    /// Cached static scene state: skips rebuilding & re-uploading static
+    /// `instance_data` (up to tens of MB/frame) when no node moved/changed.
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    static_hash: Option<u64>,
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    cached_casters: (Vec3, Vec3),
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    cached_water: Option<f32>,
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    cached_rim: [[f32; 4]; 2],
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    instance_upload_dirty: std::cell::Cell<bool>,
     expand_scratch: Vec<Instance>,
     pub frame: FrameRaw,
     shadow_pipeline: wgpu::RenderPipeline,
@@ -872,6 +1261,11 @@ pub(crate) struct MeshPass {
     /// Lights riding on nodes: light slot, node, local position and (spots)
     /// local target, re-placed from the node's world transform every frame.
     attached: Vec<(usize, u32, Vec3, Option<Vec3>)>,
+    /// Skin materials (`materials.*.skin`): their uniform table, the
+    /// scattering lookup table and pore tile they share, and the blend
+    /// shape weights that drive their wrinkles and mouth each frame.
+    #[cfg(feature = "face")]
+    skins: crate::skin::Skins,
 }
 
 /// A buffer filled through the queue rather than `mapped_at_creation`: some
@@ -906,6 +1300,10 @@ fn upload_buffer(
 
 /// The mesh pass bind group: frame, materials, surfaces and texture slots
 /// (uniforms), the shadow map and the texture array.
+#[cfg_attr(
+    any(feature = "face", feature = "print", feature = "fur"),
+    allow(clippy::too_many_arguments)
+)]
 fn mesh_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -914,6 +1312,9 @@ fn mesh_bind_group(
     shadow_sampler: &wgpu::Sampler,
     textures: &Textures,
     reflection: &wgpu::TextureView,
+    #[cfg(feature = "face")] skin: &crate::skin::Skins,
+    #[cfg(feature = "print")] print_mats: &wgpu::Buffer,
+    #[cfg(feature = "fur")] fur_mats: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mesh"),
@@ -962,6 +1363,24 @@ fn mesh_bind_group(
             wgpu::BindGroupEntry {
                 binding: 10,
                 resource: wgpu::BindingResource::Sampler(&textures.hi_sampler),
+            },
+            #[cfg(feature = "face")]
+            skin.entry(11),
+            #[cfg(feature = "face")]
+            skin.entry(12),
+            #[cfg(feature = "face")]
+            skin.entry(13),
+            #[cfg(feature = "face")]
+            skin.entry(14),
+            #[cfg(feature = "print")]
+            wgpu::BindGroupEntry {
+                binding: 15,
+                resource: print_mats.as_entire_binding(),
+            },
+            #[cfg(feature = "fur")]
+            wgpu::BindGroupEntry {
+                binding: 16,
+                resource: fur_mats.as_entire_binding(),
             },
         ],
     })
@@ -1068,6 +1487,18 @@ impl MeshPass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(11),
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(12),
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(13),
+                #[cfg(feature = "face")]
+                crate::skin::layout_entry(14),
+                #[cfg(feature = "print")]
+                uniform_entry(15),
+                #[cfg(feature = "fur")]
+                uniform_entry(16),
             ],
         });
         let shadow_view = device
@@ -1106,6 +1537,20 @@ impl MeshPass {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        #[cfg(feature = "print")]
+        let print_mat_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("print-materials"),
+            size: (MAX_MATERIALS * std::mem::size_of::<PrintMatRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        #[cfg(feature = "fur")]
+        let fur_mat_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("fur-materials"),
+            size: (MAX_MATERIALS * std::mem::size_of::<FurMatRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let surface_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("surfaces"),
             size: (MAX_MATERIALS * std::mem::size_of::<SurfaceRaw>()) as u64,
@@ -1129,6 +1574,8 @@ impl MeshPass {
             wgpu::TextureUsages::TEXTURE_BINDING,
         )
         .create_view(&Default::default());
+        #[cfg(feature = "face")]
+        let skins = crate::skin::Skins::new(device, queue);
         let mirror_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mirror-frame"),
             size: std::mem::size_of::<FrameRaw>() as u64,
@@ -1143,6 +1590,12 @@ impl MeshPass {
             &shadow_sampler,
             &textures,
             &refl_dummy,
+            #[cfg(feature = "face")]
+            &skins,
+            #[cfg(feature = "print")]
+            &print_mat_buf,
+            #[cfg(feature = "fur")]
+            &fur_mat_buf,
         );
         let mirror_group = mesh_bind_group(
             device,
@@ -1152,6 +1605,12 @@ impl MeshPass {
             &shadow_sampler,
             &textures,
             &refl_dummy,
+            #[cfg(feature = "face")]
+            &skins,
+            #[cfg(feature = "print")]
+            &print_mat_buf,
+            #[cfg(feature = "fur")]
+            &fur_mat_buf,
         );
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh"),
@@ -1213,6 +1672,10 @@ impl MeshPass {
             matte_pipelines: None,
             has_matte: false,
             cutout_pipelines: None,
+            #[cfg(feature = "face")]
+            coverage_pipeline: None,
+            #[cfg(feature = "face")]
+            has_strands: false,
             has_cutout: false,
             has_flipbook: false,
             cut_group: None,
@@ -1227,12 +1690,34 @@ impl MeshPass {
             #[cfg(feature = "models")]
             models: Vec::new(),
             wanted_models: Vec::new(),
+            #[cfg(feature = "humanoid")]
+            library: None,
+            #[cfg(feature = "humanoid")]
+            root_motion: false,
             bind_layout: layout,
             shadow_sampler,
             has_outline: false,
+            #[cfg(feature = "print")]
+            has_hidden_back: false,
+            #[cfg(feature = "print")]
+            gbuf_pipeline: None,
+            #[cfg(feature = "print")]
+            hidden_back_pipeline: None,
+            #[cfg(feature = "wireframe")]
+            has_wireframe: false,
+            #[cfg(feature = "wireframe")]
+            wireframe_pipeline: None,
             legacy: false,
             frame_buf,
             material_buf,
+            #[cfg(feature = "print")]
+            print_mat_buf,
+            #[cfg(feature = "print")]
+            print_mats: Vec::new(),
+            #[cfg(feature = "fur")]
+            fur_mat_buf,
+            #[cfg(feature = "fur")]
+            fur_mats: Vec::new(),
             bind_group,
             mirror_buf,
             mirror_group,
@@ -1250,11 +1735,25 @@ impl MeshPass {
             morph_scratch: Vec::new(),
             #[cfg(feature = "models")]
             clip_was: Vec::new(),
+            #[cfg(feature = "gpu-skin")]
+            skin: None,
+            #[cfg(feature = "gpu-skin")]
+            skin_on: true,
             items: Vec::new(),
             materials: Vec::new(),
+            #[cfg(feature = "shader-graph")]
+            graphs: String::new(),
+            #[cfg(feature = "shader-graph")]
+            graphs_built: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            displaces: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            displaces_built: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            customs: String::new(),
+            #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+            customs_built: String::new(),
             instance_data: Vec::new(),
-            #[cfg(feature = "motion-blur")]
-            prev_models: Vec::new(),
             #[cfg(feature = "motion-graphics")]
             batches: Vec::new(),
             #[cfg(feature = "motion-graphics")]
@@ -1268,6 +1767,16 @@ impl MeshPass {
             flat: false,
             instance_buf: instance_buffer(device, 64),
             instance_capacity: 64,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            static_hash: None,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            cached_casters: (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            cached_water: None,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            cached_rim: [[0.0; 4]; 2],
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            instance_upload_dirty: std::cell::Cell::new(true),
             expand_scratch: Vec::new(),
             frame: FrameRaw::zeroed(),
             shadow_pipeline,
@@ -1281,6 +1790,8 @@ impl MeshPass {
             shadow_light: None,
             shadow_enabled: false,
             attached: Vec::new(),
+            #[cfg(feature = "face")]
+            skins,
         }
     }
 
@@ -1311,6 +1822,18 @@ impl MeshPass {
             self.regroup(device);
         }
         Ok(())
+    }
+
+    /// Unload textures `keep` rejects (call `rebuild` after).
+    #[cfg(feature = "film")]
+    pub fn retain_textures(&mut self, keep: impl Fn(&str) -> bool) {
+        self.textures.retain(keep);
+    }
+
+    /// Loaded textures, and the texture-array layers holding them.
+    #[cfg(feature = "film")]
+    pub fn resident_textures(&self) -> (usize, u32) {
+        self.textures.resident()
     }
 
     /// Edge in pixels texture `name` is stored at (1024, or the large
@@ -1351,9 +1874,9 @@ impl MeshPass {
             let image = match motion_sdk_spec::Gradient::parse(&t.src) {
                 Some(Ok(g)) => texture::gradient_image(&g),
                 Some(Err(_)) => continue,
-                None => match motion_sdk_spec::Pattern::parse(&t.src) {
-                    Some(Ok(p)) => texture::pattern_image(&p),
-                    _ => continue,
+                None => match texture::generated_image(&t.src) {
+                    Some(image) => image,
+                    None => continue,
                 },
             };
             // Sizes are always valid, so insertion cannot fail.
@@ -1377,6 +1900,12 @@ impl MeshPass {
                 &self.shadow_sampler,
                 &self.textures,
                 refl,
+                #[cfg(feature = "face")]
+                &self.skins,
+                #[cfg(feature = "print")]
+                &self.print_mat_buf,
+                #[cfg(feature = "fur")]
+                &self.fur_mat_buf,
             )
         };
         self.bind_group = group(&self.frame_buf, refl);
@@ -1408,6 +1937,12 @@ impl MeshPass {
             &self.shadow_sampler,
             &self.textures,
             &self.refl_dummy,
+            #[cfg(feature = "face")]
+            &self.skins,
+            #[cfg(feature = "print")]
+            &self.print_mat_buf,
+            #[cfg(feature = "fur")]
+            &self.fur_mat_buf,
         )
     }
 
@@ -1497,11 +2032,12 @@ impl MeshPass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.draw_range(
+        self.draw_range_filtered(
             &mut pass,
             self.pipes(0),
             &self.mirror_group,
             0..self.opaque_draws,
+            2,
         );
         self.draw_range(
             &mut pass,
@@ -1523,6 +2059,10 @@ impl MeshPass {
             _ => 0,
         };
         if self.frame.env[2] > 0.0 {
+            f |= feature::FOG;
+        }
+        #[cfg(feature = "print")]
+        if self.frame.pfx[0][3] > 0.0 {
             f |= feature::FOG;
         }
         if self.shadow_light.is_some() {
@@ -1550,6 +2090,29 @@ impl MeshPass {
             if m.water[0] < 0.0 && m.water[2] > 0.5 {
                 f |= feature::PBRMAPS;
             }
+            #[cfg(feature = "face")]
+            {
+                if self.skins.on(item.material) {
+                    f |= feature::SKIN | feature::PBRMAPS;
+                }
+                // Eyes and hair read the skin table, so carry its code too.
+                f |= match self.skins.kind(item.material) {
+                    crate::skin::KIND_EYE | crate::skin::KIND_TEAR => {
+                        feature::EYE | feature::SKIN | feature::PBRMAPS
+                    }
+                    crate::skin::KIND_HAIR => {
+                        feature::HAIR | feature::COVERAGE | feature::SKIN | feature::PBRMAPS
+                    }
+                    _ => 0,
+                };
+                if item.variant == Variant::Coverage {
+                    f |= feature::COVERAGE;
+                }
+            }
+        }
+        #[cfg(feature = "face")]
+        if self.has_strands {
+            f |= feature::HAIR | feature::COVERAGE | feature::SKIN | feature::PBRMAPS;
         }
         if self.has_flipbook {
             f |= feature::FLIPBOOK;
@@ -1561,6 +2124,31 @@ impl MeshPass {
     /// uses, when they changed (after `rebuild` / `set_lighting`).
     pub fn ensure_specialized(&mut self, device: &wgpu::Device) {
         self.rebuild_pipelines(device, self.samples, self.scene_features());
+        #[cfg(feature = "print")]
+        if self.has_hidden_back && self.hidden_back_pipeline.is_none() {
+            self.hidden_back_pipeline = Some(build_hidden_back_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
+        #[cfg(feature = "wireframe")]
+        if self.has_wireframe && self.wireframe_pipeline.is_none() {
+            self.wireframe_pipeline = Some(build_wireframe_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
+    }
+
+    #[cfg(feature = "print")]
+    pub fn ensure_gbuf(&mut self, device: &wgpu::Device) {
+        if self.gbuf_pipeline.is_none() {
+            self.gbuf_pipeline = Some(build_gbuf_pipeline(device, &self.module, &self.layout));
+        }
     }
 
     /// Recreate pipelines when the MSAA sample count changes.
@@ -1571,15 +2159,61 @@ impl MeshPass {
     /// Recreate the pipelines for `samples` and shader `features`, compiling
     /// the shaders again only when the features changed.
     fn rebuild_pipelines(&mut self, device: &wgpu::Device, samples: u32, features: u32) {
+        #[cfg(not(feature = "shader-graph"))]
         if samples == self.samples && features == self.features {
             return;
         }
+        #[cfg(not(feature = "shader-graph"))]
         let changed = features != self.features;
+        #[cfg(all(feature = "shader-graph", not(feature = "outdoor")))]
+        let graphs = self.graphs != self.graphs_built;
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        let graphs = self.graphs != self.graphs_built
+            || self.displaces != self.displaces_built
+            || self.customs != self.customs_built;
+        #[cfg(feature = "shader-graph")]
+        if samples == self.samples && features == self.features && !graphs {
+            return;
+        }
+        #[cfg(feature = "shader-graph")]
+        let changed = features != self.features || graphs;
         if changed {
-            self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some("mesh"),
-                source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), features).into()),
-            });
+            #[cfg(not(feature = "shader-graph"))]
+            {
+                self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("mesh"),
+                    source: wgpu::ShaderSource::Wgsl(specialized(&mesh_source(), features).into()),
+                });
+            }
+            #[cfg(feature = "shader-graph")]
+            {
+                let src = specialized(&mesh_source(), features);
+                self.graphs_built.clone_from(&self.graphs);
+                #[cfg(feature = "outdoor")]
+                self.displaces_built.clone_from(&self.displaces);
+                #[cfg(feature = "outdoor")]
+                self.customs_built.clone_from(&self.customs);
+                let src = if self.graphs.is_empty() {
+                    src
+                } else {
+                    splice_graphs(&src, &self.graphs)
+                };
+                #[cfg(feature = "outdoor")]
+                let src = if self.displaces.is_empty() && self.customs.is_empty() {
+                    src.replace("/*CS_DISPLACE*/", "")
+                        .replace("/*CS_FRAG*/", "")
+                } else {
+                    splice_custom(&src, &self.displaces, &self.customs)
+                };
+                #[cfg(not(feature = "outdoor"))]
+                let src = src
+                    .replace("/*CS_DISPLACE*/", "")
+                    .replace("/*CS_FRAG*/", "");
+                self.module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("mesh"),
+                    source: wgpu::ShaderSource::Wgsl(src.into()),
+                });
+            }
         }
         self.features = features;
         self.samples = samples;
@@ -1603,6 +2237,41 @@ impl MeshPass {
                 &self.layout,
                 samples,
             ));
+        }
+        #[cfg(feature = "face")]
+        if self.coverage_pipeline.is_some() {
+            self.coverage_pipeline = Some(build_coverage_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
+        #[cfg(feature = "print")]
+        if self.gbuf_pipeline.is_some() {
+            self.gbuf_pipeline = Some(build_gbuf_pipeline(device, &self.module, &self.layout));
+        }
+        #[cfg(feature = "print")]
+        if self.hidden_back_pipeline.is_some() {
+            self.hidden_back_pipeline = Some(build_hidden_back_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
+        #[cfg(feature = "wireframe")]
+        if self.wireframe_pipeline.is_some() {
+            self.wireframe_pipeline = Some(build_wireframe_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
+        #[cfg(feature = "face")]
+        {
+            self.frame.style[3] = samples as f32;
         }
         if let Some((module, ..)) = self.surface_pipelines.take() {
             let module = if changed {
@@ -1628,16 +2297,44 @@ impl MeshPass {
     ) -> BTreeMap<String, ResolvedMat> {
         let mut map = BTreeMap::new();
         self.materials.clear();
+        #[cfg(feature = "print")]
+        self.print_mats.clear();
+        #[cfg(feature = "fur")]
+        self.fur_mats.clear();
+        #[cfg(feature = "shader-graph")]
+        self.graphs.clear();
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        self.displaces.clear();
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        self.customs.clear();
         self.surfaces.clear();
         self.slots.clear();
         self.wanted.clear();
+        #[cfg(feature = "face")]
+        self.skins.clear();
         let legacy = scene.post.color_management == ColorManagement::Legacy;
         self.legacy = legacy;
         let mut has_outline = false;
+        #[cfg(feature = "print")]
+        let mut has_hidden_back = false;
+        #[cfg(feature = "wireframe")]
+        let mut has_wireframe = false;
         let mut has_matte = false;
         let mut has_cutout = false;
         let mut has_flipbook = false;
         let surfaces = &mut self.surfaces;
+        #[cfg(feature = "print")]
+        let print_mats = &mut self.print_mats;
+        #[cfg(feature = "fur")]
+        let fur_mats = &mut self.fur_mats;
+        #[cfg(feature = "shader-graph")]
+        let graphs = &mut self.graphs;
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        let displaces = &mut self.displaces;
+        #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+        let customs = &mut self.customs;
+        #[cfg(feature = "face")]
+        let skins = &mut self.skins;
         let (slots, wanted, textures, large) = (
             &mut self.slots,
             &mut self.wanted,
@@ -1655,22 +2352,27 @@ impl MeshPass {
             // is read back without the sRGB decode (same path as legacy).
             let mut slot = |map: &Option<motion_sdk_spec::TextureMap>, data: bool| -> (f32, bool) {
                 let Some(map) = map else { return (-1.0, false) };
-                let Some(t) = scene.textures.get(&map.texture) else {
-                    return (-1.0, false);
+                let src = match scene.textures.get(&map.texture) {
+                    Some(t) => {
+                        if !wanted.iter().any(|(n, _)| *n == map.texture) {
+                            wanted.push((map.texture.clone(), t.src.clone()));
+                        }
+                        t.src.as_str()
+                    }
+                    // A model's own image: uploaded with the model, never fetched.
+                    #[cfg(feature = "model-materials")]
+                    None if crate::model::is_own_texture(&map.texture) => map.texture.as_str(),
+                    None => return (-1.0, false),
                 };
-                if !wanted.iter().any(|(n, _)| *n == map.texture) {
-                    wanted.push((map.texture.clone(), t.src.clone()));
-                }
                 // A large texture still loading draws plain (not from the small array).
                 let want_hi = large.contains(&map.texture);
-                match textures.get(&map.texture, &t.src) {
+                match textures.get(&map.texture, src) {
                     Some((layer, a, hi)) if hi == want_hi && slots.len() < texture::MAX_SLOTS => {
                         let [u, v] = map.uv_rows();
                         // Generated gradients (the only textures whose
                         // source names one) clamp at the edge instead of
                         // wrapping (mesh.wgsl `sample_map`).
-                        let clamp =
-                            cfg!(feature = "motion-graphics") && t.src.contains("-gradient(");
+                        let clamp = cfg!(feature = "motion-graphics") && src.contains("-gradient(");
                         let flags = u32::from(legacy || data)
                             | (u32::from(clamp) << 1)
                             | (u32::from(hi) << 2);
@@ -1719,6 +2421,42 @@ impl MeshPass {
             // Normal and metal/rough maps hold data, not colour.
             let (normal_slot, _) = slot(&m.normal_map, true);
             let (mr_slot, _) = slot(&m.metallic_roughness_map, true);
+            #[cfg(feature = "face")]
+            let lit = !r.unlit && r.shading == Shading::Pbr && m.water.is_none();
+            #[cfg(feature = "face")]
+            skins.push(m, lit, &mut slot, legacy);
+            // A tear film is only a sharp reflection: clear, colourless and
+            // casting no shadow (transparent things don't).
+            #[cfg(feature = "face")]
+            let tear = m
+                .tear
+                .filter(|_| lit && m.hair.is_none() && m.eye.is_none());
+            #[cfg(feature = "face")]
+            let r = match tear {
+                Some(t) => {
+                    let k = t.f0.clamp(0.0, 0.2).sqrt();
+                    motion_sdk_spec::ResolvedMaterial {
+                        color: motion_sdk_spec::Color::BLACK,
+                        opacity: 0.0,
+                        metalness: 0.0,
+                        roughness: t.roughness.clamp(0.01, 0.5),
+                        transmission: 0.0,
+                        ior: (1.0 + k) / (1.0 - k).max(1e-3),
+                        specular: 1.0,
+                        specular_color: motion_sdk_spec::Color::WHITE,
+                        ..r
+                    }
+                }
+                None => r,
+            };
+            // Soft cut-outs (`alpha_to_coverage`, and always for hair).
+            #[cfg(feature = "face")]
+            let coverage = lit
+                && tear.is_none()
+                && r.surface.is_none()
+                && (m.alpha_to_coverage == Some(true) || m.hair.is_some());
+            #[cfg(not(feature = "face"))]
+            let coverage = false;
             let alpha_map = alpha_map || alpha_slot >= 0.0;
             let surface = r.surface.filter(|_| !r.unlit);
             surfaces.push(surface.map_or(SurfaceRaw::zeroed(), |sf| {
@@ -1748,24 +2486,111 @@ impl MeshPass {
             });
             has_outline |= outline[3] > 0.0;
             let shading = match r.shading {
-                Shading::Pbr => 0.0,
+                Shading::Pbr => {
+                    #[cfg(feature = "print")]
+                    if m.cel.is_some() {
+                        r.bands.clamp(2, 8) as f32
+                    } else {
+                        0.0
+                    }
+                    #[cfg(not(feature = "print"))]
+                    {
+                        0.0
+                    }
+                }
                 Shading::Flat => 1.0,
                 Shading::Toon => r.bands.clamp(2, 8) as f32,
             };
+            #[cfg(feature = "print")]
+            let matte = (r.shading != Shading::Pbr || m.cel.is_some() || m.hidden_line.is_some())
+                && !r.unlit
+                && surface.is_none();
+            #[cfg(not(feature = "print"))]
             let matte = r.shading != Shading::Pbr && !r.unlit && surface.is_none();
             has_matte |= matte;
             // Cut-outs draw opaque: depth-tested and depth-writing, so they
             // need no sorting (glTF `MASK`).
             let cutoff = m.alpha_cutoff.filter(|_| m.water.is_none());
+            let cutoff = if coverage {
+                Some(cutoff.unwrap_or(0.5))
+            } else {
+                cutoff
+            };
+            // Outdoor leaf cards use matte + transmission for thin lighting without
+            // transparent sorting; lean/XR bundles keep the simpler rule.
+            #[cfg(feature = "outdoor")]
+            let transparent = cutoff.is_none()
+                && (r.opacity < 1.0 || (r.transmission > 0.0 && !matte) || alpha_map || add);
+            #[cfg(not(feature = "outdoor"))]
             let transparent =
                 cutoff.is_none() && (r.opacity < 1.0 || r.transmission > 0.0 || alpha_map || add);
+            #[cfg(feature = "shader-graph")]
+            let transparent = {
+                let idx = materials.len();
+                let mut t = transparent;
+                if let Some(g) = m.shader_graph.as_ref() {
+                    let is = |map: &Option<motion_sdk_spec::TextureMap>, name: &str| {
+                        map.as_ref().is_some_and(|t| t.texture == name)
+                    };
+                    let tex = |name: &str| {
+                        if is(&m.map, name) {
+                            "mat.tex.x"
+                        } else if is(&m.emissive_map, name) {
+                            "mat.tex.y"
+                        } else {
+                            "-1.0"
+                        }
+                    };
+                    if let Some(code) =
+                        motion_sdk_spec::shader_graph_compiler::compile_wgsl_json(g, &tex)
+                    {
+                        graphs.push_str("if(sg_i==");
+                        graphs.push_str(&idx.to_string());
+                        graphs.push_str("u){\n");
+                        graphs.push_str(&code);
+                        graphs.push_str("}\n");
+                        t = t || (cutoff.is_none() && code.contains("opacity="));
+                    }
+                }
+                // Runtime custom_shader splice is outdoor-only so authoring /
+                // WebGL stay under their size caps; outdoor bundles include it.
+                #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
+                if let Some(raw) = m.custom_shader.as_ref() {
+                    if let Ok(cs) = motion_sdk_spec::custom_shader::read_custom_shader(raw) {
+                        let frag = motion_sdk_spec::custom_shader::compile_fragment(idx, &cs);
+                        if !frag.is_empty() {
+                            // Late splice after normals so glitter / rim can use `n`.
+                            customs.push_str(&frag);
+                            t = t || (cutoff.is_none() && frag.contains("opacity="));
+                        }
+                        let disp = motion_sdk_spec::custom_shader::compile_displace(idx, &cs);
+                        if !disp.is_empty() {
+                            displaces.push_str(&disp);
+                        }
+                    }
+                }
+                t
+            };
+            #[cfg(feature = "fur")]
+            let two_sided = (m.double_sided == Some(true) || m.fur.is_some()) && !transparent;
+            #[cfg(not(feature = "fur"))]
             let two_sided = m.double_sided == Some(true) && !transparent;
+            #[cfg(feature = "wireframe")]
+            let is_wire = r.wireframe;
+            #[cfg(feature = "wireframe")]
+            {
+                has_wireframe |= is_wire;
+            }
+            #[cfg(feature = "wireframe")]
+            let shading = if is_wire { -1.0 } else { shading };
             let variant = if m.water.is_some() {
                 Variant::Pbr
             } else if surface.is_some() {
                 Variant::Surface
             } else if matte {
                 Variant::Matte
+            } else if coverage {
+                coverage_variant()
             } else {
                 match (cutoff.is_some(), two_sided) {
                     (true, true) => Variant::CutoutTwoSided,
@@ -1795,11 +2620,14 @@ impl MeshPass {
                 ],
                 emissive: [em[0], em[1], em[2], r.emissive_intensity],
                 outline,
-                // z: 0/1 additive, or 2 + the cut-out threshold.
+                // z: 0/1 additive, 2 + the cut-out threshold, or 4 + it
+                // for soft (alpha-to-coverage) cut-outs.
                 tex: [
                     map_slot,
                     emissive_slot,
-                    cutoff.map_or(add as u8 as f32, |c| 2.0 + c.clamp(0.0, 1.0)),
+                    cutoff.map_or(add as u8 as f32, |c| {
+                        2.0 * (1.0 + f32::from(u8::from(coverage))) + c.clamp(0.0, 1.0)
+                    }),
                     (occlusion_slot + 1.0) + 128.0 * (alpha_slot + 1.0),
                 ],
                 // Not water (x < 0): y = normal_scale, z = normal map and
@@ -1827,6 +2655,20 @@ impl MeshPass {
                     ]
                 },
             });
+            #[cfg(feature = "film")]
+            if let Some(raw) = materials.last_mut() {
+                film::pack(raw, m);
+            }
+            #[cfg(feature = "print")]
+            {
+                let (pm, hb) = pack_print_mat(m, legacy);
+                has_hidden_back |= hb;
+                print_mats.push(pm);
+            }
+            #[cfg(feature = "fur")]
+            {
+                fur_mats.push(pack_fur_mat(m, legacy));
+            }
         };
         push(String::new(), &Material::default(), &mut self.materials);
         for p in MaterialPreset::ALL {
@@ -1843,12 +2685,44 @@ impl MeshPass {
         for (id, m) in &scene.materials {
             push(id.clone(), m, &mut self.materials);
         }
+        // After the scene's, so a model with many materials can't crowd
+        // them out of the table.
+        #[cfg(feature = "model-materials")]
+        for src in own_shaded(scene) {
+            if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
+                for (k, m) in model.materials().iter().enumerate() {
+                    push(crate::model::material_name(src, k), m, &mut self.materials);
+                }
+            }
+        }
         queue.write_buffer(&self.material_buf, 0, bytemuck::cast_slice(&self.materials));
         queue.write_buffer(&self.surface_buf, 0, bytemuck::cast_slice(&self.surfaces));
+        #[cfg(feature = "print")]
+        if !self.print_mats.is_empty() {
+            queue.write_buffer(
+                &self.print_mat_buf,
+                0,
+                bytemuck::cast_slice(&self.print_mats),
+            );
+        }
+        #[cfg(feature = "fur")]
+        if !self.fur_mats.is_empty() {
+            queue.write_buffer(&self.fur_mat_buf, 0, bytemuck::cast_slice(&self.fur_mats));
+        }
+        #[cfg(feature = "face")]
+        self.skins.write(queue);
         if !self.slots.is_empty() {
             queue.write_buffer(&self.slot_buf, 0, bytemuck::cast_slice(&self.slots));
         }
         self.has_outline = has_outline;
+        #[cfg(feature = "print")]
+        {
+            self.has_hidden_back = has_hidden_back;
+        }
+        #[cfg(feature = "wireframe")]
+        {
+            self.has_wireframe = has_wireframe;
+        }
         self.has_matte = has_matte;
         self.has_cutout = has_cutout;
         self.has_flipbook = has_flipbook;
@@ -1938,6 +2812,8 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         let (index_count, radius) = (data.indices.len() as u32, data.radius);
         #[cfg(feature = "motion-graphics")]
         let cpu = matches!(g, Geometry::Shape(_)).then(|| Box::new(data));
@@ -1948,6 +2824,8 @@ impl MeshPass {
             vertices,
             indices,
             index_count,
+            #[cfg(feature = "wireframe")]
+            edges,
             radius,
             owned: false,
             cpu,
@@ -1972,11 +2850,13 @@ impl MeshPass {
         if m.bones.is_empty() {
             return None;
         }
+        #[cfg(feature = "humanoid")]
+        self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
         // Playing a clip: the bones layer on it (see `deform_index`).
         if m.animation
             .as_ref()
-            .is_some_and(|a| model.clip(a.clip.as_deref()).is_some())
+            .is_some_and(|a| clip_index(model, m, a).is_some())
         {
             return None;
         }
@@ -1998,8 +2878,10 @@ impl MeshPass {
             queue,
             "posed vertices",
             bytemuck::cast_slice(&data.vertices),
-            wgpu::BufferUsages::VERTEX,
+            self.posed_usage(),
         );
+        #[cfg(feature = "gpu-skin")]
+        let gpu = self.skin_deform((device, queue), model, m, &vertices);
         let indices = upload_buffer(
             device,
             queue,
@@ -2007,11 +2889,15 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
+            #[cfg(feature = "wireframe")]
+            edges,
             // Room for physics-driven limbs to travel well beyond rest bounds.
             radius: (data.radius * 4.0).max(4.0),
             owned: true,
@@ -2029,6 +2915,8 @@ impl MeshPass {
                 rest_fitted,
                 bones,
                 work,
+                #[cfg(feature = "gpu-skin")]
+                gpu,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2064,11 +2952,13 @@ impl MeshPass {
         let Geometry::Model(m) = g else {
             return None;
         };
+        #[cfg(feature = "humanoid")]
+        self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
         let playing = m
             .animation
             .as_ref()
-            .and_then(|a| Some((model.clip(a.clip.as_deref())?, a.clone())));
+            .and_then(|a| Some((clip_index(model, m, a)?, a.clone())));
         let (clip, anim) = match playing {
             Some(p) => p,
             None if model.has_morph(m.mesh.as_deref()) => (
@@ -2080,6 +2970,8 @@ impl MeshPass {
                     looped: false,
                     fade: 0.0,
                     layers: Vec::new(),
+                    root_motion: Default::default(),
+                    plant_feet: Default::default(),
                 },
             ),
             None => return None,
@@ -2087,7 +2979,7 @@ impl MeshPass {
         let layers = anim
             .layers
             .iter()
-            .filter_map(|l| Some((model.clip(Some(&l.clip))?, l.clone())))
+            .filter_map(|l| Some((layer_index(model, m, &l.clip)?, l.clone())))
             .collect();
         // The clip it played before a change: fade from it when asked to.
         let from = self
@@ -2116,6 +3008,18 @@ impl MeshPass {
                 joints,
             })
         });
+        #[cfg(feature = "humanoid")]
+        let travel = if anim.root_motion == motion_sdk_spec::humanoid::RootMotion::Apply {
+            model
+                .fit_matrix(m.mesh.as_deref(), m.fit)
+                .transform_vector3(model.clip_travel(clip))
+        } else {
+            Vec3::ZERO
+        };
+        #[cfg(feature = "humanoid")]
+        {
+            self.root_motion |= travel != Vec3::ZERO;
+        }
         let morph = |n: &str, k: usize| morph_weight(&m.morph, n, k);
         let data = model.select_morphed(m.mesh.as_deref(), m.fit, &morph);
         let vertices = upload_buffer(
@@ -2123,8 +3027,10 @@ impl MeshPass {
             queue,
             "posed vertices",
             bytemuck::cast_slice(&data.vertices),
-            wgpu::BufferUsages::VERTEX,
+            self.posed_usage(),
         );
+        #[cfg(feature = "gpu-skin")]
+        let gpu = self.skin_deform((device, queue), model, m, &vertices);
         let indices = upload_buffer(
             device,
             queue,
@@ -2132,11 +3038,15 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
+            #[cfg(feature = "wireframe")]
+            edges,
             // Room for limbs to swing out of the rest pose's bounds.
             radius: data.radius * 2.0,
             owned: true,
@@ -2151,7 +3061,7 @@ impl MeshPass {
                 name: m.mesh.clone(),
                 fit: m.fit,
                 clip,
-                anim,
+                anim: Box::new(anim),
                 morph: m.morph.clone(),
                 prev: Default::default(),
                 layers,
@@ -2159,6 +3069,12 @@ impl MeshPass {
                 last: 0.0,
                 mix: Vec::new(),
                 bones,
+                #[cfg(feature = "humanoid")]
+                travel,
+                #[cfg(feature = "humanoid")]
+                root: Vec3::ZERO,
+                #[cfg(feature = "gpu-skin")]
+                gpu,
             },
             out: Vec::with_capacity(data.vertices.len()),
             tris: Vec::new(),
@@ -2240,6 +3156,8 @@ impl MeshPass {
             vertices,
             indices,
             index_count: 0,
+            #[cfg(feature = "wireframe")]
+            edges: None,
             radius,
             owned: true,
             cpu: None,
@@ -2447,11 +3365,15 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         self.meshes.push(GpuMesh {
             geometry: geometry.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
+            #[cfg(feature = "wireframe")]
+            edges,
             radius: data.radius + reach,
             owned: true,
             cpu: None,
@@ -2486,6 +3408,8 @@ impl MeshPass {
     #[cfg_attr(not(feature = "models"), allow(unused_variables))]
     fn pose(&mut self, frame: &FrameState, time: f32) {
         let world = &frame.world;
+        #[cfg(feature = "face")]
+        self.skins.begin();
         for d in &mut self.deforms {
             #[cfg(feature = "motion-graphics")]
             if let DeformKind::Morph { node, shape, last } = &mut d.kind {
@@ -2617,6 +3541,12 @@ impl MeshPass {
                     last,
                     mix,
                     bones,
+                    #[cfg(feature = "humanoid")]
+                    travel,
+                    #[cfg(feature = "humanoid")]
+                    root,
+                    #[cfg(feature = "gpu-skin")]
+                    gpu,
                 } => {
                     // Fades run on unwrapped scene time, so a looping
                     // timeline's wrap doesn't restart them.
@@ -2624,6 +3554,16 @@ impl MeshPass {
                     *last = now;
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let t = anim.offset + time * anim.speed;
+                        #[cfg(feature = "humanoid")]
+                        if *travel != Vec3::ZERO {
+                            let length = model.clip_duration(*clip).max(1e-6);
+                            let plays = if anim.looped {
+                                t / length
+                            } else {
+                                (t / length).clamp(0.0, 1.0)
+                            };
+                            *root = *travel * plays;
+                        }
                         mix.clear();
                         mix.extend(layers.iter().map(|(c, l)| crate::model::Layer {
                             clip: *c,
@@ -2662,20 +3602,32 @@ impl MeshPass {
                         }
                         let ranges = d.ranges.get_or_insert_with(Vec::new);
                         ranges.clear();
-                        let live = &self.morph_live;
+                        let live = (&self.morph_live[..], frame, &*morph);
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        let play = crate::model::Playback {
+                            clip: *clip,
+                            time: t,
+                            looped: anim.looped,
+                            layers: mix,
+                            bones: bones.as_deref().map_or(&[], |b| &b.deltas),
+                        };
+                        #[cfg(feature = "face")]
+                        let items = self.items.iter().map(|it| (it.mesh, it.material));
+                        #[cfg(feature = "face")]
+                        self.skins.drive(d.mesh, items, &weight);
+                        #[cfg(feature = "gpu-skin")]
+                        if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
+                            g.pose(model, name.as_deref(), play, &weight);
+                            // A later CPU frame rewrites every vertex.
+                            d.out.clear();
+                            continue;
+                        }
                         model.posed_changed(
                             name.as_deref(),
                             *fit,
-                            crate::model::Playback {
-                                clip: *clip,
-                                time: t,
-                                looped: anim.looped,
-                                layers: mix,
-                                bones: bones.as_deref().map_or(&[], |b| &b.deltas),
-                            },
+                            play,
                             &weight,
                             prev,
                             &mut d.out,
@@ -2692,6 +3644,8 @@ impl MeshPass {
                     rest_fitted,
                     bones,
                     work,
+                    #[cfg(feature = "gpu-skin")]
+                    gpu,
                 } => {
                     if let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) {
                         let get = |i: u32| world.get(i as usize).copied().unwrap_or(Mat4::IDENTITY);
@@ -2703,10 +3657,20 @@ impl MeshPass {
                                 *slot = model_bone_fitted_world(inv, get(scene_idx), bind_offset);
                             }
                         }
-                        let live = &self.morph_live;
+                        let live = (&self.morph_live[..], frame, &*morph);
                         let weight = |n: &str, k: usize| {
                             live_weight(live, *node, n, k).or_else(|| morph_weight(morph, n, k))
                         };
+                        #[cfg(feature = "face")]
+                        let items = self.items.iter().map(|it| (it.mesh, it.material));
+                        #[cfg(feature = "face")]
+                        self.skins.drive(d.mesh, items, &weight);
+                        #[cfg(feature = "gpu-skin")]
+                        if let Some(g) = gpu.as_deref_mut().filter(|_| self.skin_on) {
+                            g.pose_fitted(model, name.as_deref(), work, &weight);
+                            d.out.clear();
+                            continue;
+                        }
                         model.posed_with_fitted_world(
                             name.as_deref(),
                             work,
@@ -2779,6 +3743,8 @@ impl MeshPass {
                 vertices: vbuf,
                 indices: ibuf,
                 index_count: indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: half + 10.0,
                 owned: true,
                 cpu: None,
@@ -2821,6 +3787,7 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
+                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -2909,6 +3876,8 @@ impl MeshPass {
                 vertices: vbuf,
                 indices: ibuf,
                 index_count: indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: half * 3.0 + 10.0,
                 owned: true,
                 cpu: None,
@@ -2950,6 +3919,7 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
+                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -3035,6 +4005,8 @@ impl MeshPass {
                 vertices: vbuf,
                 indices: ibuf,
                 index_count: indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: 2.0,
                 owned: true,
                 cpu: None,
@@ -3077,6 +4049,7 @@ impl MeshPass {
                 instances: vec![(Mat4::IDENTITY, [1.0; 3])],
                 #[cfg(feature = "text3d")]
                 glyphs: None,
+                clip: None,
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 batch: NO_BATCH,
@@ -3144,6 +4117,8 @@ impl MeshPass {
                     vertices,
                     indices,
                     index_count: data.indices.len() as u32,
+                    #[cfg(feature = "wireframe")]
+                    edges: None,
                     radius: data.radius,
                     owned: true,
                     cpu: None,
@@ -3174,6 +4149,7 @@ impl MeshPass {
                     shadow_flags: if mat.transparent { 2.0 } else { 3.0 },
                     interactive: false,
                     water: false,
+                    clip: crate::clip::find(scene, graph, i),
                     #[cfg(feature = "stylise")]
                     overlay: overlay_of(scene, graph, i),
                     instances,
@@ -3210,6 +4186,8 @@ impl MeshPass {
         }
         #[cfg(feature = "motion-graphics")]
         self.make_gradients(device, queue, scene);
+        #[cfg(feature = "model-materials")]
+        self.upload_model_images(device, queue, scene);
         let mats = self.rebuild_materials(queue, scene);
         if self.has_matte && self.matte_pipelines.is_none() {
             self.matte_pipelines = Some(build_matte_pipelines(
@@ -3252,7 +4230,7 @@ impl MeshPass {
                         *node,
                         src.clone(),
                         *clip,
-                        anim.clone(),
+                        (**anim).clone(),
                         from.clone(),
                         *last,
                     ));
@@ -3260,6 +4238,10 @@ impl MeshPass {
             }
         }
         self.deforms.clear();
+        #[cfg(feature = "humanoid")]
+        {
+            self.root_motion = false;
+        }
         // Bind pose of rigs: every node's world matrix from its `transform`.
         let mut rest: Vec<Mat4> = Vec::new();
         if graph.ids.iter().any(|id| {
@@ -3308,6 +4290,8 @@ impl MeshPass {
             })
             .map(|t| t.target.as_str())
             .collect();
+        #[cfg(feature = "model-materials")]
+        let mut own_cache = Vec::new();
         for (i, id) in graph.ids.iter().enumerate() {
             let Some(node) = scene.nodes.get(id) else {
                 continue;
@@ -3381,11 +4365,16 @@ impl MeshPass {
             }
             // Flags: 1 casts, 2 receives, 4 hard-edged box (outlines push
             // corners out along the box axes so they stay closed), 8
-            // billboard (+16 cylindrical; mesh.wgsl turns it to the camera).
+            // billboard (+16 cylindrical; mesh.wgsl turns it to the camera),
+            // 32 vertex wind (`mesh.wind`).
             #[allow(unused_mut)]
             let mut shadow_flags = f32::from(u8::from(mesh.cast_shadows && !mat.transparent))
                 + 2.0 * f32::from(u8::from(mesh.receive_shadows))
                 + 4.0 * f32::from(u8::from(matches!(mesh.geometry, Geometry::Box { .. })));
+            #[cfg(feature = "outdoor")]
+            {
+                shadow_flags += 32.0 * f32::from(u8::from(mesh.wind));
+            }
             #[cfg(feature = "billboard")]
             {
                 use motion_sdk_spec::Billboard;
@@ -3404,6 +4393,7 @@ impl MeshPass {
                 shadow_flags,
                 interactive: node.interactive,
                 water: mat.water,
+                clip: crate::clip::find(scene, graph, i),
                 #[cfg(feature = "stylise")]
                 overlay: overlay_of(scene, graph, i),
                 instances,
@@ -3411,6 +4401,8 @@ impl MeshPass {
                 glyphs: None,
                 batch: NO_BATCH,
             });
+            #[cfg(feature = "model-materials")]
+            self.split_own_draws(device, queue, mesh, &mats, &mut own_cache, &mut used);
         }
         #[cfg(feature = "text3d")]
         {
@@ -3420,6 +4412,27 @@ impl MeshPass {
             used.resize(self.meshes.len(), true);
         }
         self.has_water = self.items.iter().any(|it| it.water);
+        #[cfg(feature = "face")]
+        {
+            self.has_strands = graph.ids.iter().any(|id| {
+                scene.nodes.get(id).is_some_and(|n| {
+                    n.mesh
+                        .as_ref()
+                        .is_some_and(|m| matches!(m.geometry, Geometry::Hair(_)))
+                })
+            });
+        }
+        #[cfg(feature = "face")]
+        if self.coverage_pipeline.is_none()
+            && self.items.iter().any(|it| it.variant == Variant::Coverage)
+        {
+            self.coverage_pipeline = Some(build_coverage_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
         if self.surface_pipelines.is_none()
             && self.items.iter().any(|it| it.variant == Variant::Surface)
         {
@@ -3478,6 +4491,11 @@ impl MeshPass {
         if total > self.instance_capacity {
             self.instance_capacity = total.next_power_of_two();
             self.instance_buf = instance_buffer(device, self.instance_capacity);
+        }
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        {
+            self.static_hash = None;
+            self.instance_upload_dirty.set(true);
         }
     }
 
@@ -3627,6 +4645,8 @@ impl MeshPass {
                     wgpu::BufferUsages::INDEX,
                 ),
                 index_count: data.indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: data.radius,
                 owned: true,
                 cpu: None,
@@ -3656,7 +4676,11 @@ impl MeshPass {
             sh.softness.clamp(0.0, 8.0),
             sh.strength.clamp(0.0, 1.0),
             0.0,
-            0.0,
+            if cfg!(feature = "face") {
+                self.samples as f32
+            } else {
+                0.0
+            },
         ];
         let mut ambient = Vec3::ZERO;
         let mut n = 0;
@@ -3758,6 +4782,24 @@ impl MeshPass {
                     );
                     n += 1;
                 }
+                #[cfg(feature = "outdoor")]
+                Light::Hemisphere {
+                    sky,
+                    ground,
+                    intensity,
+                } => {
+                    let s = working(sky, legacy);
+                    let g = working(ground, legacy);
+                    self.frame.lights[n] = LightRaw {
+                        pos_type: [0.0, 0.0, 0.0, 4.0],
+                        dir_range: [g[0] * intensity, g[1] * intensity, g[2] * intensity, 0.0],
+                        color: [s[0] * intensity, s[1] * intensity, s[2] * intensity, 0.0],
+                        cone: [0.0; 4],
+                    };
+                    n += 1;
+                }
+                #[allow(unreachable_patterns)]
+                _ => {}
             }
         }
         let env = &scene.environment;
@@ -3799,6 +4841,62 @@ impl MeshPass {
         };
         self.frame.env = [1.0, n as f32, fog_density, LIGHT_SCALE];
         self.frame.fog_color = fog_color;
+        #[cfg(feature = "print")]
+        {
+            let fog = env.fog.as_ref();
+            let shaft_col = fog
+                .and_then(|f| f.shaft_color)
+                .map(|c| working(c, legacy))
+                .unwrap_or_else(|| {
+                    // Default to primary directional light colour, or warm daylight.
+                    let idx = match self.shadow_light {
+                        Some(ShadowLight::Directional { index, .. }) => Some(index as usize),
+                        _ => (0..n).find(|&i| (self.frame.lights[i].pos_type[3] - 1.0).abs() < 0.5),
+                    };
+                    idx.map_or([1.0, 0.94, 0.84, 1.0], |i| {
+                        let c = self.frame.lights[i].color;
+                        let peak = c[0].max(c[1]).max(c[2]).max(1e-3);
+                        [c[0] / peak, c[1] / peak, c[2] / peak, 1.0]
+                    })
+                });
+            let (has_h, h, hf) = match fog {
+                Some(f) if f.height.is_some() => {
+                    (1.0, f.height.unwrap_or(0.0), f.height_falloff.max(0.05))
+                }
+                _ => (0.0, 0.0, 0.0),
+            };
+            self.frame.pfx = [
+                [
+                    sh.light_size.clamp(0.0, 16.0),
+                    fog.and_then(|f| f.start).map_or(-1.0, |v| v.max(0.0)),
+                    fog.map_or(1.0, |f| f.max_opacity.clamp(0.0, 1.0)),
+                    fog.map_or(0.0, |f| f.shafts.clamp(0.0, 5.0)),
+                ],
+                [
+                    h,
+                    hf,
+                    fog.map_or(0.65, |f| f.anisotropy.clamp(-0.9, 0.95)),
+                    has_h,
+                ],
+                [shaft_col[0], shaft_col[1], shaft_col[2], 0.0],
+            ];
+        }
+        #[cfg(feature = "outdoor")]
+        {
+            let (amount, speed) = env.wind.map_or((0.0, 0.0), |w| (w.amount, w.speed));
+            #[cfg(feature = "face")]
+            {
+                self.frame.aux[0] = amount;
+            }
+            #[cfg(not(feature = "face"))]
+            {
+                self.frame.style[3] = amount;
+            }
+            self.frame.rim[1][3] = speed;
+            let fog = env.fog.as_ref();
+            self.frame.sky[1][3] = fog.and_then(|f| f.height).unwrap_or(0.0);
+            self.frame.sky[2][3] = fog.map_or(0.0, |f| f.height_falloff);
+        }
     }
 
     /// Nearest interactive, visible mesh node hit by the ray (bounding-sphere
@@ -3843,6 +4941,25 @@ impl MeshPass {
             }
         }
         best
+    }
+
+    /// Primary directional light direction (unit vector pointing toward the
+    /// light) for screen-space contact shadows under `print` builds.
+    #[cfg(feature = "print")]
+    pub fn primary_light_dir(&self) -> [f32; 3] {
+        if let Some(ShadowLight::Directional { direction, .. }) = self.shadow_light {
+            let v = (-direction).normalize_or(Vec3::Y);
+            return [v.x, v.y, v.z];
+        }
+        let n = (self.frame.env[1] as usize).min(MAX_LIGHTS);
+        for light in self.frame.lights.iter().take(n) {
+            if (light.pos_type[3] - 1.0).abs() < 0.5 {
+                let d = light.dir_range;
+                let v = (-Vec3::new(d[0], d[1], d[2])).normalize_or(Vec3::Y);
+                return [v.x, v.y, v.z];
+            }
+        }
+        [0.4, 0.8, 0.4]
     }
 
     /// Per-frame CPU work: cull and batch instances (no allocation once
@@ -3890,14 +5007,6 @@ impl MeshPass {
         let mut caster_max = Vec3::splat(f32::MIN);
 
         let frustum = Frustum::from_view_proj(view_proj);
-        // The mirrored pass sees what the camera does not: no culling with water.
-        let cull = !self.has_water;
-        self.water_level = None;
-        self.frame.rim[1][2] = 0.0;
-        self.instance_data.clear();
-        self.blend_scratch.clear();
-        self.draws.clear();
-        let mut culled = 0u32;
         #[cfg(feature = "motion-graphics")]
         let ortho = view_proj.row(3).truncate().length_squared() < 1e-12;
         #[cfg(not(feature = "motion-graphics"))]
@@ -3906,6 +5015,38 @@ impl MeshPass {
         {
             self.flat = ortho;
         }
+        // The mirrored pass sees what the camera does not: no culling with water.
+        // Large outdoor instanced scenes also skip CPU per-instance culling so
+        // static instance buffers stay GPU-resident without multi-MB uploads.
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        let cull = !self.has_water && self.instance_capacity < 4096;
+        #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+        let cull = !self.has_water;
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        let cache_key = (!cull).then(|| self.static_items_hash(frame)).flatten();
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        if let Some(h) = cache_key {
+            if self.static_hash == Some(h) {
+                self.water_level = self.cached_water;
+                self.frame.rim[0] = self.cached_rim[0];
+                self.frame.rim[1][0] = self.cached_rim[1][0];
+                self.frame.rim[1][1] = self.cached_rim[1][1];
+                self.frame.rim[1][2] = self.cached_rim[1][2];
+                self.update_shadow(
+                    self.cached_casters.0,
+                    self.cached_casters.1,
+                    view_proj,
+                    cam_pos,
+                );
+                return (self.draws.len() as u32, self.instance_data.len() as u32, 0);
+            }
+        }
+        self.water_level = None;
+        self.frame.rim[1][2] = 0.0;
+        self.instance_data.clear();
+        self.blend_scratch.clear();
+        self.draws.clear();
+        let mut culled = 0u32;
         // A batch draws as one only while every member is where it was baked.
         #[cfg(feature = "motion-graphics")]
         {
@@ -3947,6 +5088,7 @@ impl MeshPass {
             #[cfg(not(feature = "stylise"))]
             let overlay = false;
             let transparent = item.transparent || opacity < 1.0 || overlay;
+            let clip = crate::clip::raw(&item.clip, frame);
             // Path instances move every frame; others keep their layout.
             let moving = frame.path_instances(item.node);
             for (k, (local, tint)) in item.instances.iter().enumerate() {
@@ -3964,7 +5106,17 @@ impl MeshPass {
                 }
                 #[cfg(feature = "text3d")]
                 let (opacity, transparent) = (opacity * alpha, transparent || alpha < 1.0);
+                #[cfg(not(feature = "humanoid"))]
                 let model = world * *local;
+                #[cfg(feature = "humanoid")]
+                let model = match self
+                    .root_motion
+                    .then(|| self.root_offset(item.node))
+                    .flatten()
+                {
+                    Some(r) => world * *local * Mat4::from_translation(r),
+                    None => world * *local,
+                };
                 let center = model.w_axis.truncate();
                 let scale = model
                     .x_axis
@@ -3989,7 +5141,7 @@ impl MeshPass {
                             let u = glam::Vec2::new(ax.x, ax.z).normalize_or(glam::Vec2::X);
                             self.frame.rim = [
                                 [center.x, center.z, u.x, u.y],
-                                [1.0 / half[0], 1.0 / half[1], 1.0, 0.0],
+                                [1.0 / half[0], 1.0 / half[1], 1.0, self.frame.rim[1][3]],
                             ];
                         }
                     }
@@ -3998,16 +5150,8 @@ impl MeshPass {
                     culled += 1;
                     continue;
                 }
-                #[cfg(feature = "motion-blur")]
-                let prev_model = self
-                    .prev_models
-                    .get(item.node as usize)
-                    .copied()
-                    .unwrap_or(model);
                 let raw = InstanceRaw {
                     model: model.to_cols_array_2d(),
-                    #[cfg(feature = "motion-blur")]
-                    prev_model: prev_model.to_cols_array_2d(),
                     tint: [
                         override_color[0] * tint[0],
                         override_color[1] * tint[1],
@@ -4020,6 +5164,7 @@ impl MeshPass {
                         if replace { 1.0 } else { 0.0 },
                         item.shadow_flags,
                     ],
+                    clip,
                 };
                 if transparent {
                     // Orthographic (2D) views sort by depth along the view,
@@ -4037,6 +5182,7 @@ impl MeshPass {
                         item.mesh,
                         item.variant,
                         self.instance_data.len() as u32,
+                        (item.shadow_flags as u32 & 1) != 0,
                     );
                     self.instance_data.push(raw);
                 }
@@ -4065,21 +5211,15 @@ impl MeshPass {
                     continue;
                 }
             }
-            #[cfg(feature = "motion-blur")]
-            let prev_model = b
-                .root
-                .and_then(|r| self.prev_models.get(r as usize).copied())
-                .unwrap_or(model);
             push_draw(
                 &mut self.draws,
                 b.mesh,
                 b.variant,
                 self.instance_data.len() as u32,
+                (b.flags as u32 & 1) != 0,
             );
             self.instance_data.push(InstanceRaw {
                 model: model.to_cols_array_2d(),
-                #[cfg(feature = "motion-blur")]
-                prev_model: prev_model.to_cols_array_2d(),
                 tint: [1.0; 4],
                 params: [
                     b.material as f32,
@@ -4087,6 +5227,7 @@ impl MeshPass {
                     if b.packed { 2.0 } else { 0.0 },
                     b.flags,
                 ],
+                clip: [[0.0; 4]; 2],
             });
         }
         self.opaque_draws = self.draws.len();
@@ -4105,6 +5246,8 @@ impl MeshPass {
                     first: self.instance_data.len() as u32,
                     count: 1,
                     variant: *variant,
+                    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+                    casts_shadow: false,
                 });
             } else {
                 push_draw(
@@ -4112,6 +5255,7 @@ impl MeshPass {
                     *mesh,
                     *variant,
                     self.instance_data.len() as u32,
+                    false,
                 );
             }
             self.instance_data.push(*raw);
@@ -4130,6 +5274,8 @@ impl MeshPass {
                         first: self.instance_data.len() as u32,
                         count: 1,
                         variant: *variant,
+                        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+                        casts_shadow: false,
                     });
                 } else {
                     push_draw(
@@ -4137,27 +5283,25 @@ impl MeshPass {
                         *mesh,
                         *variant,
                         self.instance_data.len() as u32,
+                        false,
                     );
                 }
                 self.instance_data.push(*raw);
             }
         }
-        self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
-        // Store current frame's model matrices for next frame's velocity.
-        #[cfg(feature = "motion-blur")]
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
         {
-            self.prev_models.clear();
-            self.prev_models.resize(frame.world.len(), Mat4::IDENTITY);
-            for item in &self.items {
-                self.prev_models[item.node as usize] = frame.world[item.node as usize];
-            }
-            #[cfg(feature = "motion-graphics")]
-            for b in &self.batches {
-                if let Some(r) = b.root {
-                    self.prev_models[r as usize] = frame.world[r as usize];
-                }
+            self.instance_upload_dirty.set(true);
+            if let Some(h) = cache_key.filter(|_| self.blend_scratch.len() <= 1) {
+                self.static_hash = Some(h);
+                self.cached_casters = (caster_min, caster_max);
+                self.cached_water = self.water_level;
+                self.cached_rim = self.frame.rim;
+            } else {
+                self.static_hash = None;
             }
         }
+        self.update_shadow(caster_min, caster_max, view_proj, cam_pos);
         (
             self.draws.len() as u32,
             self.instance_data.len() as u32,
@@ -4178,6 +5322,10 @@ impl MeshPass {
             queue.write_buffer(&self.mirror_buf, 0, bytemuck::bytes_of(&self.mirror_frame));
         }
         for d in &self.deforms {
+            #[cfg(feature = "gpu-skin")]
+            if let Some(g) = d.kind.skin().filter(|_| self.skin_on) {
+                g.upload(queue);
+            }
             if let Some(m) = self.meshes.get(d.mesh as usize) {
                 match &d.ranges {
                     Some(ranges) => {
@@ -4196,13 +5344,19 @@ impl MeshPass {
                 }
             }
         }
-        if !self.instance_data.is_empty() {
+        #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+        let upload_instances = self.instance_upload_dirty.replace(false);
+        #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+        let upload_instances = true;
+        if upload_instances && !self.instance_data.is_empty() {
             queue.write_buffer(
                 &self.instance_buf,
                 0,
                 bytemuck::cast_slice(&self.instance_data),
             );
         }
+        #[cfg(feature = "face")]
+        self.skins.upload(queue);
     }
 
     /// Fit the shadow camera(s) around this frame's casters: one map, or
@@ -4375,19 +5529,21 @@ impl MeshPass {
                 .filter(|_| k == 0);
             let solid = Some(&self.shadow_pipeline);
             let cut = if mask.is_some() { None } else { solid };
-            self.draw_range(
+            self.draw_range_filtered(
                 &mut pass,
-                [solid, solid, solid, solid, cut, cut],
+                per_variant([solid, solid, solid, solid, cut, cut], cut),
                 group,
                 0..self.opaque_draws,
+                1,
             );
             if let Some(((_, m), g)) = mask {
                 let m = Some(m);
-                self.draw_range(
+                self.draw_range_filtered(
                     &mut pass,
-                    [None, None, None, None, m, m],
+                    per_variant([None, None, None, None, m, m], m),
                     g,
                     0..self.opaque_draws,
+                    1,
                 );
             }
         }
@@ -4395,12 +5551,66 @@ impl MeshPass {
 
     pub fn draw_opaque<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         self.draw_range(pass, self.pipes(0), &self.bind_group, 0..self.opaque_draws);
+        #[cfg(feature = "print")]
+        if self.has_hidden_back {
+            if let Some(p) = &self.hidden_back_pipeline {
+                self.draw_range(
+                    pass,
+                    [Some(p); VARIANTS],
+                    &self.bind_group,
+                    0..self.opaque_draws,
+                );
+            }
+        }
         if self.has_outline {
             // Inverted hulls: back faces pushed outward, so only the rim
             // around each silhouette survives the depth test.
             self.draw_range(
                 pass,
-                [Some(&self.outline_pipeline); 6],
+                [Some(&self.outline_pipeline); VARIANTS],
+                &self.bind_group,
+                0..self.opaque_draws,
+            );
+        }
+        #[cfg(feature = "wireframe")]
+        if self.has_wireframe {
+            if let Some(p) = &self.wireframe_pipeline {
+                pass.set_bind_group(0, &self.bind_group, &[]);
+                pass.set_vertex_buffer(1, self.instance_buf.slice(..));
+                pass.set_pipeline(p);
+                let mut bound = u32::MAX;
+                for d in &self.draws[0..self.opaque_draws] {
+                    let has_w = self.instance_data[d.first as usize..(d.first + d.count) as usize]
+                        .iter()
+                        .any(|inst| {
+                            self.materials
+                                .get(inst.params[0] as usize)
+                                .is_some_and(|m| m.extra[3] < -0.5)
+                        });
+                    if !has_w {
+                        continue;
+                    }
+                    let m = &self.meshes[d.mesh as usize];
+                    let Some((ref edge_buf, edge_count)) = m.edges else {
+                        continue;
+                    };
+                    if bound != d.mesh {
+                        pass.set_vertex_buffer(0, m.vertices.slice(..));
+                        pass.set_index_buffer(edge_buf.slice(..), wgpu::IndexFormat::Uint32);
+                        bound = d.mesh;
+                    }
+                    pass.draw_indexed(0..edge_count, 0, d.first..d.first + d.count);
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "print")]
+    pub fn draw_gbuf<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if let Some(p) = &self.gbuf_pipeline {
+            self.draw_range(
+                pass,
+                [Some(p); VARIANTS],
                 &self.bind_group,
                 0..self.opaque_draws,
             );
@@ -4466,11 +5676,25 @@ impl MeshPass {
     fn draw_range<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'a>,
-        // The pipeline for each `Variant`; draws whose entry is `None` are
-        // skipped (pipelines not built, or drawn by another call).
-        pipes: [Option<&'a wgpu::RenderPipeline>; 6],
+        pipes: [Option<&'a wgpu::RenderPipeline>; VARIANTS],
         group: &'a wgpu::BindGroup,
         range: std::ops::Range<usize>,
+    ) {
+        self.draw_range_filtered(pass, pipes, group, range, 0);
+    }
+
+    /// `filter`: `0` draws everything, `1` shadow casters only, `2` planar
+    /// reflection (skips dense non-shadow-casting instanced ground cover like
+    /// grass blades, matching world-taste `LAYER.NO_REFLECT`).
+    fn draw_range_filtered<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        // The pipeline for each `Variant`; draws whose entry is `None` are
+        // skipped (pipelines not built, or drawn by another call).
+        pipes: [Option<&'a wgpu::RenderPipeline>; VARIANTS],
+        group: &'a wgpu::BindGroup,
+        range: std::ops::Range<usize>,
+        filter: u8,
     ) {
         if range.is_empty() {
             return;
@@ -4480,6 +5704,14 @@ impl MeshPass {
         let mut bound = u32::MAX;
         let mut set: Option<&wgpu::RenderPipeline> = None;
         for d in &self.draws[range] {
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            if (filter == 1 && !d.casts_shadow)
+                || (filter == 2 && !d.casts_shadow && d.count > 1024)
+            {
+                continue;
+            }
+            #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+            let _ = filter;
             let Some(p) = pipes[d.variant as usize] else {
                 continue;
             };
@@ -4496,11 +5728,82 @@ impl MeshPass {
             pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
         }
     }
+
+    /// Allocation-free hash of every per-node input that affects `instance_data`
+    /// and `draws`. Returns `None` when any dynamic layout (paths, animated
+    /// glyphs, floods, root motion or batched 2D shapes) is active.
+    #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+    fn static_items_hash(&self, frame: &FrameState) -> Option<u64> {
+        #[cfg(feature = "motion-graphics")]
+        if !self.batches.is_empty() {
+            return None;
+        }
+        #[cfg(feature = "humanoid")]
+        if self.root_motion {
+            return None;
+        }
+        if !frame.floods.is_empty() {
+            return None;
+        }
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ u64::from(self.legacy);
+        let mix = |h: &mut u64, v: u64| {
+            *h = (*h ^ v).wrapping_mul(0x0000_0100_0000_01b3);
+        };
+        for item in &self.items {
+            if frame.path_instances(item.node).is_some() {
+                return None;
+            }
+            #[cfg(feature = "text3d")]
+            if item.glyphs.is_some() {
+                return None;
+            }
+            let n = item.node as usize;
+            mix(&mut h, u64::from(frame.world_visible[n]));
+            mix(&mut h, u64::from(frame.world_opacity[n].to_bits()));
+            for f in frame.world[n].to_cols_array() {
+                mix(&mut h, u64::from(f.to_bits()));
+            }
+            let anim = &frame.local[n];
+            match anim.color {
+                Some(c) => {
+                    mix(&mut h, 1);
+                    for ch in [c.r, c.g, c.b, c.a] {
+                        mix(&mut h, u64::from(ch.to_bits()));
+                    }
+                }
+                None => mix(&mut h, 0),
+            }
+            match anim.emissive_intensity {
+                Some(e) => {
+                    mix(&mut h, 1);
+                    mix(&mut h, u64::from(e.to_bits()));
+                }
+                None => mix(&mut h, 0),
+            }
+            let clip = crate::clip::raw(&item.clip, frame);
+            for row in clip {
+                for f in row {
+                    mix(&mut h, u64::from(f.to_bits()));
+                }
+            }
+        }
+        Some(h)
+    }
+
+    /// The skinning pre-pass: before anything draws a posed model.
+    pub fn encode_skin(&self, enc: &mut wgpu::CommandEncoder) {
+        #[cfg(feature = "gpu-skin")]
+        if let Some(p) = self.skin.as_ref().filter(|_| self.skin_on) {
+            p.encode(enc, self.deforms.iter().filter_map(|d| d.kind.skin()));
+        }
+        #[cfg(not(feature = "gpu-skin"))]
+        let _ = enc;
+    }
 }
 
 impl MeshPass {
     /// Per-variant pipelines for a main pass: `o` 0 opaque, 1 blended.
-    fn pipes(&self, o: usize) -> [Option<&wgpu::RenderPipeline>; 6] {
+    fn pipes(&self, o: usize) -> [Option<&wgpu::RenderPipeline>; VARIANTS] {
         let base = [&self.opaque_pipeline, &self.blend_pipeline][o];
         let matte = self
             .matte_pipelines
@@ -4516,7 +5819,11 @@ impl MeshPass {
         } else {
             Some(base)
         };
-        [Some(base), matte, surface, two, Some(base), two]
+        #[cfg(feature = "face")]
+        let soft = self.coverage_pipeline.as_ref().filter(|_| o == 0);
+        #[cfg(not(feature = "face"))]
+        let soft = None;
+        per_variant([Some(base), matte, surface, two, Some(base), two], soft)
     }
 }
 
@@ -4530,11 +5837,8 @@ fn build_pipelines(
     wgpu::RenderPipeline,
     wgpu::RenderPipeline,
 ) {
-    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     let pipeline = |blend: bool, outline: bool| {
-        mesh_pipeline(
-            device, module, pl, samples, blend, outline, false, false, false,
-        )
+        mesh_pipeline::<false>(device, module, pl, samples, blend, outline, false, false)
     };
     (
         pipeline(false, false),
@@ -4550,13 +5854,190 @@ fn build_matte_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
-    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(
-            device, module, pl, samples, false, false, true, false, false,
-        ),
-        mesh_pipeline(device, module, pl, samples, true, false, true, false, false),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, true, false),
+        mesh_pipeline::<false>(device, module, pl, samples, true, false, true, false),
     )
+}
+
+#[cfg(feature = "print")]
+fn build_gbuf_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("mesh-gbuf"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_gbuf"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_gbuf"),
+            compilation_options: Default::default(),
+            targets: &[
+                Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                }),
+                Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                }),
+            ],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+#[cfg(feature = "print")]
+fn build_hidden_back_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("mesh-hidden-back"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_mesh"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: wgpu::PrimitiveState {
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: samples,
+            ..Default::default()
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_hidden_back"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: HDR_FORMAT,
+                blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Opaque and blended pipelines for procedural surfaces (`fs_mesh` from
+/// the surface module).
+#[cfg(feature = "wireframe")]
+fn build_wireframe_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("mesh-wireframe"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_wire"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::LineList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: samples,
+            ..Default::default()
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_wire"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: HDR_FORMAT,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
 }
 
 /// Opaque and blended pipelines for procedural surfaces (`fs_mesh` from
@@ -4567,14 +6048,9 @@ fn build_surface_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
-    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(
-            device, module, pl, samples, false, false, false, false, false,
-        ),
-        mesh_pipeline(
-            device, module, pl, samples, true, false, false, false, false,
-        ),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, false, false),
+        mesh_pipeline::<false>(device, module, pl, samples, true, false, false, false),
     )
 }
 
@@ -4586,17 +6062,14 @@ fn build_cutout_pipelines(
     pl: &wgpu::PipelineLayout,
     samples: u32,
 ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
-    // TODO: pass motion_blur_mrt = true when motion blur is enabled
     (
-        mesh_pipeline(
-            device, module, pl, samples, false, false, false, true, false,
-        ),
+        mesh_pipeline::<false>(device, module, pl, samples, false, false, false, true),
         build_shadow_pipeline(device, module, pl, true),
     )
 }
 
 #[allow(clippy::too_many_arguments)]
-fn mesh_pipeline(
+fn mesh_pipeline<const COVERAGE: bool>(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     pl: &wgpu::PipelineLayout,
@@ -4605,21 +6078,14 @@ fn mesh_pipeline(
     outline: bool,
     matte: bool,
     two_sided: bool,
-    _motion_blur_mrt: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
-    // Single HDR target: mesh shaders return `@location(0) vec4<f32>`.
-    // Real-time motion blur reconstructs velocity from depth when the mesh
-    // pass is not writing an MRT velocity buffer.
-    let targets = [Some(wgpu::ColorTargetState {
-        format: HDR_FORMAT,
-        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-        write_mask: wgpu::ColorWrites::ALL,
-    })];
-
+    // A const parameter: only native builds make a soft cut-out pipeline.
+    let coverage = COVERAGE;
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
     {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(match (blend, outline, matte) {
+                _ if coverage => "mesh-coverage",
                 (_, true, _) => "mesh-outline",
                 (true, _, true) => "mesh-blend-matte",
                 (true, _, _) => "mesh-blend",
@@ -4645,7 +6111,7 @@ fn mesh_pipeline(
                 ],
             },
             primitive: wgpu::PrimitiveState {
-                cull_mode: match (blend || two_sided, outline) {
+                cull_mode: match (blend || two_sided || coverage, outline) {
                     (_, true) => Some(wgpu::Face::Front),
                     (true, _) => None,
                     _ => Some(wgpu::Face::Back),
@@ -4668,15 +6134,33 @@ fn mesh_pipeline(
                 entry_point: Some(match (outline, matte) {
                     (true, _) => "fs_outline",
                     (_, true) => "fs_matte",
+                    _ if coverage => "fs_coverage",
                     _ => "fs_mesh",
                 }),
                 compilation_options: Default::default(),
-                targets: &targets,
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    // Soft cut-outs write alpha 1 where they cover, so this
+                    // leaves their colour as it is.
+                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
             }),
             multiview_mask: None,
             cache: None,
         })
     }
+}
+
+/// The soft cut-out pipeline (`Variant::Coverage`).
+#[cfg(feature = "face")]
+fn build_coverage_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    mesh_pipeline::<true>(device, module, pl, samples, false, false, false, true)
 }
 
 fn build_shadow_pipeline(
@@ -4685,7 +6169,7 @@ fn build_shadow_pipeline(
     pl: &wgpu::PipelineLayout,
     mask: bool,
 ) -> wgpu::RenderPipeline {
-    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 13 => Float32x2, 14 => Float32x4];
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("shadow"),
         layout: Some(pl),
@@ -4736,9 +6220,22 @@ const LIGHT_SCALE: f32 = 1.0;
 /// Ambient lights fill gently; the environment carries most indirect light.
 const AMBIENT_SCALE: f32 = 0.5;
 
-fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32) {
+fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32, casts_shadow: bool) {
+    #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+    let _ = casts_shadow;
     match draws.last_mut() {
-        Some(d) if d.mesh == mesh && d.variant == variant && d.first + d.count == first => {
+        Some(d)
+            if d.mesh == mesh && d.variant == variant && d.first + d.count == first && {
+                #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+                {
+                    d.casts_shadow == casts_shadow
+                }
+                #[cfg(not(any(feature = "outdoor", not(target_arch = "wasm32"))))]
+                {
+                    true
+                }
+            } =>
+        {
             d.count += 1
         }
         _ => draws.push(Draw {
@@ -4746,6 +6243,8 @@ fn push_draw(draws: &mut Vec<Draw>, mesh: u32, variant: Variant, first: u32) {
             first,
             count: 1,
             variant,
+            #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
+            casts_shadow,
         }),
     }
 }
@@ -4998,6 +6497,49 @@ fn view_slices(
         *o = (c, (r * 16.0).ceil() / 16.0);
     }
     Some(out)
+}
+
+#[cfg(feature = "models")]
+mod characters;
+#[cfg(feature = "film")]
+mod film;
+#[cfg(feature = "models")]
+use characters::*;
+
+/// Host-set weights, this frame's lipsync and `face` weights, and the
+/// model's own `morph` map, in that order of precedence.
+#[cfg(feature = "models")]
+type Live<'a> = (
+    &'a [(u32, String, f32)],
+    &'a FrameState,
+    &'a BTreeMap<String, f32>,
+);
+
+/// Lipsync and `face` weights add to the node's `model.morph` value.
+#[cfg(all(feature = "models", feature = "face"))]
+fn face_weight(
+    frame: &FrameState,
+    map: &BTreeMap<String, f32>,
+    node: u32,
+    name: &str,
+    k: usize,
+) -> Option<f32> {
+    let base = morph_weight(map, name, k).unwrap_or(0.0);
+    frame
+        .morph(node, name)
+        .filter(|_| !name.is_empty())
+        .map(|w| (w + base).clamp(-1.0, 1.0))
+}
+
+#[cfg(all(feature = "models", not(feature = "face")))]
+fn face_weight(
+    _: &FrameState,
+    _: &BTreeMap<String, f32>,
+    _: u32,
+    _: &str,
+    _: usize,
+) -> Option<f32> {
+    None
 }
 
 #[cfg(test)]

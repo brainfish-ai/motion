@@ -53,7 +53,7 @@ export { toGlb, glbDataUri, base64, quat, jointPositions, skinWeights } from "./
 export * from "./scene.ts";
 export type { PatchOptions } from "./surface.ts";
 export { Surface, patch, ribbon } from "./surface.ts";
-export { detailTexture, pngDataUri, pngRgb } from "./texture.ts";
+export { detailTexture, pngDataUri, pngRgb, pngRgba } from "./texture.ts";
 export type { DetailKind, DetailOptions } from "./texture.ts";
 export { gltfNodes, readGltf } from "./gltf.ts";
 export type { GltfImport, GltfPart } from "./gltf.ts";

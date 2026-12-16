@@ -25,20 +25,21 @@ export const scene = defineScene({
     reflections: "night",
   },
   post: {
-    bloom: 1.2,
+    bloom: 0.7,
     vignette: 0.35,
-    grain: 0.08,
+    grain: 0.04,
     chromatic_aberration: 0.15,
     tone_mapping: "agx",
     msaa: 4,
   },
   materials: {
-    neon_knot: { preset: "neon", color: "#ff2ec4", emissive: "#ff2ec4", emissive_intensity: 5 },
+    neon_knot: { preset: "neon", color: "#ff4fd0", emissive: "#ff2ec4", emissive_intensity: 2.6 },
     mirror: { preset: "chrome" },
-    hook: { preset: "glossy_plastic", color: "#ffffff", emissive: "#ffffff", emissive_intensity: 0.6 },
+    hook: { color: "#ffffff", unlit: true },
+    kicker: { color: "#c9b8ff", unlit: true },
   },
   nodes: {
-    hero: {},
+    hero: { transform: { position: [0, -0.8, 0], scale: [0.78, 0.78, 0.78] } },
     knot: {
       parent: "hero",
       mesh: mesh({ torus_knot: { radius: 0.8, tube: 0.24, p: 2, q: 3 } }, { material: "neon_knot" }),
@@ -61,13 +62,24 @@ export const scene = defineScene({
         colors: ["#00e5ff", "#ff2ec4", "#ffffff00"],
       },
     },
+    // Copy states what the demo is (one typed scene, exported in every
+    // format), so it makes no claim about who made it or how fast.
     hook_text: {
-      transform: { position: [0, 1.8, 0.4] },
-      text: text("One typed scene. Every format.", {
-        font: "display_black",
-        size: 0.17,
-        max_width: 2.8,
+      transform: { position: [0, 1.12, 0.6] },
+      text: text("One typed scene.\nEvery format.", {
+        font: "space_grotesk",
+        size: 0.34,
         material: "hook",
+        letter_spacing: -0.01,
+      }),
+    },
+    kicker: {
+      transform: { position: [0, 1.8, 0.6] },
+      text: text("MOTION SDK  /  LOOP", {
+        font: "jetbrains_mono",
+        size: 0.15,
+        material: "kicker",
+        letter_spacing: 0.28,
       }),
     },
   },

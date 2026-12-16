@@ -35,6 +35,12 @@ import svgPainterCode from "../../../examples/ts/svg-painter.ts?raw";
 import cityBlockScene from "../../../examples/ts/city-block";
 import cityBlockCode from "../../../examples/ts/city-block.ts?raw";
 
+import worldTasteValleyScene from "../../../examples/ts/world-taste-valley";
+import worldTasteValleyCode from "../../../examples/ts/world-taste-valley.ts?raw";
+
+import worldTasteMeadowScene from "../../../examples/ts/world-taste-meadow";
+import worldTasteMeadowCode from "../../../examples/ts/world-taste-meadow.ts?raw";
+
 import orbitalBoosterScene from "../../../examples/ts/orbital-booster";
 import orbitalBoosterCode from "../../../examples/ts/orbital-booster.ts?raw";
 
@@ -54,7 +60,22 @@ import helloOrbCode from "../../../examples/ts/hello-orb.ts?raw";
 import vrPanoramasScene from "../../../examples/ts/vr-panoramas";
 import vrPanoramasCode from "../../../examples/ts/vr-panoramas.ts?raw";
 
+import polarExplorerScene from "../../../examples/ts/polar-explorer";
+import polarExplorerCode from "../../../examples/ts/polar-explorer.ts?raw";
+
 export type DemoCategory = "Showcase" | "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
+
+export interface DemoCredit {
+  label?: string;
+  project: string;
+  projectHref: string;
+  author?: string;
+  handle?: string;
+  handleHref?: string;
+  license: string;
+  licenseHref: string;
+  note?: string;
+}
 
 export interface DemoEntry {
   id: string;
@@ -64,9 +85,32 @@ export interface DemoEntry {
   scene: Scene;
   code: string;
   duration: number;
+  /** Uses the opt-in @motion-sdk/core/fur bundle (shell/fin fur, meshopt, wireframe). */
+  fur?: boolean;
   /** Eyes (and a frame) that follow the pointer, driven by @motion-sdk/core/gaze. */
   gaze?: PointerGaze;
+  /** Visible attribution for ported demos or external assets. */
+  credit?: DemoCredit;
 }
+
+const POLAR_EXPLORER_CREDIT: DemoCredit = {
+  label: "Assets",
+  project: "Z-Image-Turbo (Apache-2.0)",
+  projectHref: "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+  license: "TRELLIS.2 (MIT)",
+  licenseHref: "https://huggingface.co/microsoft/TRELLIS.2-4B",
+  note: "Blender 5.0 retopology & 27-bone rig · meshoptimizer (MIT)",
+};
+
+const WORLD_TASTE_CREDIT: DemoCredit = {
+  project: "world-taste",
+  projectHref: "https://github.com/StarKnightt/world-taste",
+  author: "Prasenjit",
+  handle: "@prasenx",
+  handleHref: "https://x.com/prasenx",
+  license: "MIT",
+  licenseHref: "https://github.com/StarKnightt/world-taste/blob/main/LICENSE",
+};
 
 const durationOf = (scene: Scene, fallback = 6): number => {
   const d = scene.timeline?.duration;
@@ -100,6 +144,11 @@ export const DEMO_CATEGORIES: readonly DemoCategory[] = [
 
 export const DEMOS: readonly DemoEntry[] = [
   // Same order as the website's /demos page (apps/docs/lib/demos.mjs).
+  {
+    ...demo("polar-explorer", "Polar explorer", "Showcase", "examples/ts/polar-explorer.ts", polarExplorerScene, polarExplorerCode),
+    fur: true,
+    credit: POLAR_EXPLORER_CREDIT,
+  },
   { ...demo("mona-lisa-eyes", "Mona Lisa", "Showcase", "examples/ts/mona-lisa-eyes.ts", monaLisaScene, monaLisaCode), gaze: monaLisaGaze },
   demo("launch-promo", "Launch promo: Off Register", "Motion & UI", "examples/ts/launch-promo.ts", launchPromoScene, launchPromoCode),
   demo("comet-orb", "Comet orb", "Motion & UI", "examples/ts/comet-orb.ts", cometOrbScene, cometOrbCode),
@@ -153,6 +202,28 @@ export const DEMOS: readonly DemoEntry[] = [
     splatCornerCode,
   ),
   demo("city-block", "City block", "Characters & Worlds", "examples/ts/city-block.ts", cityBlockScene, cityBlockCode),
+  {
+    ...demo(
+      "world-taste-valley",
+      "World taste: the valley",
+      "Characters & Worlds",
+      "examples/ts/world-taste-valley.ts",
+      worldTasteValleyScene,
+      worldTasteValleyCode,
+    ),
+    credit: WORLD_TASTE_CREDIT,
+  },
+  {
+    ...demo(
+      "world-taste-meadow",
+      "World taste: meadow lake",
+      "Characters & Worlds",
+      "examples/ts/world-taste-meadow.ts",
+      worldTasteMeadowScene,
+      worldTasteMeadowCode,
+    ),
+    credit: WORLD_TASTE_CREDIT,
+  },
 ];
 
 export const DEMO_BY_ID: ReadonlyMap<string, DemoEntry> = new Map(DEMOS.map((d) => [d.id, d]));

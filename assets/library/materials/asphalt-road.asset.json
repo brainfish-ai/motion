@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/asphalt-road",
+  "name": "Road asphalt",
+  "category": "materials",
+  "kind": "material",
+  "description": "Worn dark asphalt with fine aggregate, tyre polish and faint oil stains.",
+  "tags": [
+    "asphalt",
+    "road",
+    "tarmac",
+    "street",
+    "ground",
+    "urban"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Worn dark grey city road asphalt with fine mixed aggregate, subtle tyre polish and faint oil stains, evenly spread, with no cracks, patches, lines or markings. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        3.0,
+        3.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "asphalt-road.albedo.webp",
+          "sha256": "11280b07c6a04fe46c4bd74bf05502293ba7c2fbac5b6391584c4e4d6505cf4a",
+          "bytes": 345662,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "asphalt-road.normal.webp",
+          "sha256": "22c355fbc8730508308279f4b231aa258a2268bfc9e1d881c1e3f1c52f65382b",
+          "bytes": 117840,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "asphalt-road.orm.webp",
+          "sha256": "4f3b0cd0eac951dea7bac3881768bc04447b3f37f31888608acb83c525f5dddc",
+          "bytes": 38644,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#595956",
+        "metalness": 0.0,
+        "roughness": 0.748
+      }
+    }
+  },
+  "build": {
+    "sha256": "b8a0d21be7ea48ff9f27b0981575ee5ce5f20439951913e3e4d0d58c331c13eb",
+    "bytes": 502146,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "asphalt-road.png",
+      "sha256": "e24c06518c568a33c3fd971e99547db4380d7838e84d23fbd3153c382a8d8f5f",
+      "key": "bebd09167a3f87bb4b80d3e4cdcec3166bb3a2244a2f91c18c38bf7d8895dc2c"
+    }
+  }
+}

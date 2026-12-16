@@ -1,0 +1,161 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/facade-shopfront-lit",
+  "name": "Shopfront, lit",
+  "category": "buildings",
+  "kind": "model",
+  "description": "The painted timber shopfront with its display window and door glowing warm from inside, for a high street at night.",
+  "tags": [
+    "shopfront",
+    "shop",
+    "storefront",
+    "facade",
+    "lit",
+    "night",
+    "window",
+    "modular",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "facade",
+      "seed": 0,
+      "params": {
+        "lit": true,
+        "style": "shopfront"
+      }
+    }
+  },
+  "build": {
+    "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29",
+    "bytes": 39188,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      3.6,
+      0.64
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.32
+      ],
+      "max": [
+        1.5,
+        3.6,
+        0.32
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 762,
+        "vertices": 1408,
+        "bytes": 39188,
+        "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
+      },
+      {
+        "level": 1,
+        "triangles": 762,
+        "vertices": 1408,
+        "bytes": 39188,
+        "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
+      }
+    ],
+    "materials": {
+      "gilt": {
+        "material": {
+          "color": "#c9a352",
+          "metalness": 0.9,
+          "roughness": 0.3
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#2a2a2c",
+          "metalness": 0.3,
+          "opacity": 0.3,
+          "roughness": 0.04
+        }
+      },
+      "paint": {
+        "tint": true,
+        "library": "materials/paint-wood",
+        "material": {
+          "clearcoat": 0.4,
+          "color": "#1f3a33",
+          "metalness": 0.0,
+          "roughness": 0.35
+        }
+      },
+      "room": {
+        "library": "materials/shop-interiors",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ffe1b8",
+          "emissive_intensity": 0.7,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "sign": {
+        "library": "materials/shop-signs",
+        "material": {
+          "clearcoat": 0.5,
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/granite",
+        "material": {
+          "color": "#a9a397",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#8b867c",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "wall": {
+        "preset": "stucco",
+        "library": "materials/stucco-cream",
+        "material": {
+          "color": "#d9cfbd",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "tile": [
+            1.5,
+            1.8
+          ]
+        }
+      }
+    },
+    "params": {
+      "height": 3.6,
+      "lit": true,
+      "shop": "bakery",
+      "style": "shopfront",
+      "width": 3.0
+    },
+    "thumbnail": {
+      "file": "facade-shopfront-lit.png",
+      "sha256": "acb9ec759af814de169bfff5a18cde5bdc09231a72acd500437bdb74e9327993",
+      "key": "74a470753326b623d4b570c4bf0cba9f89802b41833a796281f96f33f9ba0efe"
+    }
+  }
+}

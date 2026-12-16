@@ -113,7 +113,7 @@ impl Report {
         });
     }
 
-    fn error(
+    pub fn error(
         &mut self,
         code: &str,
         path: String,
@@ -123,7 +123,7 @@ impl Report {
         self.push(Severity::Error, code, path, message.into(), fix.into());
     }
 
-    fn warn(
+    pub fn warn(
         &mut self,
         code: &str,
         path: String,
@@ -402,6 +402,10 @@ fn levenshtein(a: &str, b: &str) -> usize {
 // Semantic validation
 // ---------------------------------------------------------------------------
 
+#[cfg(feature = "film")]
+#[path = "validate_film.rs"]
+mod film_checks;
+
 struct Ctx<'a> {
     /// The expanded scene (prefabs and repeats flattened).
     scene: &'a Scene,
@@ -431,6 +435,18 @@ impl Ctx<'_> {
                 format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":{clamped}}}"),
             );
         }
+    }
+
+    /// `range` for an f32 field, with the bounds held in f32: 0.2 written
+    /// in JSON reads as 0.2000000030, which must still pass at 0.2.
+    #[cfg(feature = "face")]
+    fn range32(&mut self, path: String, what: &str, v: f32, min: f64, max: f64) {
+        let v = if v >= min as f32 && v <= max as f32 {
+            (v as f64).clamp(min, max)
+        } else {
+            v as f64
+        };
+        self.range(path, what, v, min, max);
     }
 
     fn positive(&mut self, path: String, what: &str, v: f64) {
@@ -494,6 +510,8 @@ fn validate_scene_full(scene: &Scene, mode: Mode) -> Report {
     check_canvas(&mut cx);
     check_camera(&mut cx);
     check_shots(&mut cx);
+    #[cfg(feature = "film")]
+    film_checks::check(&mut cx);
     check_lighting(&mut cx);
     check_post(&mut cx);
     check_textures(&mut cx);
@@ -1059,6 +1077,31 @@ fn check_lighting(cx: &mut Ctx) {
             0.0,
             10.0,
         );
+        #[cfg(feature = "authoring")]
+        cx.range(
+            "/environment/fog/height_falloff".into(),
+            "fog height falloff",
+            f.height_falloff as f64,
+            0.0,
+            500.0,
+        );
+    }
+    #[cfg(feature = "authoring")]
+    if let Some(w) = &cx.scene.environment.wind {
+        cx.range(
+            "/environment/wind/amount".into(),
+            "wind amount",
+            w.amount as f64,
+            0.0,
+            4.0,
+        );
+        cx.range(
+            "/environment/wind/speed".into(),
+            "wind speed",
+            w.speed as f64,
+            0.0,
+            8.0,
+        );
     }
 }
 
@@ -1143,12 +1186,26 @@ fn check_post(cx: &mut Ctx) {
             0.5,
             32.0,
         );
+        let max_blur_cap = {
+            #[cfg(feature = "print")]
+            {
+                if d.tilt[0] != 0.0 || d.tilt[1] != 0.0 || d.plane_normal.is_some() {
+                    0.08
+                } else {
+                    0.05
+                }
+            }
+            #[cfg(not(feature = "print"))]
+            {
+                0.05
+            }
+        };
         cx.range(
             "/post/dof/max_blur".into(),
             "max_blur",
             d.max_blur as f64,
             0.0,
-            0.05,
+            max_blur_cap,
         );
         if let Some(id) = &d.focus {
             if !cx.scene.nodes.contains_key(id) {
@@ -1238,6 +1295,21 @@ fn check_post(cx: &mut Ctx) {
             format!("msaa must be 1, 2, 4 or 8 (got {})", p.msaa),
             "{\"op\":\"replace\",\"path\":\"/post/msaa\",\"value\":4}",
         );
+    }
+    #[cfg(feature = "shader-graph")]
+    if !p.passes.is_empty() {
+        let raw = serde_json::to_value(&p.passes).unwrap_or(serde_json::Value::Null);
+        match crate::custom_shader::read_post_passes(&raw) {
+            Ok(_) => {}
+            Err((path, msg)) => {
+                cx.report.error(
+                    "custom_post_invalid",
+                    format!("/post/passes{path}"),
+                    msg,
+                    "each pass needs a WGSL string assigning `color` (see docs/features/custom-shaders)",
+                );
+            }
+        }
     }
 }
 
@@ -1385,12 +1457,51 @@ fn check_materials(cx: &mut Ctx) {
                 100.0,
             );
         }
+        #[cfg(feature = "face")]
+        if let Some(skin) = &m.skin {
+            check_skin_material(cx, m, skin, &format!("{base}/skin"));
+        }
+        #[cfg(feature = "face")]
+        check_face_layers(cx, m, &base);
+        #[cfg(feature = "shader-graph-validate")]
+        if let Some(graph) = &m.shader_graph {
+            crate::shader_graph_compiler::validate_shader_graph_json(
+                graph,
+                &format!("{base}/shader_graph"),
+                &mut cx.report,
+            );
+        }
+        #[cfg(feature = "shader-graph-validate")]
+        if let Some(raw) = &m.custom_shader {
+            match crate::custom_shader::read_custom_shader(raw) {
+                Ok(cs) => {
+                    if let Err(msg) = crate::custom_shader::validate_custom_shader(&cs) {
+                        cx.report.error(
+                            "custom_shader_invalid",
+                            format!("{base}/custom_shader"),
+                            msg,
+                            "assign the slot target (base, n, emissive, sg_t, opacity, disp)",
+                        );
+                    }
+                }
+                Err((path, msg)) => {
+                    cx.report.error(
+                        "custom_shader_invalid",
+                        format!("{base}/custom_shader{path}"),
+                        msg,
+                        "use WGSL strings on displace, color, normal, emissive, transmission, alpha",
+                    );
+                }
+            }
+        }
         if cx.mode == Mode::Final
             && !cx
                 .scene
                 .nodes
                 .values()
-                .any(|n| n.material() == Some(name.as_str()))
+                .filter_map(|n| n.material())
+                .any(|m| m == name || used_wet(m, name))
+            && !asset_uses_material(cx.scene, name)
         {
             cx.report.warn(
                 "unused",
@@ -1400,6 +1511,17 @@ fn check_materials(cx: &mut Ctx) {
             );
         }
     }
+}
+
+/// Whether `used` is a rain-darkened copy of material `name`.
+fn used_wet(used: &str, name: &str) -> bool {
+    #[cfg(feature = "film")]
+    return crate::film::wet_source(used) == Some(name);
+    #[cfg(not(feature = "film"))]
+    return {
+        let _ = (used, name);
+        false
+    };
 }
 
 /// A plain id: 1-64 chars of `[A-Za-z0-9_-]`, not starting with `$`.
@@ -2279,6 +2401,27 @@ fn check_soft(cx: &mut Ctx, s: &crate::SoftTissue, base: String) {
     }
 }
 
+#[cfg(feature = "humanoid")]
+fn check_library_clip(cx: &mut Ctx, clip: &str, path: String) {
+    use crate::humanoid::{LIBRARY_CLIPS, LIBRARY_PREFIX};
+    let Some(name) = clip.strip_prefix(LIBRARY_PREFIX) else {
+        return;
+    };
+    if LIBRARY_CLIPS.contains(&name) {
+        return;
+    }
+    let fix = match did_you_mean(name, LIBRARY_CLIPS.iter().copied()) {
+        Some(s) => format!("did you mean \"{LIBRARY_PREFIX}{s}\"? {{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{LIBRARY_PREFIX}{s}\"}}"),
+        None => format!("use one of: {LIBRARY_PREFIX}{}", LIBRARY_CLIPS.join(", library:")),
+    };
+    cx.report.error(
+        "unknown_library_clip",
+        path,
+        format!("the animation library has no clip `{name}`"),
+        fix,
+    );
+}
+
 fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
     if let Some(preset) = r.strip_prefix(PRESET_REF_PREFIX) {
         if MaterialPreset::from_name(preset).is_none() {
@@ -2300,6 +2443,10 @@ fn check_material_ref(cx: &mut Ctx, r: &str, path: String) {
         return;
     }
     if cx.scene.materials.contains_key(r) {
+        return;
+    }
+    #[cfg(feature = "assets")]
+    if library_material(cx, r, &path) {
         return;
     }
     let fix = if MaterialPreset::from_name(r).is_some() {
@@ -2488,6 +2635,76 @@ fn check_splats(cx: &mut Ctx, sp: &crate::Splats, base: &str) {
     }
 }
 
+/// `materials/<name>` names a textured material in the asset library,
+/// added when the scene's assets are resolved; true when `r` is one
+/// (malformed names are reported).
+#[cfg(feature = "assets")]
+fn library_material(cx: &mut Ctx, r: &str, path: &str) -> bool {
+    if !r.starts_with("materials/") {
+        return false;
+    }
+    if let Some(fixed) = crate::asset_id_fix(r) {
+        cx.report.error(
+            "invalid_asset_id",
+            path.to_string(),
+            format!("library material `{r}` must be `materials/<name>` in lowercase letters, digits and dashes"),
+            format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"{fixed}\"}} (or find the name with `motion-sdk assets search --category materials`)"),
+        );
+    }
+    true
+}
+
+/// An `asset` reference: a well-formed id, on a node with no content of
+/// its own (the asset's parts become its children), and mapped materials
+/// that exist.
+#[cfg(feature = "assets")]
+fn asset_uses_material(scene: &Scene, name: &str) -> bool {
+    scene.nodes.values().any(|n| {
+        matches!(&n.asset, Some(crate::AssetRef::Use(u)) if u.materials.values().any(|m| m == name))
+    })
+}
+
+#[cfg(not(feature = "assets"))]
+fn asset_uses_material(_: &Scene, _: &str) -> bool {
+    false
+}
+
+#[cfg(feature = "assets")]
+fn check_asset(cx: &mut Ctx, node: &Node, a: &crate::AssetRef, base: &str) {
+    let id_path = match a {
+        crate::AssetRef::Id(_) => format!("{base}/asset"),
+        crate::AssetRef::Use(_) => format!("{base}/asset/id"),
+    };
+    if let Some(fixed) = crate::asset_id_fix(a.id()) {
+        cx.report.error(
+            "invalid_asset_id",
+            id_path.clone(),
+            format!(
+                "asset id `{}` must be `<category>/<name>` in lowercase letters, digits and dashes",
+                a.id()
+            ),
+            format!("{{\"op\":\"replace\",\"path\":\"{id_path}\",\"value\":\"{fixed}\"}} (or find the id with `motion-sdk assets search`)"),
+        );
+    }
+    if node.content_count() > 0 || node.use_prefab.is_some() {
+        cx.report.error(
+            "asset_with_content",
+            format!("{base}/asset"),
+            "a node with an `asset` gets the asset's parts as children, so it cannot also have `mesh`, `text`, `particles`, `splats` or `use`",
+            "move the asset to a child node with \"parent\": \"<this id>\", or remove the other content",
+        );
+    }
+    if let crate::AssetRef::Use(u) = a {
+        for (slot, m) in &u.materials {
+            check_material_ref(
+                cx,
+                m,
+                format!("{base}/asset/materials/{}", escape_pointer(slot)),
+            );
+        }
+    }
+}
+
 fn check_nodes(cx: &mut Ctx) {
     let scene = cx.scene;
     for (id, node) in &scene.nodes {
@@ -2564,6 +2781,14 @@ fn check_nodes(cx: &mut Ctx) {
         }
         #[cfg(feature = "authoring")]
         check_rig(cx, id, node, &base);
+        #[cfg(feature = "face")]
+        if let Some(f) = &node.face {
+            check_face(cx, f, &format!("{base}/face"));
+        }
+        #[cfg(feature = "assets")]
+        if let Some(a) = &node.asset {
+            check_asset(cx, node, a, &base);
+        }
         #[cfg(feature = "authoring")]
         if let Some(c) = &node.cloth {
             check_cloth(cx, c, format!("{base}/cloth"));
@@ -3242,6 +3467,22 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 64.0,
             );
         }
+        #[cfg(feature = "authoring")]
+        Geometry::Blade {
+            width,
+            height,
+            segments,
+        } => {
+            pos(cx, "blade", "width", *width);
+            pos(cx, "blade", "height", *height);
+            cx.range(
+                format!("{base}/blade/segments"),
+                "segments",
+                *segments as f64,
+                1.0,
+                16.0,
+            );
+        }
         Geometry::Capsule { radius, length } => {
             pos(cx, "capsule", "radius", *radius);
             if *length < 0.0 {
@@ -3281,6 +3522,8 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
         }
         #[cfg(feature = "authoring")]
         Geometry::Shape(sh) => check_shape(cx, sh, format!("{base}/shape")),
+        #[cfg(feature = "face")]
+        Geometry::Hair(h) => check_groom(cx, h, &format!("{base}/hair")),
         Geometry::Model(m) => {
             if m.src.trim().is_empty() {
                 cx.report.error(
@@ -3304,6 +3547,10 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 #[cfg(feature = "authoring")]
                 {
                     let b = format!("{base}/model/animation");
+                    #[cfg(feature = "humanoid")]
+                    if let Some(c) = &a.clip {
+                        check_library_clip(cx, c, format!("{b}/clip"));
+                    }
                     cx.range(
                         format!("{b}/fade"),
                         "animation fade",
@@ -3327,6 +3574,8 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                             -100.0,
                             100.0,
                         );
+                        #[cfg(feature = "humanoid")]
+                        check_library_clip(cx, &l.clip, format!("{lb}/clip"));
                         if l.clip.trim().is_empty() {
                             cx.report.error(
                                 "out_of_range",
@@ -3337,6 +3586,25 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                         }
                     }
                 }
+            }
+            #[cfg(feature = "humanoid")]
+            for bone in m.humanoid.keys() {
+                if crate::humanoid::HUMANOID_BONES.contains(&bone.as_str()) {
+                    continue;
+                }
+                let fix = match did_you_mean(bone, crate::humanoid::HUMANOID_BONES.iter().copied()) {
+                    Some(s) => format!(
+                        "did you mean `{s}`? rename the key: {{\"op\":\"move\",\"from\":\"{base}/model/humanoid/{}\",\"path\":\"{base}/model/humanoid/{s}\"}}",
+                        escape_pointer(bone)
+                    ),
+                    None => format!("use one of: {}", crate::humanoid::HUMANOID_BONES.join(", ")),
+                };
+                cx.report.error(
+                    "unknown_bone",
+                    format!("{base}/model/humanoid/{}", escape_pointer(bone)),
+                    format!("`{bone}` is not a humanoid bone name"),
+                    fix,
+                );
             }
             for (joint, target) in &m.bones {
                 if !cx.scene.nodes.contains_key(target) {
@@ -3380,6 +3648,16 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                         "use e.g. 20",
                     );
                 }
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(v) = &t.valley {
+                pos(cx, "terrain/valley", "width", v.width);
+                pos(cx, "terrain/valley", "rise", v.rise);
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(bowl) = &t.bowl {
+                pos(cx, "terrain/bowl", "radius", bowl.radius);
+                pos(cx, "terrain/bowl", "depth", bowl.depth);
             }
         }
     }
@@ -3493,6 +3771,8 @@ fn check_value(cx: &mut Ctx, property: Property, value: &AnimValue, path: String
 }
 
 fn check_timeline(cx: &mut Ctx, tl: &Timeline, base: String) {
+    #[cfg(feature = "face")]
+    check_lipsync(cx, tl, &base);
     if tl.duration <= 0.0 && !tl.tracks.is_empty() {
         cx.report.error(
             "out_of_range",
@@ -3882,6 +4162,902 @@ fn check_exports(cx: &mut Ctx) {
     }
 }
 
+/// `timeline.lipsync` tracks: target, audio clip, cue order and ranges.
+#[cfg(feature = "face")]
+fn check_lipsync(cx: &mut Ctx, tl: &Timeline, base: &str) {
+    let scene = cx.scene;
+    for (id, l) in &tl.lipsync {
+        let b = format!("{base}/lipsync/{}", escape_pointer(id));
+        check_id(cx, id, &b, "lipsync track");
+        if base != "/timeline" {
+            cx.report.error(
+                "lipsync_in_clip",
+                b.clone(),
+                "lipsync tracks play on the main timeline only (they follow its audio clips)",
+                format!(
+                    "{{\"op\":\"move\",\"from\":\"{b}\",\"path\":\"/timeline/lipsync/{}\"}}",
+                    escape_pointer(id)
+                ),
+            );
+        }
+        face_node(
+            cx,
+            &l.target,
+            format!("{b}/target"),
+            "lipsync target",
+            false,
+        );
+        match l.audio.resolve(&scene.audio) {
+            Some(_) => {}
+            None => {
+                let (what, fix) = match (&l.audio, scene.audio.len()) {
+                    (_, 0) => (
+                        "the scene has no audio clips".to_string(),
+                        "add the clip it speaks first: {\"op\":\"add\",\"path\":\"/audio/-\",\"value\":{\"src\":\"line.wav\"}}".to_string(),
+                    ),
+                    (crate::AudioRef::Index(i), n) => (
+                        format!("audio {i} is not a clip (the scene has {n})"),
+                        format!("{{\"op\":\"replace\",\"path\":\"{b}/audio\",\"value\":{}}}", n - 1),
+                    ),
+                    (crate::AudioRef::Src(s), _) => {
+                        let srcs = scene.audio.iter().map(|c| c.src.as_str());
+                        let near = did_you_mean(s, srcs).unwrap_or(&scene.audio[0].src);
+                        (
+                            format!("no audio clip has src `{s}`"),
+                            format!("{{\"op\":\"replace\",\"path\":\"{b}/audio\",\"value\":{}}}", serde_json::Value::from(near)),
+                        )
+                    }
+                };
+                // A clip still to come while streaming, like any dangling reference.
+                let sev = match cx.mode {
+                    Mode::Streaming => Severity::Warning,
+                    Mode::Final => Severity::Error,
+                };
+                cx.report
+                    .push(sev, "lipsync_bad_audio", format!("{b}/audio"), what, fix);
+            }
+        }
+        if l.visemes.is_empty() {
+            let src = l
+                .audio
+                .resolve(&scene.audio)
+                .map_or("line.wav", |(_, c)| c.src.as_str());
+            cx.report.warn(
+                "lipsync_no_visemes",
+                format!("{b}/visemes"),
+                "this lipsync track has no mouth cues, so the mouth stays at rest",
+                format!("write them from the sound: motion-sdk lipsync {src} --scene scene.json --track {id} -o scene.json"),
+            );
+        }
+        let sorted = l.visemes.windows(2).all(|w| w[0].t <= w[1].t);
+        if !sorted {
+            let mut cues = l.visemes.clone();
+            cues.sort_by(|a, b| a.t.total_cmp(&b.t));
+            cx.report.error(
+                "visemes_unsorted",
+                format!("{b}/visemes"),
+                "mouth cues must be in time order",
+                format!(
+                    "{{\"op\":\"replace\",\"path\":\"{b}/visemes\",\"value\":{}}}",
+                    serde_json::to_string(&cues).unwrap_or_default()
+                ),
+            );
+        }
+        for (k, c) in l.visemes.iter().enumerate() {
+            if !(c.t >= 0.0 && c.t.is_finite()) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{b}/visemes/{k}/t"),
+                    format!("cue time must be zero or more seconds (got {})", c.t),
+                    format!("{{\"op\":\"replace\",\"path\":\"{b}/visemes/{k}/t\",\"value\":0}}"),
+                );
+            }
+            cx.range(
+                format!("{b}/visemes/{k}/w"),
+                "cue weight",
+                c.w as f64,
+                0.0,
+                1.0,
+            );
+        }
+        for (key, shapes) in &l.shapes {
+            let kb = format!("{b}/shapes/{}", escape_pointer(key));
+            if crate::Viseme::from_letter(key).is_none() {
+                let letters = crate::Viseme::ALL.map(|v| v.letter());
+                let fix = match crate::Viseme::from_letter(&key.to_ascii_uppercase())
+                    .map(|v| v.letter())
+                    .or_else(|| did_you_mean(key, letters))
+                {
+                    Some(v) => {
+                        format!("{{\"op\":\"move\",\"from\":\"{kb}\",\"path\":\"{b}/shapes/{v}\"}}")
+                    }
+                    None => format!("{{\"op\":\"remove\",\"path\":\"{kb}\"}}"),
+                };
+                cx.report.error(
+                    "unknown_viseme",
+                    kb.clone(),
+                    format!("`{key}` is not a viseme (A, B, C, D, E, F, G, H or X)"),
+                    fix,
+                );
+            }
+            for (shape, w) in shapes {
+                cx.range(
+                    format!("{kb}/{}", escape_pointer(shape)),
+                    "shape weight",
+                    *w as f64,
+                    -1.0,
+                    2.0,
+                );
+            }
+        }
+        if let Some(j) = &l.jaw {
+            face_node(cx, &j.node, format!("{b}/jaw/node"), "jaw", false);
+            cx.range(
+                format!("{b}/jaw/angle"),
+                "jaw angle",
+                j.angle as f64,
+                -90.0,
+                90.0,
+            );
+            nonzero_axis(cx, j.axis, format!("{b}/jaw/axis"));
+        }
+        cx.range(
+            format!("{b}/strength"),
+            "lipsync strength",
+            l.strength as f64,
+            0.0,
+            2.0,
+        );
+        cx.range(
+            format!("{b}/blend"),
+            "lipsync blend",
+            l.blend as f64,
+            0.0,
+            0.5,
+        );
+        cx.range(format!("{b}/lead"), "lipsync lead", l.lead as f64, 0.0, 0.3);
+        cx.range(
+            format!("{b}/attack"),
+            "lipsync attack",
+            l.attack as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{b}/release"),
+            "lipsync release",
+            l.release as f64,
+            0.0,
+            1.0,
+        );
+    }
+}
+
+/// A node a face option names (`"$camera"` allowed where `camera`).
+#[cfg(feature = "face")]
+fn face_node(cx: &mut Ctx, r: &str, path: String, what: &str, camera: bool) -> bool {
+    if camera && r == CAMERA_TARGET {
+        return true;
+    }
+    if cx.scene.nodes.contains_key(r) {
+        return true;
+    }
+    let fix = if camera && r.eq_ignore_ascii_case("camera") {
+        format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":\"$camera\"}}")
+    } else {
+        cx.suggest_node(r)
+    };
+    cx.dangling(path, format!("{what} `{r}` is not a node"), fix);
+    false
+}
+
+#[cfg(feature = "face")]
+fn nonzero_axis(cx: &mut Ctx, a: crate::Vec3, path: String) {
+    if !(a.iter().all(|c| c.is_finite()) && a.iter().any(|c| *c != 0.0)) {
+        cx.report.error(
+            "out_of_range",
+            path.clone(),
+            "axis must be a non-zero direction",
+            format!("{{\"op\":\"replace\",\"path\":\"{path}\",\"value\":[1, 0, 0]}}"),
+        );
+    }
+}
+
+/// `skin` on a material: ranges, maps, and where it has no effect.
+#[cfg(feature = "face")]
+fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMaterial, base: &str) {
+    let (oil_rough, thin) = (s.gloss_roughness.unwrap_or(0.15), s.thin_transmission);
+    let ranges = [
+        ("scatter", "skin scatter", s.scatter, 0.0, 1.0),
+        ("radius", "skin radius", s.radius, 0.1, 20.0),
+        (
+            "translucency",
+            "skin translucency",
+            s.translucency,
+            0.0,
+            1.0,
+        ),
+        ("thickness", "skin thickness", s.thickness, 0.5, 200.0),
+        ("gloss", "skin gloss", s.gloss, 0.0, 1.0),
+        ("gloss_roughness", "oil roughness", oil_rough, 0.05, 0.6),
+        ("gloss_mask", "skin gloss mask", s.gloss_mask, 0.0, 1.0),
+        ("thin_transmission", "transmission", thin, 0.0, 1.0),
+        ("oil", "skin oil", s.oil, 0.1, 2.0),
+        ("matte", "skin matte", s.matte, 0.1, 2.0),
+        (
+            "pores/strength",
+            "pore strength",
+            s.pores.strength,
+            0.0,
+            2.0,
+        ),
+        ("pores/scale", "pore scale", s.pores.scale, 1.0, 1000.0),
+        (
+            "lips/roughness",
+            "lip roughness",
+            s.lips.roughness,
+            0.03,
+            1.0,
+        ),
+        ("lips/wet", "lip wetness", s.lips.wet, 0.0, 1.0),
+        ("lips/creases", "lip creases", s.lips.creases, 0.0, 1.0),
+        (
+            "lips/crease_scale",
+            "lip crease scale",
+            s.lips.crease_scale,
+            10.0,
+            10000.0,
+        ),
+        ("lips/angle", "lip angle", s.lips.angle, -180.0, 180.0),
+        ("lips/edge", "lip edge", s.lips.edge, 0.0, 1.0),
+        ("mouth/depth", "mouth depth", s.mouth.depth, 0.0, 2.0),
+        ("mouth/enamel", "enamel", s.mouth.enamel, 0.0, 1.0),
+        (
+            "mouth/teeth_scatter",
+            "teeth scatter",
+            s.mouth.teeth_scatter,
+            0.0,
+            1.0,
+        ),
+        (
+            "mouth/mucosa_roughness",
+            "mucosa roughness",
+            s.mouth.mucosa_roughness.unwrap_or(0.12),
+            0.05,
+            0.6,
+        ),
+        (
+            "mouth/aperture",
+            "mouth aperture",
+            s.mouth.aperture,
+            0.0,
+            1.0,
+        ),
+        ("back_scatter", "back scatter", s.back_scatter, 0.0, 1.0),
+    ];
+    for (k, what, v, lo, hi) in ranges {
+        cx.range(format!("{base}/{k}"), what, v as f64, lo, hi);
+    }
+    for (k, map) in [("regions", &s.regions), ("shape", &s.shape)] {
+        if let Some(map) = map {
+            check_texture_map(cx, map, format!("{base}/{k}"));
+        }
+    }
+    if let Some(c) = &s.cavity {
+        let b = format!("{base}/cavity");
+        for (k, what, v) in [
+            ("from_occlusion", "cavity occlusion level", c.from_occlusion),
+            ("specular", "cavity specular", c.specular),
+            ("ambient", "cavity ambient", c.ambient),
+            ("rim", "cavity rim", c.rim),
+            ("shadow_offset", "cavity shadow offset", c.shadow_offset),
+        ] {
+            cx.range(format!("{b}/{k}"), what, v as f64, 0.0, 1.0);
+        }
+        if let Some(map) = &c.map {
+            check_texture_map(cx, map, format!("{b}/map"));
+        } else if c.from_occlusion <= 0.0 {
+            cx.report.warn(
+                "cavity_without_source",
+                b.clone(),
+                "skin `cavity` needs a `map` or a `from_occlusion` level to know where the cavities are",
+                format!("{{\"op\":\"add\",\"path\":\"{b}/from_occlusion\",\"value\":0.35}}"),
+            );
+        }
+    }
+    if let Some(z) = &s.zones {
+        let b = format!("{base}/zones");
+        for (k, what, v) in [
+            ("t_zone", "T-zone oil weight", z.t_zone),
+            ("nose_tip", "nose tip oil weight", z.nose_tip),
+            ("lower_lids", "lower lid oil weight", z.lower_lids),
+        ] {
+            cx.range(format!("{b}/{k}"), what, v as f64, 0.0, 4.0);
+        }
+        if let Some(map) = &z.map {
+            check_texture_map(cx, map, format!("{b}/map"));
+        } else {
+            cx.report.warn(
+                "zones_without_map",
+                b.clone(),
+                "skin `zones` need a `map` of the T-zone, nose tip and lower lids (or remove them)",
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
+        }
+    }
+    let weights = |cx: &mut Ctx, shapes: &std::collections::BTreeMap<String, f32>, b: String| {
+        for (name, w) in shapes {
+            cx.range(
+                format!("{b}/{}", escape_pointer(name)),
+                "blend shape weight",
+                *w as f64,
+                -2.0,
+                2.0,
+            );
+        }
+    };
+    weights(cx, &s.mouth.open, format!("{base}/mouth/open"));
+    if let Some(w) = &s.wrinkles {
+        let b = format!("{base}/wrinkles");
+        cx.range(
+            format!("{b}/strength"),
+            "wrinkle strength",
+            w.strength as f64,
+            0.0,
+            2.0,
+        );
+        for (k, map) in [("map", &w.map), ("mask", &w.mask)] {
+            if let Some(map) = map {
+                check_texture_map(cx, map, format!("{b}/{k}"));
+            }
+        }
+        weights(cx, &w.brow, format!("{b}/brow"));
+        weights(cx, &w.squint, format!("{b}/squint"));
+        weights(cx, &w.smile, format!("{b}/smile"));
+        if w.map.is_none() {
+            cx.report.warn(
+                "wrinkles_without_map",
+                b.clone(),
+                "skin `wrinkles` need a normal map of the creases in `map` (or remove them)",
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
+        }
+    }
+    if let Some(why) = unshaded(m) {
+        cx.report.warn(
+            "skin_ignored",
+            base.to_string(),
+            format!("`skin` only shades lit, physically based materials; this one is {why}"),
+            format!("{{\"op\":\"remove\",\"path\":\"{base}\"}}"),
+        );
+    }
+}
+
+/// Why a lit-only shading layer has no effect on `m` (`None`: it shades).
+#[cfg(feature = "face")]
+fn unshaded(m: &crate::Material) -> Option<&'static str> {
+    let r = m.resolve();
+    if m.water.is_some() {
+        Some("water")
+    } else if r.unlit {
+        Some("unlit")
+    } else if r.shading != crate::Shading::Pbr {
+        Some("flat or toon shaded")
+    } else {
+        None
+    }
+}
+
+/// `eye`, `tear` and `hair` on a material: ranges, one layer per material,
+/// and where they have no effect.
+#[cfg(feature = "face")]
+fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
+    let mut ranges: Vec<(String, &str, f32, f64, f64)> = Vec::new();
+    if let Some(e) = &m.eye {
+        let b = format!("{base}/eye");
+        ranges.extend([
+            (
+                format!("{b}/iris/radius"),
+                "iris radius",
+                e.iris.radius,
+                0.01,
+                0.5,
+            ),
+            (
+                format!("{b}/iris/depth"),
+                "iris depth",
+                e.iris.depth,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/iris/concavity"),
+                "iris concavity",
+                e.iris.concavity,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/iris/limbus"),
+                "limbus width",
+                e.iris.limbus,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/iris/limbus_darkness"),
+                "limbus darkness",
+                e.iris.limbus_darkness,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/cornea/ior"),
+                "cornea ior",
+                e.cornea.ior,
+                1.0,
+                2.0,
+            ),
+            (
+                format!("{b}/cornea/roughness"),
+                "cornea roughness",
+                e.cornea.roughness,
+                0.01,
+                0.5,
+            ),
+            (
+                format!("{b}/cornea/bulge"),
+                "cornea bulge",
+                e.cornea.bulge,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/cornea/light_size"),
+                "catchlight size",
+                e.cornea.light_size,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/lid/occlusion"),
+                "lid occlusion",
+                e.lid.occlusion,
+                0.0,
+                0.8,
+            ),
+            (
+                format!("{b}/lid/from"),
+                "lid shade start",
+                e.lid.from,
+                -1.0,
+                1.0,
+            ),
+            (format!("{b}/lid/to"), "lid shade end", e.lid.to, -1.0, 1.0),
+            (
+                format!("{b}/lid/lower"),
+                "lower lid shade",
+                e.lid.lower,
+                0.0,
+                0.8,
+            ),
+            (format!("{b}/lid/lash"), "lash shade", e.lid.lash, 0.0, 0.8),
+            (
+                format!("{b}/lid/lash_distance"),
+                "lash distance",
+                e.lid.lash_distance,
+                0.1,
+                10.0,
+            ),
+            (
+                format!("{b}/cornea/coat_roughness"),
+                "cornea coat roughness",
+                e.cornea.coat_roughness.unwrap_or(0.015),
+                0.005,
+                0.1,
+            ),
+        ]);
+        if let Some([w, h]) = e.cornea.light_extent {
+            ranges.extend([
+                (
+                    format!("{b}/cornea/light_extent/0"),
+                    "light width",
+                    w,
+                    0.01,
+                    10.0,
+                ),
+                (
+                    format!("{b}/cornea/light_extent/1"),
+                    "light height",
+                    h,
+                    0.01,
+                    10.0,
+                ),
+            ]);
+        }
+        if let Some(s) = &e.sclera {
+            ranges.extend([
+                (
+                    format!("{b}/sclera/scatter"),
+                    "sclera scatter",
+                    s.scatter,
+                    0.0,
+                    1.0,
+                ),
+                (
+                    format!("{b}/sclera/radius"),
+                    "sclera radius",
+                    s.radius,
+                    0.05,
+                    5.0,
+                ),
+            ]);
+        }
+    }
+    if let Some(t) = &m.tear {
+        let b = format!("{base}/tear");
+        ranges.extend([
+            (
+                format!("{b}/roughness"),
+                "tear roughness",
+                t.roughness,
+                0.01,
+                0.5,
+            ),
+            (format!("{b}/f0"), "tear f0", t.f0, 0.0, 0.2),
+            (format!("{b}/fade"), "tear fade", t.fade, 0.0, 0.5),
+        ]);
+    }
+    if let Some(h) = &m.hair {
+        let b = format!("{base}/hair");
+        ranges.extend([
+            (format!("{b}/melanin"), "hair melanin", h.melanin, 0.0, 1.0),
+            (format!("{b}/redness"), "hair redness", h.redness, 0.0, 1.0),
+            (
+                format!("{b}/roughness"),
+                "hair roughness",
+                h.roughness,
+                0.05,
+                1.0,
+            ),
+            (
+                format!("{b}/secondary_roughness"),
+                "hair secondary roughness",
+                h.secondary_roughness.unwrap_or(0.5),
+                0.05,
+                1.0,
+            ),
+            (
+                format!("{b}/radial_roughness"),
+                "hair radial roughness",
+                h.radial_roughness,
+                0.1,
+                1.0,
+            ),
+            (format!("{b}/shift"), "cuticle shift", h.shift, -15.0, 15.0),
+            (format!("{b}/ior"), "hair ior", h.ior, 1.2, 2.0),
+            (
+                format!("{b}/tip_melanin"),
+                "tip melanin",
+                h.tip_melanin.unwrap_or(0.5),
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/tip_roughness"),
+                "tip roughness",
+                h.tip_roughness.unwrap_or(0.5),
+                0.05,
+                1.0,
+            ),
+            (format!("{b}/jitter"), "melanin jitter", h.jitter, 0.0, 0.5),
+            (format!("{b}/scatter"), "hair scatter", h.scatter, 0.0, 2.0),
+            (
+                format!("{b}/self_shadow"),
+                "hair self shadow",
+                h.self_shadow,
+                0.0,
+                2.0,
+            ),
+            (
+                format!("{b}/min_width"),
+                "strand min width",
+                h.min_width,
+                0.25,
+                4.0,
+            ),
+            (
+                format!("{b}/roughness_jitter"),
+                "roughness jitter",
+                h.roughness_jitter,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/multiple_scatter"),
+                "hair multiple scatter",
+                h.multiple_scatter,
+                0.0,
+                2.0,
+            ),
+            (
+                format!("{b}/root_occlusion"),
+                "root occlusion",
+                h.root_occlusion,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/root_fade"),
+                "root fade",
+                h.root_fade,
+                0.01,
+                1.0,
+            ),
+        ]);
+    }
+    for (path, what, v, lo, hi) in ranges {
+        cx.range32(path, what, v, lo, hi);
+    }
+    // One shading layer per material: hair wins, then eye, tear and skin.
+    let layers = [
+        ("hair", m.hair.is_some()),
+        ("eye", m.eye.is_some()),
+        ("tear", m.tear.is_some()),
+        ("skin", m.skin.is_some()),
+    ];
+    let mut on = layers.iter().filter(|(_, on)| *on).map(|(k, _)| *k);
+    if let Some(first) = on.next() {
+        for k in on {
+            cx.report.warn(
+                "face_layers_conflict",
+                format!("{base}/{k}"),
+                format!("`{k}` has no effect beside `{first}`: a material shades as one of hair, eye, tear or skin"),
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/{k}\"}}"),
+            );
+        }
+    }
+    if let Some(why) = unshaded(m) {
+        for (k, set) in &layers[..3] {
+            if *set {
+                cx.report.warn(
+                    "face_layer_ignored",
+                    format!("{base}/{k}"),
+                    format!("`{k}` only shades lit, physically based materials; this one is {why}"),
+                    format!("{{\"op\":\"remove\",\"path\":\"{base}/{k}\"}}"),
+                );
+            }
+        }
+    }
+}
+
+/// A `hair` groom: sizes, strands with too few points, and binary data.
+#[cfg(feature = "face")]
+fn check_groom(cx: &mut Ctx, h: &crate::HairGeometry, base: &str) {
+    cx.range32(
+        format!("{base}/radius"),
+        "strand radius",
+        h.radius,
+        0.000001,
+        0.01,
+    );
+    cx.range32(format!("{base}/tip"), "tip radius", h.tip, 0.0, 1.0);
+    cx.range(
+        format!("{base}/smooth"),
+        "smoothing",
+        h.smooth as f64,
+        0.0,
+        8.0,
+    );
+    for (i, s) in h.strands.iter().enumerate() {
+        let b = format!("{base}/strands/{i}");
+        if s.points.len() < 2 {
+            cx.report.warn(
+                "groom_short_strand",
+                format!("{b}/points"),
+                format!(
+                    "strand {i} has {} point(s); a strand needs at least 2",
+                    s.points.len()
+                ),
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
+        }
+        if let Some(r) = s.radius {
+            cx.range32(format!("{b}/radius"), "strand radius", r, 0.000001, 0.01);
+        }
+        if let Some(m) = s.melanin {
+            cx.range32(format!("{b}/melanin"), "strand melanin", m, 0.0, 1.0);
+        }
+    }
+    if let Err(e) = h.resolve() {
+        cx.report.error(
+            "groom_bad_data",
+            format!("{base}/data"),
+            e,
+            format!("{{\"op\":\"remove\",\"path\":\"{base}/data\"}}"),
+        );
+    }
+}
+
+/// `face` on a node: references and ranges.
+#[cfg(feature = "face")]
+fn check_face(cx: &mut Ctx, f: &crate::Face, base: &str) {
+    let scene = cx.scene;
+    // A look target that moves with the node turning toward it.
+    let chases = |cx: &mut Ctx, at: &str, owner: &str, path: String| {
+        if at != CAMERA_TARGET && (at == owner || scene.ancestors(at).contains(&owner)) {
+            cx.report.error(
+                "rig_bad_target",
+                path,
+                format!("look target `{at}` moves with `{owner}`, so it could never be reached"),
+                "look at a node outside the head (a root-level empty, another character) or \"$camera\"",
+            );
+        }
+    };
+    let pair = |cx: &mut Ctx, v: [f32; 2], path: String, what: &str, max: f64| {
+        cx.range(format!("{path}/0"), what, v[0] as f64, 0.0, max);
+        cx.range(format!("{path}/1"), what, v[1] as f64, 0.0, max);
+    };
+    if let Some(b) = &f.blink {
+        let bb = format!("{base}/blink");
+        cx.range(
+            format!("{bb}/every"),
+            "blink every",
+            b.every as f64,
+            0.0,
+            60.0,
+        );
+        cx.range(
+            format!("{bb}/jitter"),
+            "blink jitter",
+            b.jitter as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{bb}/duration"),
+            "blink duration",
+            b.duration as f64,
+            0.05,
+            1.0,
+        );
+        cx.range(
+            format!("{bb}/lid_angle"),
+            "lid angle",
+            b.lid_angle as f64,
+            -180.0,
+            180.0,
+        );
+        for (k, t) in b.at.iter().enumerate() {
+            if !(*t >= 0.0 && t.is_finite()) {
+                cx.report.error(
+                    "out_of_range",
+                    format!("{bb}/at/{k}"),
+                    format!("blink cue must be zero or more seconds (got {t})"),
+                    format!("{{\"op\":\"remove\",\"path\":\"{bb}/at/{k}\"}}"),
+                );
+            }
+        }
+        for (k, lid) in b.lids.iter().enumerate() {
+            face_node(cx, lid, format!("{bb}/lids/{k}"), "eyelid", false);
+        }
+    }
+    if let Some(e) = &f.eyes {
+        let eb = format!("{base}/eyes");
+        for (k, eye) in e.nodes.iter().enumerate() {
+            if face_node(cx, eye, format!("{eb}/nodes/{k}"), "eye", false) {
+                if let Some(at) = &e.look_at {
+                    chases(cx, at, eye, format!("{eb}/look_at"));
+                }
+            }
+        }
+        if let Some(at) = &e.look_at {
+            face_node(cx, at, format!("{eb}/look_at"), "look target", true);
+        }
+        pair(cx, e.range, format!("{eb}/range"), "eye range", 90.0);
+        cx.range(
+            format!("{eb}/saccade/every"),
+            "saccade every",
+            e.saccade.every as f64,
+            0.05,
+            30.0,
+        );
+        cx.range(
+            format!("{eb}/saccade/size"),
+            "saccade size",
+            e.saccade.size as f64,
+            0.0,
+            30.0,
+        );
+    }
+    if let Some(h) = &f.head {
+        let hb = format!("{base}/head");
+        if face_node(cx, &h.node, format!("{hb}/node"), "head", false) {
+            chases(cx, &h.look_at, &h.node, format!("{hb}/look_at"));
+            if let Some(n) = &h.neck {
+                if face_node(cx, n, format!("{hb}/neck"), "neck", false)
+                    && !scene.ancestors(&h.node).contains(&n.as_str())
+                {
+                    cx.report.error(
+                        "face_bad_neck",
+                        format!("{hb}/neck"),
+                        format!("neck `{n}` is not above head `{}`, so turning it would not carry the head", h.node),
+                        format!(
+                            "{{\"op\":\"add\",\"path\":\"/nodes/{}/parent\",\"value\":{}}}",
+                            escape_pointer(&h.node),
+                            serde_json::Value::from(n.as_str())
+                        ),
+                    );
+                }
+            }
+        }
+        face_node(cx, &h.look_at, format!("{hb}/look_at"), "look target", true);
+        pair(cx, h.range, format!("{hb}/range"), "head range", 180.0);
+        cx.range(
+            format!("{hb}/share"),
+            "neck share",
+            h.share as f64,
+            0.0,
+            1.0,
+        );
+        cx.range(
+            format!("{hb}/influence"),
+            "head influence",
+            h.influence as f64,
+            0.0,
+            1.0,
+        );
+    }
+    if let Some(b) = &f.breathe {
+        let bb = format!("{base}/breathe");
+        if let Some(n) = &b.node {
+            face_node(cx, n, format!("{bb}/node"), "chest", false);
+        }
+        cx.range(
+            format!("{bb}/rate"),
+            "breaths per minute",
+            b.rate as f64,
+            1.0,
+            60.0,
+        );
+        cx.range(
+            format!("{bb}/angle"),
+            "breath angle",
+            b.angle as f64,
+            0.0,
+            20.0,
+        );
+        cx.range(
+            format!("{bb}/lift"),
+            "breath lift",
+            b.lift as f64,
+            0.0,
+            10.0,
+        );
+    }
+    for (k, c) in f.correctives.iter().enumerate() {
+        let cb = format!("{base}/correctives/{k}");
+        cx.range(
+            format!("{cb}/weight"),
+            "corrective weight",
+            c.weight as f64,
+            -2.0,
+            2.0,
+        );
+        if c.from.is_empty() {
+            cx.report.warn(
+                "corrective_without_sources",
+                format!("{cb}/from"),
+                format!(
+                    "corrective `{}` multiplies no shapes, so it never moves (name one or more in `from`, or remove it)",
+                    c.target
+                ),
+                format!("{{\"op\":\"remove\",\"path\":\"{cb}\"}}"),
+            );
+        }
+    }
+}
+
 /// The lean player build: plain parsing, no semantic checks, no templates.
 #[cfg(all(test, not(feature = "authoring")))]
 mod player_tests {
@@ -4197,6 +5373,35 @@ mod tests {
         assert!(issues(ok, Mode::Final).is_empty());
     }
 
+    #[cfg(feature = "humanoid")]
+    #[test]
+    fn library_clips_and_humanoid_bones_are_checked() {
+        let model =
+            |m: serde_json::Value| json!({"nodes": {"m": {"mesh": {"geometry": {"model": m}}}}});
+        let found = issues(
+            model(json!({"src": "a.glb", "humanoid": {"hip": "pelvis"},
+                "animation": {"clip": "library:wlak", "layers": [{"clip": "library:backflip_triple"}]}})),
+            Mode::Final,
+        );
+        let b = "/nodes/m/mesh/geometry/model";
+        let at = |p: &str, code: &str| {
+            found
+                .iter()
+                .find(|i| i.path == format!("{b}/{p}") && i.code == code)
+        };
+        let walk = at("animation/clip", "unknown_library_clip").expect("unknown clip");
+        assert!(walk.suggested_fix.contains("library:walk"), "{walk:?}");
+        let layer =
+            at("animation/layers/0/clip", "unknown_library_clip").expect("unknown layer clip");
+        assert!(layer.suggested_fix.contains("library:idle"), "{layer:?}");
+        let hip = at("humanoid/hip", "unknown_bone").expect("unknown bone");
+        assert!(hip.suggested_fix.contains("/humanoid/hips"), "{hip:?}");
+        let ok = model(json!({"src": "a.glb", "humanoid": {"hips": "pelvis"},
+            "animation": {"clip": "library:walk", "root_motion": "in_place", "plant_feet": true,
+                "layers": [{"clip": "library:wave", "weight": 0.5}, {"clip": "Run"}]}}));
+        assert!(issues(ok, Mode::Final).is_empty());
+    }
+
     #[test]
     fn horizon_glow_ranges() {
         let v = json!({"environment": {"background": {"sky": {"glow": {"intensity": -1, "width": 0, "height": 90}}}}});
@@ -4481,6 +5686,28 @@ mod tests {
         assert!(f.renderable().is_none());
     }
 
+    #[cfg(feature = "assets")]
+    #[test]
+    fn library_material_refs() {
+        let ok = issues(
+            json!({"nodes": {"road": {"mesh": {"geometry": {"plane": {}}, "material": "materials/asphalt-road"}}}}),
+            Mode::Final,
+        );
+        assert!(ok.is_empty(), "{ok:?}");
+        let bad = issues(
+            json!({"nodes": {"road": {"mesh": {"geometry": {"plane": {}}, "material": "materials/Asphalt Road"}}}}),
+            Mode::Final,
+        );
+        assert_eq!(bad.len(), 1, "{bad:?}");
+        assert_eq!(bad[0].code, "invalid_asset_id");
+        assert_eq!(bad[0].path, "/nodes/road/mesh/material");
+        assert!(
+            bad[0].suggested_fix.contains("\"materials/asphalt-road\""),
+            "{}",
+            bad[0].suggested_fix
+        );
+    }
+
     #[test]
     fn preset_refs() {
         let ok = issues(
@@ -4576,6 +5803,40 @@ mod tests {
             Mode::Final,
         );
         assert_eq!(i[0].code, "multiple_content");
+    }
+
+    #[cfg(feature = "assets")]
+    #[test]
+    fn asset_references() {
+        let ok = json!({
+            "materials": {"oak": {"color": "#6b4a2b"}},
+            "nodes": {
+                "lamp": {"asset": "street/lamp-post-iron"},
+                "tree": {"asset": {"id": "nature/tree-oak", "seed": 3, "materials": {"bark": "oak"}}}
+            }
+        });
+        let v = validate_value(&ok, Mode::Final);
+        assert!(v.report.is_clean(), "{}", v.report);
+
+        let bad = json!({
+            "nodes": {
+                "a": {"asset": "Street/Lamp Post"},
+                "b": {"asset": {"id": "nature/tree-oak", "materials": {"bark": "nope"}}},
+                "c": {"asset": "street/bench-park", "mesh": {"geometry": {"box": {}}}}
+            }
+        });
+        let i = issues(bad, Mode::Final);
+        let get = |code: &str, path: &str| i.iter().find(|x| x.code == code && x.path == path);
+        let id = get("invalid_asset_id", "/nodes/a/asset").expect("invalid id");
+        assert!(id.suggested_fix.contains("street/lamp-post"), "{id:?}");
+        assert!(
+            get("dangling_ref", "/nodes/b/asset/materials/bark").is_some(),
+            "{i:?}"
+        );
+        assert!(
+            get("asset_with_content", "/nodes/c/asset").is_some(),
+            "{i:?}"
+        );
     }
 
     #[test]
@@ -4942,5 +6203,476 @@ mod tests {
             assert!(codes.contains(&want), "{want:?} not in {codes:?}");
         }
         assert!(bad.iter().all(|x| !x.suggested_fix.is_empty()));
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn outdoor_world_fields_validate() {
+        let v = json!({
+            "lighting": {"rig": null, "lights": {"fill": {"hemisphere": {}}}},
+            "environment": {
+                "fog": {"density": 0.01, "height": -4, "height_falloff": 12},
+                "wind": {"amount": 0.3, "speed": 0.9}
+            },
+            "nodes": {
+                "ground": {"mesh": {"geometry": {"terrain": {
+                    "valley": {"width": 10, "walls": 8, "rise": 12},
+                    "bowl": {"radius": 5, "depth": 3}
+                }}}},
+                "grass": {"parent": "ground", "mesh": {
+                    "geometry": {"blade": {}},
+                    "wind": true,
+                    "instances": {"on_terrain": {"terrain": "ground", "count": 10, "min_y": -1}}
+                }}
+            }
+        });
+        let i = issues(v, Mode::Final);
+        assert!(i.is_empty(), "{i:?}");
+    }
+}
+
+#[cfg(all(test, feature = "face"))]
+mod face_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn singer(lipsync: Value, face: Value) -> Value {
+        json!({
+            "audio": [{"src": "line.wav"}],
+            "nodes": {
+                "rig": {},
+                "neck": {"parent": "rig"},
+                "head": {"parent": "neck", "face": face},
+                "jaw": {"parent": "head"},
+                "eye_l": {"parent": "head"},
+                "eye_r": {"parent": "head"},
+                "mic": {"transform": {"position": [0, 1, 2]}}
+            },
+            "timeline": {"duration": 4, "lipsync": {"sing": lipsync}}
+        })
+    }
+
+    fn issues(v: &Value) -> Vec<Issue> {
+        validate_value(v, Mode::Final).report.issues
+    }
+
+    /// Applies an issue's fix (a JSON patch op) and returns the new issues.
+    fn fixed(mut v: Value, issue: &Issue) -> Vec<Issue> {
+        let op: PatchOp = serde_json::from_str(&issue.suggested_fix)
+            .unwrap_or_else(|e| panic!("fix is not a patch: {} ({e})", issue.suggested_fix));
+        apply_patch(&mut v, &[op]).unwrap();
+        issues(&v)
+    }
+
+    fn good() -> Value {
+        singer(
+            json!({"target": "head", "audio": 0, "jaw": {"node": "jaw"},
+                "visemes": [{"t": 0, "v": "X"}, {"t": 0.2, "v": "D"}, {"t": 0.5, "v": "B"}]}),
+            json!({"blink": {}, "eyes": {"nodes": ["eye_l", "eye_r"], "look_at": "$camera"},
+                "head": {"node": "head", "look_at": "mic", "neck": "neck"}, "breathe": {"node": "rig"}}),
+        )
+    }
+
+    fn skinned(skin: Value) -> Value {
+        json!({
+            "textures": {"regions": {"src": "regions.png"}, "creases": {"src": "creases.png"}},
+            "materials": {"face": {"skin": skin}},
+            "nodes": {"head": {"mesh": {"geometry": {"sphere": {}}, "material": "face"}}}
+        })
+    }
+
+    #[test]
+    fn skin_validates() {
+        assert!(issues(&skinned(json!({}))).is_empty());
+        let full = skinned(json!({
+            "regions": {"texture": "regions"},
+            "lips": {"wet": 0.8, "angle": 5},
+            "mouth": {"open": {"jawOpen": 1, "mouthFunnel": 0.3}},
+            "wrinkles": {"map": {"texture": "creases"}, "smile": {"mouthSmileLeft": 1}}
+        }));
+        assert!(issues(&full).is_empty(), "{:?}", issues(&full));
+        let bad = skinned(
+            json!({"scatter": 3, "pores": {"scale": 0}, "regions": {"texture": "regoins"}}),
+        );
+        let i = issues(&bad);
+        let at = |path: &str| i.iter().find(|x| x.path == path).unwrap();
+        assert_eq!(at("/materials/face/skin/scatter").code, "out_of_range");
+        assert!(fixed(bad.clone(), at("/materials/face/skin/scatter"))
+            .iter()
+            .all(|x| x.path != "/materials/face/skin/scatter"));
+        assert_eq!(at("/materials/face/skin/pores/scale").code, "out_of_range");
+        assert!(at("/materials/face/skin/regions/texture")
+            .suggested_fix
+            .contains("regions"));
+    }
+
+    #[test]
+    fn wrinkles_need_a_map() {
+        let v = skinned(json!({"wrinkles": {"strength": 1}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "wrinkles_without_map");
+        assert_eq!(i[0].path, "/materials/face/skin/wrinkles");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn skin_on_toon_shading_is_ignored() {
+        let mut v = skinned(json!({}));
+        v["materials"]["face"]["shading"] = json!("toon");
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "skin_ignored");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn skin_lobes_and_transmission_validate() {
+        let v =
+            skinned(json!({"gloss_roughness": 0.15, "gloss_mask": 0.6, "thin_transmission": 0.4}));
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        let bad = skinned(json!({"gloss_roughness": 0.01, "thin_transmission": 2}));
+        let i = issues(&bad);
+        assert_eq!(i.len(), 2, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"));
+        assert!(fixed(bad, &i[0]).len() == 1);
+    }
+
+    fn human(materials: Value, geometry: Value) -> Value {
+        json!({
+            "materials": materials,
+            "nodes": {"part": {"mesh": {"geometry": geometry, "material": "m"}}}
+        })
+    }
+
+    #[test]
+    fn eyes_tears_and_hair_validate() {
+        for m in [
+            json!({"eye": {"iris": {"depth": 0.1}, "cornea": {"ior": 1.376}, "lid": {"occlusion": 0.3}}}),
+            json!({"tear": {}}),
+            json!({"hair": {"melanin": 0.7, "shift": -6}, "alpha_to_coverage": true}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let bad = human(
+            json!({"m": {"eye": {"cornea": {"ior": 3}}, "hair": {"jitter": 0.9}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&bad);
+        let at = |path: &str| i.iter().find(|x| x.path == path).unwrap();
+        assert_eq!(at("/materials/m/eye/cornea/ior").code, "out_of_range");
+        assert_eq!(at("/materials/m/hair/jitter").code, "out_of_range");
+        let both = at("/materials/m/eye");
+        assert_eq!(both.code, "face_layers_conflict");
+        assert!(fixed(bad.clone(), both)
+            .iter()
+            .all(|x| x.code != "face_layers_conflict"));
+    }
+
+    #[test]
+    fn face_layer_bounds_are_inclusive() {
+        for m in [
+            json!({"eye": {"iris": {"radius": 0.01, "limbus": 0.5}, "cornea": {"roughness": 0.01}, "lid": {"occlusion": 0.8}}}),
+            json!({"tear": {"f0": 0.2, "fade": 0.5, "roughness": 0.01}}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let over = human(json!({"m": {"tear": {"f0": 0.21}}}), json!({"sphere": {}}));
+        let i = issues(&over);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert!(fixed(over, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn cavities_zones_and_mouth_validate() {
+        let full = skinned(json!({
+            "cavity": {"map": {"texture": "regions"}, "from_occlusion": 0.35, "shadow_offset": 0.2},
+            "zones": {"map": {"texture": "regions"}, "t_zone": 1.5, "nose_tip": 2, "lower_lids": 1.3},
+            "back_scatter": 0.4,
+            "mouth": {"teeth_scatter": 0.4, "mucosa_roughness": 0.12, "aperture": 0.7}
+        }));
+        assert!(issues(&full).is_empty(), "{:?}", issues(&full));
+        let occluded = skinned(json!({"cavity": {"from_occlusion": 0.3}}));
+        assert!(issues(&occluded).is_empty(), "{:?}", issues(&occluded));
+        let bad = skinned(json!({
+            "cavity": {"map": {"texture": "regions"}, "rim": 2},
+            "zones": {"map": {"texture": "regions"}, "nose_tip": 5},
+            "back_scatter": 1.5,
+            "mouth": {"teeth_scatter": -0.1, "mucosa_roughness": 0.01, "aperture": 2}
+        }));
+        let i = issues(&bad);
+        assert_eq!(i.len(), 6, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"), "{i:?}");
+        for p in [
+            "/materials/face/skin/cavity/rim",
+            "/materials/face/skin/zones/nose_tip",
+            "/materials/face/skin/back_scatter",
+            "/materials/face/skin/mouth/teeth_scatter",
+            "/materials/face/skin/mouth/mucosa_roughness",
+            "/materials/face/skin/mouth/aperture",
+        ] {
+            let issue = i.iter().find(|x| x.path == p).unwrap();
+            assert!(fixed(bad.clone(), issue).iter().all(|x| x.path != p), "{p}");
+        }
+    }
+
+    #[test]
+    fn correctives_validate() {
+        let mut v = good();
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        v["nodes"]["head"]["face"]["correctives"] = json!([
+            {"target": "cheekSquintLeft", "from": ["jawOpen", "mouthStretchLeft"], "weight": 0.5},
+            {"target": "noseSneerLeft", "from": ["jawOpen"]}
+        ]);
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        v["nodes"]["head"]["face"]["correctives"] =
+            json!([{"target": "cheekSquintLeft", "from": [], "weight": 3}]);
+        let i = issues(&v);
+        assert_eq!(i.len(), 2, "{i:?}");
+        let weight = i
+            .iter()
+            .find(|x| x.path == "/nodes/head/face/correctives/0/weight")
+            .unwrap();
+        assert_eq!(weight.code, "out_of_range");
+        let empty = i
+            .iter()
+            .find(|x| x.code == "corrective_without_sources")
+            .unwrap();
+        assert_eq!(empty.path, "/nodes/head/face/correctives/0/from");
+        assert!(fixed(v, empty).is_empty());
+    }
+
+    #[test]
+    fn cavities_need_a_source_and_zones_a_map() {
+        let v = skinned(json!({"cavity": {}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "cavity_without_source");
+        assert_eq!(i[0].path, "/materials/face/skin/cavity");
+        assert!(fixed(v, &i[0]).is_empty());
+        let v = skinned(json!({"zones": {"nose_tip": 2}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "zones_without_map");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn cornea_sclera_lash_and_hair_variation_validate() {
+        for m in [
+            json!({"eye": {
+                "cornea": {"coat_roughness": 0.015, "catchlight_shape": "rect", "light_extent": [0.6, 0.9]},
+                "lid": {"lash": 0.25, "lash_distance": 2.5},
+                "sclera": {"scatter": 0.5, "radius": 0.5, "color": "#ffb4a4"}
+            }}),
+            json!({"eye": {"cornea": {"catchlight_shape": "round"}, "sclera": {}}}),
+            json!({"hair": {"roughness_jitter": 0.2, "multiple_scatter": 0.8, "root_occlusion": 0.4, "root_fade": 0.12}}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let bad = human(
+            json!({"m": {"eye": {
+                "cornea": {"coat_roughness": 0.5, "light_extent": [0, 20]},
+                "lid": {"lash": 0.9, "lash_distance": 0},
+                "sclera": {"scatter": 2, "radius": 9}
+            }}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&bad);
+        assert_eq!(i.len(), 7, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"), "{i:?}");
+        for issue in &i {
+            assert!(fixed(bad.clone(), issue)
+                .iter()
+                .all(|x| x.path != issue.path));
+        }
+        let hair = human(
+            json!({"m": {"hair": {"roughness_jitter": 0.6, "multiple_scatter": 3, "root_occlusion": 1.2, "root_fade": 0}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&hair);
+        assert_eq!(i.len(), 4, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"));
+    }
+
+    #[test]
+    fn eyes_on_unlit_materials_are_ignored() {
+        let v = human(
+            json!({"m": {"unlit": true, "eye": {}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "face_layer_ignored");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn grooms_validate() {
+        let groom = json!({"hair": {"strands": [
+            {"points": [[0, 0, 0], [0, 0.01, 0.002], [0, 0.02, 0.006]]},
+            {"points": [[0.001, 0, 0], [0.001, 0.012, 0.003]], "melanin": 0.3}
+        ]}});
+        let v = human(json!({"m": {"hair": {}}}), groom);
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        let short = human(
+            json!({"m": {"hair": {}}}),
+            json!({"hair": {"strands": [{"points": [[0, 0, 0]]}]}}),
+        );
+        let i = issues(&short);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "groom_short_strand");
+        assert!(fixed(short, &i[0]).is_empty());
+        let data = human(
+            json!({"m": {"hair": {}}}),
+            json!({"hair": {"data": "data:application/octet-stream;base64,AAAA"}}),
+        );
+        let i = issues(&data);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "groom_bad_data");
+        assert!(fixed(data, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn a_complete_face_is_clean() {
+        let v = good();
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        let s: Scene = serde_json::from_value(v).unwrap();
+        assert_eq!(s.timeline.lipsync["sing"].visemes[1].v, crate::Viseme::D);
+    }
+
+    #[test]
+    fn missing_audio_names_the_last_clip() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["audio"] = json!(3);
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "lipsync_bad_audio");
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        v["timeline"]["lipsync"]["sing"]["audio"] = json!("lnie.wav");
+        let i = issues(&v);
+        assert_eq!(i[0].code, "lipsync_bad_audio");
+        assert!(i[0].suggested_fix.contains("line.wav"));
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        // While streaming the clip may still be on its way.
+        v.as_object_mut().unwrap().remove("audio");
+        let s = validate_value(&v, Mode::Streaming).report.issues;
+        assert_eq!(s[0].code, "lipsync_bad_audio");
+        assert_eq!(s[0].severity, Severity::Warning);
+    }
+
+    #[test]
+    fn src_refs_resolve() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["audio"] = json!("line.wav");
+        assert!(issues(&v).is_empty());
+    }
+
+    #[test]
+    fn unsorted_cues_get_a_sorted_replacement() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["visemes"] =
+            json!([{"t": 0.5, "v": "B"}, {"t": 0.1, "v": "E"}]);
+        let i = issues(&v);
+        assert_eq!(i[0].code, "visemes_unsorted");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn unknown_viseme_keys_move_to_the_letter() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["shapes"] = json!({"d": {"jawOpen": 0.9}});
+        let i = issues(&v);
+        assert_eq!(i[0].code, "unknown_viseme");
+        assert!(i[0].suggested_fix.contains("/shapes/D"));
+        assert!(fixed(v.clone(), &i[0]).is_empty());
+        v["timeline"]["lipsync"]["sing"]["shapes"] = json!({"open": {"jawOpen": 0.9}});
+        let i = issues(&v);
+        assert_eq!(i[0].code, "unknown_viseme");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn lipsync_in_a_clip_moves_to_the_main_timeline() {
+        let mut v = good();
+        let track = v["timeline"]["lipsync"]["sing"].take();
+        v["timeline"]["lipsync"] = json!({});
+        v["clips"] = json!({"talk": {"duration": 2, "lipsync": {"sing": track}}});
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "lipsync_in_clip");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn no_cues_warns_with_the_cli_command() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["visemes"] = json!([]);
+        let i = issues(&v);
+        assert_eq!(i[0].code, "lipsync_no_visemes");
+        assert_eq!(i[0].severity, Severity::Warning);
+        assert!(i[0].suggested_fix.contains("motion-sdk lipsync line.wav"));
+    }
+
+    #[test]
+    fn dangling_face_refs() {
+        let v = singer(
+            json!({"target": "hed", "audio": 0, "visemes": [{"t": 0, "v": "A"}]}),
+            json!({"eyes": {"nodes": ["eye_l", "eye_x"], "look_at": "camera"},
+                "head": {"node": "head", "look_at": "mike"}}),
+        );
+        let i = issues(&v);
+        let paths: Vec<&str> = i.iter().map(|i| i.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "/nodes/head/face/eyes/nodes/1",
+                "/nodes/head/face/eyes/look_at",
+                "/nodes/head/face/head/look_at",
+                "/timeline/lipsync/sing/target"
+            ]
+        );
+        assert!(i.iter().all(|i| i.code == "dangling_ref"));
+        assert!(i[1].suggested_fix.contains("$camera"));
+        assert!(fixed(v.clone(), &i[1]).len() == 3);
+        assert!(i[3].suggested_fix.contains("`head`"));
+    }
+
+    #[test]
+    fn a_neck_below_the_head_is_reparented() {
+        let mut v = good();
+        v["nodes"]["head"]["face"]["head"]["neck"] = json!("mic");
+        let i = issues(&v);
+        assert_eq!(i[0].code, "face_bad_neck");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn looking_at_your_own_child_is_flagged() {
+        let mut v = good();
+        v["nodes"]["head"]["face"]["head"]["look_at"] = json!("jaw");
+        let i = issues(&v);
+        assert_eq!(i[0].code, "rig_bad_target");
+    }
+
+    #[test]
+    fn ranges_clamp() {
+        let mut v = good();
+        v["timeline"]["lipsync"]["sing"]["blend"] = json!(2);
+        v["timeline"]["lipsync"]["sing"]["jaw"]["axis"] = json!([0, 0, 0]);
+        v["nodes"]["head"]["face"]["blink"]["duration"] = json!(0);
+        v["nodes"]["head"]["face"]["eyes"]["range"] = json!([120, 20]);
+        let i = issues(&v);
+        assert_eq!(i.len(), 4, "{i:?}");
+        assert!(i.iter().all(|i| i.code == "out_of_range"));
+        let mut v2 = v.clone();
+        for issue in &i {
+            let op: PatchOp = serde_json::from_str(&issue.suggested_fix).unwrap();
+            apply_patch(&mut v2, &[op]).unwrap();
+        }
+        assert!(issues(&v2).is_empty(), "{:?}", issues(&v2));
     }
 }

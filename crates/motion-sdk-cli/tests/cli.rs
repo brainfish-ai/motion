@@ -1009,3 +1009,115 @@ fn plugins_are_found_on_path_and_dispatched() {
     );
     assert!(stderr(&o).contains("hello"), "{}", stderr(&o));
 }
+
+const FROZEN_FILM: &str = r##"{
+  "version": "0.1",
+  "canvas": { "width": 64, "height": 36, "fps": 10 },
+  "timeline": { "duration": 4 },
+  "nodes": {
+    "ground": { "mesh": { "geometry": { "box": { "size": [20, 0.1, 20] } } } },
+    "moss__a_1": { "mesh": { "geometry": { "box": {} } } },
+    "moss__a_2": { "mesh": { "geometry": { "box": {} } } }
+  },
+  "shots": [
+    { "duration": 2, "camera": { "position": [0, 1, 5], "target": [0, 0.5, 0] },
+      "nodes": ["ground", "moss__a_1"], "remap": { "freeze": 0.5 } },
+    { "duration": 2, "camera": { "position": [0.5, 1, 4], "target": [0, 0.5, 0] },
+      "nodes": ["ground", "moss__a_2"] }
+  ]
+}"##;
+
+#[test]
+fn film_lint_reports_editing_mistakes() {
+    let dir = scratch("film-lint");
+    write(&dir, "film.json", FROZEN_FILM);
+    let o = cli(&dir, &["film", "lint", "film.json"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(
+        stdout(&o).contains("warning[freeze_frame] shot 0"),
+        "{}",
+        stdout(&o)
+    );
+    let o = cli(&dir, &["film", "lint", "film.json", "--deny"]);
+    assert_eq!(code(&o), 1);
+    let o = cli(&dir, &["film", "lint", "film.json", "--json"]);
+    let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(v["shots"].as_array().unwrap().len(), 2);
+    assert!(v["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["code"] == "freeze_frame"));
+    if gpu() {
+        let o = cli(
+            &dir,
+            &[
+                "film",
+                "lint",
+                "film.json",
+                "--render",
+                "--width",
+                "64",
+                "--json",
+            ],
+        );
+        assert_eq!(code(&o), 0, "{}", stderr(&o));
+        let v: Value = serde_json::from_str(&stdout(&o)).unwrap();
+        assert!(v["shots"][0]["render"]["frames"].as_u64().unwrap() >= 2);
+    }
+}
+
+/// A rain close-up on asphalt under a street lamp; `{finish}` and
+/// `{surfaces}` are replaced.
+const WET_STREET: &str = r##"{
+  "canvas": { "width": 1280, "height": 720 },
+  "environment": { "background": { "solid": "#0b0e18" }, "reflections": "sky",
+                   "sky": { "zenith": "#0b1020", "horizon": "#2a3248", "ground": "#0a0a0c" } },
+  "lighting": { "lights": { "moon": { "directional": { "color": "#b8c8ff", "intensity": 1.4,
+                "direction": [-0.4, -1, -0.6], "cast_shadows": true } } } },
+  "materials": { "road": { "finish": { "asphalt": {finish} } },
+                 "pole": { "color": "#2a2a2e", "metalness": 0.6, "roughness": 0.5 } },
+  "nodes": {
+    "road": { "mesh": { "geometry": { "box": { "size": [20, 0.1, 20] } }, "material": "road" },
+              "transform": { "position": [0, -0.05, 0] } },
+    "lamp": { "transform": { "position": [1.2, 3, -1] }, "practical": { "lamp": {} },
+              "mesh": { "geometry": { "cylinder": { "radius": 0.05, "height": 0.2 } }, "material": "pole" } },
+    "rain": { "weather": { "rain": { "wet": 0.8, "wet_surfaces": "{surfaces}" } } }
+  },
+  "timeline": { "duration": 2 },
+  "shots": [{ "duration": 2,
+    "camera": { "position": [0, 0.6, 3], "target": [0, 0.05, 0], "focal_length": 35 },
+    "to": { "position": [0.3, 0.6, 2.8], "target": [0, 0.05, 0], "focal_length": 35 } }]
+}"##;
+
+#[test]
+fn wet_asphalt_does_not_sparkle() {
+    if !gpu() {
+        return;
+    }
+    let dir = scratch("wet-street");
+    for (finish, surfaces) in [(r#"{"puddles": 0.35}"#, "up"), ("{}", "all")] {
+        let scene = WET_STREET
+            .replace("{finish}", finish)
+            .replace("{surfaces}", surfaces);
+        write(&dir, "street.json", &scene);
+        let o = cli(
+            &dir,
+            &[
+                "film",
+                "lint",
+                "street.json",
+                "--render",
+                "--width",
+                "640",
+                "--json",
+            ],
+        );
+        let v: Value = serde_json::from_str(&stdout(&o)).expect("lint json");
+        let specks = v["shots"][0]["render"]["sparkles"].as_f64().unwrap();
+        assert!(
+            specks < 10.0,
+            "{surfaces}: {specks} bright specks per frame on wet asphalt"
+        );
+    }
+}

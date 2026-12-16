@@ -1,0 +1,112 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/tree-birch",
+  "name": "Birch tree",
+  "category": "nature",
+  "kind": "model",
+  "description": "Slender silver birch with a pale, dark-flecked trunk and a light, airy crown of small leaf clusters.",
+  "tags": [
+    "tree",
+    "birch",
+    "silver birch",
+    "deciduous",
+    "forest",
+    "woodland",
+    "park"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "tree",
+      "seed": 2,
+      "params": {
+        "species": "birch"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4270e1fbe27d442895fc72b136aeb6f6d4f163c5c2ca2bb9fb1b9c05b51fc798",
+    "bytes": 124604,
+    "pivot": "ground_center",
+    "size": [
+      5.515,
+      13.545,
+      5.865
+    ],
+    "bounds": {
+      "min": [
+        -2.757,
+        0.0,
+        -2.932
+      ],
+      "max": [
+        2.757,
+        13.545,
+        2.932
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 5132,
+        "vertices": 4585,
+        "bytes": 124604,
+        "sha256": "4270e1fbe27d442895fc72b136aeb6f6d4f163c5c2ca2bb9fb1b9c05b51fc798"
+      },
+      {
+        "level": 1,
+        "triangles": 2580,
+        "vertices": 2411,
+        "bytes": 65804,
+        "sha256": "f327d533f0e0ee6bc4d6a95e607a35c18aa993b431b890d7fc7ecbfa023d50ab"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "library": "materials/bark-birch",
+        "material": {
+          "color": "#e4dfd3",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "surface": {
+            "bump": 0.4,
+            "color": "#2a2622",
+            "contrast": 0.95,
+            "pattern": "noise",
+            "scale": 0.08
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "library": "materials/leaves-birch",
+        "material": {
+          "alpha_cutoff": 0.5,
+          "color": "#6c9134",
+          "double_sided": false,
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.0,
+            "color": "#4b6b24",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 13.0,
+      "species": "birch"
+    },
+    "thumbnail": {
+      "file": "tree-birch.png",
+      "sha256": "b82498be97b50298d2cfc9dbf269fb61abe3e1c9e6b0ddc49bee29055b6d1d22",
+      "key": "4acad497fb17c17d889fde0d5b77f15a757c745139ad2e77424e3f77a6c1324d"
+    }
+  }
+}

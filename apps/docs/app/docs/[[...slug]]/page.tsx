@@ -4,6 +4,7 @@ import path from "node:path"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { StarUsLink } from "@/components/github-star"
 import { getMDXComponents } from "@/components/mdx"
 import { Sidebar } from "@/components/sidebar"
 import { Toc } from "@/components/toc"
@@ -119,7 +120,10 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
               </Link>
             )}
           </nav>
-          <p className="mt-6 text-sm text-subtle"><a href={markdown}>Open as Markdown</a></p>
+          <div className="mt-6 flex flex-wrap justify-between gap-x-6 gap-y-2 text-sm text-subtle">
+            <a href={markdown}>Open as Markdown</a>
+            <StarUsLink />
+          </div>
         </article>
       </main>
       <Toc toc={page.data.toc} markdown={markdown} />

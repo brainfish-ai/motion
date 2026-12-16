@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { box, detailTexture, gltfNodes, quat, readGltf, skinWeights, toGlb, toMesh } from "../src/model/index.ts";
-import { humanoid, partNodes, partSplatMesh, poses, sedan, withUv } from "../src/kits/index.ts";
+import { ART, artLights, directedShots, directorDuration, grassField, grassMesh, humanoid, partNodes, partSplatMesh, poses, sedan, sunDirection, treeStand, withUv } from "../src/kits/index.ts";
 
 const bytesOf = (uri: string) => new Uint8Array(Buffer.from(uri.split(",")[1], "base64"));
 
@@ -223,4 +223,73 @@ test("the humanoid kit stands at the requested height, seated is lower", () => {
   assert.ok(top(standing.parts) > 1.5 && top(standing.parts) < 1.8, `${top(standing.parts)}`);
   assert.ok(top(seated.parts) < top(standing.parts) - 0.3);
   assert.ok(standing.parts.some((p) => p.role === "skin") && standing.parts.some((p) => p.role === "top"));
+});
+
+test("world-taste kits: sun direction, grass blades and tree stands", () => {
+  const d = sunDirection(0, 0);
+  assert.ok(Math.abs(d[0]) < 1e-6 && Math.abs(d[1]) < 1e-6 && d[2] < -0.99);
+  const noon = sunDirection(90, 0);
+  assert.ok(noon[1] < -0.99);
+  const lit = artLights(ART.mountainValleyRide, 12);
+  assert.equal("directional" in lit.lights.sun, true);
+  assert.equal("hemisphere" in lit.lights.fill, true);
+  const g = grassMesh({ terrain: "ground", count: 12, minY: -1 });
+  assert.deepEqual(g.geometry, { blade: { width: 0.035, height: 1, segments: 4 } });
+  assert.equal(g.wind, true);
+  const scatter = g.instances && "on_terrain" in g.instances ? g.instances.on_terrain : undefined;
+  assert.equal(scatter?.min_y, -1);
+  const pineSimple = treeStand("pine", { terrain: "ground", species: "pine", count: 8, seed: 3, wind: true, detail: "simple" });
+  assert.ok(pineSimple.nodes.pine_trunk.mesh && pineSimple.nodes.pine_crown.mesh);
+  assert.equal(pineSimple.nodes.pine_trunk.parent, "ground");
+  // Crowns intentionally omit mesh.wind — outdoor y² bend streaks leaf cards/skirts.
+  assert.equal(pineSimple.nodes.pine_crown.mesh?.wind, undefined);
+  const crown = pineSimple.nodes.pine_crown.mesh?.instances;
+  const placed = crown && "on_terrain" in crown ? crown.on_terrain : undefined;
+  assert.equal(placed?.align, false);
+  const pine = treeStand("pine", { terrain: "ground", species: "pine", count: 4, seed: 3, wind: true });
+  assert.ok(pine.nodes.pine_trunk.mesh && pine.nodes.pine_skirt_0.mesh && pine.nodes.pine_skirt_2.mesh);
+  assert.equal(pine.nodes.pine_skirt_1.mesh?.wind, undefined);
+  const birch = treeStand("birch", { terrain: "ground", species: "birch", count: 3, seed: 5 });
+  assert.ok(birch.nodes.birch_canopy_0.mesh && birch.nodes.birch_canopy_2.mesh);
+  const cards = treeStand("pine_lod", {
+    terrain: "ground",
+    species: "pine",
+    count: 100,
+    detail: "cards",
+    lod: { near: 50, solid: 120, centers: [[0, 0]] },
+    seed: 9,
+    wind: true,
+  });
+  assert.ok(cards.nodes.pine_lod_crown_near.mesh?.geometry && "model" in cards.nodes.pine_lod_crown_near.mesh.geometry);
+  assert.ok(cards.nodes.pine_lod_crown_mid.mesh);
+  assert.ok(cards.nodes.pine_lod_far_skirt_0.mesh);
+  assert.equal(cards.materials.pine_lod_leaf.transmission, 0.82);
+  const field = grassField("meadow", { terrain: "ground", count: 900, rings: 3, seed: 2 });
+  assert.equal(Object.keys(field).length, 3);
+  const shots = directedShots(
+    [
+      { name: "a", camera: { position: [0, 1, 0], target: [0, 1, -10] }, to: { position: [1, 1, 0] } },
+      { name: "b", camera: { position: [10, 4, -20], target: [0, 1, 0] } },
+    ],
+    { minShot: 6, maxShot: 10, seed: 11 },
+  );
+  assert.equal(shots.length, 2);
+  assert.ok(shots[0].duration! >= 6 && shots[0].duration! <= 10);
+  assert.equal(shots[0].easing, "ease_in_out_cubic");
+  assert.ok(shots[0].to);
+  assert.ok(directorDuration(shots) >= 12);
+  const randShots = directedShots(
+    [
+      { name: "hero", camera: { position: [0, 1, 0], target: [0, 1, 10] } },
+      { name: "wide", camera: { position: [0, 50, -100], target: [0, 1, 10] } },
+      { name: "meadow", camera: { position: [5, 1, -10], target: [0, 1, 10] } },
+      { name: "away", camera: { position: [10, 2, 20], target: [0, 1, -50] } },
+      { name: "lake", camera: { position: [-10, 3, 10], target: [20, 2, 50] } },
+    ],
+    { minShot: 6, maxShot: 10, seed: 11, cuts: 6, start: "hero" },
+  );
+  assert.deepEqual(
+    randShots.map((s) => s.name),
+    ["away", "meadow", "lake", "hero", "away", "wide"],
+  );
 });

@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/sign-round",
+  "name": "Round road sign",
+  "category": "street",
+  "kind": "model",
+  "description": "Blue round mandatory road sign with a white ahead arrow on a pole.",
+  "tags": [
+    "sign",
+    "road sign",
+    "arrow",
+    "round",
+    "traffic",
+    "pole"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "sign",
+      "seed": 0,
+      "params": {
+        "kind": "round"
+      }
+    }
+  },
+  "build": {
+    "sha256": "d4708bf44686447bea636579fde58a1aa54cf442e855bc24a64b02f06e314e5b",
+    "bytes": 17404,
+    "pivot": "ground_center",
+    "size": [
+      0.66,
+      2.63,
+      0.101
+    ],
+    "bounds": {
+      "min": [
+        -0.33,
+        0.0,
+        -0.051
+      ],
+      "max": [
+        0.33,
+        2.63,
+        0.051
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 508,
+        "vertices": 572,
+        "bytes": 17404,
+        "sha256": "d4708bf44686447bea636579fde58a1aa54cf442e855bc24a64b02f06e314e5b"
+      },
+      {
+        "level": 1,
+        "triangles": 266,
+        "vertices": 333,
+        "bytes": 11164,
+        "sha256": "9bc873115faecea7e084f83d448eca5cd7ca90395282bde8ac9f2c764aad40a1"
+      }
+    ],
+    "materials": {
+      "face": {
+        "material": {
+          "color": "#1f4e9c",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      },
+      "metal": {
+        "library": "materials/steel-galvanised",
+        "material": {
+          "color": "#9a9c9e",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "trim": {
+        "material": {
+          "color": "#f4f1e8",
+          "metalness": 0.05,
+          "roughness": 0.5
+        }
+      }
+    },
+    "params": {
+      "kind": "round"
+    },
+    "thumbnail": {
+      "file": "sign-round.png",
+      "sha256": "0a8886501299952fec5d67edd8d3aca120729fecb76c6daf545d319c70185eba",
+      "key": "acba4c93edb6a4717c267c31de9494c155fbf6c63dd8ebaef2ad3cf9e99d1d84"
+    }
+  }
+}

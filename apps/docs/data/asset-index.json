@@ -1,0 +1,4054 @@
+{
+ "generated_by": "npm run assets-index -w @motion-sdk/docs (from assets/library/**/*.asset.json)",
+ "count": 141,
+ "categories": [
+  {
+   "id": "street",
+   "title": "Street",
+   "count": 23
+  },
+  {
+   "id": "buildings",
+   "title": "Buildings",
+   "count": 19
+  },
+  {
+   "id": "nature",
+   "title": "Nature",
+   "count": 16
+  },
+  {
+   "id": "interior",
+   "title": "Interior",
+   "count": 19
+  },
+  {
+   "id": "characters",
+   "title": "Characters",
+   "count": 4
+  },
+  {
+   "id": "skies",
+   "title": "Skies",
+   "count": 8
+  },
+  {
+   "id": "fx",
+   "title": "Effects",
+   "count": 11
+  },
+  {
+   "id": "materials",
+   "title": "Materials",
+   "count": 41
+  }
+ ],
+ "assets": [
+  {
+   "id": "street/awning-striped",
+   "name": "Striped awning",
+   "category": "street",
+   "kind": "model",
+   "description": "Striped canvas shop awning on an iron frame with a scalloped valance; tint the dark stripes.",
+   "tags": [
+    "awning",
+    "canopy",
+    "shop",
+    "cafe",
+    "storefront",
+    "canvas",
+    "stripes"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/awning-striped.png",
+   "size": [
+    3,
+    0.88,
+    1.25
+   ],
+   "tile": null,
+   "bytes": 23208,
+   "sha256": "2c8d2865c0b993b8808e474e2fee26bd8f782ad6b61345204df6bc3f76ba2dc6"
+  },
+  {
+   "id": "street/bench-concrete",
+   "name": "Concrete bench",
+   "category": "street",
+   "kind": "model",
+   "description": "Minimal concrete block bench with a slatted wooden top, for plazas and modern streetscapes.",
+   "tags": [
+    "bench",
+    "seat",
+    "concrete",
+    "modern",
+    "plaza",
+    "street furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/bench-concrete.png",
+   "size": [
+    1.8,
+    0.455,
+    0.45
+   ],
+   "tile": null,
+   "bytes": 29732,
+   "sha256": "79734cfb5cefa77e3512d93383b98965bd682a1c7e1102d03a182354c7c6e473"
+  },
+  {
+   "id": "street/bench-park",
+   "name": "Park bench",
+   "category": "street",
+   "kind": "model",
+   "description": "Classic park bench: wooden slats on curved cast-iron ends.",
+   "tags": [
+    "bench",
+    "seat",
+    "park",
+    "wood",
+    "cast iron",
+    "street furniture",
+    "garden"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/bench-park.png",
+   "size": [
+    1.8,
+    0.866,
+    0.589
+   ],
+   "tile": null,
+   "bytes": 32208,
+   "sha256": "852e0d7ba9049418b551d7cfbbc2b5d38c78ec43eb38bf67e7e94a48153bd10e"
+  },
+  {
+   "id": "street/bicycle",
+   "name": "City bicycle",
+   "category": "street",
+   "kind": "model",
+   "description": "Step-through city bicycle with a front basket, spoked wheels, chain-ring and saddle.",
+   "tags": [
+    "bicycle",
+    "bike",
+    "cycle",
+    "vehicle",
+    "city",
+    "commute",
+    "basket"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/bicycle.png",
+   "size": [
+    1.724,
+    1.082,
+    0.76
+   ],
+   "tile": null,
+   "bytes": 106680,
+   "sha256": "af7bb1a88fd16e9e27227518530f61117e07f3ebce24727320c87298fde5ab95"
+  },
+  {
+   "id": "street/bin-litter",
+   "name": "Litter bin",
+   "category": "street",
+   "kind": "model",
+   "description": "Round slatted wooden litter bin with iron bands and a dark liner.",
+   "tags": [
+    "bin",
+    "trash",
+    "litter",
+    "waste",
+    "rubbish",
+    "park",
+    "street furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/bin-litter.png",
+   "size": [
+    0.6,
+    0.87,
+    0.6
+   ],
+   "tile": null,
+   "bytes": 37108,
+   "sha256": "c5ce5730b1d6f88650f92833f56b90ddf5d4e6d01aba29397494a66ba5f3ae69"
+  },
+  {
+   "id": "street/bin-wheelie",
+   "name": "Wheelie bin",
+   "category": "street",
+   "kind": "model",
+   "description": "Green two-wheeled household wheelie bin with a hinged lid; tint it for recycling colours.",
+   "tags": [
+    "bin",
+    "trash",
+    "wheelie",
+    "rubbish",
+    "recycling",
+    "alley",
+    "kerbside"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/bin-wheelie.png",
+   "size": [
+    0.672,
+    1.025,
+    0.805
+   ],
+   "tile": null,
+   "bytes": 21960,
+   "sha256": "dac6495c09b44caec5b8c3c0365a426dade60225e0aa40eef32262ed42f207a3"
+  },
+  {
+   "id": "street/bollard-iron",
+   "name": "Iron bollard",
+   "category": "street",
+   "kind": "model",
+   "description": "Cast-iron bollard with a domed cap and collar rings, for kerbs, plazas and old-town lanes.",
+   "tags": [
+    "bollard",
+    "post",
+    "iron",
+    "pavement",
+    "old town",
+    "street furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/bollard-iron.png",
+   "size": [
+    0.256,
+    0.9,
+    0.26
+   ],
+   "tile": null,
+   "bytes": 12068,
+   "sha256": "e1c6432c9a4b2a39b540c2f315d4dd53133379392c62f855ac33cf7ac74af54d"
+  },
+  {
+   "id": "street/car-hatchback",
+   "name": "Hatchback",
+   "category": "street",
+   "kind": "model",
+   "description": "Compact five-door hatchback; tint the paint.",
+   "tags": [
+    "car",
+    "hatchback",
+    "compact",
+    "vehicle",
+    "traffic",
+    "road",
+    "parked"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/car-hatchback.png",
+   "size": [
+    4.08,
+    1.495,
+    2.04
+   ],
+   "tile": null,
+   "bytes": 449272,
+   "sha256": "1a2d590a07cc00128981553d9639a837fb56cb9135abfbb6e8c697323c11acfd"
+  },
+  {
+   "id": "street/car-sedan",
+   "name": "Sedan",
+   "category": "street",
+   "kind": "model",
+   "description": "Four-door saloon car with glazing, chrome trim, wheels and glowing head and tail lamps; tint the paint.",
+   "tags": [
+    "car",
+    "sedan",
+    "saloon",
+    "vehicle",
+    "traffic",
+    "road",
+    "parked"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/car-sedan.png",
+   "size": [
+    4.677,
+    1.445,
+    2.09
+   ],
+   "tile": null,
+   "bytes": 448872,
+   "sha256": "24f466add38b8e45bc9ebed903f0a1eb9142afd91a71306f3eb89932091a28b7"
+  },
+  {
+   "id": "street/hydrant",
+   "name": "Fire hydrant",
+   "category": "street",
+   "kind": "model",
+   "description": "Red cast fire hydrant with three outlets and a bolted cap; tint it for other colours.",
+   "tags": [
+    "hydrant",
+    "fire",
+    "pavement",
+    "sidewalk",
+    "american",
+    "street furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/hydrant.png",
+   "size": [
+    0.46,
+    0.78,
+    0.4
+   ],
+   "tile": null,
+   "bytes": 33320,
+   "sha256": "c66b3968f73d5c36c75d6e95140ed6c10a776b0378cd7e66fa6ef3425087cf1a"
+  },
+  {
+   "id": "street/kerb-corner",
+   "name": "Kerb, corner",
+   "category": "street",
+   "kind": "model",
+   "description": "Quarter-circle kerb corner with its gutter, matching the straight kerb.",
+   "tags": [
+    "kerb",
+    "curb",
+    "corner",
+    "pavement",
+    "sidewalk",
+    "road",
+    "modular"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/kerb-corner.png",
+   "size": [
+    1.164,
+    0.15,
+    1.164
+   ],
+   "tile": null,
+   "bytes": 15292,
+   "sha256": "4e16d9bf2037cf7b234e6c4fc7b5ea597645b2798a814452b9b1b4a34657b092"
+  },
+  {
+   "id": "street/kerb-straight",
+   "name": "Kerb, straight",
+   "category": "street",
+   "kind": "model",
+   "description": "A straight run of granite kerb stones with the asphalt gutter in front; tile along a street edge.",
+   "tags": [
+    "kerb",
+    "curb",
+    "pavement",
+    "sidewalk",
+    "edge",
+    "road",
+    "granite",
+    "modular"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/kerb-straight.png",
+   "size": [
+    2,
+    0.15,
+    0.45
+   ],
+   "tile": null,
+   "bytes": 4004,
+   "sha256": "3d84db09a293e18f7b2863bd5eaa02b7b95ee43cba8862d47e5766f815ed9f17"
+  },
+  {
+   "id": "street/lamp-post-globe",
+   "name": "Globe lamp post",
+   "category": "street",
+   "kind": "model",
+   "description": "Slim park lamp with a frosted glowing globe on top, for paths, plazas and promenades.",
+   "tags": [
+    "lamp",
+    "street light",
+    "globe",
+    "park",
+    "path",
+    "plaza",
+    "night",
+    "lighting"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/lamp-post-globe.png",
+   "size": [
+    0.52,
+    3.81,
+    0.52
+   ],
+   "tile": null,
+   "bytes": 16852,
+   "sha256": "cb65c04f40d786a80cbd07fe97de4582db1b6181deaf6ccb3f3371f514745711"
+  },
+  {
+   "id": "street/lamp-post-iron",
+   "name": "Iron lamp post",
+   "category": "street",
+   "kind": "model",
+   "description": "Cast-iron Victorian street lamp with a four-sided glass lantern that glows warm and carries its own point light.",
+   "tags": [
+    "lamp",
+    "street light",
+    "lantern",
+    "victorian",
+    "cast iron",
+    "night",
+    "old town",
+    "lighting"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/lamp-post-iron.png",
+   "size": [
+    0.6,
+    3.82,
+    0.481
+   ],
+   "tile": null,
+   "bytes": 20396,
+   "sha256": "3b09271aab7f00fffbe5499848ca97479e7c3a5cd15e23bf007ddaa44e12b67e"
+  },
+  {
+   "id": "street/lamp-post-modern",
+   "name": "Modern street light",
+   "category": "street",
+   "kind": "model",
+   "description": "Tapered steel pole with an LED arm head that lights the road below; a contemporary city street light.",
+   "tags": [
+    "lamp",
+    "street light",
+    "led",
+    "modern",
+    "road",
+    "city",
+    "night",
+    "lighting"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/lamp-post-modern.png",
+   "size": [
+    1.73,
+    6.163,
+    0.26
+   ],
+   "tile": null,
+   "bytes": 16144,
+   "sha256": "ab8ee8f1628de83dc19ceedcaff98406572d1b64cbb10c344803290a1c677792"
+  },
+  {
+   "id": "street/post-box",
+   "name": "Pillar post box",
+   "category": "street",
+   "kind": "model",
+   "description": "Red cylindrical pillar post box with a domed top, slot and brass plate.",
+   "tags": [
+    "post box",
+    "mailbox",
+    "letter box",
+    "british",
+    "pavement",
+    "street furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/post-box.png",
+   "size": [
+    0.61,
+    1.49,
+    0.61
+   ],
+   "tile": null,
+   "bytes": 25808,
+   "sha256": "18ab65e18ca3e0093172eb9adeda025eedb500818f8afce50006cab33c38ef3d"
+  },
+  {
+   "id": "street/puddle",
+   "name": "Puddle",
+   "category": "street",
+   "kind": "model",
+   "description": "Irregular rain puddle, a thin mirror-like patch that catches street lights at night.",
+   "tags": [
+    "puddle",
+    "water",
+    "rain",
+    "wet",
+    "reflection",
+    "night",
+    "ground"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/puddle.png",
+   "size": [
+    1.556,
+    0.003,
+    1.123
+   ],
+   "tile": null,
+   "bytes": 30360,
+   "sha256": "76c6765b19c51e7a38b9b444b47a3677d033f3c5918ba8de0197c493b5512357"
+  },
+  {
+   "id": "street/sign-give-way",
+   "name": "Give way sign",
+   "category": "street",
+   "kind": "model",
+   "description": "Red-bordered inverted triangle give way (yield) sign on a pole.",
+   "tags": [
+    "sign",
+    "give way",
+    "yield",
+    "road sign",
+    "traffic",
+    "pole"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/sign-give-way.png",
+   "size": [
+    0.866,
+    2.63,
+    0.087
+   ],
+   "tile": null,
+   "bytes": 6736,
+   "sha256": "227c77613202884bb161779fd794c7e263b7c2e05544b0d35c3558e1581d3f8a"
+  },
+  {
+   "id": "street/sign-round",
+   "name": "Round road sign",
+   "category": "street",
+   "kind": "model",
+   "description": "Blue round mandatory road sign with a white ahead arrow on a pole.",
+   "tags": [
+    "sign",
+    "road sign",
+    "arrow",
+    "round",
+    "traffic",
+    "pole"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/sign-round.png",
+   "size": [
+    0.66,
+    2.63,
+    0.101
+   ],
+   "tile": null,
+   "bytes": 17404,
+   "sha256": "d4708bf44686447bea636579fde58a1aa54cf442e855bc24a64b02f06e314e5b"
+  },
+  {
+   "id": "street/sign-stop",
+   "name": "Stop sign",
+   "category": "street",
+   "kind": "model",
+   "description": "Red octagonal stop sign on a galvanised pole.",
+   "tags": [
+    "sign",
+    "stop",
+    "road sign",
+    "traffic",
+    "junction",
+    "pole"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/sign-stop.png",
+   "size": [
+    0.702,
+    2.63,
+    0.089
+   ],
+   "tile": null,
+   "bytes": 8664,
+   "sha256": "4a280eb173aeaefd61e96f2e02e401b469d48e2e07183e84d7f571760fc326db"
+  },
+  {
+   "id": "street/sign-street-name",
+   "name": "Street name sign",
+   "category": "street",
+   "kind": "model",
+   "description": "Green street name plate on a pole, blank for a text node in front of it.",
+   "tags": [
+    "sign",
+    "street name",
+    "plate",
+    "road",
+    "pole",
+    "wayfinding"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/sign-street-name.png",
+   "size": [
+    0.9,
+    2.63,
+    0.102
+   ],
+   "tile": null,
+   "bytes": 18172,
+   "sha256": "4e62765246a6571854cd28d56c152c3708332ac792629a943f6b8bc6b9b1021e"
+  },
+  {
+   "id": "street/traffic-light",
+   "name": "Traffic light",
+   "category": "street",
+   "kind": "model",
+   "description": "Three-aspect traffic signal on a pole showing red, with a matching glow light; set the `state` param to red, amber or green.",
+   "tags": [
+    "traffic light",
+    "signal",
+    "junction",
+    "road",
+    "crossing",
+    "pole"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/traffic-light.png",
+   "size": [
+    0.3,
+    3.054,
+    0.44
+   ],
+   "tile": null,
+   "bytes": 26828,
+   "sha256": "eca2cb31a12e88c762e979b4e5d055cd5a42dd7860a6f4dce9292214e1d24be4"
+  },
+  {
+   "id": "street/van",
+   "name": "Delivery van",
+   "category": "street",
+   "kind": "model",
+   "description": "Tall panel van for deliveries and traders; tint the paint.",
+   "tags": [
+    "van",
+    "delivery",
+    "vehicle",
+    "commercial",
+    "traffic",
+    "road",
+    "parked"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+   "thumb": "/library/street/van.png",
+   "size": [
+    4.976,
+    1.945,
+    2.239
+   ],
+   "tile": null,
+   "bytes": 404340,
+   "sha256": "b4667aca78f7c8a198f1bb3db2e8e5386a29c9eb240d3c9342b0e56bdb01f133"
+  },
+  {
+   "id": "buildings/bridge-arched",
+   "name": "Stone arch footbridge",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Humpbacked stone footbridge over a single segmental arch, with dressed voussoirs and a keystone, solid parapets with coping and end piers, and a gravel walkway.",
+   "tags": [
+    "bridge",
+    "footbridge",
+    "arch",
+    "stone",
+    "humpback",
+    "river",
+    "canal",
+    "park"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/bridge-arched.png",
+   "size": [
+    12.08,
+    3.47,
+    2.86
+   ],
+   "tile": null,
+   "bytes": 276936,
+   "sha256": "1b289902e79503ec1fb8b5f44882ca4d3fa8b7a633a8bf670cc2c8dee0c22ad8"
+  },
+  {
+   "id": "buildings/bridge-iron",
+   "name": "Iron footbridge",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Victorian cast-iron park footbridge: arched ribs with decorative rings, a timber plank deck and iron railings with a wooden handrail, on stone abutments.",
+   "tags": [
+    "bridge",
+    "footbridge",
+    "iron",
+    "victorian",
+    "park",
+    "railings",
+    "river",
+    "canal"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/bridge-iron.png",
+   "size": [
+    11.48,
+    3.02,
+    2.58
+   ],
+   "tile": null,
+   "bytes": 351372,
+   "sha256": "d6e2caf50e9501c03cf0a30974bef1d5e81653397880a113eecd52f0392d9e09"
+  },
+  {
+   "id": "buildings/door-glazed",
+   "name": "Glazed door",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Half-glazed timber door with small glass lights over a raised panel, a rectangular transom light and a cornice head, on a stone step. Tint the door paint.",
+   "tags": [
+    "door",
+    "entrance",
+    "glazed",
+    "glass",
+    "transom",
+    "cottage",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/door-glazed.png",
+   "size": [
+    1.64,
+    3.01,
+    0.54
+   ],
+   "tile": null,
+   "bytes": 32048,
+   "sha256": "2c52fd291734cfaa7a36544b5241257c6b226ab3d457127a46a32a202180eef5"
+  },
+  {
+   "id": "buildings/door-panelled",
+   "name": "Panelled front door",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Georgian six-panel front door with brass knob, knocker and letter plate, under a semicircular fanlight in a white architrave, on a stone step. Tint the door paint.",
+   "tags": [
+    "door",
+    "front door",
+    "entrance",
+    "georgian",
+    "panelled",
+    "fanlight",
+    "townhouse",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/door-panelled.png",
+   "size": [
+    1.64,
+    3.03,
+    0.54
+   ],
+   "tile": null,
+   "bytes": 68336,
+   "sha256": "7a88599945d700cb86fc8f4648528192892c36e9bda2629b42556efc83f349da"
+  },
+  {
+   "id": "buildings/facade-brick",
+   "name": "Brick facade bay",
+   "category": "buildings",
+   "kind": "model",
+   "description": "One storey, one bay of brick terrace frontage (red, or yellow with `brick`): stretcher-bond brickwork with a stone string course, a six-over-six sash window with a stone lintel and sill and a room behind the glass. Tiles side by side and stacks into a building.",
+   "tags": [
+    "facade",
+    "wall",
+    "brick",
+    "terrace",
+    "townhouse",
+    "window",
+    "modular",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/facade-brick.png",
+   "size": [
+    3,
+    3.2,
+    0.36
+   ],
+   "tile": null,
+   "bytes": 20272,
+   "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
+  },
+  {
+   "id": "buildings/facade-brick-lit",
+   "name": "Brick facade bay, lit",
+   "category": "buildings",
+   "kind": "model",
+   "description": "The red brick facade bay with its sash window glowing warm from inside, for night streets. Tiles and stacks with the unlit bay.",
+   "tags": [
+    "facade",
+    "wall",
+    "brick",
+    "terrace",
+    "window",
+    "lit",
+    "night",
+    "modular",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/facade-brick-lit.png",
+   "size": [
+    3,
+    3.2,
+    0.36
+   ],
+   "tile": null,
+   "bytes": 20272,
+   "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
+  },
+  {
+   "id": "buildings/facade-shopfront",
+   "name": "Shopfront",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Traditional painted timber shopfront for a ground floor: pilasters with console brackets, a painted fascia sign with gilt edging, a display window over a panelled stall riser showing the shop inside, and a glazed shop door with a transom light. `shop` picks the trade (bakery, books, flowers or cafe); tint the paintwork.",
+   "tags": [
+    "shopfront",
+    "shop",
+    "storefront",
+    "facade",
+    "high street",
+    "fascia",
+    "window",
+    "modular",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/facade-shopfront.png",
+   "size": [
+    3,
+    3.6,
+    0.64
+   ],
+   "tile": null,
+   "bytes": 39188,
+   "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
+  },
+  {
+   "id": "buildings/facade-shopfront-lit",
+   "name": "Shopfront, lit",
+   "category": "buildings",
+   "kind": "model",
+   "description": "The painted timber shopfront with its display window and door glowing warm from inside, for a high street at night.",
+   "tags": [
+    "shopfront",
+    "shop",
+    "storefront",
+    "facade",
+    "lit",
+    "night",
+    "window",
+    "modular",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/facade-shopfront-lit.png",
+   "size": [
+    3,
+    3.6,
+    0.64
+   ],
+   "tile": null,
+   "bytes": 39188,
+   "sha256": "60f76028c554be189f975ce2c609f879e6a4b47e374910814103552ad62a2f29"
+  },
+  {
+   "id": "buildings/facade-stucco",
+   "name": "Stucco facade bay",
+   "category": "buildings",
+   "kind": "model",
+   "description": "One storey, one bay of cream rendered stucco frontage with a moulded window surround, cornice hood, sill on consoles and louvred shutters; tint the shutters. Tiles side by side and stacks.",
+   "tags": [
+    "facade",
+    "wall",
+    "stucco",
+    "render",
+    "shutters",
+    "townhouse",
+    "window",
+    "modular",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/facade-stucco.png",
+   "size": [
+    3,
+    3.2,
+    0.48
+   ],
+   "tile": null,
+   "bytes": 61212,
+   "sha256": "5b326573ec9d6008cc9ff040ff1591081685040d0360d4a81a9097ef2b7fcaea"
+  },
+  {
+   "id": "buildings/facade-stucco-lit",
+   "name": "Stucco facade bay, lit",
+   "category": "buildings",
+   "kind": "model",
+   "description": "The cream stucco facade bay with shutters and a warmly lit window, for evening and night scenes.",
+   "tags": [
+    "facade",
+    "wall",
+    "stucco",
+    "shutters",
+    "window",
+    "lit",
+    "night",
+    "modular",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/facade-stucco-lit.png",
+   "size": [
+    3,
+    3.2,
+    0.48
+   ],
+   "tile": null,
+   "bytes": 61212,
+   "sha256": "5b326573ec9d6008cc9ff040ff1591081685040d0360d4a81a9097ef2b7fcaea"
+  },
+  {
+   "id": "buildings/fence-picket",
+   "name": "Picket fence",
+   "category": "buildings",
+   "kind": "model",
+   "description": "White painted picket fence section with pointed pickets on two rails between capped posts; tile along a garden edge and tint the paint.",
+   "tags": [
+    "fence",
+    "picket",
+    "garden",
+    "white",
+    "wood",
+    "cottage",
+    "suburban",
+    "modular"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/fence-picket.png",
+   "size": [
+    2.43,
+    1.15,
+    0.12
+   ],
+   "tile": null,
+   "bytes": 18468,
+   "sha256": "8eeb502f699c3a05a88987cd9e6388dea6748ed6c3c3979381827e62f2f3df60"
+  },
+  {
+   "id": "buildings/railing-iron",
+   "name": "Iron railing",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Black spear-topped iron railing on a low stone wall with coping, with finialed end posts, for townhouse fronts, squares and parks; tiles along a street.",
+   "tags": [
+    "railing",
+    "fence",
+    "iron",
+    "spear",
+    "stone wall",
+    "townhouse",
+    "park",
+    "modular"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/railing-iron.png",
+   "size": [
+    2.4,
+    1.62,
+    0.36
+   ],
+   "tile": null,
+   "bytes": 41668,
+   "sha256": "c570a8852fb80eaf938c54ed62ebe477bd3aa64e4ad24a53064865d14fd0f8e2"
+  },
+  {
+   "id": "buildings/roof-gable",
+   "name": "Gable roof",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Pitched clay tile roof (slate with `tiles`) with the ridge along its width, brick gable ends, white bargeboards and fascias, and a brick chimney stack with clay pots. Sits on top of a house's walls.",
+   "tags": [
+    "roof",
+    "gable",
+    "tiles",
+    "pitched",
+    "chimney",
+    "house",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/roof-gable.png",
+   "size": [
+    6.68,
+    3.929,
+    5.756
+   ],
+   "tile": null,
+   "bytes": 28752,
+   "sha256": "4e9495fadca7f98984e8df2d59a57f0ddf3e1792e401a85ecb18be47d57d31fb"
+  },
+  {
+   "id": "buildings/roof-hipped",
+   "name": "Hipped roof",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Clay tile roof (slate with `tiles`) sloping on all four sides to a short ridge, with hip caps, white fascias and a brick chimney. Sits on top of a house's walls.",
+   "tags": [
+    "roof",
+    "hipped",
+    "tiles",
+    "pitched",
+    "chimney",
+    "house",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/roof-hipped.png",
+   "size": [
+    6.73,
+    3.541,
+    5.73
+   ],
+   "tile": null,
+   "bytes": 33972,
+   "sha256": "0edee9daef4c24e4b30ef474d7b6d810bd85f0a2125a2fd62cf42d49d931725e"
+  },
+  {
+   "id": "buildings/stairs-straight",
+   "name": "Straight staircase",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Straight flight of polished timber stairs between white closed strings, with newel posts, balusters and handrails on both sides.",
+   "tags": [
+    "stairs",
+    "staircase",
+    "steps",
+    "flight",
+    "wood",
+    "handrail",
+    "balusters",
+    "interior"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/stairs-straight.png",
+   "size": [
+    1.175,
+    3.4,
+    3.425
+   ],
+   "tile": null,
+   "bytes": 51032,
+   "sha256": "0dd8644dc19f39d09a94ebf015b001acfbda9375272e02917bc8117926e17e52"
+  },
+  {
+   "id": "buildings/stoop",
+   "name": "Front stoop",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Stone front steps rising to a landing between sloping cheek walls with coping and black iron railings, for the entrance of a townhouse or brownstone.",
+   "tags": [
+    "stoop",
+    "steps",
+    "stairs",
+    "stone",
+    "entrance",
+    "railings",
+    "townhouse",
+    "brownstone"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/stoop.png",
+   "size": [
+    2.22,
+    2.1,
+    2.646
+   ],
+   "tile": null,
+   "bytes": 48364,
+   "sha256": "f6fd2bcd2cd4661d6b0e761d8e0bed55aaa53a74d3fe5094927d64a23eaba4ab"
+  },
+  {
+   "id": "buildings/window-arched",
+   "name": "Arched window",
+   "category": "buildings",
+   "kind": "model",
+   "description": "Round-headed window with a fan of glazing bars in the arch, set in stone voussoirs with a keystone, imposts and a sill.",
+   "tags": [
+    "window",
+    "arched",
+    "round head",
+    "fanlight",
+    "stone",
+    "glazing",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/window-arched.png",
+   "size": [
+    1.4,
+    2.221,
+    0.27
+   ],
+   "tile": null,
+   "bytes": 36696,
+   "sha256": "0b1d90b10aa83f6420a53ee6b009e5c98829ad45222e57d17b6f85b24a0dad03"
+  },
+  {
+   "id": "buildings/window-sash",
+   "name": "Sash window",
+   "category": "buildings",
+   "kind": "model",
+   "description": "White six-over-six sliding sash window in its box frame with a stone sill and keystone lintel, to set into any wall.",
+   "tags": [
+    "window",
+    "sash",
+    "georgian",
+    "victorian",
+    "glazing",
+    "frame",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/window-sash.png",
+   "size": [
+    1.24,
+    1.94,
+    0.27
+   ],
+   "tile": null,
+   "bytes": 17144,
+   "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811"
+  },
+  {
+   "id": "buildings/window-sash-lit",
+   "name": "Sash window, lit",
+   "category": "buildings",
+   "kind": "model",
+   "description": "The white sash window glowing warm from inside, for night scenes.",
+   "tags": [
+    "window",
+    "sash",
+    "lit",
+    "night",
+    "glazing",
+    "frame",
+    "building"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+   "thumb": "/library/buildings/window-sash-lit.png",
+   "size": [
+    1.24,
+    1.94,
+    0.27
+   ],
+   "tile": null,
+   "bytes": 17144,
+   "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811"
+  },
+  {
+   "id": "nature/bush-round",
+   "name": "Round bush",
+   "category": "nature",
+   "kind": "model",
+   "description": "Round leafy garden shrub made of overlapping lumpy clumps on a few woody stems.",
+   "tags": [
+    "bush",
+    "shrub",
+    "garden",
+    "park",
+    "plant",
+    "foliage",
+    "landscaping"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/bush-round.png",
+   "size": [
+    1.527,
+    1.195,
+    1.459
+   ],
+   "tile": null,
+   "bytes": 83700,
+   "sha256": "6abe05873d42d608fa161fb65c05dd79e272b1a4286c7176a4b7dba5e954b5b2"
+  },
+  {
+   "id": "nature/flowers-daisies",
+   "name": "Daisy patch",
+   "category": "nature",
+   "kind": "model",
+   "description": "Patch of white daisies with golden centres on slender stems over small leaf rosettes.",
+   "tags": [
+    "flowers",
+    "daisies",
+    "meadow",
+    "lawn",
+    "spring",
+    "summer",
+    "wildflowers"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/flowers-daisies.png",
+   "size": [
+    1.05,
+    0.337,
+    0.956
+   ],
+   "tile": null,
+   "bytes": 142632,
+   "sha256": "119967d431bcb852598cb6ccdd2fe2e2dedf8a76d9b801f25742d8474ead3e77"
+  },
+  {
+   "id": "nature/flowers-tulips",
+   "name": "Tulip patch",
+   "category": "nature",
+   "kind": "model",
+   "description": "Patch of tulips in red, yellow and pink on tall stems with broad strap leaves.",
+   "tags": [
+    "flowers",
+    "tulips",
+    "spring",
+    "garden",
+    "flower bed",
+    "colourful",
+    "plant"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/flowers-tulips.png",
+   "size": [
+    1.127,
+    0.514,
+    1.223
+   ],
+   "tile": null,
+   "bytes": 78588,
+   "sha256": "a6505b85aa39c7ec50e9fce43bbcb46c29e3872ee33e951e1fe897add9971db0"
+  },
+  {
+   "id": "nature/grass-clump",
+   "name": "Grass clump",
+   "category": "nature",
+   "kind": "model",
+   "description": "Tuft of long grass blades in mixed greens with a few dry straw blades, arching outward; scatter over ground.",
+   "tags": [
+    "grass",
+    "tuft",
+    "clump",
+    "meadow",
+    "lawn",
+    "ground cover",
+    "scatter"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/grass-clump.png",
+   "size": [
+    0.809,
+    0.474,
+    0.717
+   ],
+   "tile": null,
+   "bytes": 69272,
+   "sha256": "ad6be300ba1139cdff5e6424e5c7372676441dfbdae2ffe2d2c9a6267c6a71ad"
+  },
+  {
+   "id": "nature/hedge",
+   "name": "Clipped hedge",
+   "category": "nature",
+   "kind": "model",
+   "description": "Neatly clipped box hedge section with soft rounded edges and a leafy surface; tile in a row along a garden edge.",
+   "tags": [
+    "hedge",
+    "hedgerow",
+    "box",
+    "garden",
+    "border",
+    "modular",
+    "landscaping"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/hedge.png",
+   "size": [
+    2.033,
+    1.218,
+    0.825
+   ],
+   "tile": null,
+   "bytes": 27676,
+   "sha256": "b4b1ff61bc6018651149e2faba0b7e37757ec349ca9f16cc4cf05460fc33a937"
+  },
+  {
+   "id": "nature/rock-boulder",
+   "name": "Mossy boulder",
+   "category": "nature",
+   "kind": "model",
+   "description": "Weathered rounded boulder with fractured faces and moss on its upper surfaces.",
+   "tags": [
+    "rock",
+    "boulder",
+    "stone",
+    "moss",
+    "forest",
+    "landscape",
+    "natural"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/rock-boulder.png",
+   "size": [
+    1.19,
+    1.043,
+    1.074
+   ],
+   "tile": null,
+   "bytes": 27012,
+   "sha256": "6c7dd6425f96c594be8b941e9013ec5cc16f2d40a02b78e8900306cfad34e38c"
+  },
+  {
+   "id": "nature/rock-cluster",
+   "name": "Rock cluster",
+   "category": "nature",
+   "kind": "model",
+   "description": "Group of faceted grey stones, a large rock with smaller stones and pebbles around it.",
+   "tags": [
+    "rock",
+    "stones",
+    "pebbles",
+    "cluster",
+    "landscape",
+    "path edge",
+    "scatter"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/rock-cluster.png",
+   "size": [
+    1.421,
+    0.573,
+    1.428
+   ],
+   "tile": null,
+   "bytes": 191284,
+   "sha256": "a7b22719485d121888f5e671f352f7f0af359cfcefa5d7e1d7f552352a23060c"
+  },
+  {
+   "id": "nature/rock-slab",
+   "name": "Flat rock slab",
+   "category": "nature",
+   "kind": "model",
+   "description": "Low, wide flat stone slab with a broken outline, for stepping stones, ledges and riverbanks.",
+   "tags": [
+    "rock",
+    "slab",
+    "flat stone",
+    "stepping stone",
+    "ledge",
+    "river",
+    "landscape"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/rock-slab.png",
+   "size": [
+    1.753,
+    0.388,
+    1.192
+   ],
+   "tile": null,
+   "bytes": 25332,
+   "sha256": "318b32208f2ff265ddb88137651533b7687954a20e91b6c6a924131e723c6fe3"
+  },
+  {
+   "id": "nature/terrain-hills",
+   "name": "Hills terrain tile",
+   "category": "nature",
+   "kind": "model",
+   "description": "Square terrain tile of rolling grassy hills with stone showing on the steep slopes; edges flat at ground level so tiles join.",
+   "tags": [
+    "terrain",
+    "ground",
+    "hills",
+    "grass",
+    "tile",
+    "landscape",
+    "modular"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/terrain-hills.png",
+   "size": [
+    10,
+    2.897,
+    10
+   ],
+   "tile": null,
+   "bytes": 186552,
+   "sha256": "0491aabdb2fed8eda73513be43688aeecf39cce033fe9245c72b160cf6a3d0ec"
+  },
+  {
+   "id": "nature/terrain-meadow",
+   "name": "Meadow terrain tile",
+   "category": "nature",
+   "kind": "model",
+   "description": "Square grassy ground tile with gentle swells; its edges sit flat at ground level so tiles join seamlessly.",
+   "tags": [
+    "terrain",
+    "ground",
+    "meadow",
+    "grass",
+    "tile",
+    "landscape",
+    "modular"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/terrain-meadow.png",
+   "size": [
+    10,
+    0.674,
+    10
+   ],
+   "tile": null,
+   "bytes": 103780,
+   "sha256": "4746a6fa63ab90a3b35ba766410c6208caf78b33967fdcc760efaf681606da72"
+  },
+  {
+   "id": "nature/tree-birch",
+   "name": "Birch tree",
+   "category": "nature",
+   "kind": "model",
+   "description": "Slender silver birch with a pale, dark-flecked trunk and a light, airy crown of small leaf clusters.",
+   "tags": [
+    "tree",
+    "birch",
+    "silver birch",
+    "deciduous",
+    "forest",
+    "woodland",
+    "park"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/tree-birch.png",
+   "size": [
+    5.515,
+    13.545,
+    5.865
+   ],
+   "tile": null,
+   "bytes": 124604,
+   "sha256": "4270e1fbe27d442895fc72b136aeb6f6d4f163c5c2ca2bb9fb1b9c05b51fc798"
+  },
+  {
+   "id": "nature/tree-maple",
+   "name": "Maple tree",
+   "category": "nature",
+   "kind": "model",
+   "description": "Maple in autumn colour: a sturdy trunk under a dense, rounded crown of orange and red leaves; tint it green for summer.",
+   "tags": [
+    "tree",
+    "maple",
+    "deciduous",
+    "autumn",
+    "fall",
+    "park",
+    "street tree"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/tree-maple.png",
+   "size": [
+    8.239,
+    9.965,
+    8.22
+   ],
+   "tile": null,
+   "bytes": 127508,
+   "sha256": "b9f70735a75eadb524f9b0907bc8af80315c1983ed3b4ec7be9b357817f0aab1"
+  },
+  {
+   "id": "nature/tree-oak",
+   "name": "Oak tree",
+   "category": "nature",
+   "kind": "model",
+   "description": "Broad deciduous oak with a stout gnarled trunk, spreading limbs and a wide, lumpy summer crown; tint the leaves for other seasons.",
+   "tags": [
+    "tree",
+    "oak",
+    "deciduous",
+    "park",
+    "forest",
+    "countryside",
+    "summer",
+    "shade"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/tree-oak.png",
+   "size": [
+    9.87,
+    9.963,
+    9.769
+   ],
+   "tile": null,
+   "bytes": 116660,
+   "sha256": "185f8d99bbd63ab68e12e918259deb0ff6e4472810c52709bebfd536e0602e0b"
+  },
+  {
+   "id": "nature/tree-palm",
+   "name": "Palm tree",
+   "category": "nature",
+   "kind": "model",
+   "description": "Coconut palm with a ringed, gently curving trunk, a crown of arching feathery fronds and a cluster of coconuts.",
+   "tags": [
+    "tree",
+    "palm",
+    "coconut",
+    "tropical",
+    "beach",
+    "island",
+    "resort"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/tree-palm.png",
+   "size": [
+    6.296,
+    10.983,
+    6.993
+   ],
+   "tile": null,
+   "bytes": 108644,
+   "sha256": "4a6480ee6e208d65242fb1b1ab2f3c1ac5407075bd3da94e319a9ee60227bb6a"
+  },
+  {
+   "id": "nature/tree-pine",
+   "name": "Pine tree",
+   "category": "nature",
+   "kind": "model",
+   "description": "Tall evergreen conifer with a straight trunk and tiers of drooping needle boughs that narrow to a pointed top.",
+   "tags": [
+    "tree",
+    "pine",
+    "conifer",
+    "evergreen",
+    "fir",
+    "forest",
+    "mountain",
+    "winter"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/tree-pine.png",
+   "size": [
+    8.314,
+    13.633,
+    8.598
+   ],
+   "tile": null,
+   "bytes": 102684,
+   "sha256": "226594523181d34ed7fade11d7d60ddca40830078ce9ec3345d8bb5246093dad"
+  },
+  {
+   "id": "nature/tree-willow",
+   "name": "Weeping willow",
+   "category": "nature",
+   "kind": "model",
+   "description": "Weeping willow with a short leaning trunk and long curtains of trailing leaves that hang almost to the ground.",
+   "tags": [
+    "tree",
+    "willow",
+    "weeping willow",
+    "deciduous",
+    "pond",
+    "river",
+    "park"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+   "thumb": "/library/nature/tree-willow.png",
+   "size": [
+    9.953,
+    10.161,
+    10.29
+   ],
+   "tile": null,
+   "bytes": 255964,
+   "sha256": "35634317f844c9df7a49864ca84f651548da88f5ceabb67daf4abc4184565e86"
+  },
+  {
+   "id": "interior/armchair",
+   "name": "Upholstered armchair",
+   "category": "interior",
+   "kind": "model",
+   "description": "Soft upholstered armchair with padded arms, a loose seat cushion and back cushion on short wooden feet; tint the fabric.",
+   "tags": [
+    "armchair",
+    "chair",
+    "seat",
+    "upholstered",
+    "fabric",
+    "living room",
+    "furniture",
+    "cosy"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/armchair.png",
+   "size": [
+    0.86,
+    0.89,
+    0.883
+   ],
+   "tile": null,
+   "bytes": 50068,
+   "sha256": "905ae8bd0c6641ab8b13374e8c40563a515c872d90566f58ec2c5be2b3b0c91f"
+  },
+  {
+   "id": "interior/bed-double",
+   "name": "Double bed",
+   "category": "interior",
+   "kind": "model",
+   "description": "Double bed with a tall wooden headboard and low footboard, a mattress, two pillows and a duvet over a turned-down sheet; tint the duvet.",
+   "tags": [
+    "bed",
+    "double bed",
+    "bedroom",
+    "duvet",
+    "pillows",
+    "mattress",
+    "furniture",
+    "sleep"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/bed-double.png",
+   "size": [
+    1.52,
+    1.145,
+    2.155
+   ],
+   "tile": null,
+   "bytes": 71568,
+   "sha256": "a8b6a13beddced69dbae8d6fdf6fe7b3a2cbd01700c5a944dcfafd98b1e47d52"
+  },
+  {
+   "id": "interior/bed-single",
+   "name": "Single bed",
+   "category": "interior",
+   "kind": "model",
+   "description": "Single bed with a wooden headboard and footboard, a mattress, one pillow and a duvet; for children's rooms, guest rooms and dormitories.",
+   "tags": [
+    "bed",
+    "single bed",
+    "bedroom",
+    "duvet",
+    "pillow",
+    "mattress",
+    "furniture",
+    "sleep"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/bed-single.png",
+   "size": [
+    1.02,
+    1.145,
+    2.155
+   ],
+   "tile": null,
+   "bytes": 63544,
+   "sha256": "71c0215480e6efccafe464864c52d3576e60f6e51b064150ef28cc3315c4e885"
+  },
+  {
+   "id": "interior/book",
+   "name": "Hardcover book",
+   "category": "interior",
+   "kind": "model",
+   "description": "Closed cloth-bound hardcover book lying flat, spine to the front with gilt bands; tint the cover.",
+   "tags": [
+    "book",
+    "hardcover",
+    "novel",
+    "reading",
+    "library",
+    "desk",
+    "prop"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/book.png",
+   "size": [
+    0.235,
+    0.03,
+    0.156
+   ],
+   "tile": null,
+   "bytes": 11844,
+   "sha256": "86c9b2d9d978e03a557e62d25b6a38b0b708edc1a2e06ccea6c3c8d2a3ffed4c"
+  },
+  {
+   "id": "interior/book-stack",
+   "name": "Stack of books",
+   "category": "interior",
+   "kind": "model",
+   "description": "Loose pile of hardcover books of different sizes and colours, largest at the bottom, slightly askew.",
+   "tags": [
+    "books",
+    "book stack",
+    "pile",
+    "reading",
+    "library",
+    "desk",
+    "study",
+    "prop"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/book-stack.png",
+   "size": [
+    0.263,
+    0.178,
+    0.212
+   ],
+   "tile": null,
+   "bytes": 52860,
+   "sha256": "c142ecf9eed93ce7a7805bb40f83c5e9e48e6ef03cceee42cf1a417968d236a0"
+  },
+  {
+   "id": "interior/bookcase",
+   "name": "Bookcase",
+   "category": "interior",
+   "kind": "model",
+   "description": "Tall dark wood bookcase with five shelves filled with books of varied heights and colours, some leaning and some lying in small stacks.",
+   "tags": [
+    "bookcase",
+    "bookshelf",
+    "shelf",
+    "books",
+    "library",
+    "study",
+    "living room",
+    "furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/bookcase.png",
+   "size": [
+    0.924,
+    1.85,
+    0.332
+   ],
+   "tile": null,
+   "bytes": 79384,
+   "sha256": "14ea817e6c09d2bb04015ac0e12e5a3215025d07386b76b32af9426d5ef3c9a8"
+  },
+  {
+   "id": "interior/chair-wooden",
+   "name": "Wooden dining chair",
+   "category": "interior",
+   "kind": "model",
+   "description": "Solid wood dining chair with tapered legs, side stretchers and a gently raked back of vertical slats under a broad top rail.",
+   "tags": [
+    "chair",
+    "dining chair",
+    "seat",
+    "wood",
+    "furniture",
+    "kitchen",
+    "dining room"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/chair-wooden.png",
+   "size": [
+    0.46,
+    0.923,
+    0.503
+   ],
+   "tile": null,
+   "bytes": 25792,
+   "sha256": "ec122757e97421e31bc5e27e9b0b2b805655e1ba5dbb709a05b3624a35cf382b"
+  },
+  {
+   "id": "interior/desk",
+   "name": "Writing desk",
+   "category": "interior",
+   "kind": "model",
+   "description": "Wooden writing desk with a three-drawer pedestal on the right, a pencil drawer, a side panel and a modesty panel, with brushed metal handles.",
+   "tags": [
+    "desk",
+    "table",
+    "office",
+    "study",
+    "drawers",
+    "wood",
+    "furniture",
+    "work"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/desk.png",
+   "size": [
+    1.4,
+    0.75,
+    0.7
+   ],
+   "tile": null,
+   "bytes": 27304,
+   "sha256": "11ed1bea5a82e37b27341ba457394dc36dbf22f4956492c6776219a9e1eb3611"
+  },
+  {
+   "id": "interior/lamp-desk",
+   "name": "Desk lamp",
+   "category": "interior",
+   "kind": "model",
+   "description": "Articulated desk lamp in teal enamel with a cone shade angled down at the desk and a warm point light; tint the enamel.",
+   "tags": [
+    "lamp",
+    "desk lamp",
+    "task light",
+    "light",
+    "office",
+    "study",
+    "lighting"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/lamp-desk.png",
+   "size": [
+    0.17,
+    0.472,
+    0.4
+   ],
+   "tile": null,
+   "bytes": 36836,
+   "sha256": "637f6b7554ab272f095836a15d1fb195a94fba5569ac28727d1bf4674e45c34d"
+  },
+  {
+   "id": "interior/lamp-floor",
+   "name": "Floor lamp",
+   "category": "interior",
+   "kind": "model",
+   "description": "Brass floor lamp on a round weighted base with a glowing cream fabric drum shade and a warm point light at the bulb.",
+   "tags": [
+    "lamp",
+    "floor lamp",
+    "standard lamp",
+    "light",
+    "brass",
+    "shade",
+    "living room",
+    "lighting"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/lamp-floor.png",
+   "size": [
+    0.426,
+    1.583,
+    0.426
+   ],
+   "tile": null,
+   "bytes": 41912,
+   "sha256": "27c0f68adeef4b23ce9f800e768bdc152b9709c38d5bdc1301b03c04cc626034"
+  },
+  {
+   "id": "interior/mug",
+   "name": "Coffee mug",
+   "category": "interior",
+   "kind": "model",
+   "description": "Glazed ceramic mug with a loop handle, filled with black coffee; tint the glaze.",
+   "tags": [
+    "mug",
+    "cup",
+    "coffee",
+    "tea",
+    "kitchen",
+    "drink",
+    "ceramic",
+    "breakfast"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/mug.png",
+   "size": [
+    0.117,
+    0.096,
+    0.082
+   ],
+   "tile": null,
+   "bytes": 24568,
+   "sha256": "0e33fe48c8ada645a1bb86c7a3811325fa671961ed839e253253b24edb43466e"
+  },
+  {
+   "id": "interior/plant-pot",
+   "name": "Potted house plant",
+   "category": "interior",
+   "kind": "model",
+   "description": "Leafy house plant with broad pointed leaves on arching stems, in a terracotta pot.",
+   "tags": [
+    "plant",
+    "house plant",
+    "pot",
+    "leaves",
+    "green",
+    "terracotta",
+    "indoor",
+    "decor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/plant-pot.png",
+   "size": [
+    0.677,
+    0.648,
+    0.706
+   ],
+   "tile": null,
+   "bytes": 70732,
+   "sha256": "39606601e653872ae0b93a2403f966ac9d882763d5548821c925df88ce00f7fb"
+  },
+  {
+   "id": "interior/plant-snake",
+   "name": "Snake plant",
+   "category": "interior",
+   "kind": "model",
+   "description": "Snake plant with tall upright sword-shaped leaves in a white ceramic pot.",
+   "tags": [
+    "plant",
+    "snake plant",
+    "house plant",
+    "pot",
+    "leaves",
+    "succulent",
+    "indoor",
+    "decor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/plant-snake.png",
+   "size": [
+    0.324,
+    0.962,
+    0.326
+   ],
+   "tile": null,
+   "bytes": 41200,
+   "sha256": "7ea2550a3ab01ded79e9bf21caeff272c2cf7517669e58a3157516e4f95be70a"
+  },
+  {
+   "id": "interior/sofa",
+   "name": "Three-seat sofa",
+   "category": "interior",
+   "kind": "model",
+   "description": "Three-seat upholstered sofa with padded arms, loose seat and back cushions and short wooden feet; tint the fabric.",
+   "tags": [
+    "sofa",
+    "couch",
+    "settee",
+    "seat",
+    "upholstered",
+    "living room",
+    "furniture",
+    "lounge"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/sofa.png",
+   "size": [
+    2.199,
+    0.89,
+    0.943
+   ],
+   "tile": null,
+   "bytes": 80100,
+   "sha256": "de5ca7ad2f03cab3ffe328514206da691b1929c040a88404a2e0758d5fdecbd7"
+  },
+  {
+   "id": "interior/sofa-loveseat",
+   "name": "Loveseat sofa",
+   "category": "interior",
+   "kind": "model",
+   "description": "Compact two-seat sofa with loose cushions and short wooden feet, for small living rooms and reading corners; tint the fabric.",
+   "tags": [
+    "sofa",
+    "loveseat",
+    "couch",
+    "settee",
+    "seat",
+    "upholstered",
+    "living room",
+    "furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/sofa-loveseat.png",
+   "size": [
+    1.599,
+    0.89,
+    0.943
+   ],
+   "tile": null,
+   "bytes": 65020,
+   "sha256": "bc22dc610f03e0ad917395e23b1148531b282de88468e82492dd76f2e25cc950"
+  },
+  {
+   "id": "interior/stool-bar",
+   "name": "Bar stool",
+   "category": "interior",
+   "kind": "model",
+   "description": "Tall bar stool with a round wooden seat on four splayed black metal legs joined by a footrest ring.",
+   "tags": [
+    "stool",
+    "bar stool",
+    "seat",
+    "kitchen",
+    "counter",
+    "bar",
+    "furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/stool-bar.png",
+   "size": [
+    0.364,
+    0.751,
+    0.364
+   ],
+   "tile": null,
+   "bytes": 43484,
+   "sha256": "6f8fb60c5b22b8206bf19a845c8ac3054596e90f8d9f2462884acf086b951d7e"
+  },
+  {
+   "id": "interior/table-coffee",
+   "name": "Coffee table",
+   "category": "interior",
+   "kind": "model",
+   "description": "Low light-oak coffee table with a thick top and a lower shelf for magazines.",
+   "tags": [
+    "table",
+    "coffee table",
+    "low table",
+    "wood",
+    "living room",
+    "furniture"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/table-coffee.png",
+   "size": [
+    1.1,
+    0.42,
+    0.6
+   ],
+   "tile": null,
+   "bytes": 12084,
+   "sha256": "e21fb8d1f442a7fefeeba97212d2bb019b85902604069613778fe252434998d2"
+  },
+  {
+   "id": "interior/table-dining",
+   "name": "Dining table",
+   "category": "interior",
+   "kind": "model",
+   "description": "Rectangular wooden dining table for six, with tapered square legs and a deep apron under the top.",
+   "tags": [
+    "table",
+    "dining table",
+    "wood",
+    "furniture",
+    "dining room",
+    "kitchen"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/table-dining.png",
+   "size": [
+    1.6,
+    0.75,
+    0.9
+   ],
+   "tile": null,
+   "bytes": 11720,
+   "sha256": "bf3efca1b03b87b627c3a61986a3c3d1b419f40bf3b1fc3676bfe435aad25ec6"
+  },
+  {
+   "id": "interior/teacup",
+   "name": "Teacup and saucer",
+   "category": "interior",
+   "kind": "model",
+   "description": "Fine white china teacup with a gilt rim, full of tea, standing on its saucer.",
+   "tags": [
+    "teacup",
+    "cup",
+    "saucer",
+    "tea",
+    "china",
+    "porcelain",
+    "drink",
+    "afternoon tea"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+   "thumb": "/library/interior/teacup.png",
+   "size": [
+    0.15,
+    0.066,
+    0.15
+   ],
+   "tile": null,
+   "bytes": 57500,
+   "sha256": "a5870d77a69622b830e4601790d91e0cd9f59268eb13f5de23c3b45763d87668"
+  },
+  {
+   "id": "characters/adult-man",
+   "name": "Adult man",
+   "category": "characters",
+   "kind": "character",
+   "description": "Rigged adult man in a long-sleeved shirt and trousers with short hair. Humanoid joints, so every library clip (idle, walk, run, wave, sit, ...) plays on it; idles by default. Tint the shirt.",
+   "tags": [
+    "character",
+    "person",
+    "human",
+    "man",
+    "adult",
+    "rigged",
+    "animated",
+    "pedestrian",
+    "walk"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+   "thumb": "/library/characters/adult-man.png",
+   "size": [
+    0.86,
+    1.762,
+    0.391
+   ],
+   "tile": null,
+   "bytes": 286328,
+   "sha256": "4f7044abd38b8ac557e135220564bdc99356868d8b4c43cb405a8316653d7141"
+  },
+  {
+   "id": "characters/adult-woman",
+   "name": "Adult woman",
+   "category": "characters",
+   "kind": "character",
+   "description": "Rigged adult woman in a short-sleeved top and a skirt with long hair. Humanoid joints, so every library clip plays on it; idles by default. Tint the top.",
+   "tags": [
+    "character",
+    "person",
+    "human",
+    "woman",
+    "adult",
+    "rigged",
+    "animated",
+    "pedestrian",
+    "walk"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+   "thumb": "/library/characters/adult-woman.png",
+   "size": [
+    0.815,
+    1.671,
+    0.505
+   ],
+   "tile": null,
+   "bytes": 308836,
+   "sha256": "1eb052d7b868521e4466185c8f96ef6686e1ea7fa38d5db09636853255aed016"
+  },
+  {
+   "id": "characters/child-boy",
+   "name": "Child, boy",
+   "category": "characters",
+   "kind": "character",
+   "description": "Rigged child with child proportions (a larger head for the body), a T-shirt, shorts and short hair. Plays every library clip; idles by default. Tint the T-shirt.",
+   "tags": [
+    "character",
+    "person",
+    "human",
+    "child",
+    "kid",
+    "boy",
+    "rigged",
+    "animated",
+    "family"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+   "thumb": "/library/characters/child-boy.png",
+   "size": [
+    0.652,
+    1.261,
+    0.297
+   ],
+   "tile": null,
+   "bytes": 298648,
+   "sha256": "ee4d8e6f5357d3c9f37b36319c9cc87113c0bc60119941955647676ff35644d0"
+  },
+  {
+   "id": "characters/child-girl",
+   "name": "Child, girl",
+   "category": "characters",
+   "kind": "character",
+   "description": "Rigged child with child proportions, a long-sleeved top, a skirt and a ponytail. Plays every library clip; idles by default. Tint the top.",
+   "tags": [
+    "character",
+    "person",
+    "human",
+    "child",
+    "kid",
+    "girl",
+    "rigged",
+    "animated",
+    "family"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+   "thumb": "/library/characters/child-girl.png",
+   "size": [
+    0.625,
+    1.211,
+    0.365
+   ],
+   "tile": null,
+   "bytes": 299188,
+   "sha256": "16d6f29a44411d36cef423b7db73ef33f454643741c9ead83f408659723037b0"
+  },
+  {
+   "id": "skies/day-clear",
+   "name": "Clear day sky",
+   "category": "skies",
+   "kind": "environment",
+   "description": "Bright midday sky with a high sun and a few fair-weather clouds; sets the background, sky reflections and a matching sun and ambient light.",
+   "tags": [
+    "sky",
+    "day",
+    "sunny",
+    "clear",
+    "blue sky",
+    "daylight",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+   "thumb": "/library/skies/day-clear.png",
+   "size": null,
+   "tile": null,
+   "bytes": 530,
+   "sha256": "8dafb2f7537ae1539aacb135c61709e2d63bfcdbe0bed5de32dfc9d264e5d54e"
+  },
+  {
+   "id": "skies/dusk",
+   "name": "Dusk sky",
+   "category": "skies",
+   "kind": "environment",
+   "description": "Golden-to-violet sunset sky with a low warm sun and lit cloud undersides, plus a long, low key light.",
+   "tags": [
+    "sky",
+    "dusk",
+    "sunset",
+    "golden hour",
+    "evening",
+    "warm",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+   "thumb": "/library/skies/dusk.png",
+   "size": null,
+   "tile": null,
+   "bytes": 527,
+   "sha256": "17d008f68488ff5d0889b15bb6cdbfb06c8cff5484797171b6f35640f3d75042"
+  },
+  {
+   "id": "skies/hdri-day-partly-cloudy",
+   "name": "Partly cloudy day (HDRI)",
+   "category": "skies",
+   "kind": "hdri",
+   "description": "Photographed midday sky over open country with scattered cumulus and a bright sun: a real-world HDRI backdrop with matching sky lighting and a sun light found from the image.",
+   "tags": [
+    "hdri",
+    "sky",
+    "day",
+    "partly cloudy",
+    "sunny",
+    "photographic",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "CC0-1.0",
+   "author": "Greg Zaal (original), Jarod Guest (sky edits), Poly Haven",
+   "source": "dl.polyhaven.org",
+   "source_url": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+   "thumb": "/library/skies/hdri-day-partly-cloudy.png",
+   "size": null,
+   "tile": null,
+   "bytes": 5451493,
+   "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198"
+  },
+  {
+   "id": "skies/hdri-dusk",
+   "name": "Clear dusk (HDRI)",
+   "category": "skies",
+   "kind": "hdri",
+   "description": "Photographed clear dusk sky with the sun just down and a warm glow along the horizon: a real-world HDRI backdrop with matching sky lighting.",
+   "tags": [
+    "hdri",
+    "sky",
+    "dusk",
+    "sunset",
+    "evening",
+    "photographic",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "CC0-1.0",
+   "author": "Greg Zaal (photography), Jarod Guest (processing), Poly Haven",
+   "source": "dl.polyhaven.org",
+   "source_url": "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+   "thumb": "/library/skies/hdri-dusk.png",
+   "size": null,
+   "tile": null,
+   "bytes": 4612798,
+   "sha256": "440d1b5d29c79bea0985a13777642df6829e80399602a9d5f39bc20203ae6d1b"
+  },
+  {
+   "id": "skies/hdri-night",
+   "name": "Clear night (HDRI)",
+   "category": "skies",
+   "kind": "hdri",
+   "description": "Photographed clear night sky full of stars over a dark horizon: a real-world HDRI backdrop with dim, cool sky lighting.",
+   "tags": [
+    "hdri",
+    "sky",
+    "night",
+    "stars",
+    "starry",
+    "dark",
+    "photographic",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "CC0-1.0",
+   "author": "Greg Zaal (photography), Jarod Guest (processing), Poly Haven",
+   "source": "dl.polyhaven.org",
+   "source_url": "https://polyhaven.com/a/qwantani_night_puresky",
+   "thumb": "/library/skies/hdri-night.png",
+   "size": null,
+   "tile": null,
+   "bytes": 5461210,
+   "sha256": "d458fe7f20969d89eedbb7ae12d346abf68c86d844235696e7d70baad3e04cf0"
+  },
+  {
+   "id": "skies/hdri-overcast",
+   "name": "Overcast (HDRI)",
+   "category": "skies",
+   "kind": "hdri",
+   "description": "Photographed fully overcast sky with soft, even daylight: a real-world HDRI backdrop with matching shadow-soft sky lighting.",
+   "tags": [
+    "hdri",
+    "sky",
+    "overcast",
+    "cloudy",
+    "grey",
+    "soft light",
+    "photographic",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "CC0-1.0",
+   "author": "Greg Zaal, Poly Haven",
+   "source": "dl.polyhaven.org",
+   "source_url": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+   "thumb": "/library/skies/hdri-overcast.png",
+   "size": null,
+   "tile": null,
+   "bytes": 4335717,
+   "sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd"
+  },
+  {
+   "id": "skies/night",
+   "name": "Night sky",
+   "category": "skies",
+   "kind": "environment",
+   "description": "Deep blue night sky with a moon, thin dark clouds and a warm city glow on the far horizon; cool moonlight and a faint ambient fill.",
+   "tags": [
+    "sky",
+    "night",
+    "moon",
+    "moonlight",
+    "dark",
+    "city glow",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+   "thumb": "/library/skies/night.png",
+   "size": null,
+   "tile": null,
+   "bytes": 618,
+   "sha256": "d69294372f89708251626de64991f309daa5603c7a7f001d3ab8e83e98acef9a"
+  },
+  {
+   "id": "skies/overcast",
+   "name": "Overcast sky",
+   "category": "skies",
+   "kind": "environment",
+   "description": "Flat grey overcast sky with full cloud cover, a soft high light and a little distance fog; even, shadow-soft daylight.",
+   "tags": [
+    "sky",
+    "overcast",
+    "cloudy",
+    "grey",
+    "soft light",
+    "gloomy",
+    "outdoor",
+    "environment"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/skies.rs",
+   "thumb": "/library/skies/overcast.png",
+   "size": null,
+   "tile": null,
+   "bytes": 467,
+   "sha256": "8ddcd6117d4f261c63a1f82d565d88d256b8fdccbec490fb9d9654e41d4e9199"
+  },
+  {
+   "id": "fx/blizzard",
+   "name": "Blizzard",
+   "category": "fx",
+   "kind": "effect",
+   "description": "Dense wind-driven snow for a blizzard over the area around the node.",
+   "tags": [
+    "snow",
+    "blizzard",
+    "storm",
+    "weather",
+    "winter",
+    "wind",
+    "outdoor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/blizzard.png",
+   "size": null,
+   "tile": null,
+   "bytes": 109,
+   "sha256": "62185f7eae9542b6abd687fc7c193e4d49a82272f57c81304c7290f5215d691e"
+  },
+  {
+   "id": "fx/candle",
+   "name": "Candle",
+   "category": "fx",
+   "kind": "model",
+   "description": "Single pillar candle on a brass dish with a glowing flame and a small warm point light.",
+   "tags": [
+    "candle",
+    "flame",
+    "light",
+    "practical light",
+    "wax",
+    "warm",
+    "interior",
+    "night"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/candle.png",
+   "size": [
+    0.143,
+    0.215,
+    0.143
+   ],
+   "tile": null,
+   "bytes": 21336,
+   "sha256": "a8436beeacda1b2f111c90c78b6fe37cb3c5c584cf21776f961be31939e911bf"
+  },
+  {
+   "id": "fx/candle-stick",
+   "name": "Candlestick",
+   "category": "fx",
+   "kind": "model",
+   "description": "Tall taper candle in a brass candlestick with a lit flame and its own point light.",
+   "tags": [
+    "candle",
+    "candlestick",
+    "taper",
+    "flame",
+    "brass",
+    "light",
+    "interior",
+    "dinner"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/candle-stick.png",
+   "size": [
+    0.11,
+    0.398,
+    0.11
+   ],
+   "tile": null,
+   "bytes": 25500,
+   "sha256": "0e407c19c5b89f9e1c3f7c8a371ef034b2e7fdc0d46e4af6a556f1a2984f0038"
+  },
+  {
+   "id": "fx/candles-cluster",
+   "name": "Candle cluster",
+   "category": "fx",
+   "kind": "model",
+   "description": "A cluster of five candles of different heights on one brass tray, each with a flame, lighting the area around them.",
+   "tags": [
+    "candle",
+    "candles",
+    "cluster",
+    "flame",
+    "light",
+    "cosy",
+    "interior",
+    "ritual"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/candles-cluster.png",
+   "size": [
+    0.326,
+    0.25,
+    0.326
+   ],
+   "tile": null,
+   "bytes": 76712,
+   "sha256": "4d52517f8c45fdf91a72a9d59215fb1ea37e9cc4a247c548f9c1dd8321396cec"
+  },
+  {
+   "id": "fx/lantern-iron",
+   "name": "Iron lantern",
+   "category": "fx",
+   "kind": "model",
+   "description": "Small black iron candle lantern with glass sides, a ring handle and a lit candle inside that casts its own warm point light.",
+   "tags": [
+    "lantern",
+    "candle",
+    "light",
+    "practical light",
+    "iron",
+    "glass",
+    "warm",
+    "night"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/lantern-iron.png",
+   "size": [
+    0.192,
+    0.478,
+    0.192
+   ],
+   "tile": null,
+   "bytes": 24808,
+   "sha256": "f3c9427820c7e6ce1fb21dc8af1d975acdfbdd9e2bc4d0e7401a6b1158f5a599"
+  },
+  {
+   "id": "fx/lantern-paper",
+   "name": "Paper lantern",
+   "category": "fx",
+   "kind": "model",
+   "description": "Round glowing paper lantern with a hanging loop; tint the paper, and it lights its surroundings.",
+   "tags": [
+    "lantern",
+    "paper lantern",
+    "light",
+    "practical light",
+    "festival",
+    "glow",
+    "hanging",
+    "night"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/lantern-paper.png",
+   "size": [
+    0.44,
+    0.61,
+    0.44
+   ],
+   "tile": null,
+   "bytes": 22464,
+   "sha256": "890d24d04b29d026bab9e414eb65b1d34bcdec6328ba10c03ba847937d243d6e"
+  },
+  {
+   "id": "fx/mist",
+   "name": "Ground mist",
+   "category": "fx",
+   "kind": "effect",
+   "description": "Low soft mist banks drifting over the ground around the node; tint it to the scene's light.",
+   "tags": [
+    "mist",
+    "fog",
+    "ground fog",
+    "weather",
+    "haze",
+    "night",
+    "outdoor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/mist.png",
+   "size": null,
+   "tile": null,
+   "bytes": 105,
+   "sha256": "23f1a3bae9ef9f1fa49feedcbdd190af2a74fe807af5fde31a56f685778b490f"
+  },
+  {
+   "id": "fx/rain",
+   "name": "Rain",
+   "category": "fx",
+   "kind": "effect",
+   "description": "Steady rain over the area around the node with splashes on the ground and wet, glossy surfaces nearby.",
+   "tags": [
+    "rain",
+    "weather",
+    "wet",
+    "storm",
+    "drops",
+    "splashes",
+    "outdoor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/rain.png",
+   "size": null,
+   "tile": null,
+   "bytes": 119,
+   "sha256": "7c6ed7364bb49666a3f51be67b93111c6ef276c73670c2b2c99d6ad115f12832"
+  },
+  {
+   "id": "fx/rain-drizzle",
+   "name": "Drizzle",
+   "category": "fx",
+   "kind": "effect",
+   "description": "Light drizzle with a faint wet sheen on surfaces around the node.",
+   "tags": [
+    "rain",
+    "drizzle",
+    "weather",
+    "light rain",
+    "wet",
+    "mist",
+    "outdoor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/rain-drizzle.png",
+   "size": null,
+   "tile": null,
+   "bytes": 120,
+   "sha256": "36573e6860838e3965b3c31053f34b0adcac5da73a362df885d77b8c131a57a5"
+  },
+  {
+   "id": "fx/rain-storm",
+   "name": "Rainstorm",
+   "category": "fx",
+   "kind": "effect",
+   "description": "Heavy wind-blown downpour with splashes and soaked surfaces around the node.",
+   "tags": [
+    "rain",
+    "storm",
+    "downpour",
+    "weather",
+    "wind",
+    "wet",
+    "outdoor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/rain-storm.png",
+   "size": null,
+   "tile": null,
+   "bytes": 119,
+   "sha256": "e47aea50d61e54df5e5745d1569f85c93d9774ebdea2de8411d9e0f8c785fb35"
+  },
+  {
+   "id": "fx/snow",
+   "name": "Snowfall",
+   "category": "fx",
+   "kind": "effect",
+   "description": "Steady drifting snowfall over the area around the node.",
+   "tags": [
+    "snow",
+    "snowfall",
+    "weather",
+    "winter",
+    "flakes",
+    "cold",
+    "outdoor"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors",
+   "source": "procedural",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+   "thumb": "/library/fx/snow.png",
+   "size": null,
+   "tile": null,
+   "bytes": 109,
+   "sha256": "2350d56102b24b63e1cc8838d8bca4bd5a3a736942789cdc60ee5d673ec54463"
+  },
+  {
+   "id": "materials/asphalt-road",
+   "name": "Road asphalt",
+   "category": "materials",
+   "kind": "material",
+   "description": "Worn dark asphalt with fine aggregate, tyre polish and faint oil stains.",
+   "tags": [
+    "asphalt",
+    "road",
+    "tarmac",
+    "street",
+    "ground",
+    "urban"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/asphalt-road.png",
+   "size": null,
+   "tile": [
+    3,
+    3
+   ],
+   "bytes": 502146,
+   "sha256": "b8a0d21be7ea48ff9f27b0981575ee5ce5f20439951913e3e4d0d58c331c13eb"
+  },
+  {
+   "id": "materials/bark-birch",
+   "name": "Birch bark",
+   "category": "materials",
+   "kind": "material",
+   "description": "White birch bark with dark horizontal lenticels and black fissures.",
+   "tags": [
+    "bark",
+    "birch",
+    "tree",
+    "trunk",
+    "white"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/bark-birch.png",
+   "size": null,
+   "tile": [
+    0.8,
+    0.8
+   ],
+   "bytes": 309676,
+   "sha256": "52a2cd59cef4511f9feb880fdd28939798ce7c7c079544efd2a36130167cd948"
+  },
+  {
+   "id": "materials/bark-oak",
+   "name": "Oak bark",
+   "category": "materials",
+   "kind": "material",
+   "description": "Deeply furrowed grey-brown oak bark.",
+   "tags": [
+    "bark",
+    "oak",
+    "tree",
+    "trunk",
+    "furrowed"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/bark-oak.png",
+   "size": null,
+   "tile": [
+    0.8,
+    0.8
+   ],
+   "bytes": 524892,
+   "sha256": "d346042fa592c44f59232ba76ca076687e641b2087edb8cc291dac43f8c310ad"
+  },
+  {
+   "id": "materials/bark-pine",
+   "name": "Pine bark",
+   "category": "materials",
+   "kind": "material",
+   "description": "Red-brown scaly pine bark plates.",
+   "tags": [
+    "bark",
+    "pine",
+    "conifer",
+    "tree",
+    "trunk",
+    "plates"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/bark-pine.png",
+   "size": null,
+   "tile": [
+    0.8,
+    0.8
+   ],
+   "bytes": 491590,
+   "sha256": "88489ae8b9f6b4350be019e1bd4c653b4536cffd145272bf9eeebc78b9ad1764"
+  },
+  {
+   "id": "materials/brick-red",
+   "name": "Red brick",
+   "category": "materials",
+   "kind": "material",
+   "description": "Weathered red clay brick in running bond with recessed lime mortar.",
+   "tags": [
+    "brick",
+    "wall",
+    "facade",
+    "masonry",
+    "red",
+    "victorian",
+    "terrace"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/brick-red.png",
+   "size": null,
+   "tile": [
+    1.15,
+    1.15
+   ],
+   "bytes": 376188,
+   "sha256": "61058e4cc2a20d5f1508ba17549a1eab22ad585773fa2495ce043b36a937dc40"
+  },
+  {
+   "id": "materials/brick-yellow",
+   "name": "Yellow stock brick",
+   "category": "materials",
+   "kind": "material",
+   "description": "Sooty yellow London stock brick in Flemish bond with grey mortar.",
+   "tags": [
+    "brick",
+    "wall",
+    "facade",
+    "masonry",
+    "yellow",
+    "london",
+    "stock"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/brick-yellow.png",
+   "size": null,
+   "tile": [
+    1.15,
+    1.15
+   ],
+   "bytes": 429814,
+   "sha256": "852f1812bab852cf23e2c4041000b7a7ca5de23fcbcc9bfd5ca15a0c5765adbd"
+  },
+  {
+   "id": "materials/car-details",
+   "name": "Car details",
+   "category": "materials",
+   "kind": "material",
+   "description": "Generic car detail atlas in quarters: headlight (top left), tail light (top right), grille mesh (bottom left), five-spoke alloy wheel face (bottom right). No badges or plates.",
+   "tags": [
+    "car",
+    "headlight",
+    "tail light",
+    "grille",
+    "wheel",
+    "decal",
+    "atlas"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/car-details.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 186312,
+   "sha256": "064cfce5e865ebe19ee3fc4125834a4bfff48cfaf425e15453d6c9cfdb54860b"
+  },
+  {
+   "id": "materials/ceramic-glazed",
+   "name": "Glazed ceramic",
+   "category": "materials",
+   "kind": "material",
+   "description": "White glazed stoneware with faint speckles; tint it with `color`.",
+   "tags": [
+    "ceramic",
+    "glaze",
+    "pottery",
+    "mug",
+    "pot",
+    "porcelain"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/ceramic-glazed.png",
+   "size": null,
+   "tile": [
+    0.3,
+    0.3
+   ],
+   "bytes": 51094,
+   "sha256": "b2414eb38b8cbd58a67dd3a05827ae4f6d1b5ba5d63236623d611a2b3bf42829"
+  },
+  {
+   "id": "materials/cobbles",
+   "name": "Granite cobbles",
+   "category": "materials",
+   "kind": "material",
+   "description": "Worn grey granite setts in rows with dark joints.",
+   "tags": [
+    "cobbles",
+    "setts",
+    "granite",
+    "street",
+    "ground",
+    "old town"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/cobbles.png",
+   "size": null,
+   "tile": [
+    1.2,
+    1.2
+   ],
+   "bytes": 454340,
+   "sha256": "bc5311029021e35615f6af9beded9e9e0e99628787c17b472aa0d10ce8bff000"
+  },
+  {
+   "id": "materials/concrete",
+   "name": "Cast concrete",
+   "category": "materials",
+   "kind": "material",
+   "description": "Smooth grey cast concrete with small air holes and faint form lines.",
+   "tags": [
+    "concrete",
+    "cast",
+    "grey",
+    "brutalist",
+    "bench",
+    "kerb"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/concrete.png",
+   "size": null,
+   "tile": [
+    1.5,
+    1.5
+   ],
+   "bytes": 206850,
+   "sha256": "44607dad93cd47d74996d5e821dcb5b10d6c9b0391a1098df0b9302298816be4"
+  },
+  {
+   "id": "materials/fabric-cotton",
+   "name": "Cotton jersey",
+   "category": "materials",
+   "kind": "material",
+   "description": "Fine off-white cotton jersey knit for clothing; tint it with `color`.",
+   "tags": [
+    "fabric",
+    "cotton",
+    "jersey",
+    "knit",
+    "clothing",
+    "shirt"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/fabric-cotton.png",
+   "size": null,
+   "tile": [
+    0.12,
+    0.12
+   ],
+   "bytes": 274312,
+   "sha256": "609fc512472ce59977ad8f7891428dec386a7487dd43a8be12f293f67ea65c32"
+  },
+  {
+   "id": "materials/fabric-linen",
+   "name": "Linen upholstery",
+   "category": "materials",
+   "kind": "material",
+   "description": "Natural flax woven linen upholstery; tint it with `color`.",
+   "tags": [
+    "fabric",
+    "linen",
+    "upholstery",
+    "sofa",
+    "cloth",
+    "woven"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/fabric-linen.png",
+   "size": null,
+   "tile": [
+    0.3,
+    0.3
+   ],
+   "bytes": 502326,
+   "sha256": "49e4843f2980de03d5643e11ab14f29c5ae2baf5edd46d9310a8ee92d65d2bc6"
+  },
+  {
+   "id": "materials/fabric-twill",
+   "name": "Cotton twill",
+   "category": "materials",
+   "kind": "material",
+   "description": "Indigo cotton twill (denim and chino weave); tint it with `color`.",
+   "tags": [
+    "fabric",
+    "twill",
+    "denim",
+    "trousers",
+    "chino",
+    "clothing"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/fabric-twill.png",
+   "size": null,
+   "tile": [
+    0.15,
+    0.15
+   ],
+   "bytes": 415576,
+   "sha256": "501d69dc3365e6824179c2a675ffb9a414ede5bb83feb1db2823ad2a7ce1bd1c"
+  },
+  {
+   "id": "materials/frond-palm",
+   "name": "Palm frond card",
+   "category": "materials",
+   "kind": "material",
+   "description": "A single green palm frond for alpha-tested cards (stem along the middle).",
+   "tags": [
+    "palm",
+    "frond",
+    "tropical",
+    "foliage",
+    "card",
+    "cutout",
+    "alpha"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/frond-palm.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 282240,
+   "sha256": "9316271f258e8a998c45e10f56d4a9bad97e2def2a70f16a95208a124f3c1c97"
+  },
+  {
+   "id": "materials/granite",
+   "name": "Flamed granite",
+   "category": "materials",
+   "kind": "material",
+   "description": "Speckled grey flamed granite for kerbs, steps and bollards.",
+   "tags": [
+    "granite",
+    "stone",
+    "kerb",
+    "curb",
+    "speckled",
+    "grey"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/granite.png",
+   "size": null,
+   "tile": [
+    0.8,
+    0.8
+   ],
+   "bytes": 502274,
+   "sha256": "b522b3ec32979093a321e0a2f744557854e9bb092fc1c1d8775d10cf47fe8084"
+  },
+  {
+   "id": "materials/grass-lawn",
+   "name": "Lawn grass",
+   "category": "materials",
+   "kind": "material",
+   "description": "Dense green lawn grass seen from above, with clover and a few dry blades.",
+   "tags": [
+    "grass",
+    "lawn",
+    "meadow",
+    "ground",
+    "green",
+    "park"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/grass-lawn.png",
+   "size": null,
+   "tile": [
+    1.5,
+    1.5
+   ],
+   "bytes": 570050,
+   "sha256": "d47f8573b4e931723d3cc4253434d24fae59ab21906ad3ccbc062befa807d76b"
+  },
+  {
+   "id": "materials/grime",
+   "name": "Grime and wear",
+   "category": "materials",
+   "kind": "material",
+   "description": "Dark rain streaks and splash-back dirt for the bottom of walls and street furniture (alpha).",
+   "tags": [
+    "grime",
+    "dirt",
+    "wear",
+    "stain",
+    "decal",
+    "weathering",
+    "streaks"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/grime.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 293198,
+   "sha256": "a70cc6c7979f79697c21775d216f95f515a13f60835da7f80ce762d181b25751"
+  },
+  {
+   "id": "materials/hair-strands",
+   "name": "Hair strands",
+   "category": "materials",
+   "kind": "material",
+   "description": "Dark brown flowing hair strands; tint it with `color`.",
+   "tags": [
+    "hair",
+    "strands",
+    "character"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/hair-strands.png",
+   "size": null,
+   "tile": [
+    0.1,
+    0.1
+   ],
+   "bytes": 252574,
+   "sha256": "352a118b64542991e8d749ee4239d1060246a8172e3946f5a7dd9278ab977b86"
+  },
+  {
+   "id": "materials/iron-painted",
+   "name": "Painted cast iron",
+   "category": "materials",
+   "kind": "material",
+   "description": "Black painted cast iron with a slightly bumpy cast surface and worn edges.",
+   "tags": [
+    "iron",
+    "cast iron",
+    "black",
+    "painted",
+    "metal",
+    "lamp post",
+    "railing"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/iron-painted.png",
+   "size": null,
+   "tile": [
+    0.5,
+    0.5
+   ],
+   "bytes": 397696,
+   "sha256": "74f60016c40d4bb3bf6a186ff61ab63560e23122d723385ec783fc5df745ca0a"
+  },
+  {
+   "id": "materials/leather",
+   "name": "Leather",
+   "category": "materials",
+   "kind": "material",
+   "description": "Brown leather with fine pebble grain; tint it with `color`.",
+   "tags": [
+    "leather",
+    "shoes",
+    "armchair",
+    "grain",
+    "hide"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/leather.png",
+   "size": null,
+   "tile": [
+    0.25,
+    0.25
+   ],
+   "bytes": 384910,
+   "sha256": "bd54c411483826dc09a5d73d944f4dcf539ad103a8dabc2c095275ec284c7a6e"
+  },
+  {
+   "id": "materials/leaves-birch",
+   "name": "Birch leaf card",
+   "category": "materials",
+   "kind": "material",
+   "description": "Small light-green birch leaves on fine drooping twigs, for alpha-tested leaf cards.",
+   "tags": [
+    "leaves",
+    "foliage",
+    "birch",
+    "card",
+    "tree",
+    "cutout",
+    "alpha"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/leaves-birch.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 227002,
+   "sha256": "bb2ef84ac1a200a813c22b4fcfa94ec4c466bff3b9dc9596fe399269e01dbcb7"
+  },
+  {
+   "id": "materials/leaves-broadleaf",
+   "name": "Broadleaf leaf card",
+   "category": "materials",
+   "kind": "material",
+   "description": "A twig cluster of green oak-like leaves for alpha-tested leaf cards.",
+   "tags": [
+    "leaves",
+    "foliage",
+    "oak",
+    "card",
+    "tree",
+    "cutout",
+    "alpha"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/leaves-broadleaf.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 262272,
+   "sha256": "09f27dfdc37726c5e5df513ed988ccfc68d05f7fc0e913e8949dce3339b789e7"
+  },
+  {
+   "id": "materials/leaves-maple",
+   "name": "Maple leaf card",
+   "category": "materials",
+   "kind": "material",
+   "description": "Maple leaves turning orange and red, for alpha-tested leaf cards.",
+   "tags": [
+    "leaves",
+    "foliage",
+    "maple",
+    "autumn",
+    "card",
+    "tree",
+    "cutout",
+    "alpha"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/leaves-maple.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 269046,
+   "sha256": "c3849db11e3f91834d73835136df1b0f0e23d0da9ad62058b5ead7ea6b43e87a"
+  },
+  {
+   "id": "materials/limestone",
+   "name": "Dressed limestone",
+   "category": "materials",
+   "kind": "material",
+   "description": "Pale dressed limestone ashlar with fine pitting and faint weathering.",
+   "tags": [
+    "stone",
+    "limestone",
+    "sill",
+    "cornice",
+    "ashlar",
+    "trim",
+    "pale"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/limestone.png",
+   "size": null,
+   "tile": [
+    1.2,
+    1.2
+   ],
+   "bytes": 170704,
+   "sha256": "8d6b8d1f20e9aac7f1f940672d01c1d29a4baddc625f97f35e46e5330816b541"
+  },
+  {
+   "id": "materials/needles-pine",
+   "name": "Pine needle card",
+   "category": "materials",
+   "kind": "material",
+   "description": "A dark green pine bough for alpha-tested conifer cards.",
+   "tags": [
+    "needles",
+    "pine",
+    "conifer",
+    "foliage",
+    "card",
+    "cutout",
+    "alpha"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/needles-pine.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 323592,
+   "sha256": "b3847efafcbdbdaf5fb04b93fede822550b718b24700f9489f2a9c151c029a22"
+  },
+  {
+   "id": "materials/paint-wood",
+   "name": "Painted timber",
+   "category": "materials",
+   "kind": "material",
+   "description": "Off-white gloss-painted timber with grain showing through and small chips; tint it with `color`.",
+   "tags": [
+    "wood",
+    "painted",
+    "timber",
+    "door",
+    "shopfront",
+    "panel",
+    "joinery"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/paint-wood.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 48322,
+   "sha256": "131b122ec1843ed9b6a814eff8b7eb01ffb56846e92c47e5d9c7f9523b7f0d81"
+  },
+  {
+   "id": "materials/paving-slabs",
+   "name": "Concrete paving slabs",
+   "category": "materials",
+   "kind": "material",
+   "description": "Grey square concrete paving slabs (60 cm) with dirty joints and gum spots.",
+   "tags": [
+    "paving",
+    "pavement",
+    "sidewalk",
+    "slabs",
+    "flagstones",
+    "concrete",
+    "ground"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/paving-slabs.png",
+   "size": null,
+   "tile": [
+    1.8,
+    1.8
+   ],
+   "bytes": 341836,
+   "sha256": "2e06947297753c93c01cfed6d1f74786cf7f389336c3015122bb136e0f628548"
+  },
+  {
+   "id": "materials/rock-granite",
+   "name": "Weathered rock",
+   "category": "materials",
+   "kind": "material",
+   "description": "Weathered grey rock with cracks and lichen patches.",
+   "tags": [
+    "rock",
+    "stone",
+    "boulder",
+    "granite",
+    "lichen",
+    "cliff"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/rock-granite.png",
+   "size": null,
+   "tile": [
+    1.5,
+    1.5
+   ],
+   "bytes": 555018,
+   "sha256": "5ba11547815d2089728cf5806f73c09a793c614a920653352d705b12b5e45313"
+  },
+  {
+   "id": "materials/roof-slate",
+   "name": "Slate roof",
+   "category": "materials",
+   "kind": "material",
+   "description": "Overlapping natural grey-blue roof slates.",
+   "tags": [
+    "roof",
+    "slate",
+    "grey",
+    "tiles"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/roof-slate.png",
+   "size": null,
+   "tile": [
+    1.4,
+    1.4
+   ],
+   "bytes": 237240,
+   "sha256": "a123db1a22174bea7a71a363c18e3088956d7073d6f973751e09410a8c432907"
+  },
+  {
+   "id": "materials/roof-tiles-clay",
+   "name": "Clay roof tiles",
+   "category": "materials",
+   "kind": "material",
+   "description": "Overlapping terracotta plain roof tiles with moss in the gaps.",
+   "tags": [
+    "roof",
+    "tiles",
+    "clay",
+    "terracotta",
+    "plain tiles"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/roof-tiles-clay.png",
+   "size": null,
+   "tile": [
+    1.4,
+    1.4
+   ],
+   "bytes": 347200,
+   "sha256": "f8f0d3cc82600cb7bf05a8d7d9b917432e304e2f672a75924acbbd0668a47c42"
+  },
+  {
+   "id": "materials/rubber",
+   "name": "Tyre rubber",
+   "category": "materials",
+   "kind": "material",
+   "description": "Black tyre rubber with fine moulding texture.",
+   "tags": [
+    "rubber",
+    "tyre",
+    "tire",
+    "black"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/rubber.png",
+   "size": null,
+   "tile": [
+    0.3,
+    0.3
+   ],
+   "bytes": 248400,
+   "sha256": "bd92832fbef4f61a2f0bf1732b03a40c86565159bf7e7deffd18ce9967575353"
+  },
+  {
+   "id": "materials/shop-interiors",
+   "name": "Shop interiors",
+   "category": "materials",
+   "kind": "material",
+   "description": "Two warmly lit shop interiors seen through a window (top: bakery shelves, bottom: bookshop), the backplate behind shopfront glass.",
+   "tags": [
+    "shop",
+    "interior",
+    "window",
+    "display",
+    "decal",
+    "backplate"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/shop-interiors.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 235604,
+   "sha256": "f8c55092cf791bf65c382ac7500de9000353f11136d41abf94973ba2ac4dca37"
+  },
+  {
+   "id": "materials/shop-signs",
+   "name": "Shop fascia signs",
+   "category": "materials",
+   "kind": "material",
+   "description": "Four painted shop fascia boards (bakery, books, flowers, cafe), one per quarter of the image, for the shopfront `sign` parameter.",
+   "tags": [
+    "sign",
+    "signage",
+    "shop",
+    "fascia",
+    "decal",
+    "lettering"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/shop-signs.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 133410,
+   "sha256": "28c88dc44bf4f944ce20ebaf55fe47ac0c2bef7c79919ef047edfaa7247bb1aa"
+  },
+  {
+   "id": "materials/skin",
+   "name": "Skin detail",
+   "category": "materials",
+   "kind": "material",
+   "description": "Neutral pale skin micro detail (pores, fine lines) that takes its tone from `color`.",
+   "tags": [
+    "skin",
+    "character",
+    "pores",
+    "human"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/skin.png",
+   "size": null,
+   "tile": [
+    0.08,
+    0.08
+   ],
+   "bytes": 198044,
+   "sha256": "1c8f2ef8eb84b463ec35920ee04a4f1816752fd1a5e84d9a9faa2852a9afde9e"
+  },
+  {
+   "id": "materials/steel-galvanised",
+   "name": "Galvanised steel",
+   "category": "materials",
+   "kind": "material",
+   "description": "Dull galvanised steel with a crystalline spangle pattern.",
+   "tags": [
+    "steel",
+    "galvanised",
+    "zinc",
+    "metal",
+    "pole",
+    "bin",
+    "sheet"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/steel-galvanised.png",
+   "size": null,
+   "tile": [
+    0.6,
+    0.6
+   ],
+   "bytes": 237476,
+   "sha256": "10a85dd41df67ded9b04f84f2a448283c45f53f9713b00122fdfcc4ca039d455"
+  },
+  {
+   "id": "materials/strands-willow",
+   "name": "Willow strand card",
+   "category": "materials",
+   "kind": "material",
+   "description": "Hanging weeping-willow strands for alpha-tested curtain cards.",
+   "tags": [
+    "willow",
+    "weeping",
+    "foliage",
+    "card",
+    "cutout",
+    "alpha"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/strands-willow.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 583054,
+   "sha256": "8888d26c8e09a0fec3943e8db0b52d57dbefe603a92f744619519fa5a8b415b2"
+  },
+  {
+   "id": "materials/stucco-cream",
+   "name": "Painted stucco",
+   "category": "materials",
+   "kind": "material",
+   "description": "Painted lime render in warm cream with trowel marks, hairline cracks and light grime.",
+   "tags": [
+    "stucco",
+    "render",
+    "plaster",
+    "wall",
+    "facade",
+    "painted",
+    "cream"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/stucco-cream.png",
+   "size": null,
+   "tile": [
+    2,
+    2
+   ],
+   "bytes": 160828,
+   "sha256": "f073fb3e1a02ea07428560bb1b60424454f07c990ea45959f865559c840f9ec9"
+  },
+  {
+   "id": "materials/window-rooms",
+   "name": "Room interiors",
+   "category": "materials",
+   "kind": "material",
+   "description": "Two lit living rooms seen through a sash window (top: lamp and bookcase, bottom: curtains drawn half way), the backplate behind lit window glass.",
+   "tags": [
+    "window",
+    "interior",
+    "room",
+    "curtains",
+    "decal",
+    "backplate",
+    "night"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/window-rooms.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 118188,
+   "sha256": "dfe22bfafbea2e8c6daa8b155bafe027a22460d37299e1b26a7a039ff70a4968"
+  },
+  {
+   "id": "materials/wood-oak",
+   "name": "Oiled oak",
+   "category": "materials",
+   "kind": "material",
+   "description": "Oiled oak boards with straight grain and fine rays.",
+   "tags": [
+    "wood",
+    "oak",
+    "timber",
+    "furniture",
+    "table",
+    "floor",
+    "grain"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/wood-oak.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 167460,
+   "sha256": "c9b2c7e7103f5737854ae9c1f7000e54f7e303b92be9c91405e3e4df6bc9994c"
+  },
+  {
+   "id": "materials/wood-walnut",
+   "name": "Walnut",
+   "category": "materials",
+   "kind": "material",
+   "description": "Dark walnut with flowing grain, satin finish.",
+   "tags": [
+    "wood",
+    "walnut",
+    "dark",
+    "furniture",
+    "bookcase",
+    "grain"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/wood-walnut.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 176658,
+   "sha256": "2a7fd7b85f1de0dc62254ffe1f26036565c92ba453c1eb99cd33da11c8950585"
+  },
+  {
+   "id": "materials/wood-weathered",
+   "name": "Weathered timber",
+   "category": "materials",
+   "kind": "material",
+   "description": "Silver-grey weathered outdoor timber with checks and raised grain.",
+   "tags": [
+    "wood",
+    "weathered",
+    "timber",
+    "bench",
+    "fence",
+    "outdoor",
+    "grey"
+   ],
+   "licence": "MIT OR Apache-2.0",
+   "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+   "source": "generated (Nano Banana 3)",
+   "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+   "thumb": "/library/materials/wood-weathered.png",
+   "size": null,
+   "tile": [
+    1,
+    1
+   ],
+   "bytes": 324632,
+   "sha256": "4cbe1ea25eaca64c9917b766eba6b16d4267071f0aac1d563abb54afeeac6214"
+  }
+ ]
+}

@@ -152,6 +152,10 @@ impl Scene {
         if self.nodes.values().any(|n| !n.plant.is_empty()) {
             return true;
         }
+        #[cfg(feature = "film")]
+        if crate::film::has_work(self) {
+            return true;
+        }
         self.nodes.values().any(Node::templated)
     }
 
@@ -272,6 +276,8 @@ fn expand_templates(scene: &Scene) -> Expansion<'_> {
     resolve_bends(&mut out, &mut issues);
     resolve_plants(&mut out);
     resolve_beats(&mut out, &mut issues);
+    #[cfg(feature = "film")]
+    crate::film::expand(&mut out);
     Expansion {
         scene: Cow::Owned(out),
         origins: ex.origins,

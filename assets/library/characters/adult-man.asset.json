@@ -1,0 +1,189 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "characters/adult-man",
+  "name": "Adult man",
+  "category": "characters",
+  "kind": "character",
+  "description": "Rigged adult man in a long-sleeved shirt and trousers with short hair. Humanoid joints, so every library clip (idle, walk, run, wave, sit, ...) plays on it; idles by default. Tint the shirt.",
+  "tags": [
+    "character",
+    "person",
+    "human",
+    "man",
+    "adult",
+    "rigged",
+    "animated",
+    "pedestrian",
+    "walk"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/characters.rs",
+  "source": {
+    "procedural": {
+      "generator": "humanoid",
+      "seed": 0,
+      "params": {
+        "bottom_color": "#2c3340",
+        "figure": "male",
+        "hair": "short",
+        "hair_color": "#2b1d14",
+        "outfit": "trousers",
+        "skin": "#c58c6a",
+        "sleeves": "long",
+        "top_color": "#3f6e8c"
+      }
+    }
+  },
+  "build": {
+    "sha256": "4f7044abd38b8ac557e135220564bdc99356868d8b4c43cb405a8316653d7141",
+    "bytes": 286328,
+    "pivot": "ground_center",
+    "size": [
+      0.86,
+      1.762,
+      0.391
+    ],
+    "bounds": {
+      "min": [
+        -0.43,
+        0.0,
+        -0.166
+      ],
+      "max": [
+        0.43,
+        1.762,
+        0.225
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 9652,
+        "vertices": 6738,
+        "bytes": 286328,
+        "sha256": "4f7044abd38b8ac557e135220564bdc99356868d8b4c43cb405a8316653d7141"
+      },
+      {
+        "level": 1,
+        "triangles": 5156,
+        "vertices": 4065,
+        "bytes": 173800,
+        "sha256": "8b3fd54f7cdf8739cae5dc542ff49b2287c3e937cba065be056df930860f0e82"
+      }
+    ],
+    "materials": {
+      "bottom": {
+        "library": "materials/fabric-twill",
+        "material": {
+          "color": "#2c3340",
+          "roughness": 0.85,
+          "sheen": 0.2
+        }
+      },
+      "eyes": {
+        "material": {
+          "color": "#141414",
+          "metalness": 0.0,
+          "roughness": 0.2
+        }
+      },
+      "hair": {
+        "library": "materials/hair-strands",
+        "material": {
+          "color": "#2b1d14",
+          "roughness": 0.55,
+          "sheen": 0.5
+        }
+      },
+      "lips": {
+        "material": {
+          "color": "#a35f58",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "sclera": {
+        "material": {
+          "clearcoat": 0.6,
+          "color": "#e9e4dc",
+          "roughness": 0.25
+        }
+      },
+      "shoes": {
+        "library": "materials/leather",
+        "material": {
+          "color": "#1d1b1a",
+          "metalness": 0.0,
+          "roughness": 0.5
+        }
+      },
+      "skin": {
+        "library": "materials/skin",
+        "material": {
+          "color": "#c58c6a",
+          "roughness": 0.6,
+          "sheen": 0.2
+        }
+      },
+      "top": {
+        "tint": true,
+        "library": "materials/fabric-cotton",
+        "material": {
+          "color": "#3f6e8c",
+          "roughness": 0.8,
+          "sheen": 0.3
+        }
+      }
+    },
+    "rig": {
+      "skeleton": "humanoid",
+      "joints": 21,
+      "humanoid": {
+        "chest": "Chest",
+        "head": "Head",
+        "hips": "Hips",
+        "left_foot": "LeftFoot",
+        "left_hand": "LeftHand",
+        "left_lower_arm": "LeftLowerArm",
+        "left_lower_leg": "LeftLowerLeg",
+        "left_shoulder": "LeftShoulder",
+        "left_toes": "LeftToes",
+        "left_upper_arm": "LeftUpperArm",
+        "left_upper_leg": "LeftUpperLeg",
+        "neck": "Neck",
+        "right_foot": "RightFoot",
+        "right_hand": "RightHand",
+        "right_lower_arm": "RightLowerArm",
+        "right_lower_leg": "RightLowerLeg",
+        "right_shoulder": "RightShoulder",
+        "right_toes": "RightToes",
+        "right_upper_arm": "RightUpperArm",
+        "right_upper_leg": "RightUpperLeg",
+        "spine": "Spine"
+      },
+      "default_clip": "library:idle"
+    },
+    "params": {
+      "bottom_color": "#2c3340",
+      "build": 1.0,
+      "child": false,
+      "clip": "library:idle",
+      "figure": "male",
+      "hair": "short",
+      "hair_color": "#2b1d14",
+      "heads": 7.4,
+      "height": 1.75,
+      "outfit": "trousers",
+      "shoe_color": "#1d1b1a",
+      "skin": "#c58c6a",
+      "sleeves": "long",
+      "top_color": "#3f6e8c"
+    },
+    "thumbnail": {
+      "file": "adult-man.png",
+      "sha256": "2cde33d1a660749dfeb5bfbe6f8764c952567635102505da1de1805c524bc0c3",
+      "key": "b2a4530439c549b869b98d04c8416f4f8a768de05f63bfe55ca944537b8f6f83"
+    }
+  }
+}

@@ -5,6 +5,8 @@ description: Model realistic objects for a Motion SDK scene in TypeScript - cars
 
 # Modelling
 
+Check the asset library before modelling: `motion-sdk assets search <words>` finds ready-made props, furniture, plants, buildings, cars and rigged people at real size (see `motion-sdk-assets`). Model only what it doesn't have.
+
 Primitives (`box`, `capsule`, `cylinder`) read as toys. For anything that should look real, build a mesh with the modelling kit, write it as a glTF data URI, and use it as `model` geometry. It all runs in TypeScript: no engine feature to turn on.
 
 ## Pick the Tool

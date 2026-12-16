@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/fabric-cotton",
+  "name": "Cotton jersey",
+  "category": "materials",
+  "kind": "material",
+  "description": "Fine off-white cotton jersey knit for clothing; tint it with `color`.",
+  "tags": [
+    "fabric",
+    "cotton",
+    "jersey",
+    "knit",
+    "clothing",
+    "shirt"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Extreme close-up of fine off-white cotton jersey knit fabric, visible knit loops, very light neutral colour. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.12,
+        0.12
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "fabric-cotton.albedo.webp",
+          "sha256": "f180cf7ab7cd8c472725987d255db6b5723e9638c8d0096c2a7a2e31bc32570b",
+          "bytes": 183944,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "fabric-cotton.normal.webp",
+          "sha256": "fc0c62bd465203a41d2f413e2cc1a77c4bb29ca5ef7620cde93ed7206d1963b4",
+          "bytes": 69530,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "fabric-cotton.orm.webp",
+          "sha256": "6d45844fa602e4f318d8788bf93d8cf46503b8bbceded710bc229bc8447a8944",
+          "bytes": 20838,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#dcd9d2",
+        "metalness": 0.0,
+        "roughness": 0.893
+      }
+    }
+  },
+  "build": {
+    "sha256": "609fc512472ce59977ad8f7891428dec386a7487dd43a8be12f293f67ea65c32",
+    "bytes": 274312,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "fabric-cotton.png",
+      "sha256": "9648eff790ef1e006bd1b764e967a9c22ca1ccc06960831ff81491f49d529304",
+      "key": "9fb7ad72ce12e9b64fe44bd2b27a746025158262430de1c9643944940fbf4623"
+    }
+  }
+}

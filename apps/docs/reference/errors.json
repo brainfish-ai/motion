@@ -1,4 +1,13 @@
 {
+  "asset_with_content": {
+    "description": "A node with an `asset` also has its own `mesh`, `text`, `particles`, `splats` or `use`. The asset's parts become the node's children, so put other content on a separate node.",
+    "message": "a node with an `asset` gets the asset's parts as children, so it cannot also have `mesh`, `text`, `particles`, `splats` or `use`",
+    "mode": "final",
+    "path": "/nodes/bench/asset",
+    "scene": "{\"nodes\": {\"bench\": {\"asset\": \"street/bench-park\", \"mesh\": {\"geometry\": {\"box\": {}}}}}}",
+    "severity": "error",
+    "suggested_fix": "move the asset to a child node with \"parent\": \"<this id>\", or remove the other content"
+  },
   "bands_ignored": {
     "description": "`bands` only applies to toon shading.",
     "message": "`bands` only affects `toon` shading",
@@ -44,6 +53,15 @@
     "severity": "warning",
     "suggested_fix": "use a shot's `to` for moves, or remove the track: {\"op\":\"remove\",\"path\":\"/timeline/tracks/c\"}"
   },
+  "cavity_without_source": {
+    "description": "A skin `cavity` has neither a `map` nor a `from_occlusion` level, so nothing marks where the nostrils and creases are.",
+    "message": "skin `cavity` needs a `map` or a `from_occlusion` level to know where the cavities are",
+    "mode": "final",
+    "path": "/materials/face/skin/cavity",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"cavity\": {}}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/materials/face/skin/cavity/from_occlusion\",\"value\":0.35}"
+  },
   "cloth_pin_empty": {
     "description": "A cloth pin has neither `edge` nor `uv` set.",
     "message": "a cloth pin needs either `edge` or `uv`",
@@ -52,6 +70,33 @@
     "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"pins\": [{}]}}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/flag/cloth/pins/0/edge\",\"value\":\"top_edge\"}"
+  },
+  "corrective_without_sources": {
+    "description": "A `face.correctives` entry with an empty `from` list multiplies nothing, so its target never moves.",
+    "message": "corrective `cheekSquintLeft` multiplies no shapes, so it never moves (name one or more in `from`, or remove it)",
+    "mode": "final",
+    "path": "/nodes/head/face/correctives/0/from",
+    "scene": "{\"nodes\": {\"head\": {\"face\": {\"correctives\": [{\"target\": \"cheekSquintLeft\", \"from\": []}]}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/head/face/correctives/0\"}"
+  },
+  "custom_post_invalid": {
+    "description": "A `post.passes[]` entry is missing `wgsl`, or the body uses a forbidden construct (textures, entry points).",
+    "message": "custom_shader.wgsl must not use `textureSample`",
+    "mode": "final",
+    "path": "/post/passes/wgsl",
+    "scene": "{\"post\":{\"passes\":[{\"name\":\"bad\",\"wgsl\":\"color=textureSample(t,s,uv).rgb\"}]}}",
+    "severity": "error",
+    "suggested_fix": "each pass needs a WGSL string assigning `color` (see docs/features/custom-shaders)"
+  },
+  "custom_shader_invalid": {
+    "description": "A material `custom_shader` slot uses a forbidden construct (textures, entry points), an unknown slot name, or does not assign its target (`disp`, `base`, `n`, `emissive`, `sg_t`, `opacity`).",
+    "message": "custom_shader.color must not use `textureSample`",
+    "mode": "final",
+    "path": "/materials/m/custom_shader/color",
+    "scene": "{\"materials\":{\"m\":{\"custom_shader\":{\"color\":\"textureSample(t,s,uv)\"}}}}",
+    "severity": "error",
+    "suggested_fix": "use WGSL strings on displace, color, normal, emissive, transmission, alpha"
   },
   "cut_between_frames": {
     "description": "A shot cut that doesn't land on a frame.",
@@ -125,6 +170,33 @@
     "severity": "warning",
     "suggested_fix": "add keyframes: {\"op\":\"add\",\"path\":\"/timeline/tracks/t/keyframes/-\",\"value\":{\"t\":0,\"value\":...}}"
   },
+  "face_bad_neck": {
+    "description": "`face.head.neck` is not an ancestor of `face.head.node`, so turning it would not carry the head.",
+    "message": "neck `neck` is not above head `head`, so turning it would not carry the head",
+    "mode": "final",
+    "path": "/nodes/head/face/head/neck",
+    "scene": "{\"nodes\": {\"neck\": {}, \"head\": {\"face\": {\"head\": {\"node\": \"head\", \"look_at\": \"$camera\", \"neck\": \"neck\"}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/nodes/head/parent\",\"value\":\"neck\"}"
+  },
+  "face_layer_ignored": {
+    "description": "A material's `eye`, `tear` or `hair` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "message": "`eye` only shades lit, physically based materials; this one is unlit",
+    "mode": "final",
+    "path": "/materials/m/eye",
+    "scene": "{\"materials\": {\"m\": {\"unlit\": true, \"eye\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/m/eye\"}"
+  },
+  "face_layers_conflict": {
+    "description": "A material has more than one of `hair`, `eye`, `tear` and `skin`. It shades as the first of those, in that order, so the others do nothing.",
+    "message": "`skin` has no effect beside `eye`: a material shades as one of hair, eye, tear or skin",
+    "mode": "final",
+    "path": "/materials/m/skin",
+    "scene": "{\"materials\": {\"m\": {\"eye\": {}, \"skin\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/m/skin\"}"
+  },
   "fill_empty": {
     "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
     "message": "a fill block needs `to` past `from` on both axes",
@@ -134,6 +206,42 @@
     "severity": "error",
     "suggested_fix": "swap the corners or widen the block"
   },
+  "finish_option_ignored": {
+    "description": "A finish option that the finish cannot use: puddles on anything but asphalt and stone, or world tiling on an outlined material.",
+    "message": "only asphalt and stone hold puddles, not brick",
+    "mode": "final",
+    "path": "/materials/wall/finish/brick/puddles",
+    "scene": "{\"materials\": {\"wall\": {\"finish\": {\"brick\": {\"puddles\": 0.3}}}}, \"nodes\": {\"w\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"material\": \"wall\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/wall/finish/brick/puddles\"}"
+  },
+  "glow_without_emissive": {
+    "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
+    "message": "material `heart` glows with its emissive colour, but it emits nothing",
+    "mode": "final",
+    "path": "/materials/heart/glow",
+    "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"add\",\"path\":\"/materials/heart/emissive\",\"value\":\"#ff4d6d\"} and {\"op\":\"add\",\"path\":\"/materials/heart/emissive_intensity\",\"value\":2}"
+  },
+  "groom_bad_data": {
+    "description": "A `hair` groom's `data` is not a base64 `data:` URI holding an `MHG1` groom, or the groom is cut short or too large.",
+    "message": "groom data does not start with MHG1",
+    "mode": "final",
+    "path": "/nodes/scalp/mesh/geometry/hair/data",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"scalp\": {\"mesh\": {\"geometry\": {\"hair\": {\"data\": \"data:application/octet-stream;base64,AAAA\"}}, \"material\": \"m\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/scalp/mesh/geometry/hair/data\"}"
+  },
+  "groom_short_strand": {
+    "description": "A `hair` strand with fewer than two points draws nothing.",
+    "message": "strand 0 has 1 point(s); a strand needs at least 2",
+    "mode": "final",
+    "path": "/nodes/brow/mesh/geometry/hair/strands/0/points",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"brow\": {\"mesh\": {\"geometry\": {\"hair\": {\"strands\": [{\"points\": [[0, 0, 0]]}]}}, \"material\": \"m\"}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/brow/mesh/geometry/hair/strands/0\"}"
+  },
   "ik_chain_too_long": {
     "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
     "message": "`ik.chain` is 2, but `hand` has no parent bones to turn",
@@ -142,6 +250,15 @@
     "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}",
     "severity": "error",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/hand/ik\"}"
+  },
+  "invalid_asset_id": {
+    "description": "An `asset` id is not `<category>/<name>` in lowercase letters, digits and dashes. The fix is the closest well-formed id; `motion-sdk assets search` finds real ones.",
+    "message": "asset id `Street/Lamp Post` must be `<category>/<name>` in lowercase letters, digits and dashes",
+    "mode": "final",
+    "path": "/nodes/lamp/asset",
+    "scene": "{\"nodes\": {\"lamp\": {\"asset\": \"Street/Lamp Post\"}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/lamp/asset\",\"value\":\"street/lamp-post\"} (or find the id with `motion-sdk assets search`)"
   },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
@@ -358,6 +475,33 @@
     "severity": "error",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/c/joint\"}"
   },
+  "lipsync_bad_audio": {
+    "description": "A `lipsync` track's `audio` names no clip in `audio` (by index or by `src`).",
+    "message": "audio 2 is not a clip (the scene has 1)",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/audio",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 2, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/audio\",\"value\":0}"
+  },
+  "lipsync_in_clip": {
+    "description": "A `lipsync` track inside a clip. Mouths follow the main timeline's audio, so the track moves there.",
+    "message": "lipsync tracks play on the main timeline only (they follow its audio clips)",
+    "mode": "final",
+    "path": "/clips/talk/lipsync/sing",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"clips\": {\"talk\": {\"duration\": 2, \"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"move\",\"from\":\"/clips/talk/lipsync/sing\",\"path\":\"/timeline/lipsync/sing\"}"
+  },
+  "lipsync_no_visemes": {
+    "description": "A `lipsync` track with no mouth cues yet. The fix is the CLI command that writes them from the sound.",
+    "message": "this lipsync track has no mouth cues, so the mouth stays at rest",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/visemes",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0}}}}",
+    "severity": "warning",
+    "suggested_fix": "write them from the sound: motion-sdk lipsync line.wav --scene scene.json --track sing -o scene.json"
+  },
   "loop_seam": {
     "description": "A looping export that would visibly jump.",
     "message": "track `t` ends at a different value than it starts, so the loop visibly jumps",
@@ -510,6 +654,15 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/exports/x/duration\",\"value\":15}"
   },
+  "practical_without_emissive": {
+    "description": "A `practical` glow light on a node whose material emits nothing, so the light has no visible source.",
+    "message": "node `heart` casts glow light but its material emits nothing, so the light comes from nowhere",
+    "mode": "final",
+    "path": "/nodes/heart/practical/glow",
+    "scene": "{\"nodes\": {\"heart\": {\"practical\": {\"glow\": {}}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}",
+    "severity": "warning",
+    "suggested_fix": "give the light a colour: {\"op\":\"add\",\"path\":\"/nodes/heart/practical/glow/color\",\"value\":\"#ffd29a\"}, and its material an `emissive`"
+  },
   "repeat_layout": {
     "description": "`repeat` needs exactly one of `count`, `grid` or `each`.",
     "message": "`repeat` needs exactly one of `count`, `grid` or `each`",
@@ -520,7 +673,7 @@
     "suggested_fix": "e.g. {\"op\":\"replace\",\"path\":\"/nodes/r/repeat\",\"value\":{\"count\":3,\"step\":[2,0,0]}}"
   },
   "rig_bad_target": {
-    "description": "An `ik` target or pole, or an `attach`/`aim` node, is the node itself or moves with the bones it would turn, so the solve would chase itself.",
+    "description": "An `ik` target or pole, an `attach`/`aim` node, or a `face` look target is the node itself or moves with the bones it would turn, so the solve would chase itself.",
     "message": "IK target `arm` moves with `hand`, so it could never be reached",
     "mode": "final",
     "path": "/nodes/hand/ik/target",
@@ -537,6 +690,69 @@
     "severity": "warning",
     "suggested_fix": "name two different nodes"
   },
+  "shader_graph_cycle": {
+    "description": "A shader graph contains a dependency cycle (node A depends on B which depends on A).",
+    "message": "nodes depend on each other in a loop",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"a\": {\"math\": {\"add\": {\"a\": \"b\", \"b\": \"b\"}}}, \"b\": {\"math\": {\"mul\": {\"a\": \"a\", \"b\": \"a\"}}}, \"out\": {\"output\": {\"base_color\": \"a\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "break the loop: no node may read itself, directly or through other nodes"
+  },
+  "shader_graph_dangling_ref": {
+    "description": "A shader graph node references another node that doesn't exist.",
+    "message": "`out` reads node `nonexistent`, which does not exist",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/out",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"output\": {\"base_color\": \"nonexistent\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "add a node `nonexistent` or point `out` at an existing node"
+  },
+  "shader_graph_empty": {
+    "description": "A shader graph has an empty `nodes` map.",
+    "message": "the shader graph has no nodes",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {}}}}}",
+    "severity": "error",
+    "suggested_fix": "add \"out\": {\"output\": {\"base_color\": \"<node id>\"}} wiring nodes to material properties"
+  },
+  "shader_graph_invalid": {
+    "description": "A shader graph node doesn't read: an unknown node kind, field or input, a bad node id or a non-hex ramp colour. The path points at the field.",
+    "message": "expected one key of input, math, noise, color, texture, fresnel, output",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/n",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"n\": {\"blur\": {}}, \"out\": {\"output\": {\"base_color\": \"n\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "use one node shape per id, e.g. {\"input\": \"uv\"}, {\"math\": {\"add\": {\"a\": \"x\", \"b\": \"y\"}}} or {\"output\": {\"base_color\": \"x\"}} (docs/features/shader-graphs)"
+  },
+  "shader_graph_no_output": {
+    "description": "A shader graph is missing the required `out` node.",
+    "message": "the shader graph has no \"out\" node",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}}}}}}",
+    "severity": "error",
+    "suggested_fix": "add \"out\": {\"output\": {\"base_color\": \"<node id>\"}} wiring nodes to material properties"
+  },
+  "shader_graph_out_not_output": {
+    "description": "The `out` node in a shader graph must be an `output` node type.",
+    "message": "\"out\" must be an output node",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/out",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"input\": \"time\"}}}}}}",
+    "severity": "error",
+    "suggested_fix": "give this node another id and make \"out\" an {\"output\": {...}} node"
+  },
+  "shader_graph_type_mismatch": {
+    "description": "A shader graph node input expects a different type than what it receives (e.g., noise reading a float coordinate).",
+    "message": "`bad` takes a vec2 but `time` is a float",
+    "mode": "final",
+    "path": "/materials/m/shader_graph/nodes/bad",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}, \"bad\": {\"noise\": {\"value\": {\"coord\": \"time\"}}}, \"out\": {\"output\": {\"roughness\": \"bad\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "connect a vec2 node to `bad` (e.g. noise or math for a float, position for a vec3)"
+  },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",
     "message": "shots last 2.000s but the timeline is 5s (the last shot holds its end frame)",
@@ -545,6 +761,15 @@
     "scene": "{\"timeline\": {\"duration\": 5}, \"shots\": [{\"duration\": 2, \"camera\": {\"position\": [0, 0, 6]}}]}",
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/shots/0/duration\",\"value\":5}"
+  },
+  "skin_ignored": {
+    "description": "A material's `skin` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "message": "`skin` only shades lit, physically based materials; this one is flat or toon shaded",
+    "mode": "final",
+    "path": "/materials/face/skin",
+    "scene": "{\"materials\": {\"face\": {\"shading\": \"toon\", \"skin\": {}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/face/skin\"}"
   },
   "stops_ignored": {
     "description": "Stop lines only work in speed mode.",
@@ -591,6 +816,42 @@
     "severity": "warning",
     "suggested_fix": "draw it with paths, basic shapes and gradients instead"
   },
+  "texture_budget": {
+    "description": "One frame holds 64 texture maps and 111 named materials. Give each shot the nodes it shows (`shots[].nodes`) so only the playing shot's textures are loaded, or share and atlas textures.",
+    "message": "the scene maps 66 textures with 11 materials, more than one frame holds (64 maps, 111 materials); the rest draw as plain colour",
+    "mode": "final",
+    "path": "/shots/0/nodes",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m0\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m1\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m2\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m3\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m4\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m5\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m6\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m7\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m8\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m9\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m10\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}}, \"shots\": [{\"duration\": 1}], \"timeline\": {\"duration\": 1}}",
+    "severity": "warning",
+    "suggested_fix": "let each shot own the nodes it shows, so only its textures load: {\"op\":\"add\",\"path\":\"/shots/0/nodes\",\"value\":[\"set\"]} (film() does this for sets and takes)"
+  },
+  "too_many_lights": {
+    "description": "More than 8 non-ambient lights would draw in one frame (the rig's included); the renderer drops the rest without a trace.",
+    "message": "the scene has 9 lights (0 from the rig); only 8 render, so l8 are dropped",
+    "mode": "final",
+    "path": "/lighting/lights",
+    "scene": "{\"lighting\": {\"rig\": null, \"lights\": {\"l0\": {\"point\": {\"position\": [0, 1, 0]}}, \"l1\": {\"point\": {\"position\": [1, 1, 0]}}, \"l2\": {\"point\": {\"position\": [2, 1, 0]}}, \"l3\": {\"point\": {\"position\": [3, 1, 0]}}, \"l4\": {\"point\": {\"position\": [4, 1, 0]}}, \"l5\": {\"point\": {\"position\": [5, 1, 0]}}, \"l6\": {\"point\": {\"position\": [6, 1, 0]}}, \"l7\": {\"point\": {\"position\": [7, 1, 0]}}, \"l8\": {\"point\": {\"position\": [8, 1, 0]}}}}}",
+    "severity": "warning",
+    "suggested_fix": "remove some, or set `\"rig\": null` and light with your own"
+  },
+  "transition_too_long": {
+    "description": "A transition reaches further than the shorter of the two shots around its cut.",
+    "message": "the dissolve runs 1.500s each side of the cut, longer than the shorter of the two shots (0.500s)",
+    "mode": "final",
+    "path": "/shots/1/transition/dissolve/duration",
+    "scene": "{\"shots\": [{\"duration\": 0.5}, {\"duration\": 2, \"transition\": {\"dissolve\": {\"duration\": 3}}}], \"timeline\": {\"duration\": 2.5}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/shots/1/transition/dissolve/duration\",\"value\":1}"
+  },
+  "transition_without_cut": {
+    "description": "A dissolve on the first shot has nothing to dissolve from.",
+    "message": "the first shot has no shot before it to dissolve from",
+    "mode": "final",
+    "path": "/shots/0/transition",
+    "scene": "{\"shots\": [{\"duration\": 2, \"transition\": {\"dissolve\": {}}}], \"timeline\": {\"duration\": 2}}",
+    "severity": "warning",
+    "suggested_fix": "fade in from black instead: {\"op\":\"replace\",\"path\":\"/shots/0/transition\",\"value\":{\"dip\":{\"duration\":1}}}"
+  },
   "type_mismatch": {
     "description": "A keyframe value of the wrong shape for its property.",
     "message": "`position` needs an [x, y, z] array but got a number",
@@ -600,6 +861,15 @@
     "severity": "error",
     "suggested_fix": "write the value as an [x, y, z] array"
   },
+  "unknown_bone": {
+    "description": "A key in a model's `humanoid` bone map that isn't a canonical humanoid bone name.",
+    "message": "`hip` is not a humanoid bone name",
+    "mode": "final",
+    "path": "/nodes/hero/mesh/geometry/model/humanoid/hip",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"humanoid\": {\"hip\": \"pelvis\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean `hips`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/hero/mesh/geometry/model/humanoid/hip\",\"path\":\"/nodes/hero/mesh/geometry/model/humanoid/hips\"}"
+  },
   "unknown_field": {
     "description": "A key that isn't part of the spec, usually a typo.",
     "message": "unknown field `postion`, expected one of `position`, `rotation`, `scale`",
@@ -608,6 +878,15 @@
     "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"postion\": [0, 1, 0]}}}}",
     "severity": "error",
     "suggested_fix": "did you mean `position`? rename the key: {\"op\":\"move\",\"from\":\"/nodes/orb/transform/postion\",\"path\":\"/nodes/orb/transform/position\"}"
+  },
+  "unknown_library_clip": {
+    "description": "A `library:` clip name the bundled humanoid animation library doesn't have.",
+    "message": "the animation library has no clip `wlak`",
+    "mode": "final",
+    "path": "/nodes/hero/mesh/geometry/model/animation/clip",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"animation\": {\"clip\": \"library:wlak\"}}}}}}}",
+    "severity": "error",
+    "suggested_fix": "did you mean \"library:walk\"? {\"op\":\"replace\",\"path\":\"/nodes/hero/mesh/geometry/model/animation/clip\",\"value\":\"library:walk\"}"
   },
   "unknown_preset": {
     "description": "A material preset name that doesn't exist.",
@@ -620,12 +899,21 @@
   },
   "unknown_variant": {
     "description": "A variant or preset name that doesn't exist.",
-    "message": "unknown variant `sphre`, expected one of `box`, `rounded_box`, `sphere`, `plane`, `cylinder`, `cone`, `capsule`, `torus`, `torus_knot`, `icosahedron`, `terrain`, `shape`, `model`",
+    "message": "unknown variant `sphre`, expected one of `box`, `rounded_box`, `sphere`, `plane`, `cylinder`, `cone`, `blade`, `capsule`, `torus`, `torus_knot`, `icosahedron`, `terrain`, `shape`, `model`, `hair`",
     "mode": "final",
     "path": "/nodes/orb/mesh/geometry",
     "scene": "{\"nodes\": {\"orb\": {\"mesh\": {\"geometry\": {\"sphre\": {}}}}}}",
     "severity": "error",
     "suggested_fix": "did you mean `sphere`?"
+  },
+  "unknown_viseme": {
+    "description": "A `shapes` key that isn't a mouth shape letter (A to H, or X for rest).",
+    "message": "`d` is not a viseme (A, B, C, D, E, F, G, H or X)",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/shapes/d",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}], \"shapes\": {\"d\": {\"jawOpen\": 0.9}}}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"move\",\"from\":\"/timeline/lipsync/sing/shapes/d\",\"path\":\"/timeline/lipsync/sing/shapes/D\"}"
   },
   "unreachable_state": {
     "description": "A state no transition leads to.",
@@ -681,6 +969,24 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/version\",\"value\":\"0.1\"}"
   },
+  "visemes_unsorted": {
+    "description": "Mouth cues out of time order. The fix replaces them with the sorted list.",
+    "message": "mouth cues must be in time order",
+    "mode": "final",
+    "path": "/timeline/lipsync/sing/visemes",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0.4, \"v\": \"D\"}, {\"t\": 0.1, \"v\": \"B\"}]}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/lipsync/sing/visemes\",\"value\":[{\"t\":0.1,\"v\":\"B\"},{\"t\":0.4,\"v\":\"D\"}]}"
+  },
+  "wet_everywhere": {
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so the street looks varnished and bumpy walls can glint with specks.",
+    "message": "rain puts a glossy clear lacquer on every surface, walls included: the street looks varnished and bumpy walls can glint with specks",
+    "mode": "final",
+    "path": "/nodes/rain/weather/rain/wet_surfaces",
+    "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}",
+    "severity": "warning",
+    "suggested_fix": "wet only what faces the sky: {\"op\":\"remove\",\"path\":\"/nodes/rain/weather/rain/wet_surfaces\"}"
+  },
   "wind_direction_zero": {
     "description": "A cloth wind has non-zero `strength` with a zero `direction` vector.",
     "message": "wind direction must be non-zero when wind strength > 0",
@@ -690,6 +996,15 @@
     "severity": "error",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/nodes/flag/cloth/wind/direction\",\"value\":[1,0,0]}"
   },
+  "wrinkles_without_map": {
+    "description": "Skin `wrinkles` have no `map`: without a normal map of the creases there is nothing to blend in.",
+    "message": "skin `wrinkles` need a normal map of the creases in `map` (or remove them)",
+    "mode": "final",
+    "path": "/materials/face/skin/wrinkles",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"wrinkles\": {}}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/face/skin/wrinkles\"}"
+  },
   "zero_scale": {
     "description": "A zero scale hides the node.",
     "message": "a zero scale component makes the node invisible",
@@ -698,5 +1013,14 @@
     "scene": "{\"nodes\": {\"a\": {\"transform\": {\"scale\": [0, 1, 1]}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}",
     "severity": "warning",
     "suggested_fix": "use a small positive value such as 0.001 if you want to animate it in"
+  },
+  "zones_without_map": {
+    "description": "Skin `zones` have no `map`: without the T-zone, nose tip and lower lid masks their oil weights do nothing.",
+    "message": "skin `zones` need a `map` of the T-zone, nose tip and lower lids (or remove them)",
+    "mode": "final",
+    "path": "/materials/face/skin/zones",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"zones\": {}}}}}",
+    "severity": "warning",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/face/skin/zones\"}"
   }
 }

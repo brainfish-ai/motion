@@ -1,0 +1,57 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/blizzard",
+  "name": "Blizzard",
+  "category": "fx",
+  "kind": "effect",
+  "description": "Dense wind-driven snow for a blizzard over the area around the node.",
+  "tags": [
+    "snow",
+    "blizzard",
+    "storm",
+    "weather",
+    "winter",
+    "wind",
+    "outdoor"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "weather",
+      "seed": 0,
+      "params": {
+        "preset": "blizzard"
+      }
+    }
+  },
+  "build": {
+    "sha256": "62185f7eae9542b6abd687fc7c193e4d49a82272f57c81304c7290f5215d691e",
+    "bytes": 109,
+    "pivot": "none",
+    "weather": {
+      "snow": {
+        "area": [
+          24.0,
+          24.0
+        ],
+        "intensity": 2.0,
+        "wind": [
+          4.0,
+          0.0,
+          1.5
+        ]
+      }
+    },
+    "params": {
+      "area": 24.0,
+      "preset": "blizzard"
+    },
+    "thumbnail": {
+      "file": "blizzard.png",
+      "sha256": "6ed3047755c1876da55042f16257fd7dae716beeae37a08aaa63d5fa1190c79e",
+      "key": "62cdf49638983e941292b80330261309a9cf874cbb55eac618e8595abd22dcc0"
+    }
+  }
+}

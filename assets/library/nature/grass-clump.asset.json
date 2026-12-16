@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/grass-clump",
+  "name": "Grass clump",
+  "category": "nature",
+  "kind": "model",
+  "description": "Tuft of long grass blades in mixed greens with a few dry straw blades, arching outward; scatter over ground.",
+  "tags": [
+    "grass",
+    "tuft",
+    "clump",
+    "meadow",
+    "lawn",
+    "ground cover",
+    "scatter"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "grass",
+      "seed": 9
+    }
+  },
+  "build": {
+    "sha256": "ad6be300ba1139cdff5e6424e5c7372676441dfbdae2ffe2d2c9a6267c6a71ad",
+    "bytes": 69272,
+    "pivot": "ground_center",
+    "size": [
+      0.809,
+      0.474,
+      0.717
+    ],
+    "bounds": {
+      "min": [
+        -0.404,
+        0.0,
+        -0.359
+      ],
+      "max": [
+        0.404,
+        0.474,
+        0.359
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1440,
+        "vertices": 2880,
+        "bytes": 69272,
+        "sha256": "ad6be300ba1139cdff5e6424e5c7372676441dfbdae2ffe2d2c9a6267c6a71ad"
+      },
+      {
+        "level": 1,
+        "triangles": 720,
+        "vertices": 1440,
+        "bytes": 36148,
+        "sha256": "ea7a3513f8206f10830646af1732db80104d04b35c0ee0a489172450c4f6eee4"
+      }
+    ],
+    "materials": {
+      "blade": {
+        "material": {
+          "color": "#4f7f2a",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.8
+        }
+      },
+      "blade_dry": {
+        "material": {
+          "color": "#b0a063",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.85
+        }
+      },
+      "blade_light": {
+        "material": {
+          "color": "#86a83f",
+          "double_sided": true,
+          "metalness": 0.0,
+          "roughness": 0.8
+        }
+      }
+    },
+    "params": {
+      "height": 0.5
+    },
+    "thumbnail": {
+      "file": "grass-clump.png",
+      "sha256": "86865511d3523083be67582cae89e64aeb9521a28dfc523528155fd611ec5881",
+      "key": "0849230fd2f044446868139df826c3d486ea6e5b85839f34f4aab4eb8c914051"
+    }
+  }
+}

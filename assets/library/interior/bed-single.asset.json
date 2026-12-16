@@ -1,0 +1,128 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "interior/bed-single",
+  "name": "Single bed",
+  "category": "interior",
+  "kind": "model",
+  "description": "Single bed with a wooden headboard and footboard, a mattress, one pillow and a duvet; for children's rooms, guest rooms and dormitories.",
+  "tags": [
+    "bed",
+    "single bed",
+    "bedroom",
+    "duvet",
+    "pillow",
+    "mattress",
+    "furniture",
+    "sleep"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/interior.rs",
+  "source": {
+    "procedural": {
+      "generator": "bed",
+      "seed": 1,
+      "params": {
+        "duvet": "#b9645a",
+        "width": 0.9
+      }
+    }
+  },
+  "build": {
+    "sha256": "71c0215480e6efccafe464864c52d3576e60f6e51b064150ef28cc3315c4e885",
+    "bytes": 63544,
+    "pivot": "ground_center",
+    "size": [
+      1.02,
+      1.145,
+      2.155
+    ],
+    "bounds": {
+      "min": [
+        -0.51,
+        0.0,
+        -1.078
+      ],
+      "max": [
+        0.51,
+        1.145,
+        1.078
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 2688,
+        "vertices": 2131,
+        "bytes": 63544,
+        "sha256": "71c0215480e6efccafe464864c52d3576e60f6e51b064150ef28cc3315c4e885"
+      },
+      {
+        "level": 1,
+        "triangles": 1788,
+        "vertices": 1544,
+        "bytes": 46384,
+        "sha256": "d588430fdebd2ecd34bbaf6f6572d5fe239a3f6359712cc30a3ce2c04e036b23"
+      }
+    ],
+    "materials": {
+      "duvet": {
+        "tint": true,
+        "library": "materials/fabric-linen",
+        "material": {
+          "color": "#b9645a",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "mattress": {
+        "library": "materials/fabric-cotton",
+        "material": {
+          "color": "#e9e5dc",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "pillow": {
+        "library": "materials/fabric-cotton",
+        "material": {
+          "color": "#f1eee6",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "sheet": {
+        "library": "materials/fabric-cotton",
+        "material": {
+          "color": "#f3f1ea",
+          "metalness": 0.0,
+          "roughness": 0.92,
+          "sheen": 0.6
+        }
+      },
+      "wood": {
+        "preset": "wood",
+        "library": "materials/wood-oak",
+        "material": {
+          "color": "#8a6040",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      }
+    },
+    "params": {
+      "duvet": "#b9645a",
+      "length": 2.0,
+      "width": 0.9,
+      "wood": "#8a6040"
+    },
+    "thumbnail": {
+      "file": "bed-single.png",
+      "sha256": "59d0edfe0759560c5094d6a36a748c0a0105f7f4a2a4e4c99b8959fb4d7cc72f",
+      "key": "c1db5034ca7d361fca2b5e8671a42b8e57283023471827729cacf96b2905269d"
+    }
+  }
+}

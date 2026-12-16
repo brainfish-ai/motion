@@ -1,5 +1,7 @@
 //! PBR materials with beautiful-by-default presets.
 
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -98,6 +100,20 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 2, max = 8))]
     pub bands: Option<u32>,
+    /// Detailed cel/toon controls: explicit diffuse thresholds or tone ramp,
+    /// hard specular cutoff, and rim lighting (opt-in `print` feature).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cel: Option<Cel>,
+    /// Hidden-line wireframe / engineering blueprint shading (opt-in `print` feature).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_line: Option<HiddenLine>,
+    /// Multi-layer shell / silhouette fin fur with procedural strand tapering,
+    /// root-to-tip gradient, backlit rim sheen and wind sway (opt-in `fur` feature).
+    #[cfg(feature = "fur")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fur: Option<FurMaterial>,
     /// Draw a solid silhouette outline around meshes using this material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<Outline>,
@@ -168,6 +184,103 @@ pub struct Material {
     /// cover and never darken it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blend: Option<Blend>,
+    /// Soft glow for emissive materials: a rim of the emissive colour
+    /// toward the silhouette, optionally pulsing on a beat (see `Glow`).
+    /// Needs `emissive`. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glow: Option<crate::Glow>,
+    /// A built-in surface (`{"brick": {}}`, stucco, stone, planks, bark,
+    /// asphalt, snow, grass, water): generated colour, normal and
+    /// roughness maps tiled in world metres (maps set here win over the
+    /// generated ones). Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish: Option<crate::Finish>,
+    /// Rain-wet, 0 to 1: surfaces facing up darken, turn glossy and lose
+    /// their bumps as water fills them; walls and undersides stay dry.
+    /// Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub wet: Option<f32>,
+    /// Skin: light scattered under it (softer shadow edges with a red
+    /// fringe, light through thin ears), pores and fine lines, oily and
+    /// matte areas, wet creased lips, teeth and the mouth's depth, and
+    /// expression wrinkles that follow the mesh's blend shapes (see
+    /// `SkinMaterial`). Lit, physically based materials; native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skin: Option<crate::SkinMaterial>,
+    /// An eyeball: a glossy cornea over a recessed iris seen through it
+    /// (parallax, light on the far side of the iris), a soft limbal ring
+    /// and the upper lid's shade (see `EyeMaterial`). Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eye: Option<crate::EyeMaterial>,
+    /// A wet film with only a sharp reflection, faded at its edges and
+    /// casting no shadow: the tear line along the lower lid (see
+    /// `TearFilm`). Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tear: Option<crate::TearFilm>,
+    /// Hair fibre shading from melanin, with the primary, transmitted and
+    /// secondary highlights and light scattered between fibres (see
+    /// `HairMaterial`). For `hair` strand geometry and hair cards; drawn
+    /// with soft, sorted-free edges (`alpha_to_coverage`). Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hair: Option<crate::HairMaterial>,
+    /// Soft cut-out edges: like `alpha_cutoff` (which sets where the edge
+    /// sits, default 0.5) but feathered across a pixel through MSAA
+    /// coverage, or a stable dither without MSAA, so hair cards, lashes and
+    /// brows meet the skin without stair steps or dark fringes. Still
+    /// depth-written and unsorted. Native renders.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha_to_coverage: Option<bool>,
+    /// Procedural shader node graph that generates material properties
+    /// at runtime. Overrides color, roughness, metalness, emissive and
+    /// alpha when connected.
+    // Kept as JSON (no graph serde visitors in the wasm) and read by
+    // `shader_graph_compiler::read_graph` when compiled or validated.
+    #[cfg(feature = "shader-graph")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<ShaderGraph>")]
+    pub shader_graph: Option<serde_json::Value>,
+    /// Raw WGSL hook slots for three.js TSL-style ports (`displace`,
+    /// `color`, `normal`, `emissive`, `transmission`, `alpha`). The engine
+    /// keeps lighting, shadows, fog and tonemap. Authoring / outdoor /
+    /// WebGL bundles only — see `custom_shader` / `@motion-sdk/shader`.
+    #[cfg(feature = "shader-graph")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<CustomShaderSchema>")]
+    pub custom_shader: Option<serde_json::Value>,
+}
+
+/// Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
+#[cfg(feature = "shader-graph")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CustomShaderSchema {
+    /// Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub displace: Option<String>,
+    /// Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Fragment: WGSL that assigns `n` (`vec3`, world space).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<String>,
+    /// Fragment: WGSL that assigns `emissive` (`vec3`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive: Option<String>,
+    /// Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transmission: Option<String>,
+    /// Fragment: WGSL that assigns `opacity` (`f32`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha: Option<String>,
 }
 
 /// Blend mode of a material.
@@ -195,6 +308,23 @@ pub struct Water {
     /// Reflection strength (0 to 1).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub reflect: f32,
+    /// Vertical anisotropic stretch on planar reflections (0..4), giving wet
+    /// asphalt / night rain streets elongated neon light columns.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub roughness_stretch: f32,
+    /// Concentric animated raindrop ripple normals on the wet surface (0..2).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub ripples: f32,
+    /// World-space wet puddle mask (0 = uniform wet sheet, 1 = glossy puddles
+    /// surrounded by damp coarse tarmac).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub puddles: f32,
 }
 
 impl Default for Water {
@@ -204,6 +334,12 @@ impl Default for Water {
             scale: 3.0,
             speed: 1.0,
             reflect: 1.0,
+            #[cfg(feature = "print")]
+            roughness_stretch: 0.0,
+            #[cfg(feature = "print")]
+            ripples: 0.0,
+            #[cfg(feature = "print")]
+            puddles: 0.0,
         }
     }
 }
@@ -471,6 +607,177 @@ fn outline_color() -> Color {
 }
 fn outline_width() -> f32 {
     0.03
+}
+
+/// Explicit cel/toon shading controls: hard diffuse band thresholds, custom
+/// colour ramp or shadow tint, sharp specular cutoff, and rim highlight.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Cel {
+    /// Explicit diffuse light cutoffs in `[0, 1]` (up to 3, ascending, e.g.
+    /// `[0.184, 0.689]` for a 3-band anime/duel look). Empty uses `bands`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub thresholds: Vec<f32>,
+    /// Explicit band colours from shadow to highlight (2 to 4 colours). When
+    /// set, each band takes its exact colour instead of darkening `color`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ramp: Vec<Color>,
+    /// Shadow band tint when `ramp` is empty (defaults to a darker `color`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_color: Option<Color>,
+    /// Hard-edged Blinn-Phong specular cutoff in `(0, 1]` (0 = off, e.g. `0.588`).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub specular_cutoff: f32,
+    /// Brightness of the cel specular spot (0..2, default 0.35).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub specular_strength: f32,
+    /// Blinn-Phong exponent for the cel specular lobe (2..256, default 32).
+    #[schemars(range(min = 2.0, max = 256.0))]
+    pub specular_power: f32,
+    /// Rim highlight strength at grazing view angles (0..2, default 0).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub rim: f32,
+    /// Grazing threshold `(1 - N·V)` where the rim band kicks in (0..1, default 0.65).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub rim_threshold: f32,
+    /// Rim highlight colour (defaults to white).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rim_color: Option<Color>,
+    /// Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).
+    #[schemars(range(min = 0.0, max = 0.25))]
+    pub softness: f32,
+    /// Smooth geometric normals before cel band quantization (`0..=1`, default `0`).
+    ///
+    /// Blends high-frequency surface micro-facets toward a locally smoothed
+    /// normal so dense sculpted or high-poly meshes hold clean anime cel planes.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub normal_smooth: f32,
+}
+
+#[cfg(feature = "print")]
+impl Default for Cel {
+    fn default() -> Self {
+        Self {
+            thresholds: Vec::new(),
+            ramp: Vec::new(),
+            shadow_color: None,
+            specular_cutoff: 0.0,
+            specular_strength: 0.35,
+            specular_power: 32.0,
+            rim: 0.0,
+            rim_threshold: 0.65,
+            rim_color: None,
+            softness: 0.02,
+            normal_smooth: 0.0,
+        }
+    }
+}
+
+/// Line pattern for hidden-line / blueprint materials.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HiddenLineMode {
+    /// Depth-tested meridian/parallel grid lines on opaque dark fill.
+    #[default]
+    Grid,
+    /// Feature silhouette and crease edge lines on opaque fill.
+    Edges,
+    /// Engineering blueprint: bright visible outlines + fainter dashed occluded bores.
+    Blueprint,
+}
+
+/// Depth-tested hidden-line wireframe or engineering blueprint material.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct HiddenLine {
+    /// Line pattern (`grid`, `edges`, or `blueprint`).
+    pub mode: HiddenLineMode,
+    /// Visible line colour (e.g. luminous mint `#7ef0d6` or crisp white `#ffffff`).
+    pub color: Color,
+    /// Opaque interior fill colour that occludes rear geometry.
+    pub fill: Color,
+    /// `[u_divisions, v_divisions]` for `grid` meridians and parallels.
+    pub divisions: [f32; 2],
+    /// Line thickness in pixels (0.3..8, default 1.2).
+    #[schemars(range(min = 0.3, max = 8.0))]
+    pub width: f32,
+    /// Emissive intensity boost for the lines (0..6, default 1.2).
+    #[schemars(range(min = 0.0, max = 6.0))]
+    pub glow: f32,
+    /// Optional colour for depth-occluded hidden lines (rendered dashed behind
+    /// front geometry, ideal for engineering blueprints).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub back_color: Option<Color>,
+    /// `[dash_px, gap_px]` screen-space dash cadence for occluded `back_color` lines.
+    pub dash: [f32; 2],
+}
+
+#[cfg(feature = "print")]
+impl Default for HiddenLine {
+    fn default() -> Self {
+        Self {
+            mode: HiddenLineMode::Grid,
+            color: Color::from_rgb8(0x7e, 0xf0, 0xd6),
+            fill: Color::from_rgb8(0x03, 0x0b, 0x0e),
+            divisions: [24.0, 12.0],
+            width: 1.2,
+            glow: 1.2,
+            back_color: None,
+            dash: [6.0, 4.0],
+        }
+    }
+}
+
+/// Multi-layer shell / silhouette fin fur parameters (opt-in `fur` feature).
+///
+/// Expects `TEXCOORD_1.x` (`uv1.x`) to encode normalised height along each hair
+/// strand (`0` at root, `1` at wispy tip) and `TEXCOORD_1.y` (`uv1.y`) as a
+/// per-strand wind phase.
+#[cfg(feature = "fur")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct FurMaterial {
+    /// Deep undercoat / root colour (default dark charcoal-brown `#1c1816`).
+    pub root_color: Color,
+    /// Frosted guard-hair tip colour (default cool silver-grey `#dcdde2`).
+    pub tip_color: Color,
+    /// Procedural strand density across `TEXCOORD_0` (4..128, default 44).
+    #[schemars(range(min = 4.0, max = 128.0))]
+    pub density: f32,
+    /// Backlit grazing rim sheen strength (0..3, default 0.85).
+    #[schemars(range(min = 0.0, max = 3.0))]
+    pub rim_sheen: f32,
+    /// Blizzard wind gust tip displacement in world units (0..0.25, default 0.022).
+    #[schemars(range(min = 0.0, max = 0.25))]
+    pub wind_strength: f32,
+    /// Wind gust oscillation speed (0..12, default 2.8).
+    #[schemars(range(min = 0.0, max = 12.0))]
+    pub wind_speed: f32,
+    /// Wind direction vector in world space (default `[0.92, -0.15, 0.36]`).
+    pub wind_dir: [f32; 3],
+    /// When `true`, renders silhouette fin cards using `map` alpha instead of
+    /// procedural shell strand cutout, keeping wind sway and fur lighting.
+    pub fin: bool,
+}
+
+#[cfg(feature = "fur")]
+impl Default for FurMaterial {
+    fn default() -> Self {
+        Self {
+            root_color: Color::from_rgb8(0x1c, 0x18, 0x16),
+            tip_color: Color::from_rgb8(0xdc, 0xdd, 0xe2),
+            density: 44.0,
+            rim_sheen: 0.85,
+            wind_strength: 0.022,
+            wind_speed: 2.8,
+            wind_dir: [0.92, -0.15, 0.36],
+            fin: false,
+        }
+    }
 }
 
 /// Curated, tuned material looks.
@@ -795,6 +1102,323 @@ impl Material {
         }
         m
     }
+}
+
+/// A procedural shader node graph that generates material properties.
+/// Nodes are id-keyed: a minimal graph is `{"nodes": {"out": {"output": {"base_color": "in"}}}}`,
+/// where `"in"` refers to a node id.
+#[derive(Debug, Clone, PartialEq, JsonSchema, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct ShaderGraph {
+    /// Nodes keyed by id (letters, digits and `_`). At least `"out"` with
+    /// an `output` node is required.
+    pub nodes: BTreeMap<String, ShaderNode>,
+}
+
+/// A single node in the shader graph.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, untagged)]
+pub enum ShaderNode {
+    Input(ShaderInput),
+    Math(ShaderMath),
+    Noise(ShaderNoise),
+    Color(ShaderColor),
+    Texture(ShaderTexture),
+    Fresnel(ShaderFresnel),
+    Output(ShaderOutput),
+}
+
+/// Built-in inputs available to shaders.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct ShaderInput {
+    /// Built-in input source (uv, position, normal, time, view_dir, vertex_color).
+    pub input: InputKind,
+}
+
+/// Built-in input types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InputKind {
+    /// UV coordinates (vec2).
+    Uv,
+    /// World position (vec3).
+    Position,
+    /// Surface normal in world space (vec3).
+    Normal,
+    /// Time in seconds (float).
+    Time,
+    /// Normalized view direction (vec3).
+    ViewDir,
+    /// Vertex color from geometry (vec4: rgba).
+    VertexColor,
+}
+
+/// Math operations.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct ShaderMath {
+    /// Math operation (add, mul, mix, sin, etc.).
+    pub math: MathOp,
+}
+
+/// Math operation variants.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub enum MathOp {
+    /// Add two values.
+    Add {
+        /// First input (node id).
+        a: String,
+        /// Second input (node id).
+        b: String,
+    },
+    /// Multiply two values.
+    Mul {
+        /// First input (node id).
+        a: String,
+        /// Second input (node id).
+        b: String,
+    },
+    /// Linear interpolation between a and b.
+    Mix {
+        /// Start value (node id).
+        a: String,
+        /// End value (node id).
+        b: String,
+        /// Blend factor 0..1 (node id).
+        t: String,
+    },
+    /// Clamp a value between min and max.
+    Clamp {
+        /// Input value (node id).
+        value: String,
+        /// Minimum value.
+        #[serde(default)]
+        min: f32,
+        /// Maximum value.
+        #[serde(default = "one")]
+        max: f32,
+    },
+    /// Smooth hermite interpolation.
+    Smoothstep {
+        /// Lower edge (node id).
+        edge0: String,
+        /// Upper edge (node id).
+        edge1: String,
+        /// Input value (node id).
+        x: String,
+    },
+    /// Remap from one range to another.
+    Remap {
+        /// Input value (node id).
+        value: String,
+        /// Source range minimum.
+        #[serde(default)]
+        from_min: f32,
+        /// Source range maximum.
+        #[serde(default = "one")]
+        from_max: f32,
+        /// Target range minimum.
+        #[serde(default)]
+        to_min: f32,
+        /// Target range maximum.
+        #[serde(default = "one")]
+        to_max: f32,
+    },
+    /// Sine function.
+    Sin {
+        /// Input angle (node id).
+        value: String,
+    },
+    /// One component of a vector as a float, e.g. the height (`y`) of
+    /// `position`.
+    Component {
+        /// Input vector (node id).
+        value: String,
+        /// Component to take.
+        axis: VectorAxis,
+    },
+}
+
+/// A vector component.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum VectorAxis {
+    X,
+    Y,
+    Z,
+    W,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+/// Noise functions.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct ShaderNoise {
+    /// Noise function variant (value, perlin, voronoi, or fbm).
+    pub noise: NoiseKind,
+}
+
+/// Noise function variants.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub enum NoiseKind {
+    /// Fast blocky value noise.
+    Value {
+        /// Coordinate input (vec2 or vec3 node id).
+        coord: String,
+        /// Noise frequency multiplier.
+        #[serde(default = "noise_scale")]
+        scale: f32,
+        /// Random seed for variation.
+        #[serde(default)]
+        seed: u32,
+    },
+    /// Smooth gradient Perlin noise.
+    Perlin {
+        /// Coordinate input (vec2 or vec3 node id).
+        coord: String,
+        /// Noise frequency multiplier.
+        #[serde(default = "noise_scale")]
+        scale: f32,
+        /// Random seed for variation.
+        #[serde(default)]
+        seed: u32,
+    },
+    /// Cellular Voronoi patterns.
+    Voronoi {
+        /// Coordinate input (vec2 or vec3 node id).
+        coord: String,
+        /// Pattern frequency multiplier.
+        #[serde(default = "noise_scale")]
+        scale: f32,
+        /// Random seed for variation.
+        #[serde(default)]
+        seed: u32,
+    },
+    /// Fractal Brownian Motion (layered detail).
+    Fbm {
+        /// Coordinate input (vec2 or vec3 node id).
+        coord: String,
+        /// Noise frequency multiplier.
+        #[serde(default = "noise_scale")]
+        scale: f32,
+        /// Number of noise layers (more = more detail).
+        #[serde(default = "fbm_octaves")]
+        octaves: u32,
+        /// Random seed for variation.
+        #[serde(default)]
+        seed: u32,
+    },
+}
+
+fn noise_scale() -> f32 {
+    1.0
+}
+
+fn fbm_octaves() -> u32 {
+    4
+}
+
+/// Color operations.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub struct ShaderColor {
+    /// Color operation (ramp or hsv).
+    pub color: ColorOp,
+}
+
+/// Color operation variants.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields, rename_all = "snake_case")]
+pub enum ColorOp {
+    /// Gradient lookup: sample a color from an array.
+    Ramp {
+        /// Position in the gradient 0..1 (float node id).
+        t: String,
+        /// Color stops to interpolate between.
+        colors: Vec<Color>,
+    },
+    /// Convert HSV to RGB.
+    Hsv {
+        /// Hue 0..1 (float node id).
+        h: String,
+        /// Saturation 0..1 (float node id).
+        s: String,
+        /// Value/brightness 0..1 (float node id).
+        v: String,
+    },
+}
+
+/// Sample a texture.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShaderTexture {
+    /// Scene texture name to sample from.
+    pub texture: String,
+    /// UV coordinate input node id (vec2).
+    pub uv: String,
+}
+
+/// Fresnel effect (view-dependent rim).
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShaderFresnel {
+    /// Fresnel parameters (normal, view_dir, power).
+    pub fresnel: FresnelParams,
+}
+
+/// Fresnel effect parameters.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FresnelParams {
+    /// Surface normal (vec3 node id).
+    pub normal: String,
+    /// View direction (vec3 node id).
+    pub view_dir: String,
+    /// Edge sharpness (higher = sharper rim).
+    #[serde(default = "fresnel_power")]
+    pub power: f32,
+}
+
+fn fresnel_power() -> f32 {
+    5.0
+}
+
+/// Output connections: what the graph produces.
+#[derive(Debug, Clone, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShaderOutput {
+    /// Material property connections (base_color, roughness, metalness, emissive, normal, alpha).
+    pub output: OutputConnections,
+}
+
+/// Material property connections for shader graph output node.
+#[derive(Debug, Clone, Default, PartialEq, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OutputConnections {
+    /// Base color / albedo (vec3 or vec4 node id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_color: Option<String>,
+    /// Surface roughness, 0..1 (float node id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roughness: Option<String>,
+    /// Metalness, 0..1 (float node id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metalness: Option<String>,
+    /// Emissive glow color (vec3 or vec4 node id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emissive: Option<String>,
+    /// Perturbed surface normal (vec3 node id, not yet implemented).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub normal: Option<String>,
+    /// Opacity, 0..1 (float node id).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alpha: Option<String>,
 }
 
 #[cfg(test)]

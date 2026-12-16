@@ -30,6 +30,13 @@ pub struct Targets {
     /// frame is then drawn from it to the output with nearest sampling.
     #[cfg(feature = "stylise")]
     pub art: Option<wgpu::TextureView>,
+    /// Single-sample G-buffer for `print` effects: `(world_normal+id, local_pos+depth, depth)`.
+    #[cfg(feature = "print")]
+    pub gbuf: Option<(wgpu::TextureView, wgpu::TextureView, wgpu::TextureView)>,
+    /// Intermediate target when `post.passes` includes `stage: "post"` passes
+    /// that run after the main composite.
+    #[cfg(feature = "print")]
+    pub post_stage: Option<wgpu::TextureView>,
 }
 
 pub struct Headless {
@@ -82,6 +89,12 @@ pub struct TargetSpec {
     /// Pixel-art composite target: art grid size and output format.
     #[cfg(feature = "stylise")]
     pub art: Option<((u32, u32), wgpu::TextureFormat)>,
+    /// Allocate single-sample G-buffer (`gbuf_norm`, `gbuf_local`, `gbuf_depth`).
+    #[cfg(feature = "print")]
+    pub gbuf: bool,
+    /// Allocate intermediate target for `stage: "post"` custom post passes.
+    #[cfg(feature = "print")]
+    pub post_stage: Option<wgpu::TextureFormat>,
 }
 
 impl Targets {
@@ -99,6 +112,10 @@ impl Targets {
             overlay,
             #[cfg(feature = "stylise")]
             art,
+            #[cfg(feature = "print")]
+            gbuf,
+            #[cfg(feature = "print")]
+            post_stage,
         } = spec;
         use wgpu::TextureUsages as U;
         let view = |t: wgpu::Texture| t.create_view(&Default::default());
@@ -209,6 +226,49 @@ impl Targets {
                 U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
             ))
         });
+        #[cfg(feature = "print")]
+        let gbuf = gbuf.then(|| {
+            let norm = view(tex(
+                device,
+                "gbuf-norm",
+                sw,
+                sh,
+                1,
+                HDR_FORMAT,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ));
+            let local = view(tex(
+                device,
+                "gbuf-local",
+                sw,
+                sh,
+                1,
+                HDR_FORMAT,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ));
+            let gdepth = view(tex(
+                device,
+                "gbuf-depth",
+                sw,
+                sh,
+                1,
+                DEPTH_FORMAT,
+                U::RENDER_ATTACHMENT,
+            ));
+            (norm, local, gdepth)
+        });
+        #[cfg(feature = "print")]
+        let post_stage = post_stage.map(|format| {
+            view(tex(
+                device,
+                "post-stage",
+                width,
+                height,
+                1,
+                format,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
+            ))
+        });
         Self {
             width,
             height,
@@ -224,6 +284,10 @@ impl Targets {
             output,
             #[cfg(feature = "stylise")]
             art,
+            #[cfg(feature = "print")]
+            gbuf,
+            #[cfg(feature = "print")]
+            post_stage,
         }
     }
 }

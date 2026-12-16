@@ -1,0 +1,125 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/stoop",
+  "name": "Front stoop",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Stone front steps rising to a landing between sloping cheek walls with coping and black iron railings, for the entrance of a townhouse or brownstone.",
+  "tags": [
+    "stoop",
+    "steps",
+    "stairs",
+    "stone",
+    "entrance",
+    "railings",
+    "townhouse",
+    "brownstone"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "stairs",
+      "seed": 0,
+      "params": {
+        "style": "stoop"
+      }
+    }
+  },
+  "build": {
+    "sha256": "f6fd2bcd2cd4661d6b0e761d8e0bed55aaa53a74d3fe5094927d64a23eaba4ab",
+    "bytes": 48364,
+    "pivot": "ground_center",
+    "size": [
+      2.22,
+      2.1,
+      2.646
+    ],
+    "bounds": {
+      "min": [
+        -1.11,
+        0.0,
+        -1.323
+      ],
+      "max": [
+        1.11,
+        2.1,
+        1.323
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1144,
+        "vertices": 1926,
+        "bytes": 48364,
+        "sha256": "f6fd2bcd2cd4661d6b0e761d8e0bed55aaa53a74d3fe5094927d64a23eaba4ab"
+      },
+      {
+        "level": 1,
+        "triangles": 928,
+        "vertices": 1494,
+        "bytes": 38424,
+        "sha256": "706b1e093efd52fd36187d153010c23de697671e2042e4faba687c68dde1dff7"
+      }
+    ],
+    "materials": {
+      "cheek": {
+        "preset": "stone",
+        "library": "materials/granite",
+        "material": {
+          "color": "#a59d8d",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#878174",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "iron": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#1d2124",
+          "metalness": 0.6,
+          "roughness": 0.45,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.25
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#bfb8a8",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#9d978a",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "landing": 1.1,
+      "steps": 5,
+      "style": "stoop",
+      "width": 1.6
+    },
+    "thumbnail": {
+      "file": "stoop.png",
+      "sha256": "06feff1fc5901fad5efd2191efb66ae905e82e8baa922ffe0e9c1399678ac0b0",
+      "key": "d9b43842db808b15f4bfb1ff6432625caf1d77519aceac4c5e9315deb2bdffa3"
+    }
+  }
+}

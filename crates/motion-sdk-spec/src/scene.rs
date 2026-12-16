@@ -31,6 +31,11 @@ pub struct Scene {
     /// set, shots drive the camera instead of `camera` (whose values fill
     /// anything a shot leaves out).
     pub shots: Vec<crate::Shot>,
+    /// Named runs of shots sharing a look (`shots[].sequence`): each can
+    /// override post for all of its shots. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sequences: BTreeMap<String, crate::Sequence>,
     pub lighting: Lighting,
     pub environment: Environment,
     pub post: PostFx,
@@ -80,6 +85,8 @@ impl Default for Scene {
             canvas: Canvas::default(),
             camera: Camera::default(),
             shots: Vec::new(),
+            #[cfg(feature = "film")]
+            sequences: BTreeMap::new(),
             lighting: Lighting::default(),
             environment: Environment::default(),
             post: PostFx::default(),

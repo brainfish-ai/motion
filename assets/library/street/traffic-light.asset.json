@@ -1,0 +1,113 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "street/traffic-light",
+  "name": "Traffic light",
+  "category": "street",
+  "kind": "model",
+  "description": "Three-aspect traffic signal on a pole showing red, with a matching glow light; set the `state` param to red, amber or green.",
+  "tags": [
+    "traffic light",
+    "signal",
+    "junction",
+    "road",
+    "crossing",
+    "pole"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/street.rs",
+  "source": {
+    "procedural": {
+      "generator": "traffic_light",
+      "seed": 0,
+      "params": {
+        "state": "red"
+      }
+    }
+  },
+  "build": {
+    "sha256": "eca2cb31a12e88c762e979b4e5d055cd5a42dd7860a6f4dce9292214e1d24be4",
+    "bytes": 26828,
+    "pivot": "ground_center",
+    "size": [
+      0.3,
+      3.054,
+      0.44
+    ],
+    "bounds": {
+      "min": [
+        -0.15,
+        0.0,
+        -0.22
+      ],
+      "max": [
+        0.15,
+        3.054,
+        0.22
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 888,
+        "vertices": 926,
+        "bytes": 26828,
+        "sha256": "eca2cb31a12e88c762e979b4e5d055cd5a42dd7860a6f4dce9292214e1d24be4"
+      },
+      {
+        "level": 1,
+        "triangles": 594,
+        "vertices": 632,
+        "bytes": 19180,
+        "sha256": "9aef072a543e7a07d5003826d0f6c2a61a1dd3f7390859a12aec42771d0c1319"
+      }
+    ],
+    "materials": {
+      "lit": {
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ff2a1a",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "metal": {
+        "library": "materials/iron-painted",
+        "material": {
+          "color": "#2a2d30",
+          "metalness": 0.6,
+          "roughness": 0.5
+        }
+      },
+      "off": {
+        "material": {
+          "color": "#1a1a1a",
+          "metalness": 0.0,
+          "roughness": 0.3
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ff2a1a",
+          "intensity": 1.5,
+          "position": [
+            0.0,
+            2.86,
+            0.35
+          ],
+          "range": 4.0
+        }
+      }
+    ],
+    "params": {
+      "state": "red"
+    },
+    "thumbnail": {
+      "file": "traffic-light.png",
+      "sha256": "8eea629547e113f6eb80b847fcdbff340659f8c62aa795f885c0b8bae1d6e4d1",
+      "key": "025fd213c6867d044b7fe70b00a8c185e378102c3ebcd0291dc6c0fb98a2482c"
+    }
+  }
+}

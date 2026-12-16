@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/leather",
+  "name": "Leather",
+  "category": "materials",
+  "kind": "material",
+  "description": "Brown leather with fine pebble grain; tint it with `color`.",
+  "tags": [
+    "leather",
+    "shoes",
+    "armchair",
+    "grain",
+    "hide"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Close-up of light grey neutral full grain leather with fine pebble grain and soft creases. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.25,
+        0.25
+      ],
+      "tint": true,
+      "files": {
+        "albedo": {
+          "file": "leather.albedo.webp",
+          "sha256": "c8dcf6dc5c563f957bc5c43fc74184947b1b10aee1a810a679b5576b6ff866dd",
+          "bytes": 262070,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "leather.normal.webp",
+          "sha256": "6108ba05b6262fa9c665bd6c7b1af10914eda0b8f02a15a5f803c917bfc9c7d2",
+          "bytes": 105982,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "leather.orm.webp",
+          "sha256": "fb07a9c2afec4bed829e75169b44f6b7ae170308ea64207843cfb8ce293be2c4",
+          "bytes": 16858,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#6e4631",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#c3c3c0",
+        "metalness": 0.0,
+        "roughness": 0.536
+      }
+    }
+  },
+  "build": {
+    "sha256": "bd54c411483826dc09a5d73d944f4dcf539ad103a8dabc2c095275ec284c7a6e",
+    "bytes": 384910,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "leather.png",
+      "sha256": "dbfc07cdc18a2b2c6c4ecb1324c50603eb4cb4d2d126fcc2973d045d05ae87bf",
+      "key": "6f7df294433628a0e5a82061c93d8845c7e2421d2dc3cd1788bc41d294661257"
+    }
+  }
+}

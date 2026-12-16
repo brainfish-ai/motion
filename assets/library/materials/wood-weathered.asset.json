@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/wood-weathered",
+  "name": "Weathered timber",
+  "category": "materials",
+  "kind": "material",
+  "description": "Silver-grey weathered outdoor timber with checks and raised grain.",
+  "tags": [
+    "wood",
+    "weathered",
+    "timber",
+    "bench",
+    "fence",
+    "outdoor",
+    "grey"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Silver grey weathered outdoor timber boards with drying cracks and raised grain. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "wood-weathered.albedo.webp",
+          "sha256": "57ecd0c44bfb9240fd3d015cbddd0179c5e4f778d6137edd85812eff0a76a48d",
+          "bytes": 259836,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "wood-weathered.normal.webp",
+          "sha256": "4a9cd6fcf3080ffc08bb432e69098d89eb913d687e541ace16c47337c2022e4a",
+          "bytes": 58212,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "wood-weathered.orm.webp",
+          "sha256": "5516bdf62b81c096d299e3fca2c8f9d1a46c0edefa236014f4d85f82a0934c4e",
+          "bytes": 6584,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#8b8884",
+        "metalness": 0.0,
+        "roughness": 0.884
+      }
+    }
+  },
+  "build": {
+    "sha256": "4cbe1ea25eaca64c9917b766eba6b16d4267071f0aac1d563abb54afeeac6214",
+    "bytes": 324632,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "wood-weathered.png",
+      "sha256": "c0bfa961bbb916e4a2e45922bf25cc9b7fe73e73b492d139e77a114001c68d03",
+      "key": "233acbd1561a5e688b3638b1bd15667949e514ca1ea677862f242f420bbea97a"
+    }
+  }
+}

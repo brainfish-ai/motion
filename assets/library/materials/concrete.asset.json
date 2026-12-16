@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/concrete",
+  "name": "Cast concrete",
+  "category": "materials",
+  "kind": "material",
+  "description": "Smooth grey cast concrete with small air holes and faint form lines.",
+  "tags": [
+    "concrete",
+    "cast",
+    "grey",
+    "brutalist",
+    "bench",
+    "kerb"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Smooth light grey cast concrete with small air holes, faint form lines and subtle staining. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.5,
+        1.5
+      ],
+      "files": {
+        "albedo": {
+          "file": "concrete.albedo.webp",
+          "sha256": "1ad99bc31cc8e2e22c2a2fc0c0bab810ac5d2f8a7efae3d57acd788de16e7cbe",
+          "bytes": 111784,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "concrete.normal.webp",
+          "sha256": "ade6fcdef09f94b19c3ba30f63600e2c85936da3ce6340eb12f9540d32d569a4",
+          "bytes": 81262,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "concrete.orm.webp",
+          "sha256": "eaaf3a8551e20fc6c4b6e2a13a4daa950912957506ae5ab63bb0143c1dda7b92",
+          "bytes": 13804,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#bbbbb7",
+        "metalness": 0.0,
+        "roughness": 0.842
+      }
+    }
+  },
+  "build": {
+    "sha256": "44607dad93cd47d74996d5e821dcb5b10d6c9b0391a1098df0b9302298816be4",
+    "bytes": 206850,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "concrete.png",
+      "sha256": "b910f8dcecb1401fcc4d7226b48957186f2a508b80503d630081ce1f1b71f28c",
+      "key": "d323dfbd2b8a97082e288cb0eb65eda9c2c8dbdd1aee25de5349572447bd4398"
+    }
+  }
+}

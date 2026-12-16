@@ -1,4 +1,9 @@
 {
+  "asset_with_content": {
+    "description": "A node with an `asset` also has its own `mesh`, `text`, `particles`, `splats` or `use`. The asset's parts become the node's children, so put other content on a separate node.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"bench\": {\"asset\": \"street/bench-park\", \"mesh\": {\"geometry\": {\"box\": {}}}}}}"
+  },
   "bands_ignored": {
     "description": "`bands` only applies to toon shading.",
     "mode": "final",
@@ -24,10 +29,30 @@
     "mode": "final",
     "scene": "{\"timeline\": {\"duration\": 2, \"tracks\": {\"c\": {\"target\": \"$camera\", \"property\": \"fov\", \"keyframes\": [{\"t\": 0, \"value\": 40}, {\"t\": 2, \"value\": 30}]}}}, \"shots\": [{\"duration\": 2, \"camera\": {\"position\": [0, 0, 6]}}]}"
   },
+  "cavity_without_source": {
+    "description": "A skin `cavity` has neither a `map` nor a `from_occlusion` level, so nothing marks where the nostrils and creases are.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"cavity\": {}}}}}"
+  },
   "cloth_pin_empty": {
     "description": "A cloth pin has neither `edge` nor `uv` set.",
     "mode": "final",
     "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"pins\": [{}]}}}}"
+  },
+  "corrective_without_sources": {
+    "description": "A `face.correctives` entry with an empty `from` list multiplies nothing, so its target never moves.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"head\": {\"face\": {\"correctives\": [{\"target\": \"cheekSquintLeft\", \"from\": []}]}}}}"
+  },
+  "custom_post_invalid": {
+    "description": "A `post.passes[]` entry is missing `wgsl`, or the body uses a forbidden construct (textures, entry points).",
+    "mode": "final",
+    "scene": "{\"post\":{\"passes\":[{\"name\":\"bad\",\"wgsl\":\"color=textureSample(t,s,uv).rgb\"}]}}"
+  },
+  "custom_shader_invalid": {
+    "description": "A material `custom_shader` slot uses a forbidden construct (textures, entry points), an unknown slot name, or does not assign its target (`disp`, `base`, `n`, `emissive`, `sg_t`, `opacity`).",
+    "mode": "final",
+    "scene": "{\"materials\":{\"m\":{\"custom_shader\":{\"color\":\"textureSample(t,s,uv)\"}}}}"
   },
   "cut_between_frames": {
     "description": "A shot cut that doesn't land on a frame.",
@@ -69,15 +94,55 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"position\", \"keyframes\": []}}}}"
   },
+  "face_bad_neck": {
+    "description": "`face.head.neck` is not an ancestor of `face.head.node`, so turning it would not carry the head.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"neck\": {}, \"head\": {\"face\": {\"head\": {\"node\": \"head\", \"look_at\": \"$camera\", \"neck\": \"neck\"}}}}}"
+  },
+  "face_layer_ignored": {
+    "description": "A material's `eye`, `tear` or `hair` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"unlit\": true, \"eye\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}"
+  },
+  "face_layers_conflict": {
+    "description": "A material has more than one of `hair`, `eye`, `tear` and `skin`. It shades as the first of those, in that order, so the others do nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"eye\": {}, \"skin\": {}}}, \"nodes\": {\"ball\": {\"mesh\": {\"geometry\": {\"sphere\": {}}, \"material\": \"m\"}}}}"
+  },
   "fill_empty": {
     "description": "A flood `fill` block whose `to` corner isn't past `from` on both axes, so it holds no water.",
     "mode": "final",
     "scene": "{\"nodes\": {\"water\": {\"flood\": {\"size\": [20, 10], \"fill\": [{\"from\": [-5, -5], \"to\": [-8, 5], \"height\": 2}]}}}}"
   },
+  "finish_option_ignored": {
+    "description": "A finish option that the finish cannot use: puddles on anything but asphalt and stone, or world tiling on an outlined material.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"wall\": {\"finish\": {\"brick\": {\"puddles\": 0.3}}}}, \"nodes\": {\"w\": {\"mesh\": {\"geometry\": {\"box\": {}}, \"material\": \"wall\"}}}}"
+  },
+  "glow_without_emissive": {
+    "description": "A material's `glow` brightens its emissive colour, but the material emits nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"heart\": {\"glow\": {}}}}"
+  },
+  "groom_bad_data": {
+    "description": "A `hair` groom's `data` is not a base64 `data:` URI holding an `MHG1` groom, or the groom is cut short or too large.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"scalp\": {\"mesh\": {\"geometry\": {\"hair\": {\"data\": \"data:application/octet-stream;base64,AAAA\"}}, \"material\": \"m\"}}}}"
+  },
+  "groom_short_strand": {
+    "description": "A `hair` strand with fewer than two points draws nothing.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"hair\": {}}}, \"nodes\": {\"brow\": {\"mesh\": {\"geometry\": {\"hair\": {\"strands\": [{\"points\": [[0, 0, 0]]}]}}, \"material\": \"m\"}}}}"
+  },
   "ik_chain_too_long": {
     "description": "An `ik` chain is longer than the bones above the node (a `chain` of 2 needs a parent and a grandparent).",
     "mode": "final",
     "scene": "{\"nodes\": {\"hand\": {\"ik\": {\"target\": \"goal\"}}, \"goal\": {}}}"
+  },
+  "invalid_asset_id": {
+    "description": "An `asset` id is not `<category>/<name>` in lowercase letters, digits and dashes. The fix is the closest well-formed id; `motion-sdk assets search` finds real ones.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"lamp\": {\"asset\": \"Street/Lamp Post\"}}}"
   },
   "invalid_audio": {
     "description": "An audio clip's src is neither a .wav path nor silence, tone(hz) or clicks, or one of its times is negative.",
@@ -136,7 +201,7 @@
     "suggested_fix": "validate with the authoring build or `motion-sdk validate` for the exact path"
   },
   "invalid_shape": {
-    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a Bézier chain that is not 3k+1 points.",
+    "description": "A 2D shape with no kind or several, a polygon under 3 points, or a B\u00e9zier chain that is not 3k+1 points.",
     "mode": "final",
     "scene": "{\"nodes\": {\"s\": {\"mesh\": {\"geometry\": {\"shape\": {\"rect\": [2, 1], \"circle\": 1}}}}}}"
   },
@@ -159,6 +224,61 @@
     "description": "A value the field doesn't accept, like a texture repeat of 0.",
     "mode": "final",
     "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"map\": {\"texture\": \"t\", \"repeat\": [0, 1]}}}, \"nodes\": {\"a\": {\"mesh\": {\"geometry\": {\"plane\": {}}, \"material\": \"m\"}}}}"
+  },
+  "joint_axis_zero": {
+    "description": "A joint rotation axis is the zero vector.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"axis\": [0, 0, 0]}}}}"
+  },
+  "joint_couple_no_joint": {
+    "description": "A coupled joint references a node that has no `joint`.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"couple\": {\"from\": \"p\"}}}}}"
+  },
+  "joint_couple_self": {
+    "description": "A joint cannot couple to itself.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"couple\": {\"from\": \"c\"}}}}}"
+  },
+  "joint_cycle": {
+    "description": "Joint parent links form a cycle.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"a\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"b\"}}, \"b\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"a\"}}}}"
+  },
+  "joint_limits_inverted": {
+    "description": "A joint's minimum angle limit is greater than its maximum.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"limits\": [90, 10]}}}}"
+  },
+  "joint_needs_body": {
+    "description": "A node with a `joint` must also have a `body`.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"joint\": {\"parent\": \"p\"}}}}"
+  },
+  "joint_parent_needs_body": {
+    "description": "A joint's parent node must also have a `body`.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"p\": {}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\"}}}}"
+  },
+  "joint_self_parent": {
+    "description": "A joint cannot attach a node to itself.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}"
+  },
+  "lipsync_bad_audio": {
+    "description": "A `lipsync` track's `audio` names no clip in `audio` (by index or by `src`).",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 2, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}"
+  },
+  "lipsync_in_clip": {
+    "description": "A `lipsync` track inside a clip. Mouths follow the main timeline's audio, so the track moves there.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"clips\": {\"talk\": {\"duration\": 2, \"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}]}}}}}"
+  },
+  "lipsync_no_visemes": {
+    "description": "A `lipsync` track with no mouth cues yet. The fix is the CLI command that writes them from the sound.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0}}}}"
   },
   "loop_seam": {
     "description": "A looping export that would visibly jump.",
@@ -207,6 +327,11 @@
     "mode": "final",
     "scene": "{\"signals\": {\"s\": {\"phases\": [{\"state\": \"go\", \"duration\": 1}]}}, \"nodes\": {\"a\": {\"show_when\": {\"signal\": \"s\", \"states\": []}}}}"
   },
+  "no_collider": {
+    "description": "An `overlap` or `contact` trigger names a node that has nothing to collide with (no mesh or `body.shape` on it or its children, or path copies without `instances.path.collider`).",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}, \"group\": {}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"group\"}}}]}}}"
+  },
   "no_lights": {
     "description": "Nothing lights the scene, so lit materials render black.",
     "mode": "final",
@@ -242,20 +367,70 @@
     "mode": "final",
     "scene": "{\"timeline\": {\"duration\": 200}, \"exports\": {\"x\": {\"preset\": \"x_gif\", \"duration\": 200}}}"
   },
+  "practical_without_emissive": {
+    "description": "A `practical` glow light on a node whose material emits nothing, so the light has no visible source.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"heart\": {\"practical\": {\"glow\": {}}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}"
+  },
   "repeat_layout": {
     "description": "`repeat` needs exactly one of `count`, `grid` or `each`.",
     "mode": "final",
     "scene": "{\"prefabs\": {\"p\": {\"nodes\": {\"a\": {}}}}, \"nodes\": {\"r\": {\"use\": \"p\", \"repeat\": {}}}}"
   },
   "rig_bad_target": {
-    "description": "An `ik` target or pole, or an `attach`/`aim` node, is the node itself or moves with the bones it would turn, so the solve would chase itself.",
+    "description": "An `ik` target or pole, an `attach`/`aim` node, or a `face` look target is the node itself or moves with the bones it would turn, so the solve would chase itself.",
     "mode": "final",
     "scene": "{\"nodes\": {\"arm\": {}, \"hand\": {\"parent\": \"arm\", \"ik\": {\"target\": \"arm\", \"chain\": 1}}}}"
+  },
+  "self_collision": {
+    "description": "An `overlap` or `contact` trigger tests a node against itself, so it fires on every frame.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"player\"}}}]}}}"
+  },
+  "shader_graph_cycle": {
+    "description": "A shader graph contains a dependency cycle (node A depends on B which depends on A).",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"a\": {\"math\": {\"add\": {\"a\": \"b\", \"b\": \"b\"}}}, \"b\": {\"math\": {\"mul\": {\"a\": \"a\", \"b\": \"a\"}}}, \"out\": {\"output\": {\"base_color\": \"a\"}}}}}}}"
+  },
+  "shader_graph_dangling_ref": {
+    "description": "A shader graph node references another node that doesn't exist.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"output\": {\"base_color\": \"nonexistent\"}}}}}}}"
+  },
+  "shader_graph_empty": {
+    "description": "A shader graph has an empty `nodes` map.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {}}}}}"
+  },
+  "shader_graph_invalid": {
+    "description": "A shader graph node doesn't read: an unknown node kind, field or input, a bad node id or a non-hex ramp colour. The path points at the field.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"n\": {\"blur\": {}}, \"out\": {\"output\": {\"base_color\": \"n\"}}}}}}}"
+  },
+  "shader_graph_no_output": {
+    "description": "A shader graph is missing the required `out` node.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}}}}}}"
+  },
+  "shader_graph_out_not_output": {
+    "description": "The `out` node in a shader graph must be an `output` node type.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"out\": {\"input\": \"time\"}}}}}}"
+  },
+  "shader_graph_type_mismatch": {
+    "description": "A shader graph node input expects a different type than what it receives (e.g., noise reading a float coordinate).",
+    "mode": "final",
+    "scene": "{\"materials\": {\"m\": {\"shader_graph\": {\"nodes\": {\"time\": {\"input\": \"time\"}, \"bad\": {\"noise\": {\"value\": {\"coord\": \"time\"}}}, \"out\": {\"output\": {\"roughness\": \"bad\"}}}}}}}"
   },
   "shots_length": {
     "description": "The shots' total differs from the timeline's duration.",
     "mode": "final",
     "scene": "{\"timeline\": {\"duration\": 5}, \"shots\": [{\"duration\": 2, \"camera\": {\"position\": [0, 0, 6]}}]}"
+  },
+  "skin_ignored": {
+    "description": "A material's `skin` only shades lit, physically based materials; on water, unlit, flat or toon shading it has no effect.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"shading\": \"toon\", \"skin\": {}}}}"
   },
   "stops_ignored": {
     "description": "Stop lines only work in speed mode.",
@@ -282,15 +457,45 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"drawing\": {\"svg\": {\"src\": \"<svg viewBox='0 0 10 10'><text>hi</text><rect width='5' height='5'/></svg>\"}}}}"
   },
+  "texture_budget": {
+    "description": "One frame holds 64 texture maps and 111 named materials. Give each shot the nodes it shows (`shots[].nodes`) so only the playing shot's textures are loaded, or share and atlas textures.",
+    "mode": "final",
+    "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m0\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m1\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m2\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m3\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m4\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m5\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m6\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m7\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m8\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m9\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}, \"m10\": {\"map\": {\"texture\": \"t\"}, \"emissive_map\": {\"texture\": \"t\"}, \"occlusion_map\": {\"texture\": \"t\"}, \"alpha_map\": {\"texture\": \"t\"}, \"normal_map\": {\"texture\": \"t\"}, \"metallic_roughness_map\": {\"texture\": \"t\"}}}, \"shots\": [{\"duration\": 1}], \"timeline\": {\"duration\": 1}}"
+  },
+  "too_many_lights": {
+    "description": "More than 8 non-ambient lights would draw in one frame (the rig's included); the renderer drops the rest without a trace.",
+    "mode": "final",
+    "scene": "{\"lighting\": {\"rig\": null, \"lights\": {\"l0\": {\"point\": {\"position\": [0, 1, 0]}}, \"l1\": {\"point\": {\"position\": [1, 1, 0]}}, \"l2\": {\"point\": {\"position\": [2, 1, 0]}}, \"l3\": {\"point\": {\"position\": [3, 1, 0]}}, \"l4\": {\"point\": {\"position\": [4, 1, 0]}}, \"l5\": {\"point\": {\"position\": [5, 1, 0]}}, \"l6\": {\"point\": {\"position\": [6, 1, 0]}}, \"l7\": {\"point\": {\"position\": [7, 1, 0]}}, \"l8\": {\"point\": {\"position\": [8, 1, 0]}}}}}"
+  },
+  "transition_too_long": {
+    "description": "A transition reaches further than the shorter of the two shots around its cut.",
+    "mode": "final",
+    "scene": "{\"shots\": [{\"duration\": 0.5}, {\"duration\": 2, \"transition\": {\"dissolve\": {\"duration\": 3}}}], \"timeline\": {\"duration\": 2.5}}"
+  },
+  "transition_without_cut": {
+    "description": "A dissolve on the first shot has nothing to dissolve from.",
+    "mode": "final",
+    "scene": "{\"shots\": [{\"duration\": 2, \"transition\": {\"dissolve\": {}}}], \"timeline\": {\"duration\": 2}}"
+  },
   "type_mismatch": {
     "description": "A keyframe value of the wrong shape for its property.",
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"position\", \"keyframes\": [{\"t\": 0, \"value\": 1}]}}}}"
   },
+  "unknown_bone": {
+    "description": "A key in a model's `humanoid` bone map that isn't a canonical humanoid bone name.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"humanoid\": {\"hip\": \"pelvis\"}}}}}}}"
+  },
   "unknown_field": {
     "description": "A key that isn't part of the spec, usually a typo.",
     "mode": "final",
     "scene": "{\"nodes\": {\"orb\": {\"transform\": {\"postion\": [0, 1, 0]}}}}"
+  },
+  "unknown_library_clip": {
+    "description": "A `library:` clip name the bundled humanoid animation library doesn't have.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"hero\": {\"mesh\": {\"geometry\": {\"model\": {\"src\": \"hero.glb\", \"animation\": {\"clip\": \"library:wlak\"}}}}}}}"
   },
   "unknown_preset": {
     "description": "A material preset name that doesn't exist.",
@@ -302,20 +507,15 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"orb\": {\"mesh\": {\"geometry\": {\"sphre\": {}}}}}}"
   },
+  "unknown_viseme": {
+    "description": "A `shapes` key that isn't a mouth shape letter (A to H, or X for rest).",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0, \"v\": \"X\"}], \"shapes\": {\"d\": {\"jawOpen\": 0.9}}}}}}"
+  },
   "unreachable_state": {
     "description": "A state no transition leads to.",
     "mode": "final",
     "scene": "{\"state_machines\": {\"m\": {\"initial\": \"a\", \"states\": {\"a\": {}, \"b\": {}}}}}"
-  },
-  "no_collider": {
-    "description": "An `overlap` or `contact` trigger names a node that has nothing to collide with (no mesh or `body.shape` on it or its children, or path copies without `instances.path.collider`).",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}, \"group\": {}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"group\"}}}]}}}"
-  },
-  "self_collision": {
-    "description": "An `overlap` or `contact` trigger tests a node against itself, so it fires on every frame.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"player\": {\"mesh\": {\"geometry\": {\"box\": {}}}}}, \"state_machines\": {\"game\": {\"initial\": \"run\", \"states\": {\"run\": {}, \"hit\": {}}, \"transitions\": [{\"from\": \"run\", \"to\": \"hit\", \"trigger\": {\"overlap\": {\"a\": \"player\", \"b\": \"player\"}}}]}}}"
   },
   "unsorted_keyframes": {
     "description": "Keyframes out of time order.",
@@ -342,54 +542,34 @@
     "mode": "final",
     "scene": "{\"version\": \"9.0\"}"
   },
+  "visemes_unsorted": {
+    "description": "Mouth cues out of time order. The fix replaces them with the sorted list.",
+    "mode": "final",
+    "scene": "{\"audio\": [{\"src\": \"line.wav\"}], \"nodes\": {\"head\": {}}, \"timeline\": {\"lipsync\": {\"sing\": {\"target\": \"head\", \"audio\": 0, \"visemes\": [{\"t\": 0.4, \"v\": \"D\"}, {\"t\": 0.1, \"v\": \"B\"}]}}}}"
+  },
+  "wet_everywhere": {
+    "description": "Rain with `wet_surfaces: \"all\"` lacquers every surface, walls included, so the street looks varnished and bumpy walls can glint with specks.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"street\": {}, \"rain\": {\"parent\": \"street\", \"weather\": {\"rain\": {\"wet\": 0.8, \"wet_surfaces\": \"all\"}}}}}"
+  },
   "wind_direction_zero": {
     "description": "A cloth wind has non-zero `strength` with a zero `direction` vector.",
     "mode": "final",
     "scene": "{\"nodes\": {\"flag\": {\"cloth\": {\"wind\": {\"direction\": [0, 0, 0], \"strength\": 5}}}}}"
+  },
+  "wrinkles_without_map": {
+    "description": "Skin `wrinkles` have no `map`: without a normal map of the creases there is nothing to blend in.",
+    "mode": "final",
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"wrinkles\": {}}}}}"
   },
   "zero_scale": {
     "description": "A zero scale hides the node.",
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {\"transform\": {\"scale\": [0, 1, 1]}, \"mesh\": {\"geometry\": {\"sphere\": {}}}}}}"
   },
-  "joint_axis_zero": {
-    "description": "A joint rotation axis is the zero vector.",
+  "zones_without_map": {
+    "description": "Skin `zones` have no `map`: without the T-zone, nose tip and lower lid masks their oil weights do nothing.",
     "mode": "final",
-    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"axis\": [0, 0, 0]}}}}"
-  },
-  "joint_couple_no_joint": {
-    "description": "A coupled joint references a node that has no `joint`.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"couple\": {\"from\": \"p\"}}}}}"
-  },
-  "joint_couple_self": {
-    "description": "A joint cannot couple to itself.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"couple\": {\"from\": \"c\"}}}}}"
-  },
-  "joint_cycle": {
-    "description": "Joint parent links form a cycle.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"a\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"b\"}}, \"b\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"a\"}}}}"
-  },
-  "joint_limits_inverted": {
-    "description": "A joint's minimum angle limit is greater than its maximum.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\", \"limits\": [90, 10]}}}}"
-  },
-  "joint_needs_body": {
-    "description": "A node with a `joint` must also have a `body`.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"p\": {\"body\": {\"type\": \"kinematic\"}}, \"c\": {\"joint\": {\"parent\": \"p\"}}}}"
-  },
-  "joint_parent_needs_body": {
-    "description": "A joint's parent node must also have a `body`.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"p\": {}, \"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"p\"}}}}"
-  },
-  "joint_self_parent": {
-    "description": "A joint cannot attach a node to itself.",
-    "mode": "final",
-    "scene": "{\"nodes\": {\"c\": {\"body\": {\"type\": \"dynamic\"}, \"joint\": {\"parent\": \"c\"}}}}"
+    "scene": "{\"materials\": {\"face\": {\"skin\": {\"zones\": {}}}}}"
   }
 }

@@ -1,0 +1,145 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/facade-stucco",
+  "name": "Stucco facade bay",
+  "category": "buildings",
+  "kind": "model",
+  "description": "One storey, one bay of cream rendered stucco frontage with a moulded window surround, cornice hood, sill on consoles and louvred shutters; tint the shutters. Tiles side by side and stacks.",
+  "tags": [
+    "facade",
+    "wall",
+    "stucco",
+    "render",
+    "shutters",
+    "townhouse",
+    "window",
+    "modular",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "facade",
+      "seed": 0,
+      "params": {
+        "style": "stucco"
+      }
+    }
+  },
+  "build": {
+    "sha256": "5b326573ec9d6008cc9ff040ff1591081685040d0360d4a81a9097ef2b7fcaea",
+    "bytes": 61212,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      3.2,
+      0.48
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.24
+      ],
+      "max": [
+        1.5,
+        3.2,
+        0.24
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1210,
+        "vertices": 2416,
+        "bytes": 61212,
+        "sha256": "5b326573ec9d6008cc9ff040ff1591081685040d0360d4a81a9097ef2b7fcaea"
+      },
+      {
+        "level": 1,
+        "triangles": 898,
+        "vertices": 1792,
+        "bytes": 46852,
+        "sha256": "0911c20ebce683e92f3de000e22bcb7f554a44bccb9f03c94922ebbf00e30ea5"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#f4f1ea",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.3,
+          "opacity": 0.62,
+          "roughness": 0.03
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "shutter": {
+        "tint": true,
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#34503f",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "stucco": {
+        "preset": "stucco",
+        "library": "materials/stucco-cream",
+        "material": {
+          "color": "#e4d8c0",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "tile": [
+            1.5,
+            1.6
+          ]
+        }
+      },
+      "trim": {
+        "library": "materials/limestone",
+        "material": {
+          "color": "#f2ede2",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "pattern": "stucco",
+            "scale": 0.03
+          }
+        }
+      }
+    },
+    "params": {
+      "head": 2.55,
+      "height": 3.2,
+      "lit": false,
+      "shutters": true,
+      "sill": 0.95,
+      "style": "stucco",
+      "width": 3.0,
+      "window_width": 1.05
+    },
+    "thumbnail": {
+      "file": "facade-stucco.png",
+      "sha256": "4398c134a617f79992dd6c7abb0a57ff43a82cb465fe2c3c87857ddc29fd7217",
+      "key": "fa30b22a3ebf18e6923957355219f8206180dbb150641c8083036932df385764"
+    }
+  }
+}

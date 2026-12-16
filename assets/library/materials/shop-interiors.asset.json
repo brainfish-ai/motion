@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/shop-interiors",
+  "name": "Shop interiors",
+  "category": "materials",
+  "kind": "material",
+  "description": "Two warmly lit shop interiors seen through a window (top: bakery shelves, bottom: bookshop), the backplate behind shopfront glass.",
+  "tags": [
+    "shop",
+    "interior",
+    "window",
+    "display",
+    "decal",
+    "backplate"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Two views stacked vertically, each filling half of the image: top, the warmly lit interior of a small bakery seen straight on through a shop window with wooden shelves of bread and a counter; bottom, the warmly lit interior of a small bookshop seen straight on with tall wooden bookshelves. No people, no text, no logos, flat front view, photoreal. Square image.",
+      "process": "resized to 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "shop-interiors.albedo.webp",
+          "sha256": "71b66e748154283bf83f6f37843a805783ff56c2f382c2c674d48a45e1e60b08",
+          "bytes": 235604,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.6
+      },
+      "fallback": {
+        "color": "#7e5f49"
+      }
+    }
+  },
+  "build": {
+    "sha256": "f8c55092cf791bf65c382ac7500de9000353f11136d41abf94973ba2ac4dca37",
+    "bytes": 235604,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "shop-interiors.png",
+      "sha256": "7039495ba2c355bf1b5a212d5e029c57a89535a5159b98ac32c88aa6afb406c0",
+      "key": "c432e757d15de04030f2e59ba5d3cae46b4bf68cac1eda119a191e9c1a387b40"
+    }
+  }
+}

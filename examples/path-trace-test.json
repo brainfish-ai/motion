@@ -1,0 +1,87 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Path tracing test: glass sphere and chrome cube",
+    "description": "Simple test scene for path tracer: glass sphere with refraction, chrome cube with reflections, on a matte floor."
+  },
+  "seed": 42,
+  "canvas": {
+    "width": 512,
+    "height": 512,
+    "fps": 30
+  },
+  "camera": {
+    "position": [3, 2.5, 3],
+    "target": [0, 0.5, 0],
+    "fov": 45
+  },
+  "lighting": {
+    "rig": "studio_soft",
+    "rig_intensity": 1.5
+  },
+  "environment": {
+    "background": {"solid": "#e0e8f0"},
+    "reflections": "studio"
+  },
+  "post": {
+    "tone_mapping": "neutral",
+    "bloom": 0.1
+  },
+  "materials": {
+    "glass_sphere": {
+      "preset": "glass"
+    },
+    "chrome_cube": {
+      "preset": "chrome"
+    },
+    "floor": {
+      "preset": "matte_clay",
+      "color": "#d0d8e0"
+    }
+  },
+  "nodes": {
+    "sphere": {
+      "transform": {
+        "position": [-0.8, 0.6, 0]
+      },
+      "mesh": {
+        "geometry": {"sphere": {"radius": 0.6}},
+        "material": "glass_sphere"
+      }
+    },
+    "cube": {
+      "transform": {
+        "position": [0.8, 0.5, 0],
+        "rotation": [0, 25, 0]
+      },
+      "mesh": {
+        "geometry": {"box": {"size": [1, 1, 1]}},
+        "material": "chrome_cube"
+      }
+    },
+    "floor": {
+      "transform": {
+        "position": [0, -0.5, 0],
+        "rotation": [-90, 0, 0]
+      },
+      "interactive": false,
+      "mesh": {
+        "geometry": {"plane": {"size": [10, 10]}},
+        "material": "floor",
+        "cast_shadows": false
+      }
+    }
+  },
+  "timeline": {
+    "duration": 1,
+    "loop": "once"
+  },
+  "exports": {
+    "still": {
+      "format": "png",
+      "width": 512,
+      "height": 512,
+      "frame_time": 0
+    }
+  }
+}

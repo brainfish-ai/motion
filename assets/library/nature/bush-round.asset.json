@@ -1,0 +1,108 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/bush-round",
+  "name": "Round bush",
+  "category": "nature",
+  "kind": "model",
+  "description": "Round leafy garden shrub made of overlapping lumpy clumps on a few woody stems.",
+  "tags": [
+    "bush",
+    "shrub",
+    "garden",
+    "park",
+    "plant",
+    "foliage",
+    "landscaping"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "bush",
+      "seed": 7,
+      "params": {
+        "style": "round"
+      }
+    }
+  },
+  "build": {
+    "sha256": "6abe05873d42d608fa161fb65c05dd79e272b1a4286c7176a4b7dba5e954b5b2",
+    "bytes": 83700,
+    "pivot": "ground_center",
+    "size": [
+      1.527,
+      1.195,
+      1.459
+    ],
+    "bounds": {
+      "min": [
+        -0.764,
+        0.0,
+        -0.73
+      ],
+      "max": [
+        0.764,
+        1.195,
+        0.73
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 3620,
+        "vertices": 2994,
+        "bytes": 83700,
+        "sha256": "6abe05873d42d608fa161fb65c05dd79e272b1a4286c7176a4b7dba5e954b5b2"
+      },
+      {
+        "level": 1,
+        "triangles": 940,
+        "vertices": 863,
+        "bytes": 24992,
+        "sha256": "83182338745b8913e4ae727082cbe3c30b60265d7fa41c32c91b9866dfe63cd1"
+      }
+    ],
+    "materials": {
+      "bark": {
+        "preset": "bark",
+        "material": {
+          "color": "#4a3c2e",
+          "metalness": 0.0,
+          "roughness": 0.95,
+          "surface": {
+            "bump": 1.0,
+            "color": "#2b2219",
+            "contrast": 0.5,
+            "pattern": "noise",
+            "scale": 0.05
+          }
+        }
+      },
+      "leaves": {
+        "tint": true,
+        "material": {
+          "color": "#3f6a2a",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.4,
+            "color": "#284a1b",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      }
+    },
+    "params": {
+      "size": 1.2,
+      "style": "round"
+    },
+    "thumbnail": {
+      "file": "bush-round.png",
+      "sha256": "d4f6908018a4fc09daca69aa31373b10fe5fa5440ca4bc744ca00191a6af824a",
+      "key": "cbdc996a537db0e628e1a0dc27310e5c0bfec91475903919709fafd9a8fef21e"
+    }
+  }
+}

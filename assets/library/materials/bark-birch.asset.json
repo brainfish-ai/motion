@@ -1,0 +1,85 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/bark-birch",
+  "name": "Birch bark",
+  "category": "materials",
+  "kind": "material",
+  "description": "White birch bark with dark horizontal lenticels and black fissures.",
+  "tags": [
+    "bark",
+    "birch",
+    "tree",
+    "trunk",
+    "white"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "White silver birch tree bark with dark horizontal lenticels, peeling papery strips and black fissures. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.8,
+        0.8
+      ],
+      "files": {
+        "albedo": {
+          "file": "bark-birch.albedo.webp",
+          "sha256": "154497d3b44b4759f8982fa73053984750eb1c9344277a7f22c1f0519d07b04c",
+          "bytes": 253206,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "bark-birch.normal.webp",
+          "sha256": "70e634ff20a784128c47d95443f8b4966a915d323db0dfacad03e9a9b6ecb7f1",
+          "bytes": 45508,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "bark-birch.orm.webp",
+          "sha256": "ab7e0626bf70377477bcd489a8035150fbe02ceb652305edfc995d76c096d781",
+          "bytes": 10962,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#c6c1bb",
+        "metalness": 0.0,
+        "roughness": 0.739
+      }
+    }
+  },
+  "build": {
+    "sha256": "52a2cd59cef4511f9feb880fdd28939798ce7c7c079544efd2a36130167cd948",
+    "bytes": 309676,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "bark-birch.png",
+      "sha256": "893b7ef86647548b791e20857be6a56bb6868c55686ff8211bd64160b2f7f629",
+      "key": "3c0d25feebac13dbc552ab85a8a17b66ce20190fc61d6149f077198f0d98b451"
+    }
+  }
+}

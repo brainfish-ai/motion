@@ -92,9 +92,15 @@ impl<'de> Deserializer<'de> for Objects<'de> {
         }
     }
 
+    // Ignored values are never walked: the derived `IgnoredAny` visitor would
+    // otherwise pull in a recursive reader for every kind of value.
+    fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
+        visitor.visit_unit()
+    }
+
     serde::forward_to_deserialize_any! {
         bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
-        bytes byte_buf unit unit_struct seq tuple tuple_struct map identifier ignored_any
+        bytes byte_buf unit unit_struct seq tuple tuple_struct map identifier
     }
 }
 
@@ -311,5 +317,20 @@ mod tests {
         assert!(e.contains("invalid type"), "{e}");
         let e = from_value::<S>(&json!({"b": "x"})).unwrap_err().to_string();
         assert!(e.contains("missing field `a`"), "{e}");
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn native_only_fields_load_everywhere() {
+        let anim = json!({"clip": "library:walk", "root_motion": "in_place", "plant_feet": true});
+        let a = from_value::<crate::ModelAnimation>(&anim).unwrap();
+        assert_eq!(a.clip.as_deref(), Some("library:walk"));
+        #[cfg(feature = "humanoid")]
+        assert!(a.plant_feet && a.root_motion == crate::humanoid::RootMotion::InPlace);
+        let m = json!({"src": "a.glb", "humanoid": {"hips": "pelvis"}});
+        let m = from_value::<crate::Model>(&m);
+        assert!(m.is_ok(), "{m:?}");
+        let e = from_value::<crate::ModelAnimation>(&json!({"plant_foot": true}));
+        assert!(e.is_err(), "other unknown fields still fail");
     }
 }

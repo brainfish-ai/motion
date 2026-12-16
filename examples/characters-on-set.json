@@ -1,0 +1,408 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Characters on set: walk, sit and wave",
+    "description": "Three rigged humanoid characters share one set and one animation library: a mannequin sits on a bench, a second walks across in front with root motion and planted feet, and a blocky mini character with no knees or elbows waves by the planter. Every clip is a library: clip retargeted to each skeleton."
+  },
+  "seed": 3,
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30
+  },
+  "camera": {
+    "position": [
+      0.2,
+      1.45,
+      5.2
+    ],
+    "target": [
+      0,
+      0.75,
+      -0.4
+    ],
+    "fov": 36,
+    "move": {
+      "preset": "dolly_in",
+      "amount": 0.35,
+      "easing": "ease_in_out_sine"
+    }
+  },
+  "environment": {
+    "background": {
+      "sky": {
+        "zenith": "#5c9ee0",
+        "horizon": "#ffe6c8",
+        "ground": "#8aa070",
+        "sun": {
+          "azimuth": 130,
+          "elevation": 34,
+          "size": 1.1,
+          "intensity": 2.5,
+          "glow": 0.4,
+          "color": "#fff0d6"
+        }
+      }
+    },
+    "reflections": "sky",
+    "fog": {
+      "density": 0.01,
+      "color": "#e8eef6"
+    }
+  },
+  "lighting": {
+    "rig": "studio_soft",
+    "rig_intensity": 0.4,
+    "shadows": {
+      "softness": 2,
+      "strength": 0.75
+    },
+    "lights": {
+      "sun": {
+        "directional": {
+          "direction": [
+            0.45,
+            -0.75,
+            -0.5
+          ],
+          "intensity": 2.2,
+          "color": "#fff1d8",
+          "cast_shadows": true
+        }
+      },
+      "fill": {
+        "ambient": {
+          "intensity": 0.45,
+          "color": "#cfe0ff"
+        }
+      }
+    }
+  },
+  "materials": {
+    "paving": {
+      "color": "#b3a58f",
+      "roughness": 0.88
+    },
+    "wall": {
+      "color": "#e2cfb0",
+      "roughness": 0.85
+    },
+    "wood": {
+      "color": "#9a6438",
+      "roughness": 0.6
+    },
+    "iron": {
+      "color": "#2f3437",
+      "roughness": 0.4,
+      "metalness": 0.8
+    },
+    "hedge": {
+      "color": "#5d8a46",
+      "roughness": 0.95
+    },
+    "pot": {
+      "color": "#b5603c",
+      "roughness": 0.7
+    }
+  },
+  "timeline": {
+    "duration": 4,
+    "loop": "once"
+  },
+  "nodes": {
+    "ground": {
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              24,
+              24
+            ]
+          }
+        },
+        "material": "paving",
+        "cast_shadows": false
+      }
+    },
+    "wall": {
+      "transform": {
+        "position": [
+          0,
+          0.7,
+          -2.4
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              9,
+              1.4,
+              0.35
+            ],
+            "radius": 0.04
+          }
+        },
+        "material": "wall"
+      }
+    },
+    "hedge": {
+      "transform": {
+        "position": [
+          0,
+          1.62,
+          -2.45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              9,
+              0.5,
+              0.6
+            ],
+            "radius": 0.22
+          }
+        },
+        "material": "hedge"
+      }
+    },
+    "bench": {
+      "transform": {
+        "position": [
+          -1.15,
+          0,
+          -1.15
+        ]
+      }
+    },
+    "seat": {
+      "parent": "bench",
+      "transform": {
+        "position": [
+          0,
+          0.41,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              1.5,
+              0.06,
+              0.44
+            ],
+            "radius": 0.015
+          }
+        },
+        "material": "wood"
+      }
+    },
+    "back": {
+      "parent": "bench",
+      "transform": {
+        "position": [
+          0,
+          0.75,
+          -0.21
+        ],
+        "rotation": [
+          -8,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              1.5,
+              0.32,
+              0.05
+            ],
+            "radius": 0.015
+          }
+        },
+        "material": "wood"
+      }
+    },
+    "leg_l": {
+      "parent": "bench",
+      "transform": {
+        "position": [
+          -0.62,
+          0.19,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.06,
+              0.38,
+              0.4
+            ]
+          }
+        },
+        "material": "iron"
+      }
+    },
+    "leg_r": {
+      "parent": "bench",
+      "transform": {
+        "position": [
+          0.62,
+          0.19,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.06,
+              0.38,
+              0.4
+            ]
+          }
+        },
+        "material": "iron"
+      }
+    },
+    "planter": {
+      "transform": {
+        "position": [
+          2.3,
+          0.3,
+          -1.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.4,
+            "height": 0.6
+          }
+        },
+        "material": "pot"
+      }
+    },
+    "shrub": {
+      "parent": "planter",
+      "transform": {
+        "position": [
+          0,
+          0.65,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "icosahedron": {
+            "radius": 0.55,
+            "detail": 2
+          }
+        },
+        "material": "hedge"
+      }
+    },
+    "sitter": {
+      "transform": {
+        "position": [
+          -1.15,
+          0,
+          -1.0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "assets/characters/mannequin-f.glb",
+            "animation": {
+              "clip": "library:sit"
+            }
+          }
+        }
+      }
+    },
+    "waver": {
+      "transform": {
+        "position": [
+          1.85,
+          0,
+          -0.9
+        ],
+        "rotation": [
+          0,
+          -35,
+          0
+        ],
+        "scale": [
+          1.5,
+          1.5,
+          1.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "assets/characters/kenney-mini.glb",
+            "animation": {
+              "clip": "library:wave"
+            }
+          }
+        }
+      }
+    },
+    "walker": {
+      "transform": {
+        "position": [
+          -2.0,
+          0,
+          0.45
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "assets/characters/mannequin.glb",
+            "animation": {
+              "clip": "library:walk",
+              "plant_feet": true,
+              "speed": 0.7
+            }
+          }
+        }
+      }
+    }
+  },
+  "exports": {
+    "film": {
+      "preset": "x_16x9",
+      "duration": 4,
+      "seamless_loop": false
+    },
+    "frames": {
+      "format": "png_sequence",
+      "width": 1280,
+      "height": 720,
+      "fps": 8,
+      "duration": 4
+    }
+  }
+}

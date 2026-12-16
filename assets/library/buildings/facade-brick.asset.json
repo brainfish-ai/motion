@@ -1,0 +1,139 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/facade-brick",
+  "name": "Brick facade bay",
+  "category": "buildings",
+  "kind": "model",
+  "description": "One storey, one bay of brick terrace frontage (red, or yellow with `brick`): stretcher-bond brickwork with a stone string course, a six-over-six sash window with a stone lintel and sill and a room behind the glass. Tiles side by side and stacks into a building.",
+  "tags": [
+    "facade",
+    "wall",
+    "brick",
+    "terrace",
+    "townhouse",
+    "window",
+    "modular",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "facade",
+      "seed": 0,
+      "params": {
+        "style": "brick"
+      }
+    }
+  },
+  "build": {
+    "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823",
+    "bytes": 20272,
+    "pivot": "ground_center",
+    "size": [
+      3.0,
+      3.2,
+      0.36
+    ],
+    "bounds": {
+      "min": [
+        -1.5,
+        0.0,
+        -0.18
+      ],
+      "max": [
+        1.5,
+        3.2,
+        0.18
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 338,
+        "vertices": 676,
+        "bytes": 20272,
+        "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
+      },
+      {
+        "level": 1,
+        "triangles": 338,
+        "vertices": 676,
+        "bytes": 20272,
+        "sha256": "44d5c267989585cef38790f8f380a14c46a1e2e87ed90cbd7ff36006b6594823"
+      }
+    ],
+    "materials": {
+      "brick": {
+        "preset": "brick",
+        "library": "materials/brick-red",
+        "material": {
+          "color": "#8c4a34",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "tile": [
+            1.0,
+            1.0667
+          ]
+        }
+      },
+      "frame": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#ece8de",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#1d2833",
+          "metalness": 0.3,
+          "opacity": 0.62,
+          "roughness": 0.03
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#cdc5b3",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a8a293",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "brick": "red",
+      "head": 2.6,
+      "height": 3.2,
+      "lit": false,
+      "sill": 0.9,
+      "style": "brick",
+      "width": 3.0,
+      "window_width": 1.1
+    },
+    "thumbnail": {
+      "file": "facade-brick.png",
+      "sha256": "ce6626ccc9c9b67d519790feebeb6a44aeb4da4d6567bd7b078232fcba13acbf",
+      "key": "b155e68c6e7b79f73120f02f7f4e0c1df68bf0d75eb06c71d35bbe1033105643"
+    }
+  }
+}

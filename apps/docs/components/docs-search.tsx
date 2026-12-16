@@ -44,7 +44,7 @@ export function DocsSearch() {
     const t = setTimeout(() => track("docs_search", { query: q.slice(0, 100), results: resultCount }), 800)
     return () => clearTimeout(t)
   }, [query, state, resultCount])
-  return <><button className="search-trigger" type="button" onClick={() => void open()} aria-label="Search the docs">Search <kbd>⌘ K</kbd></button>
+  return <><button className="search-trigger" type="button" onClick={() => void open()} aria-label="Search the docs"><svg className="search-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><circle cx="7" cy="7" r="4.75" /><path d="m10.5 10.5 3.5 3.5" /></svg><span className="search-label">Search</span> <kbd>⌘ K</kbd></button>
     <dialog ref={dialog} className="site-dialog search-dialog" aria-labelledby="search-title" onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close() }}>
       <div className="dialog-heading"><h2 id="search-title">Search the docs</h2><button className="button" onClick={() => dialog.current?.close()}>Close</button></div>
       <label htmlFor="docs-query" className="sr-only">Search documentation</label>

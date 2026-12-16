@@ -1,0 +1,87 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/steel-galvanised",
+  "name": "Galvanised steel",
+  "category": "materials",
+  "kind": "material",
+  "description": "Dull galvanised steel with a crystalline spangle pattern.",
+  "tags": [
+    "steel",
+    "galvanised",
+    "zinc",
+    "metal",
+    "pole",
+    "bin",
+    "sheet"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Dull galvanised steel sheet with a crystalline zinc spangle pattern, light grey, faint scratches. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.6,
+        0.6
+      ],
+      "files": {
+        "albedo": {
+          "file": "steel-galvanised.albedo.webp",
+          "sha256": "dde6bd0d76942dcef4603988beacc083749a47c02b07adb4383736a6333a0cc5",
+          "bytes": 178918,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "steel-galvanised.normal.webp",
+          "sha256": "36d15f7b56699af8ae00b42c625ee934d911fc0167ccd7f49f33c3913091b8b7",
+          "bytes": 28702,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "steel-galvanised.orm.webp",
+          "sha256": "6d29d11d9f0f03d4aced8c6b29e19e41ecbb9605b894594579dfec273175a4a0",
+          "bytes": 29856,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 1.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#b9c0c0",
+        "metalness": 1.0,
+        "roughness": 0.401
+      }
+    }
+  },
+  "build": {
+    "sha256": "10a85dd41df67ded9b04f84f2a448283c45f53f9713b00122fdfcc4ca039d455",
+    "bytes": 237476,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "steel-galvanised.png",
+      "sha256": "0f1923fe24ba99570350da51155e6549bc4b34543f11078d80edcd2746efc694",
+      "key": "127e12a5d70f09078d0a5baa7934afd3752bbd3d15c0f421aa9cfe44f8df3854"
+    }
+  }
+}

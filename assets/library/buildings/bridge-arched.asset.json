@@ -1,0 +1,149 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/bridge-arched",
+  "name": "Stone arch footbridge",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Humpbacked stone footbridge over a single segmental arch, with dressed voussoirs and a keystone, solid parapets with coping and end piers, and a gravel walkway.",
+  "tags": [
+    "bridge",
+    "footbridge",
+    "arch",
+    "stone",
+    "humpback",
+    "river",
+    "canal",
+    "park"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "bridge",
+      "seed": 0,
+      "params": {
+        "style": "stone"
+      }
+    }
+  },
+  "build": {
+    "sha256": "1b289902e79503ec1fb8b5f44882ca4d3fa8b7a633a8bf670cc2c8dee0c22ad8",
+    "bytes": 276936,
+    "pivot": "ground_center",
+    "size": [
+      12.08,
+      3.47,
+      2.86
+    ],
+    "bounds": {
+      "min": [
+        -6.04,
+        0.0,
+        -1.43
+      ],
+      "max": [
+        6.04,
+        3.47,
+        1.43
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 6632,
+        "vertices": 11616,
+        "bytes": 276936,
+        "sha256": "1b289902e79503ec1fb8b5f44882ca4d3fa8b7a633a8bf670cc2c8dee0c22ad8"
+      },
+      {
+        "level": 1,
+        "triangles": 4324,
+        "vertices": 7464,
+        "bytes": 180044,
+        "sha256": "92ab7a3fed57ca508fcbbd75930f0d62a887593d78fc08544ba55fab27cf0c3b"
+      }
+    ],
+    "materials": {
+      "mortar": {
+        "material": {
+          "color": "#6c665c",
+          "metalness": 0.0,
+          "roughness": 0.95
+        }
+      },
+      "paving": {
+        "library": "materials/cobbles",
+        "material": {
+          "color": "#7c766d",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "gravel",
+            "scale": 0.03
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#a89f8c",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#8a8273",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "stone_dark": {
+        "preset": "stone",
+        "library": "materials/granite",
+        "material": {
+          "color": "#8f8676",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#756e61",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "stone_trim": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#c4bba7",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a19989",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "length": 12.0,
+      "rise": 1.8,
+      "span": 6.0,
+      "style": "stone",
+      "width": 2.6
+    },
+    "thumbnail": {
+      "file": "bridge-arched.png",
+      "sha256": "bfd07b2e538b27933f8586a00d2fc6efffe745248263fc682b23cbb1464446e7",
+      "key": "0b9733357a4b36af9f1deeeccff65df4cde8f58030bf5298e89b679a8a595bff"
+    }
+  }
+}

@@ -1,0 +1,4619 @@
+{
+  "seed": 11,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "environment": {
+    "background": {
+      "linear_gradient": {
+        "from": "#05070d",
+        "to": "#1a2236"
+      }
+    },
+    "reflections": "sky",
+    "fog": {
+      "density": 0.025,
+      "color": "#1b2233"
+    }
+  },
+  "lighting": {
+    "rig": null,
+    "shadows": {
+      "softness": 2.5,
+      "strength": 0.55
+    },
+    "lights": {
+      "moon": {
+        "directional": {
+          "direction": [
+            -0.4,
+            -0.75,
+            -0.5
+          ],
+          "intensity": 1.6,
+          "color": "#a8bcff",
+          "cast_shadows": true
+        }
+      },
+      "rim": {
+        "directional": {
+          "direction": [
+            0.3,
+            -0.65,
+            0.7
+          ],
+          "intensity": 0.45,
+          "color": "#ffc9a0"
+        }
+      },
+      "fill": {
+        "ambient": {
+          "intensity": 0.45,
+          "color": "#5a6a8f"
+        }
+      }
+    }
+  },
+  "materials": {
+    "heart": {
+      "color": "#ff6f86",
+      "emissive": "#ff2d55",
+      "emissive_intensity": 6,
+      "roughness": 0.35,
+      "glow": {
+        "rim": 3,
+        "power": 2.6,
+        "pulse": {
+          "bpm": 66,
+          "depth": 0.55
+        }
+      }
+    },
+    "stone": {
+      "color": "#7f8478",
+      "roughness": 0.85
+    },
+    "moss": {
+      "color": "#5d8c45",
+      "roughness": 0.95,
+      "sheen": 0.4
+    },
+    "eye": {
+      "color": "#141414",
+      "roughness": 0.15,
+      "clearcoat": 1
+    },
+    "asphalt": {
+      "color": "#26282e",
+      "roughness": 0.7
+    },
+    "kerb": {
+      "color": "#6b6e74",
+      "roughness": 0.8
+    },
+    "pavement": {
+      "color": "#4b4e55",
+      "roughness": 0.8
+    },
+    "brick": {
+      "color": "#4a3a3c",
+      "roughness": 0.9
+    },
+    "window_warm": {
+      "color": "#ffd29a",
+      "emissive": "#ffb867",
+      "emissive_intensity": 2.4,
+      "unlit": true
+    },
+    "window_dim": {
+      "color": "#7a6a5a",
+      "emissive": "#a8874f",
+      "emissive_intensity": 0.9,
+      "unlit": true
+    },
+    "iron": {
+      "color": "#1d1f24",
+      "roughness": 0.4,
+      "metalness": 0.8
+    },
+    "lamp": {
+      "color": "#fff1d0",
+      "emissive": "#ffd89a",
+      "emissive_intensity": 6,
+      "unlit": true
+    },
+    "snow": {
+      "color": "#c9d2e0",
+      "roughness": 0.9
+    },
+    "stream": {
+      "color": "#0c1420",
+      "roughness": 0.08,
+      "metalness": 0.2
+    },
+    "wood": {
+      "color": "#5a4030",
+      "roughness": 0.85
+    },
+    "pine": {
+      "color": "#2c4a3a",
+      "roughness": 0.9
+    },
+    "grass": {
+      "color": "#6b7a45",
+      "roughness": 0.95
+    },
+    "dawn_sky": {
+      "color": "#ffffff",
+      "map": {
+        "texture": "dawn_gradient"
+      },
+      "unlit": true
+    },
+    "sun": {
+      "color": "#fff0d8",
+      "emissive": "#ffc27a",
+      "emissive_intensity": 5,
+      "unlit": true
+    }
+  },
+  "post": {
+    "tone_mapping": "agx",
+    "bloom": 0.5,
+    "bloom_threshold": 1,
+    "bloom_radius": 0.65,
+    "dof": {
+      "focus": "focus",
+      "aperture": 1.6,
+      "max_blur": 0.01
+    },
+    "vignette": 0.25,
+    "grain": 0.03,
+    "msaa": 4
+  },
+  "meta": {
+    "title": "The Lantern Heart",
+    "description": "A little moss-and-stone figure carries a glowing heart through a night of rain, snow and fog, keeping it lit until the sun comes up."
+  },
+  "shots": [
+    {
+      "duration": 5,
+      "camera": {
+        "position": [
+          -3.2,
+          2.1,
+          8.5
+        ],
+        "target": [
+          0,
+          1,
+          -1
+        ],
+        "focal_length": 30
+      },
+      "to": {
+        "position": [
+          -1.6,
+          1.5,
+          5.6
+        ],
+        "target": [
+          0,
+          0.9,
+          -0.5
+        ],
+        "focal_length": 34
+      },
+      "easing": "ease_in_out_sine",
+      "name": "street/walk",
+      "sequence": "rain",
+      "nodes": [
+        "set_street",
+        "moss__street_walk"
+      ]
+    },
+    {
+      "duration": 3,
+      "remap": {
+        "speed": 0.5
+      },
+      "post": {
+        "dof": {
+          "focus": "focus",
+          "aperture": 4,
+          "max_blur": 0.03
+        }
+      },
+      "camera": {
+        "position": [
+          1.3,
+          1.05,
+          2.2
+        ],
+        "target": [
+          0.4,
+          0.85,
+          0.45
+        ],
+        "focal_length": 48
+      },
+      "to": {
+        "position": [
+          1.15,
+          1,
+          2
+        ],
+        "target": [
+          0.4,
+          0.82,
+          0.45
+        ],
+        "focal_length": 52
+      },
+      "name": "street/heart",
+      "transition": {
+        "dissolve": {
+          "duration": 1
+        }
+      },
+      "sequence": "rain",
+      "nodes": [
+        "set_street",
+        "moss__street_heart"
+      ]
+    },
+    {
+      "duration": 2.5,
+      "remap": {
+        "freeze": 1
+      },
+      "post": {
+        "grain": 0.1,
+        "vignette": 0.55,
+        "exposure": -0.3
+      },
+      "camera": {
+        "position": [
+          2.6,
+          0.25,
+          3.6
+        ],
+        "target": [
+          0,
+          1,
+          0
+        ],
+        "focal_length": 24
+      },
+      "name": "street/hold",
+      "sequence": "rain",
+      "nodes": [
+        "set_street",
+        "moss__street_hold"
+      ]
+    },
+    {
+      "duration": 4,
+      "camera": {
+        "position": [
+          5.5,
+          2.2,
+          4.2
+        ],
+        "target": [
+          0,
+          0.9,
+          0
+        ],
+        "focal_length": 32
+      },
+      "to": {
+        "position": [
+          4.6,
+          1.9,
+          3.3
+        ],
+        "target": [
+          0,
+          0.9,
+          -0.4
+        ],
+        "focal_length": 34
+      },
+      "easing": "ease_in_out_sine",
+      "name": "bridge/cross",
+      "transition": {
+        "dip": {
+          "color": "#000000",
+          "duration": 1.2,
+          "hold": 0.2
+        }
+      },
+      "sequence": "snow",
+      "nodes": [
+        "set_bridge",
+        "moss__bridge_cross"
+      ]
+    },
+    {
+      "duration": 2,
+      "remap": {
+        "reverse": true
+      },
+      "camera": {
+        "position": [
+          -2.8,
+          1.3,
+          1.2
+        ],
+        "target": [
+          0,
+          1,
+          -1.2
+        ],
+        "focal_length": 40
+      },
+      "name": "bridge/gust",
+      "sequence": "snow",
+      "nodes": [
+        "set_bridge",
+        "moss__bridge_gust"
+      ]
+    },
+    {
+      "duration": 2.5,
+      "post": {
+        "dof": {
+          "focus": "focus",
+          "aperture": 3,
+          "max_blur": 0.025
+        }
+      },
+      "camera": {
+        "position": [
+          0.7,
+          1.3,
+          -3.7
+        ],
+        "target": [
+          0,
+          1.12,
+          -1.6
+        ],
+        "focal_length": 45
+      },
+      "name": "bridge/close",
+      "transition": {
+        "dissolve": {
+          "duration": 0.8
+        }
+      },
+      "sequence": "snow",
+      "nodes": [
+        "set_bridge",
+        "moss__bridge_close"
+      ]
+    },
+    {
+      "duration": 4,
+      "remap": {
+        "keys": [
+          {
+            "t": 0,
+            "source": 0
+          },
+          {
+            "t": 1.5,
+            "source": 4,
+            "easing": "ease_out_sine"
+          },
+          {
+            "t": 4,
+            "source": 5.2
+          }
+        ]
+      },
+      "camera": {
+        "position": [
+          -2.4,
+          1.3,
+          7.5
+        ],
+        "target": [
+          0.6,
+          1.4,
+          -6
+        ],
+        "focal_length": 28
+      },
+      "to": {
+        "position": [
+          -1.8,
+          1.2,
+          6.2
+        ],
+        "target": [
+          0.8,
+          1.4,
+          -6
+        ],
+        "focal_length": 30
+      },
+      "name": "field/sunrise",
+      "transition": {
+        "dip": {
+          "color": "#fff4e6",
+          "duration": 1.4,
+          "hold": 0
+        }
+      },
+      "sequence": "dawn",
+      "nodes": [
+        "set_field",
+        "moss__field_sunrise"
+      ]
+    },
+    {
+      "duration": 3,
+      "post": {
+        "dof": {
+          "focus": "focus",
+          "aperture": 3.2,
+          "max_blur": 0.03
+        }
+      },
+      "camera": {
+        "position": [
+          -0.6,
+          1.25,
+          2.2
+        ],
+        "target": [
+          0.2,
+          1.6,
+          -0.4
+        ],
+        "focal_length": 50
+      },
+      "to": {
+        "position": [
+          -0.5,
+          1.2,
+          2
+        ],
+        "target": [
+          0.2,
+          1.7,
+          -0.4
+        ],
+        "focal_length": 52
+      },
+      "name": "field/lift",
+      "transition": {
+        "dissolve": {
+          "duration": 1
+        }
+      },
+      "sequence": "dawn",
+      "nodes": [
+        "set_field",
+        "moss__field_lift",
+        "heart__field_lift"
+      ]
+    }
+  ],
+  "nodes": {
+    "focus": {
+      "transform": {
+        "position": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    "set_street": {},
+    "street_ground": {
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              40,
+              40
+            ]
+          }
+        },
+        "material": "asphalt"
+      },
+      "parent": "set_street"
+    },
+    "street_kerb": {
+      "transform": {
+        "position": [
+          0,
+          0.06,
+          -2.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              40,
+              0.12,
+              0.3
+            ]
+          }
+        },
+        "material": "kerb"
+      },
+      "parent": "set_street"
+    },
+    "street_pavement": {
+      "transform": {
+        "position": [
+          0,
+          0.07,
+          -4.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              40,
+              0.14,
+              3.8
+            ]
+          }
+        },
+        "material": "pavement"
+      },
+      "parent": "set_street"
+    },
+    "street_house0": {
+      "transform": {
+        "position": [
+          -7.5,
+          3.5,
+          -9
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              4.8,
+              7,
+              4
+            ]
+          }
+        },
+        "material": "brick"
+      },
+      "parent": "set_street"
+    },
+    "street_house1": {
+      "transform": {
+        "position": [
+          -1.8,
+          4.75,
+          -9
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5.6,
+              9.5,
+              4
+            ]
+          }
+        },
+        "material": "brick"
+      },
+      "parent": "set_street"
+    },
+    "street_house2": {
+      "transform": {
+        "position": [
+          4.2,
+          3.1,
+          -9
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              6.2,
+              4
+            ]
+          }
+        },
+        "material": "brick"
+      },
+      "parent": "set_street"
+    },
+    "street_house3": {
+      "transform": {
+        "position": [
+          9.6,
+          4.2,
+          -9
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5.4,
+              8.4,
+              4
+            ]
+          }
+        },
+        "material": "brick"
+      },
+      "parent": "set_street"
+    },
+    "street_windows0": {
+      "transform": {
+        "position": [
+          -7.5,
+          4.1,
+          -6.98
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.7,
+              1,
+              0.04
+            ]
+          }
+        },
+        "material": "window_dim",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [
+              3,
+              2,
+              1
+            ],
+            "spacing": [
+              1.4,
+              1.9,
+              1
+            ]
+          }
+        }
+      },
+      "parent": "set_street"
+    },
+    "street_windows1": {
+      "transform": {
+        "position": [
+          -1.8,
+          5.35,
+          -6.98
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.7,
+              1,
+              0.04
+            ]
+          }
+        },
+        "material": "window_warm",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [
+              4,
+              3,
+              1
+            ],
+            "spacing": [
+              1.4,
+              1.9,
+              1
+            ]
+          }
+        }
+      },
+      "parent": "set_street"
+    },
+    "street_windows2": {
+      "transform": {
+        "position": [
+          4.2,
+          3.7,
+          -6.98
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.7,
+              1,
+              0.04
+            ]
+          }
+        },
+        "material": "window_dim",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [
+              3,
+              2,
+              1
+            ],
+            "spacing": [
+              1.4,
+              1.9,
+              1
+            ]
+          }
+        }
+      },
+      "parent": "set_street"
+    },
+    "street_windows3": {
+      "transform": {
+        "position": [
+          9.6,
+          4.8,
+          -6.98
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.7,
+              1,
+              0.04
+            ]
+          }
+        },
+        "material": "window_warm",
+        "cast_shadows": false,
+        "instances": {
+          "grid": {
+            "count": [
+              3,
+              3,
+              1
+            ],
+            "spacing": [
+              1.4,
+              1.9,
+              1
+            ]
+          }
+        }
+      },
+      "parent": "set_street"
+    },
+    "street_post0": {
+      "transform": {
+        "position": [
+          -4.2,
+          1.8,
+          -3.2
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.05,
+            "height": 3.6,
+            "segments": 12
+          }
+        },
+        "material": "iron"
+      },
+      "parent": "set_street"
+    },
+    "street_lamp0": {
+      "transform": {
+        "position": [
+          -4.2,
+          3.65,
+          -3.2
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.2,
+            "segments": 24
+          }
+        },
+        "material": "lamp",
+        "cast_shadows": false
+      },
+      "parent": "set_street"
+    },
+    "street_post1": {
+      "transform": {
+        "position": [
+          5.4,
+          1.8,
+          -3.2
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.05,
+            "height": 3.6,
+            "segments": 12
+          }
+        },
+        "material": "iron"
+      },
+      "parent": "set_street"
+    },
+    "street_lamp1": {
+      "transform": {
+        "position": [
+          5.4,
+          3.65,
+          -3.2
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.2,
+            "segments": 24
+          }
+        },
+        "material": "lamp",
+        "cast_shadows": false
+      },
+      "parent": "set_street"
+    },
+    "street_rain": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "weather": {
+        "rain": {
+          "intensity": 1.1,
+          "wind": [
+            1.6,
+            0,
+            0.3
+          ],
+          "area": [
+            16,
+            12
+          ],
+          "height": 7,
+          "wet": 0.85
+        }
+      },
+      "parent": "set_street"
+    },
+    "set_bridge": {},
+    "bridge_bank": {
+      "transform": {
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              50,
+              50
+            ]
+          }
+        },
+        "material": "snow"
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_stream": {
+      "transform": {
+        "position": [
+          0,
+          0.03,
+          0
+        ],
+        "rotation": [
+          -90,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              50,
+              3.2
+            ]
+          }
+        },
+        "material": "stream"
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_deck": {
+      "transform": {
+        "position": [
+          0,
+          0.35,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              0.14,
+              1.5
+            ]
+          }
+        },
+        "material": "wood"
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_rail_l": {
+      "transform": {
+        "position": [
+          -0.72,
+          0.85,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              0.08,
+              0.08
+            ]
+          }
+        },
+        "material": "wood"
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_rail_r": {
+      "transform": {
+        "position": [
+          0.72,
+          0.85,
+          0
+        ],
+        "rotation": [
+          0,
+          90,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              5,
+              0.08,
+              0.08
+            ]
+          }
+        },
+        "material": "wood"
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_posts": {
+      "transform": {
+        "position": [
+          0,
+          0.6,
+          -2.4
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [
+              0.1,
+              0.55,
+              0.1
+            ]
+          }
+        },
+        "material": "wood",
+        "instances": {
+          "grid": {
+            "count": [
+              2,
+              1,
+              5
+            ],
+            "spacing": [
+              1.44,
+              1,
+              1.2
+            ]
+          }
+        }
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_pines": {
+      "transform": {
+        "position": [
+          -9,
+          2.2,
+          -8
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 1.2,
+            "height": 4.4,
+            "segments": 10
+          }
+        },
+        "material": "pine",
+        "instances": {
+          "array": {
+            "count": 8,
+            "step": [
+              2.6,
+              0,
+              -0.7
+            ]
+          }
+        }
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_pines_near": {
+      "transform": {
+        "position": [
+          -7.4,
+          1.6,
+          6.5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.9,
+            "height": 3.2,
+            "segments": 10
+          }
+        },
+        "material": "pine",
+        "instances": {
+          "array": {
+            "count": 3,
+            "step": [
+              -1.8,
+              0,
+              1.1
+            ]
+          }
+        }
+      },
+      "parent": "set_bridge"
+    },
+    "bridge_snow": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ]
+      },
+      "weather": {
+        "snow": {
+          "intensity": 0.9,
+          "wind": [
+            -0.8,
+            0,
+            0.2
+          ],
+          "area": [
+            16,
+            14
+          ],
+          "height": 7
+        }
+      },
+      "parent": "set_bridge"
+    },
+    "set_field": {},
+    "field_ground": {
+      "mesh": {
+        "geometry": {
+          "terrain": {
+            "size": [
+              80,
+              80
+            ],
+            "height": 0.25,
+            "scale": 0.06,
+            "seed": 3
+          }
+        },
+        "material": "grass"
+      },
+      "parent": "set_field"
+    },
+    "field_sky": {
+      "transform": {
+        "position": [
+          0,
+          9,
+          -40
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [
+              140,
+              26
+            ]
+          }
+        },
+        "material": "dawn_sky",
+        "cast_shadows": false
+      },
+      "parent": "set_field"
+    },
+    "field_sun": {
+      "transform": {
+        "position": [
+          6,
+          3.4,
+          -38
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 2.2,
+            "segments": 32
+          }
+        },
+        "material": "sun",
+        "cast_shadows": false
+      },
+      "parent": "set_field"
+    },
+    "field_stones": {
+      "transform": {
+        "position": [
+          -4.5,
+          0.45,
+          -5
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.7,
+              1.1,
+              0.45
+            ],
+            "radius": 0.12
+          }
+        },
+        "material": "stone",
+        "instances": {
+          "list": [
+            {
+              "position": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "position": [
+                2.2,
+                0.15,
+                -1.6
+              ],
+              "rotation": [
+                0,
+                30,
+                4
+              ],
+              "scale": [
+                0.8,
+                1.3,
+                0.9
+              ]
+            },
+            {
+              "position": [
+                7.6,
+                -0.05,
+                -0.8
+              ],
+              "rotation": [
+                0,
+                -20,
+                -6
+              ]
+            }
+          ]
+        }
+      },
+      "parent": "set_field"
+    },
+    "field_mist": {
+      "transform": {
+        "position": [
+          0,
+          0,
+          -2
+        ]
+      },
+      "weather": {
+        "fog": {
+          "intensity": 0.8,
+          "wind": [
+            0.4,
+            0,
+            0
+          ],
+          "area": [
+            30,
+            20
+          ],
+          "height": 1.2,
+          "color": "#f6dcc8"
+        }
+      },
+      "parent": "set_field"
+    },
+    "moss__street_walk": {
+      "transform": {
+        "position": [
+          -3,
+          0,
+          0.4
+        ],
+        "rotation": [
+          0,
+          70,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__street_walk__bob": {
+      "parent": "moss__street_walk"
+    },
+    "moss__street_walk__body": {
+      "parent": "moss__street_walk__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_walk__head": {
+      "parent": "moss__street_walk__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          6,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__street_walk__skull": {
+      "parent": "moss__street_walk__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_walk__cap": {
+      "parent": "moss__street_walk__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__street_walk__sprout": {
+      "parent": "moss__street_walk__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__street_walk__eye_l": {
+      "parent": "moss__street_walk__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_walk__arm_l": {
+      "parent": "moss__street_walk__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_walk__eye_r": {
+      "parent": "moss__street_walk__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_walk__arm_r": {
+      "parent": "moss__street_walk__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_walk__heart": {
+      "parent": "moss__street_walk__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__street_walk__heart_l": {
+      "parent": "moss__street_walk__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_walk__heart_r": {
+      "parent": "moss__street_walk__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_walk__heart_tip": {
+      "parent": "moss__street_walk__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_heart": {
+      "transform": {
+        "position": [
+          0.4,
+          0,
+          0.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__street_heart__bob": {
+      "parent": "moss__street_heart"
+    },
+    "moss__street_heart__body": {
+      "parent": "moss__street_heart__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_heart__head": {
+      "parent": "moss__street_heart__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          -10,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__street_heart__skull": {
+      "parent": "moss__street_heart__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_heart__cap": {
+      "parent": "moss__street_heart__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__street_heart__sprout": {
+      "parent": "moss__street_heart__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__street_heart__eye_l": {
+      "parent": "moss__street_heart__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_heart__arm_l": {
+      "parent": "moss__street_heart__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_heart__eye_r": {
+      "parent": "moss__street_heart__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_heart__arm_r": {
+      "parent": "moss__street_heart__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_heart__heart": {
+      "parent": "moss__street_heart__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__street_heart__heart_l": {
+      "parent": "moss__street_heart__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_heart__heart_r": {
+      "parent": "moss__street_heart__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_heart__heart_tip": {
+      "parent": "moss__street_heart__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_hold": {
+      "transform": {
+        "position": [
+          0.4,
+          0,
+          0.2
+        ],
+        "rotation": [
+          0,
+          -20,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__street_hold__bob": {
+      "parent": "moss__street_hold"
+    },
+    "moss__street_hold__body": {
+      "parent": "moss__street_hold__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_hold__head": {
+      "parent": "moss__street_hold__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          -25,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__street_hold__skull": {
+      "parent": "moss__street_hold__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_hold__cap": {
+      "parent": "moss__street_hold__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__street_hold__sprout": {
+      "parent": "moss__street_hold__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__street_hold__eye_l": {
+      "parent": "moss__street_hold__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_hold__arm_l": {
+      "parent": "moss__street_hold__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_hold__eye_r": {
+      "parent": "moss__street_hold__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_hold__arm_r": {
+      "parent": "moss__street_hold__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__street_hold__heart": {
+      "parent": "moss__street_hold__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__street_hold__heart_l": {
+      "parent": "moss__street_hold__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_hold__heart_r": {
+      "parent": "moss__street_hold__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__street_hold__heart_tip": {
+      "parent": "moss__street_hold__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_cross": {
+      "transform": {
+        "position": [
+          0,
+          0.42,
+          2.2
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__bridge_cross__bob": {
+      "parent": "moss__bridge_cross"
+    },
+    "moss__bridge_cross__body": {
+      "parent": "moss__bridge_cross__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_cross__head": {
+      "parent": "moss__bridge_cross__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__bridge_cross__skull": {
+      "parent": "moss__bridge_cross__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_cross__cap": {
+      "parent": "moss__bridge_cross__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__bridge_cross__sprout": {
+      "parent": "moss__bridge_cross__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__bridge_cross__eye_l": {
+      "parent": "moss__bridge_cross__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_cross__arm_l": {
+      "parent": "moss__bridge_cross__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_cross__eye_r": {
+      "parent": "moss__bridge_cross__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_cross__arm_r": {
+      "parent": "moss__bridge_cross__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_cross__heart": {
+      "parent": "moss__bridge_cross__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__bridge_cross__heart_l": {
+      "parent": "moss__bridge_cross__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_cross__heart_r": {
+      "parent": "moss__bridge_cross__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_cross__heart_tip": {
+      "parent": "moss__bridge_cross__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_gust": {
+      "transform": {
+        "position": [
+          0,
+          0.42,
+          -0.4
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__bridge_gust__bob": {
+      "parent": "moss__bridge_gust"
+    },
+    "moss__bridge_gust__body": {
+      "parent": "moss__bridge_gust__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_gust__head": {
+      "parent": "moss__bridge_gust__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__bridge_gust__skull": {
+      "parent": "moss__bridge_gust__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_gust__cap": {
+      "parent": "moss__bridge_gust__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__bridge_gust__sprout": {
+      "parent": "moss__bridge_gust__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__bridge_gust__eye_l": {
+      "parent": "moss__bridge_gust__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_gust__arm_l": {
+      "parent": "moss__bridge_gust__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_gust__eye_r": {
+      "parent": "moss__bridge_gust__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_gust__arm_r": {
+      "parent": "moss__bridge_gust__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_gust__heart": {
+      "parent": "moss__bridge_gust__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__bridge_gust__heart_l": {
+      "parent": "moss__bridge_gust__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_gust__heart_r": {
+      "parent": "moss__bridge_gust__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_gust__heart_tip": {
+      "parent": "moss__bridge_gust__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_close": {
+      "transform": {
+        "position": [
+          0,
+          0.42,
+          -1.6
+        ],
+        "rotation": [
+          0,
+          180,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__bridge_close__bob": {
+      "parent": "moss__bridge_close"
+    },
+    "moss__bridge_close__body": {
+      "parent": "moss__bridge_close__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_close__head": {
+      "parent": "moss__bridge_close__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          14,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__bridge_close__skull": {
+      "parent": "moss__bridge_close__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_close__cap": {
+      "parent": "moss__bridge_close__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__bridge_close__sprout": {
+      "parent": "moss__bridge_close__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__bridge_close__eye_l": {
+      "parent": "moss__bridge_close__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_close__arm_l": {
+      "parent": "moss__bridge_close__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_close__eye_r": {
+      "parent": "moss__bridge_close__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_close__arm_r": {
+      "parent": "moss__bridge_close__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__bridge_close__heart": {
+      "parent": "moss__bridge_close__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__bridge_close__heart_l": {
+      "parent": "moss__bridge_close__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_close__heart_r": {
+      "parent": "moss__bridge_close__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__bridge_close__heart_tip": {
+      "parent": "moss__bridge_close__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_sunrise": {
+      "transform": {
+        "position": [
+          0,
+          0.3,
+          0
+        ],
+        "rotation": [
+          0,
+          160,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__field_sunrise__bob": {
+      "parent": "moss__field_sunrise"
+    },
+    "moss__field_sunrise__body": {
+      "parent": "moss__field_sunrise__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_sunrise__head": {
+      "parent": "moss__field_sunrise__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          -8,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__field_sunrise__skull": {
+      "parent": "moss__field_sunrise__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_sunrise__cap": {
+      "parent": "moss__field_sunrise__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__field_sunrise__sprout": {
+      "parent": "moss__field_sunrise__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__field_sunrise__eye_l": {
+      "parent": "moss__field_sunrise__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_sunrise__arm_l": {
+      "parent": "moss__field_sunrise__bob",
+      "transform": {
+        "position": [
+          0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_sunrise__eye_r": {
+      "parent": "moss__field_sunrise__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_sunrise__arm_r": {
+      "parent": "moss__field_sunrise__bob",
+      "transform": {
+        "position": [
+          -0.17,
+          0.66,
+          0.14
+        ],
+        "rotation": [
+          -72,
+          0,
+          -24
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_sunrise__heart": {
+      "parent": "moss__field_sunrise__bob",
+      "transform": {
+        "position": [
+          0,
+          0.68,
+          0.33
+        ],
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      }
+    },
+    "moss__field_sunrise__heart_l": {
+      "parent": "moss__field_sunrise__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_sunrise__heart_r": {
+      "parent": "moss__field_sunrise__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_sunrise__heart_tip": {
+      "parent": "moss__field_sunrise__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_lift": {
+      "transform": {
+        "position": [
+          0,
+          0.3,
+          0
+        ],
+        "rotation": [
+          0,
+          160,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "moss__field_lift__bob": {
+      "parent": "moss__field_lift"
+    },
+    "moss__field_lift__body": {
+      "parent": "moss__field_lift__bob",
+      "transform": {
+        "position": [
+          0,
+          0.44,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          0.85
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.24,
+            "length": 0.4
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_lift__head": {
+      "parent": "moss__field_lift__bob",
+      "transform": {
+        "position": [
+          0,
+          0.98,
+          0
+        ],
+        "rotation": [
+          -24,
+          0,
+          0
+        ]
+      }
+    },
+    "moss__field_lift__skull": {
+      "parent": "moss__field_lift__head",
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_lift__cap": {
+      "parent": "moss__field_lift__head",
+      "transform": {
+        "position": [
+          0,
+          0.09,
+          -0.01
+        ],
+        "scale": [
+          1.08,
+          0.62,
+          1.08
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.23,
+            "segments": 32
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__field_lift__sprout": {
+      "parent": "moss__field_lift__head",
+      "transform": {
+        "position": [
+          0.05,
+          0.25,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -18
+        ],
+        "scale": [
+          1,
+          1,
+          0.35
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cone": {
+            "radius": 0.05,
+            "height": 0.16,
+            "segments": 12
+          }
+        },
+        "material": "moss"
+      }
+    },
+    "moss__field_lift__eye_l": {
+      "parent": "moss__field_lift__head",
+      "transform": {
+        "position": [
+          0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_lift__arm_l": {
+      "parent": "moss__field_lift__bob",
+      "transform": {
+        "position": [
+          0.27,
+          0.58,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          12
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "moss__field_lift__eye_r": {
+      "parent": "moss__field_lift__head",
+      "transform": {
+        "position": [
+          -0.075,
+          0.01,
+          0.2
+        ],
+        "scale": [
+          0.85,
+          1.2,
+          0.6
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.035,
+            "segments": 16
+          }
+        },
+        "material": "eye",
+        "cast_shadows": false
+      }
+    },
+    "moss__field_lift__arm_r": {
+      "parent": "moss__field_lift__bob",
+      "transform": {
+        "position": [
+          -0.27,
+          0.58,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          -12
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "capsule": {
+            "radius": 0.065,
+            "length": 0.2
+          }
+        },
+        "material": "stone"
+      }
+    },
+    "heart__field_lift": {
+      "transform": {
+        "position": [
+          0,
+          1.4,
+          0.2
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    "heart__field_lift__heart": {
+      "transform": {
+        "scale": [
+          1,
+          1,
+          0.78
+        ]
+      },
+      "parent": "heart__field_lift"
+    },
+    "heart__field_lift__heart_l": {
+      "parent": "heart__field_lift__heart",
+      "transform": {
+        "position": [
+          -0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "heart__field_lift__heart_r": {
+      "parent": "heart__field_lift__heart",
+      "transform": {
+        "position": [
+          0.0707,
+          0.0707,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "sphere": {
+            "radius": 0.1,
+            "segments": 32
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    },
+    "heart__field_lift__heart_tip": {
+      "parent": "heart__field_lift__heart",
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          45
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              0.2,
+              0.2,
+              0.17
+            ],
+            "radius": 0.06
+          }
+        },
+        "material": "heart",
+        "cast_shadows": false
+      }
+    }
+  },
+  "timeline": {
+    "loop": "once",
+    "duration": 26,
+    "tracks": {
+      "move_moss__street_walk": {
+        "target": "moss__street_walk",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              -3,
+              0,
+              0.4
+            ]
+          },
+          {
+            "t": 5,
+            "value": [
+              0.4,
+              0,
+              0.2
+            ]
+          }
+        ]
+      },
+      "street_walk__bob": {
+        "target": "moss__street_walk__bob",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 0.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 1.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 2.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 3.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 4.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          }
+        ]
+      },
+      "move_moss__bridge_cross": {
+        "target": "moss__bridge_cross",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 10.5,
+            "value": [
+              0,
+              0.42,
+              2.2
+            ]
+          },
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              0.42,
+              -1.2
+            ]
+          }
+        ]
+      },
+      "bridge_cross__bob": {
+        "target": "moss__bridge_cross__bob",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 10.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 10.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 11.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 12.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 13.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          }
+        ]
+      },
+      "move_moss__bridge_gust": {
+        "target": "moss__bridge_gust",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              0.42,
+              -0.4
+            ]
+          },
+          {
+            "t": 16.5,
+            "value": [
+              0,
+              0.42,
+              -1.6
+            ]
+          }
+        ]
+      },
+      "bridge_gust__bob": {
+        "target": "moss__bridge_gust__bob",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 14.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 15,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 15.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 15.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 15.75,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 16,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 16.25,
+            "value": [
+              0,
+              0.045,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 16.5,
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          }
+        ]
+      },
+      "move_heart__field_lift": {
+        "target": "heart__field_lift",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 23,
+            "value": [
+              0.05,
+              1.35,
+              -0.3
+            ]
+          },
+          {
+            "t": 26,
+            "value": [
+              0.1,
+              1.85,
+              -0.25
+            ],
+            "easing": "ease_out_sine"
+          }
+        ]
+      },
+      "field_lift__turn": {
+        "target": "heart__field_lift__heart",
+        "property": "rotation",
+        "keyframes": [
+          {
+            "t": 23,
+            "value": [
+              0,
+              -20,
+              0
+            ],
+            "easing": "ease_in_out_sine"
+          },
+          {
+            "t": 26,
+            "value": [
+              0,
+              20,
+              0
+            ]
+          }
+        ]
+      },
+      "focus": {
+        "target": "focus",
+        "property": "position",
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0.8,
+              0
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 5,
+            "value": [
+              0.4,
+              0.68,
+              0.53
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 8,
+            "value": [
+              0,
+              1,
+              0
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 10.5,
+            "value": [
+              0,
+              1,
+              0
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 14.5,
+            "value": [
+              0,
+              1,
+              -1.2
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 16.5,
+            "value": [
+              0,
+              1,
+              -1.2
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 19,
+            "value": [
+              0,
+              1,
+              0
+            ],
+            "easing": {
+              "steps": 1
+            }
+          },
+          {
+            "t": 23,
+            "value": [
+              0,
+              1.6,
+              0.2
+            ],
+            "easing": {
+              "steps": 1
+            }
+          }
+        ]
+      }
+    }
+  },
+  "sequences": {
+    "rain": {
+      "post": {
+        "exposure": -0.1,
+        "grade": {
+          "contrast": 1.1,
+          "saturation": 0.85,
+          "temperature": -0.12,
+          "shadows": "#22304f",
+          "highlights": "#ffd7b0",
+          "split": 0.3
+        },
+        "bloom": 0.65,
+        "vignette": 0.35
+      }
+    },
+    "snow": {
+      "post": {
+        "exposure": -0.2,
+        "grade": {
+          "contrast": 1.05,
+          "saturation": 0.6,
+          "temperature": -0.25,
+          "shadows": "#2b3a5a"
+        },
+        "bloom": 0.55
+      }
+    },
+    "dawn": {
+      "post": {
+        "exposure": 0.35,
+        "grade": {
+          "contrast": 1.04,
+          "saturation": 1.15,
+          "temperature": 0.3,
+          "highlights": "#ffd6a0",
+          "shadows": "#5a4a6a",
+          "split": 0.25
+        },
+        "bloom": 0.9,
+        "mist": 0.25,
+        "vignette": 0.2
+      }
+    }
+  },
+  "exports": {
+    "master": {
+      "preset": "x_16x9",
+      "seamless_loop": false
+    },
+    "rain": {
+      "seamless_loop": false,
+      "preset": "x_9x16",
+      "framing": "cover",
+      "start": 0,
+      "duration": 10.5,
+      "captions": [
+        {
+          "start": 0.5,
+          "end": 5,
+          "text": "It rained all night."
+        },
+        {
+          "start": 6,
+          "end": 8,
+          "text": "Moss kept the little heart warm."
+        }
+      ]
+    }
+  },
+  "textures": {
+    "dawn_gradient": {
+      "src": "linear-gradient(0deg, #ffb27a, #f2a1a0 35%, #7f86b8 75%, #3d4772)"
+    }
+  }
+}

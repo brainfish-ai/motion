@@ -1,0 +1,702 @@
+[
+ {
+  "phone": "_",
+  "word": "",
+  "start": 0,
+  "end": 0.28,
+  "viseme": null
+ },
+ {
+  "phone": "F",
+  "word": "forgive",
+  "start": 0.28,
+  "end": 0.39,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "ER0",
+  "word": "forgive",
+  "start": 0.39,
+  "end": 0.46,
+  "viseme": null
+ },
+ {
+  "phone": "G",
+  "word": "forgive",
+  "start": 0.46,
+  "end": 0.55,
+  "viseme": null
+ },
+ {
+  "phone": "IH1",
+  "word": "forgive",
+  "start": 0.55,
+  "end": 0.68,
+  "viseme": null
+ },
+ {
+  "phone": "V",
+  "word": "forgive",
+  "start": 0.68,
+  "end": 0.76,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "DH",
+  "word": "the",
+  "start": 0.76,
+  "end": 0.8,
+  "viseme": null
+ },
+ {
+  "phone": "AH0",
+  "word": "the",
+  "start": 0.8,
+  "end": 0.85,
+  "viseme": null
+ },
+ {
+  "phone": "D",
+  "word": "duties",
+  "start": 0.85,
+  "end": 0.93,
+  "viseme": null
+ },
+ {
+  "phone": "UW1",
+  "word": "duties",
+  "start": 0.93,
+  "end": 1.02,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "T",
+  "word": "duties",
+  "start": 1.02,
+  "end": 1.06,
+  "viseme": null
+ },
+ {
+  "phone": "IY0",
+  "word": "duties",
+  "start": 1.06,
+  "end": 1.14,
+  "viseme": null
+ },
+ {
+  "phone": "Z",
+  "word": "duties",
+  "start": 1.14,
+  "end": 1.22,
+  "viseme": null
+ },
+ {
+  "phone": "AH0",
+  "word": "of",
+  "start": 1.22,
+  "end": 1.26,
+  "viseme": null
+ },
+ {
+  "phone": "V",
+  "word": "of",
+  "start": 1.26,
+  "end": 1.3,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "M",
+  "word": "my",
+  "start": 1.3,
+  "end": 1.35,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "AY1",
+  "word": "my",
+  "start": 1.35,
+  "end": 1.47,
+  "viseme": null
+ },
+ {
+  "phone": "AA1",
+  "word": "office",
+  "start": 1.47,
+  "end": 1.65,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "F",
+  "word": "office",
+  "start": 1.65,
+  "end": 1.74,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "AH0",
+  "word": "office",
+  "start": 1.74,
+  "end": 1.9,
+  "viseme": null
+ },
+ {
+  "phone": "S",
+  "word": "office",
+  "start": 1.9,
+  "end": 2.09,
+  "viseme": null
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 2.09,
+  "end": 2.33,
+  "viseme": null
+ },
+ {
+  "phone": "AE1",
+  "word": "and",
+  "start": 2.33,
+  "end": 2.38,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "N",
+  "word": "and",
+  "start": 2.38,
+  "end": 2.42,
+  "viseme": null
+ },
+ {
+  "phone": "D",
+  "word": "and",
+  "start": 2.42,
+  "end": 2.48,
+  "viseme": null
+ },
+ {
+  "phone": "B",
+  "word": "believe",
+  "start": 2.48,
+  "end": 2.51,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "IH0",
+  "word": "believe",
+  "start": 2.51,
+  "end": 2.56,
+  "viseme": null
+ },
+ {
+  "phone": "L",
+  "word": "believe",
+  "start": 2.56,
+  "end": 2.64,
+  "viseme": null
+ },
+ {
+  "phone": "IY1",
+  "word": "believe",
+  "start": 2.64,
+  "end": 2.73,
+  "viseme": null
+ },
+ {
+  "phone": "V",
+  "word": "believe",
+  "start": 2.73,
+  "end": 2.79,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "DH",
+  "word": "that",
+  "start": 2.79,
+  "end": 2.83,
+  "viseme": null
+ },
+ {
+  "phone": "AE1",
+  "word": "that",
+  "start": 2.83,
+  "end": 2.87,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "T",
+  "word": "that",
+  "start": 2.87,
+  "end": 2.93,
+  "viseme": null
+ },
+ {
+  "phone": "N",
+  "word": "no",
+  "start": 2.93,
+  "end": 3.04,
+  "viseme": null
+ },
+ {
+  "phone": "OW1",
+  "word": "no",
+  "start": 3.04,
+  "end": 3.17,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "W",
+  "word": "one",
+  "start": 3.17,
+  "end": 3.24,
+  "viseme": null
+ },
+ {
+  "phone": "AH1",
+  "word": "one",
+  "start": 3.24,
+  "end": 3.29,
+  "viseme": null
+ },
+ {
+  "phone": "N",
+  "word": "one",
+  "start": 3.29,
+  "end": 3.34,
+  "viseme": null
+ },
+ {
+  "phone": "IH1",
+  "word": "is",
+  "start": 3.34,
+  "end": 3.41,
+  "viseme": null
+ },
+ {
+  "phone": "Z",
+  "word": "is",
+  "start": 3.41,
+  "end": 3.46,
+  "viseme": null
+ },
+ {
+  "phone": "HH",
+  "word": "half",
+  "start": 3.46,
+  "end": 3.62,
+  "viseme": null
+ },
+ {
+  "phone": "AE1",
+  "word": "half",
+  "start": 3.62,
+  "end": 3.73,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "F",
+  "word": "half",
+  "start": 3.73,
+  "end": 3.78,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "S",
+  "word": "so",
+  "start": 3.78,
+  "end": 3.9,
+  "viseme": null
+ },
+ {
+  "phone": "OW1",
+  "word": "so",
+  "start": 3.9,
+  "end": 3.98,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "M",
+  "word": "much",
+  "start": 3.98,
+  "end": 4.04,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "AH1",
+  "word": "much",
+  "start": 4.04,
+  "end": 4.11,
+  "viseme": null
+ },
+ {
+  "phone": "CH",
+  "word": "much",
+  "start": 4.11,
+  "end": 4.21,
+  "viseme": null
+ },
+ {
+  "phone": "K",
+  "word": "concerned",
+  "start": 4.21,
+  "end": 4.26,
+  "viseme": null
+ },
+ {
+  "phone": "AH0",
+  "word": "concerned",
+  "start": 4.26,
+  "end": 4.29,
+  "viseme": null
+ },
+ {
+  "phone": "N",
+  "word": "concerned",
+  "start": 4.29,
+  "end": 4.36,
+  "viseme": null
+ },
+ {
+  "phone": "S",
+  "word": "concerned",
+  "start": 4.36,
+  "end": 4.48,
+  "viseme": null
+ },
+ {
+  "phone": "ER1",
+  "word": "concerned",
+  "start": 4.48,
+  "end": 4.64,
+  "viseme": null
+ },
+ {
+  "phone": "N",
+  "word": "concerned",
+  "start": 4.64,
+  "end": 4.68,
+  "viseme": null
+ },
+ {
+  "phone": "D",
+  "word": "concerned",
+  "start": 4.68,
+  "end": 4.72,
+  "viseme": null
+ },
+ {
+  "phone": "IH1",
+  "word": "if",
+  "start": 4.72,
+  "end": 4.77,
+  "viseme": null
+ },
+ {
+  "phone": "F",
+  "word": "if",
+  "start": 4.77,
+  "end": 4.83,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "IH1",
+  "word": "it",
+  "start": 4.83,
+  "end": 4.88,
+  "viseme": null
+ },
+ {
+  "phone": "T",
+  "word": "it",
+  "start": 4.88,
+  "end": 4.95,
+  "viseme": null
+ },
+ {
+  "phone": "R",
+  "word": "robs",
+  "start": 4.95,
+  "end": 5.04,
+  "viseme": null
+ },
+ {
+  "phone": "AA1",
+  "word": "robs",
+  "start": 5.04,
+  "end": 5.16,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "B",
+  "word": "robs",
+  "start": 5.16,
+  "end": 5.23,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "Z",
+  "word": "robs",
+  "start": 5.23,
+  "end": 5.31,
+  "viseme": null
+ },
+ {
+  "phone": "Y",
+  "word": "you",
+  "start": 5.31,
+  "end": 5.34,
+  "viseme": null
+ },
+ {
+  "phone": "UW1",
+  "word": "you",
+  "start": 5.34,
+  "end": 5.4,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "AH0",
+  "word": "of",
+  "start": 5.4,
+  "end": 5.44,
+  "viseme": null
+ },
+ {
+  "phone": "V",
+  "word": "of",
+  "start": 5.44,
+  "end": 5.5,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 5.5,
+  "end": 5.58,
+  "viseme": null
+ },
+ {
+  "phone": "EH1",
+  "word": "any",
+  "start": 5.58,
+  "end": 5.65,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "N",
+  "word": "any",
+  "start": 5.65,
+  "end": 5.72,
+  "viseme": null
+ },
+ {
+  "phone": "IY0",
+  "word": "any",
+  "start": 5.72,
+  "end": 5.81,
+  "viseme": null
+ },
+ {
+  "phone": "D",
+  "word": "degree",
+  "start": 5.81,
+  "end": 5.88,
+  "viseme": null
+ },
+ {
+  "phone": "IH0",
+  "word": "degree",
+  "start": 5.88,
+  "end": 5.93,
+  "viseme": null
+ },
+ {
+  "phone": "G",
+  "word": "degree",
+  "start": 5.93,
+  "end": 6.01,
+  "viseme": null
+ },
+ {
+  "phone": "R",
+  "word": "degree",
+  "start": 6.01,
+  "end": 6.06,
+  "viseme": null
+ },
+ {
+  "phone": "IY1",
+  "word": "degree",
+  "start": 6.06,
+  "end": 6.16,
+  "viseme": null
+ },
+ {
+  "phone": "AH0",
+  "word": "of",
+  "start": 6.16,
+  "end": 6.21,
+  "viseme": null
+ },
+ {
+  "phone": "V",
+  "word": "of",
+  "start": 6.21,
+  "end": 6.25,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "HH",
+  "word": "happiness",
+  "start": 6.25,
+  "end": 6.34,
+  "viseme": null
+ },
+ {
+  "phone": "AE1",
+  "word": "happiness",
+  "start": 6.34,
+  "end": 6.44,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "P",
+  "word": "happiness",
+  "start": 6.44,
+  "end": 6.52,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "IY0",
+  "word": "happiness",
+  "start": 6.52,
+  "end": 6.59,
+  "viseme": null
+ },
+ {
+  "phone": "N",
+  "word": "happiness",
+  "start": 6.59,
+  "end": 6.63,
+  "viseme": null
+ },
+ {
+  "phone": "AH0",
+  "word": "happiness",
+  "start": 6.63,
+  "end": 6.75,
+  "viseme": null
+ },
+ {
+  "phone": "S",
+  "word": "happiness",
+  "start": 6.75,
+  "end": 6.9,
+  "viseme": null
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 6.9,
+  "end": 7.09,
+  "viseme": null
+ },
+ {
+  "phone": "AE1",
+  "word": "as",
+  "start": 7.09,
+  "end": 7.18,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "Z",
+  "word": "as",
+  "start": 7.18,
+  "end": 7.25,
+  "viseme": null
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 7.25,
+  "end": 7.32,
+  "viseme": null
+ },
+ {
+  "phone": "AY1",
+  "word": "i",
+  "start": 7.32,
+  "end": 7.58,
+  "viseme": null
+ },
+ {
+  "phone": "M",
+  "word": "myself",
+  "start": 7.58,
+  "end": 7.67,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "AY2",
+  "word": "myself",
+  "start": 7.67,
+  "end": 7.79,
+  "viseme": null
+ },
+ {
+  "phone": "S",
+  "word": "myself",
+  "start": 7.79,
+  "end": 7.94,
+  "viseme": null
+ },
+ {
+  "phone": "EH1",
+  "word": "myself",
+  "start": 7.94,
+  "end": 8.03,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "L",
+  "word": "myself",
+  "start": 8.03,
+  "end": 8.1,
+  "viseme": null
+ },
+ {
+  "phone": "F",
+  "word": "myself",
+  "start": 8.1,
+  "end": 8.15,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 8.15,
+  "end": 8.2,
+  "viseme": null
+ },
+ {
+  "phone": "AE1",
+  "word": "am",
+  "start": 8.2,
+  "end": 8.46,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "M",
+  "word": "am",
+  "start": 8.46,
+  "end": 8.61,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 8.61,
+  "end": 8.825,
+  "viseme": null
+ }
+]

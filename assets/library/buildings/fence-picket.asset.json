@@ -1,0 +1,89 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/fence-picket",
+  "name": "Picket fence",
+  "category": "buildings",
+  "kind": "model",
+  "description": "White painted picket fence section with pointed pickets on two rails between capped posts; tile along a garden edge and tint the paint.",
+  "tags": [
+    "fence",
+    "picket",
+    "garden",
+    "white",
+    "wood",
+    "cottage",
+    "suburban",
+    "modular"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "fence",
+      "seed": 0,
+      "params": {
+        "style": "picket"
+      }
+    }
+  },
+  "build": {
+    "sha256": "8eeb502f699c3a05a88987cd9e6388dea6748ed6c3c3979381827e62f2f3df60",
+    "bytes": 18468,
+    "pivot": "ground_center",
+    "size": [
+      2.43,
+      1.15,
+      0.12
+    ],
+    "bounds": {
+      "min": [
+        -1.215,
+        0.0,
+        -0.06
+      ],
+      "max": [
+        1.215,
+        1.15,
+        0.06
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 392,
+        "vertices": 746,
+        "bytes": 18468,
+        "sha256": "8eeb502f699c3a05a88987cd9e6388dea6748ed6c3c3979381827e62f2f3df60"
+      },
+      {
+        "level": 1,
+        "triangles": 248,
+        "vertices": 476,
+        "bytes": 12200,
+        "sha256": "7927d53285ae280130b5f59682c24d9e648a94b5d8838357f3d1139703901522"
+      }
+    ],
+    "materials": {
+      "paint": {
+        "tint": true,
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#f1eee6",
+          "metalness": 0.0,
+          "roughness": 0.6
+        }
+      }
+    },
+    "params": {
+      "height": 1.0,
+      "length": 2.4,
+      "style": "picket"
+    },
+    "thumbnail": {
+      "file": "fence-picket.png",
+      "sha256": "ee486fff7e6bf3c724a5b5b3caa0be1645c335b6e3070deab6388166e1f58b41",
+      "key": "c62ab34b01084f742ccc1b2242d3445c8d066cbd4200f5076924a2ce10eae7ea"
+    }
+  }
+}

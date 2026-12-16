@@ -209,16 +209,16 @@ pub struct FrameState {
     pub cloths: Vec<ClothFrame>,
     /// Deformed vertex positions of `soft` tissue pads (with the `physics` feature).
     pub softs: Vec<SoftFrame>,
-}
-
-/// A `soft` tissue pad's deformed surface vertices this frame, in the node's
-/// local space (`(rings + 1) * (sectors + 1)` vertices).
-#[derive(Debug, Clone, Default)]
-pub struct SoftFrame {
-    pub node: NodeIndex,
-    pub rings: u32,
-    pub sectors: u32,
-    pub positions: Vec<[f32; 3]>,
+    /// Morph target weights from lipsync and `face` (with the `face`
+    /// feature): `(model node, target name, weight)`, sorted by node then
+    /// name. Look one up with [`FrameState::morph`]; models add them to
+    /// their own `morph` weights.
+    #[cfg(feature = "face")]
+    pub morphs: Vec<(NodeIndex, std::sync::Arc<str>, f32)>,
+    /// Which compile of the faces `morphs` is laid out for; a new compile
+    /// rebuilds the list.
+    #[cfg(feature = "face")]
+    pub(crate) morph_generation: u64,
 }
 
 /// A `cloth` node's deformed mesh vertices this frame, in the node's local
@@ -292,6 +292,9 @@ pub struct Evaluator {
     /// IK chains and constraints (empty without `ik` or `constrain`).
     #[cfg(feature = "rig")]
     rig: crate::rig::Rig,
+    /// Time remaps and shot-owned nodes.
+    #[cfg(feature = "film")]
+    film: crate::film::Film,
 }
 
 fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
@@ -337,6 +340,8 @@ impl Evaluator {
             physics: Default::default(),
             #[cfg(feature = "rig")]
             rig: Default::default(),
+            #[cfg(feature = "film")]
+            film: Default::default(),
         };
         e.sync(
             scene,
@@ -417,6 +422,12 @@ impl Evaluator {
                 .iter()
                 .map(|s| s.follow.as_deref().and_then(|id| self.graph.index_of(id)))
                 .collect();
+            #[cfg(feature = "film")]
+            {
+                let forced = self.film.forced;
+                self.film = crate::film::Film::compile(&self.shots, &self.graph);
+                self.film.forced = forced;
+            }
         }
         self.seed = scene.seed;
         let n = self.graph.len();
@@ -424,7 +435,7 @@ impl Evaluator {
         self.scratch_b.resize(n, NodeAnim::default());
         self.overrides.resize(n);
         #[cfg(feature = "rig")]
-        if d.intersects(Dirty::STRUCTURE | Dirty::TRANSFORM | Dirty::GEOMETRY) {
+        if d.intersects(crate::rig::DIRTY) {
             self.rig = crate::rig::Rig::compile(scene, &self.graph, &self.base);
         }
         #[cfg(feature = "physics")]
@@ -499,7 +510,30 @@ impl Evaluator {
     /// Evaluate at `t` seconds into `out`. Allocation-free once `out` has the
     /// right size.
     pub fn evaluate_into(&mut self, t: f64, out: &mut FrameState) {
+        #[cfg(feature = "film")]
+        let t = if self.shots.is_empty() {
+            t
+        } else {
+            let lt = self.timeline.local_time(t);
+            // Action past the timeline's end holds its last moment rather
+            // than wrapping to the first.
+            let end = (self.timeline.duration - 1e-6).max(0.0);
+            t + self.film.enter(&self.shots, lt).clamp(0.0, end) - lt
+        };
         self.evaluate_inner(t, out, true);
+    }
+
+    /// Evaluate shot `shot` whatever the time (each side of a dissolve is
+    /// rendered this way); `None` follows the edit again.
+    #[cfg(feature = "film")]
+    pub fn set_film_shot(&mut self, shot: Option<usize>) {
+        self.film.forced = shot;
+    }
+
+    /// The shot the last [`Evaluator::evaluate_into`] played.
+    #[cfg(feature = "film")]
+    pub fn film_active(&self) -> Option<crate::film::Active> {
+        self.film.active
     }
 
     /// Node transforms at an earlier time `t`, for particle trails. State
@@ -536,6 +570,8 @@ impl Evaluator {
         cam.apply_move(&self.camera, self.timeline.duration, self.seed, t);
         out.camera = Some(cam);
         self.scratch_vis.clone_from(&self.visible);
+        #[cfg(feature = "film")]
+        self.film.hide(&mut self.scratch_vis);
         if !self.traffic.is_empty() {
             let shape_ok = out.paths.len() == self.traffic.instanced_nodes().count()
                 && out
@@ -556,13 +592,15 @@ impl Evaluator {
             out.paths.clear();
         }
         self.overrides.apply_nodes(&mut out.local);
+        #[cfg(feature = "face")]
+        self.rig.faces.apply_local(t, lt, &mut out.local);
         self.compose_world(out, lt);
         #[cfg(feature = "rig")]
-        if !self.rig.is_empty() {
-            self.rig
-                .apply(&mut out.world, &out.local, &self.graph.parents);
-        }
+        self.rig
+            .apply(&mut out.world, &out.local, &self.graph.parents);
         if !now {
+            #[cfg(feature = "face")]
+            self.rig.faces.apply_world(lt, out);
             return;
         }
         #[cfg(feature = "contact")]
@@ -570,21 +608,25 @@ impl Evaluator {
             m.collide(t, out);
         }
         #[cfg(feature = "physics")]
-        {
-            self.physics.floods_at(lt, &mut out.floods);
-            self.physics.cloths_at(lt, &mut out.cloths);
-            self.physics.softs_at(lt, &mut out.softs);
-        }
+        self.physics_frame(lt, out);
         if let Some(cam) = self.shot_camera(lt, out) {
             out.camera = Some(cam);
         }
         if let Some(cam) = out.camera.as_mut() {
             self.overrides.apply_camera(cam);
         }
+        #[cfg(feature = "face")]
+        self.rig.faces.finish(lt, out);
     }
 
     /// The shot list's camera at timeline time `lt`, if there are shots.
     fn shot_camera(&self, lt: f64, out: &FrameState) -> Option<CameraState> {
+        #[cfg(feature = "film")]
+        let (lt, (k, u)) = match self.film.active {
+            Some(a) if a.shot < self.shots.len() => (a.record, (a.shot, a.camera)),
+            _ => (lt, shot_at(&self.shots, lt)?),
+        };
+        #[cfg(not(feature = "film"))]
         let (k, u) = shot_at(&self.shots, lt)?;
         let shot = &self.shots[k];
         let a = shot.camera.resolve(&self.camera);
@@ -730,6 +772,25 @@ fn camera_path(shot: &Shot, start: &Camera, e: f32) -> (Vec3, Vec3, f32, f32) {
         a.fov + (b.fov - a.fov) * f,
         a.ortho_height + (b.ortho_height - a.ortho_height) * f,
     )
+}
+
+/// A `soft` tissue pad's deformed surface vertices this frame, in the node's
+/// local space (`(rings + 1) * (sectors + 1)` vertices).
+#[derive(Debug, Clone, Default)]
+pub struct SoftFrame {
+    pub node: NodeIndex,
+    pub rings: u32,
+    pub sectors: u32,
+    pub positions: Vec<[f32; 3]>,
+}
+
+impl Evaluator {
+    #[cfg(feature = "physics")]
+    fn physics_frame(&self, lt: f64, out: &mut FrameState) {
+        self.physics.floods_at(lt, &mut out.floods);
+        self.physics.cloths_at(lt, &mut out.cloths);
+        self.physics.softs_at(lt, &mut out.softs);
+    }
 }
 
 #[cfg(test)]

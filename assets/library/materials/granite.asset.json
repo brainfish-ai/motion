@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/granite",
+  "name": "Flamed granite",
+  "category": "materials",
+  "kind": "material",
+  "description": "Speckled grey flamed granite for kerbs, steps and bollards.",
+  "tags": [
+    "granite",
+    "stone",
+    "kerb",
+    "curb",
+    "speckled",
+    "grey"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Speckled grey and black flamed granite stone surface, fine crystals. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        0.8,
+        0.8
+      ],
+      "files": {
+        "albedo": {
+          "file": "granite.albedo.webp",
+          "sha256": "9bd7e65589741c2c108efe2573794f5df3e2c2d6faa0693628167ea6226e6293",
+          "bytes": 394684,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "granite.normal.webp",
+          "sha256": "71570e7e1096406be158be2d1a03842a64ecb5e17f7fb208cee09e7a17bc3f6e",
+          "bytes": 87806,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "granite.orm.webp",
+          "sha256": "0b3c02a3614224ddb12377f8b63269eeec843eab429446d59ef10da9fd9d81cf",
+          "bytes": 19784,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#81817f",
+        "metalness": 0.0,
+        "roughness": 0.787
+      }
+    }
+  },
+  "build": {
+    "sha256": "b522b3ec32979093a321e0a2f744557854e9bb092fc1c1d8775d10cf47fe8084",
+    "bytes": 502274,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "granite.png",
+      "sha256": "a1542dff074de03925cc9dea5d105e86aa6fe89713514cffffa585bb6e8270b3",
+      "key": "03713c4dab1d7e2ac5b5ece8db6f952e4862a0eed677ea0606f000012ba269b6"
+    }
+  }
+}

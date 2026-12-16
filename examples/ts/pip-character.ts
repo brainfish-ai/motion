@@ -47,7 +47,7 @@ import {
   type V3,
 } from "@motion-sdk/scene/model";
 
-const smooth = { crease: 180, uv: false as const };
+const smooth = { crease: 180, uv: "box" as const };
 const mesh = (p: Poly): Mesh => toMesh(p, smooth);
 /** A shape key: `base` moved vertex by vertex. */
 const shape = (base: Poly, name: string, fn: (v: V3) => V3) => {
@@ -312,25 +312,26 @@ export function pipEyes(): Uint8Array {
 /** Where the docs site serves the files (apps/docs/public/showcase/pip). */
 export const PIP = "/showcase/pip";
 
-/** Pip's materials: sheen on the knit, fuzz and denim, clearcoat on the eyes and vinyl shoes. */
+/** Pip's materials with NB3 textures: knit, denim, vinyl from the asset pack. */
 export const pipMaterials: Record<string, Material> = {
-  skin: { color: "#eeb08c", roughness: 0.55, sheen: 0.35, sheen_color: "#ffd8c4", sheen_roughness: 0.6 },
-  nose: { color: "#eaa184", roughness: 0.5, sheen: 0.3, sheen_color: "#ffd8c4" },
-  blush: { color: "#f59a94", roughness: 0.75 },
-  mouth: { color: "#4a1622", roughness: 0.45 },
-  brows: { color: "#4a2a20", roughness: 0.8 },
-  eyes: { color: "#17121c", roughness: 0.18, clearcoat: 1, clearcoat_roughness: 0.04 },
-  knit: { color: "#1f6f62", roughness: 0.95, sheen: 1, sheen_color: "#9ff2da", sheen_roughness: 0.45 },
-  pom: { color: "#f4e6c9", roughness: 1, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.35 },
-  sweater: { color: "#e2603a", roughness: 0.92, sheen: 0.8, sheen_color: "#ffc7a6", sheen_roughness: 0.5 },
-  denim: { color: "#2d3c66", roughness: 0.85, sheen: 0.35, sheen_color: "#9fb4ff" },
-  vinyl: { color: "#f0b544", roughness: 0.35, clearcoat: 1, clearcoat_roughness: 0.12 },
+  skin: { color: "#f2b894", roughness: 0.52, sheen: 0.42, sheen_color: "#ffdcc8", sheen_roughness: 0.58, metalness: 0.02 },
+  nose: { color: "#ed9f80", roughness: 0.48, sheen: 0.38, sheen_color: "#ffdcc8", metalness: 0.02 },
+  blush: { color: "#fa9b90", roughness: 0.72, sheen: 0.25, sheen_color: "#ffc4b8" },
+  mouth: { color: "#52182a", roughness: 0.42, clearcoat: 0.3, clearcoat_roughness: 0.35 },
+  brows: { color: "#52302a", roughness: 0.82, sheen: 0.15, sheen_color: "#8a6a5a" },
+  eyes: { color: "#4a3228", roughness: 0.16, clearcoat: 1, clearcoat_roughness: 0.04, metalness: 0.02 },
+  knit: { color: "#2f8f94", roughness: 0.98, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.42, map: { texture: "knit_teal_albedo", repeat: [8, 8] }, normal_map: { texture: "knit_teal_normal", repeat: [8, 8] }, normal_scale: 0.6, occlusion_map: { texture: "knit_teal_ao", repeat: [8, 8] } },
+  hat: { color: "#154446", roughness: 0.99, metalness: 0, sheen: 0, normal_map: { texture: "knit_teal_normal", repeat: [4, 4] }, normal_scale: 1.2 },
+  pom: { color: "#f8ead0", roughness: 1, sheen: 1, sheen_color: "#ffffff", sheen_roughness: 0.32 },
+  sweater: { color: "#ffffff", roughness: 0.94, sheen: 0.88, sheen_color: "#ffffff", sheen_roughness: 0.48, map: { texture: "knit_orange_albedo", repeat: [6, 6] }, normal_map: { texture: "knit_orange_normal", repeat: [6, 6] }, normal_scale: 0.7, occlusion_map: { texture: "knit_orange_ao", repeat: [6, 6] } },
+  denim: { color: "#ffffff", roughness: 0.88, sheen: 0.42, sheen_color: "#ffffff", sheen_roughness: 0.65, map: { texture: "denim_blue_albedo", repeat: [5, 5] }, normal_map: { texture: "denim_blue_normal", repeat: [5, 5] }, normal_scale: 0.5, occlusion_map: { texture: "denim_blue_ao", repeat: [5, 5] } },
+  vinyl: { color: "#ffffff", roughness: 0.32, clearcoat: 1, clearcoat_roughness: 0.09, metalness: 0.08, map: { texture: "shoe_yellow_albedo", repeat: [4, 4] }, metallic_roughness_map: { texture: "shoe_yellow_roughness", repeat: [4, 4] } },
 };
 
 /** Body parts and the material each one wears. */
 export const BODY_PARTS = { torso: "sweater", neck: "skin", sleeves: "sweater", hands: "skin", legs: "denim", shoes: "vinyl" } as const;
 /** Head parts and their materials. */
-export const HEAD_PARTS = { head: "skin", nose: "nose", cheeks: "blush", mouth: "mouth", brows: "brows", hat: "knit", pom: "pom" } as const;
+export const HEAD_PARTS = { head: "skin", nose: "nose", cheeks: "blush", mouth: "mouth", brows: "brows", hat: "hat", pom: "pom" } as const;
 
 /** One node per body part (`body_torso`, ...), all playing `animation`, under `parent`. */
 export function pipBodyNodes(parent: string, animation: ModelAnimation): Record<string, Node> {

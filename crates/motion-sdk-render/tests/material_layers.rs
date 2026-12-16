@@ -102,6 +102,49 @@ fn sheen_adds_a_tinted_rim() {
     assert_eq!(sum(&render(off, light).unwrap()), p);
 }
 
+/// Brightness summed over the disc inside the rim.
+fn inner(img: &Image) -> u64 {
+    let (cx, cy) = (W as f32 / 2.0, H as f32 / 2.0);
+    let mut s = 0;
+    for y in 0..H {
+        for x in 0..W {
+            let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
+            if d < 14.0 {
+                let p = img.pixel(x, y);
+                s += p[0] as u64 + p[1] as u64 + p[2] as u64;
+            }
+        }
+    }
+    s
+}
+
+#[test]
+fn sheen_roughness_spreads_cloth_sheen_inward() {
+    // Cotton (broad) against satin (tight): the broad sheen carries more
+    // of its light in from the silhouette.
+    let light = [-1.0, -0.2, -0.4];
+    let base = json!({"color": "#202020", "roughness": 1});
+    let Some(plain) = render(base.clone(), light) else {
+        return;
+    };
+    let with = |r: f32| {
+        let mut m = base.clone();
+        m["sheen"] = json!(1);
+        m["sheen_roughness"] = json!(r);
+        let img = render(m, light).unwrap();
+        let rim_add = rim(&img).saturating_sub(rim(&plain)) as f64;
+        let inner_add = inner(&img).saturating_sub(inner(&plain)) as f64;
+        (rim_add, inner_add)
+    };
+    let (tight_rim, tight_in) = with(0.2);
+    let (broad_rim, broad_in) = with(0.9);
+    assert!(tight_rim > 0.0 && broad_rim > 0.0);
+    assert!(
+        broad_in / broad_rim > tight_in / tight_rim * 1.3,
+        "broad {broad_in}/{broad_rim}, tight {tight_in}/{tight_rim}"
+    );
+}
+
 #[test]
 fn specular_scales_and_tints_dielectric_highlights() {
     let light = [-0.3, -0.3, -1.0];

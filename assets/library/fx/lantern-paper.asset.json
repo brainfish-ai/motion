@@ -1,0 +1,112 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/lantern-paper",
+  "name": "Paper lantern",
+  "category": "fx",
+  "kind": "model",
+  "description": "Round glowing paper lantern with a hanging loop; tint the paper, and it lights its surroundings.",
+  "tags": [
+    "lantern",
+    "paper lantern",
+    "light",
+    "practical light",
+    "festival",
+    "glow",
+    "hanging",
+    "night"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "lantern",
+      "seed": 0,
+      "params": {
+        "style": "paper"
+      }
+    }
+  },
+  "build": {
+    "sha256": "890d24d04b29d026bab9e414eb65b1d34bcdec6328ba10c03ba847937d243d6e",
+    "bytes": 22464,
+    "pivot": "ground_center",
+    "size": [
+      0.44,
+      0.61,
+      0.44
+    ],
+    "bounds": {
+      "min": [
+        -0.22,
+        0.0,
+        -0.22
+      ],
+      "max": [
+        0.22,
+        0.61,
+        0.22
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 692,
+        "vertices": 813,
+        "bytes": 22464,
+        "sha256": "890d24d04b29d026bab9e414eb65b1d34bcdec6328ba10c03ba847937d243d6e"
+      },
+      {
+        "level": 1,
+        "triangles": 356,
+        "vertices": 459,
+        "bytes": 13360,
+        "sha256": "bdd7fba7674930aae378ab1e8b269ffa87a4aef50b3c22b818487015a5af2ee6"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "material": {
+          "color": "#2a1d14",
+          "metalness": 0.0,
+          "roughness": 0.7
+        }
+      },
+      "paper": {
+        "tint": true,
+        "material": {
+          "color": "#ffe0b0",
+          "emissive": "#ff7a3a",
+          "emissive_intensity": 1.6,
+          "roughness": 0.4
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffb45a",
+          "intensity": 1.2800000000000002,
+          "position": [
+            0.0,
+            0.187,
+            0.0
+          ],
+          "range": 6.0
+        }
+      }
+    ],
+    "params": {
+      "color": "#ff7a3a",
+      "intensity": 1.6,
+      "light": "#ffb45a",
+      "radius": 0.22,
+      "style": "paper"
+    },
+    "thumbnail": {
+      "file": "lantern-paper.png",
+      "sha256": "d742e71b97167a3471e0dba32e913e1c5b223c79f2f3c9bc489ed9cd9c94b0f5",
+      "key": "3917a578443ccdb4487ec9aec90b4c7c351b06d5b57582bfe8ac5394085b74ab"
+    }
+  }
+}

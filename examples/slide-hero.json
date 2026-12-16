@@ -2,7 +2,7 @@
   "version": "0.1",
   "meta": {
     "title": "Slide hero: product reveal",
-    "description": "A keynote-style title slide: a glossy midnight product shape with a gold halo and orbiting gold beads rises into frame on a camera push-in while the headline fades up. Soft key shadow, cool rim light. Ships as a 16:9 slide video, a poster still and a live web embed."
+    "description": "A keynote-style title slide: a glossy midnight product shape with a gold halo and orbiting gold beads rises on a gold-trimmed plinth during a camera push-in, while the extruded headline flips in. Cool rim light on a warm studio set. Ships as a 16:9 slide video, a poster still and a live web embed."
   },
   "seed": 1,
   "canvas": {
@@ -13,20 +13,20 @@
   "camera": {
     "position": [
       0,
-      0.6,
-      9
+      1,
+      10.5
     ],
     "target": [
       0,
-      0.2,
+      0.1,
       0
     ],
     "fov": 32,
     "move": {
       "preset": "dolly_in",
       "start": 0,
-      "duration": 4,
-      "amount": 0.6,
+      "duration": 5,
+      "amount": 0.25,
       "easing": "ease_out_cubic"
     }
   },
@@ -74,22 +74,26 @@
   },
   "environment": {
     "background": {
-      "linear_gradient": {
-        "from": "#f8fafc",
-        "to": "#dfe5ee",
-        "angle": 0
+      "radial_gradient": {
+        "inner": "#f7f4ee",
+        "outer": "#d9d3c7"
       }
     },
     "fog": {
-      "color": "#e6ebf2",
+      "color": "#ddd7cb",
       "density": 0.09
     },
     "reflections": "studio"
   },
   "post": {
-    "bloom": 0.25,
-    "vignette": 0.15,
-    "grain": 0,
+    "dof": {
+      "focus": "product",
+      "aperture": 2.8,
+      "max_blur": 0.012
+    },
+    "bloom": 0.35,
+    "vignette": 0.2,
+    "grain": 0.035,
     "chromatic_aberration": 0,
     "tone_mapping": "neutral",
     "msaa": 8
@@ -101,6 +105,10 @@
       "roughness": 0.22,
       "clearcoat": 1
     },
+    "floor": {
+      "preset": "matte_clay",
+      "color": "#e6e0d4"
+    },
     "trim": {
       "preset": "gold"
     },
@@ -108,50 +116,49 @@
       "preset": "gold",
       "roughness": 0.12
     },
-    "floor": {
-      "preset": "matte_clay",
-      "color": "#e9edf3"
+    "plinth": {
+      "preset": "ceramic",
+      "color": "#2a2f3a",
+      "roughness": 0.3,
+      "clearcoat": 0.6
+    },
+    "plinth_trim": {
+      "preset": "gold",
+      "roughness": 0.25
     },
     "headline": {
-      "unlit": true,
-      "color": "#0f172a"
+      "color": "#141a24",
+      "metalness": 0.2,
+      "roughness": 0.35
     },
     "subhead": {
       "unlit": true,
-      "color": "#475569"
+      "color": "#5b6472"
+    },
+    "kicker": {
+      "unlit": true,
+      "color": "#9a7b3c"
+    },
+    "rule": {
+      "unlit": true,
+      "color": "#b8ad98"
     }
   },
   "nodes": {
     "product": {
       "transform": {
         "position": [
-          2.1,
+          2.9,
           -3,
           0
         ]
-      }
-    },
-    "body": {
-      "parent": "product",
-      "mesh": {
-        "geometry": {
-          "rounded_box": {
-            "size": [
-              1.6,
-              2.4,
-              0.5
-            ],
-            "radius": 0.2
-          }
-        },
-        "material": "body"
       }
     },
     "floor": {
       "transform": {
         "position": [
           0,
-          -1.4,
+          -1.61,
           0
         ],
         "rotation": [
@@ -171,64 +178,38 @@
           }
         },
         "material": "floor",
-        "cast_shadows": false
+        "cast_shadows": false,
+        "receive_shadows": false
       }
     },
-    "title": {
-      "transform": {
-        "position": [
-          -3.3,
-          0.45,
-          0
-        ]
-      },
-      "text": {
-        "content": "Motion SDK",
-        "font": "display_black",
-        "size": 0.55,
-        "align": "left",
-        "material": "headline",
-        "animate_in": {
-          "preset": "fade_up",
-          "start": 0.6,
-          "stagger": 0.04
-        }
-      }
-    },
-    "subtitle": {
-      "transform": {
-        "position": [
-          -3.3,
-          -0.3,
-          0
-        ]
-      },
-      "text": {
-        "content": "3D motion your agents can write",
-        "font": "inter",
-        "size": 0.2,
-        "align": "left",
-        "max_width": 4.2,
-        "material": "subhead",
-        "animate_in": {
-          "preset": "blur_in",
-          "start": 1.4,
-          "stagger": 0.015
-        }
+    "body": {
+      "parent": "product",
+      "mesh": {
+        "geometry": {
+          "rounded_box": {
+            "size": [
+              1.6,
+              2.4,
+              0.5
+            ],
+            "radius": 0.2
+          }
+        },
+        "material": "body"
       }
     },
     "halo": {
       "parent": "product",
       "transform": {
-        "rotation": [
-          90,
-          0,
-          0
-        ],
         "position": [
           0,
           0.35,
           0.28
+        ],
+        "rotation": [
+          90,
+          0,
+          0
         ]
       },
       "mesh": {
@@ -265,6 +246,125 @@
           }
         }
       }
+    },
+    "plinth": {
+      "parent": "product",
+      "transform": {
+        "position": [
+          0,
+          -1.3,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 1.45,
+            "height": 0.22
+          }
+        },
+        "material": "plinth"
+      }
+    },
+    "plinth_ring": {
+      "parent": "product",
+      "transform": {
+        "position": [
+          0,
+          -1.19,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "torus": {
+            "radius": 1.45,
+            "tube": 0.018
+          }
+        },
+        "material": "plinth_trim"
+      }
+    },
+    "kicker": {
+      "transform": {
+        "position": [
+          -4.6,
+          1.25,
+          0
+        ]
+      },
+      "text": {
+        "content": "KEYNOTE  /  PRODUCT REVEAL",
+        "font": "jetbrains_mono",
+        "size": 0.17,
+        "align": "left",
+        "material": "kicker",
+        "letter_spacing": 0.24
+      }
+    },
+    "rule": {
+      "transform": {
+        "position": [
+          -4.05,
+          0.98,
+          0
+        ]
+      },
+      "mesh": {
+        "geometry": {
+          "shape": {
+            "rect": [
+              1.1,
+              0.018
+            ]
+          }
+        },
+        "material": "rule"
+      }
+    },
+    "title": {
+      "transform": {
+        "position": [
+          -4.6,
+          0.35,
+          0
+        ]
+      },
+      "text": {
+        "content": "Motion SDK",
+        "font": "display_black",
+        "size": 0.72,
+        "align": "left",
+        "material": "headline",
+        "depth": 0.12,
+        "letter_spacing": -0.03,
+        "animate_in": {
+          "preset": "flip_in",
+          "start": 0.5,
+          "stagger": 0.05
+        }
+      }
+    },
+    "subtitle": {
+      "transform": {
+        "position": [
+          -4.6,
+          -0.45,
+          0
+        ]
+      },
+      "text": {
+        "content": "3D motion your agents can write",
+        "font": "inter",
+        "size": 0.25,
+        "align": "left",
+        "material": "subhead",
+        "animate_in": {
+          "preset": "blur_in",
+          "start": 1.3,
+          "stagger": 0.015
+        }
+      }
     }
   },
   "timeline": {
@@ -278,7 +378,7 @@
           {
             "t": 0,
             "value": [
-              2.1,
+              2.9,
               -3,
               0
             ],
@@ -287,8 +387,8 @@
           {
             "t": 1.8,
             "value": [
-              2.1,
-              0.1,
+              2.9,
+              -0.2,
               0
             ]
           }
@@ -321,21 +421,6 @@
               -18,
               0
             ]
-          }
-        ]
-      },
-      "title_fade": {
-        "target": "title",
-        "property": "opacity",
-        "keyframes": [
-          {
-            "t": 0,
-            "value": 0,
-            "easing": "ease_out_expo"
-          },
-          {
-            "t": 1.2,
-            "value": 1
           }
         ]
       },

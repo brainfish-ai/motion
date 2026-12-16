@@ -1,0 +1,166 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/roof-hipped",
+  "name": "Hipped roof",
+  "category": "buildings",
+  "kind": "model",
+  "description": "Clay tile roof (slate with `tiles`) sloping on all four sides to a short ridge, with hip caps, white fascias and a brick chimney. Sits on top of a house's walls.",
+  "tags": [
+    "roof",
+    "hipped",
+    "tiles",
+    "pitched",
+    "chimney",
+    "house",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "roof",
+      "seed": 0,
+      "params": {
+        "style": "hipped"
+      }
+    }
+  },
+  "build": {
+    "sha256": "0edee9daef4c24e4b30ef474d7b6d810bd85f0a2125a2fd62cf42d49d931725e",
+    "bytes": 33972,
+    "pivot": "ground_center",
+    "size": [
+      6.73,
+      3.541,
+      5.73
+    ],
+    "bounds": {
+      "min": [
+        -3.365,
+        0.0,
+        -2.865
+      ],
+      "max": [
+        3.365,
+        3.541,
+        2.865
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 732,
+        "vertices": 1151,
+        "bytes": 33972,
+        "sha256": "0edee9daef4c24e4b30ef474d7b6d810bd85f0a2125a2fd62cf42d49d931725e"
+      },
+      {
+        "level": 1,
+        "triangles": 462,
+        "vertices": 834,
+        "bytes": 26008,
+        "sha256": "f653a6faa881a75026f61373640f80ba77c2f73aabf7a04558ba6cc5ecc88f26"
+      }
+    ],
+    "materials": {
+      "brick": {
+        "preset": "brick",
+        "library": "materials/brick-red",
+        "material": {
+          "color": "#8a4a35",
+          "metalness": 0.0,
+          "roughness": 0.9,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.04
+          }
+        }
+      },
+      "pot": {
+        "material": {
+          "color": "#b0603c",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "pattern": "noise",
+            "scale": 0.05
+          }
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#c3bba9",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#a0998b",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      },
+      "tile": {
+        "library": "materials/roof-tiles-clay",
+        "material": {
+          "color": "#a2513a",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "tile_dark": {
+        "library": "materials/roof-tiles-clay",
+        "material": {
+          "color": "#7c3b29",
+          "metalness": 0.0,
+          "roughness": 0.7,
+          "surface": {
+            "bump": 0.1,
+            "contrast": 0.2,
+            "pattern": "noise",
+            "scale": 0.6
+          }
+        }
+      },
+      "trim": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#ebe6da",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "underlay": {
+        "material": {
+          "color": "#2a2420",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "params": {
+      "chimney": true,
+      "depth": 5.0,
+      "overhang": 0.3,
+      "pitch": 35.0,
+      "style": "hipped",
+      "tiles": "clay",
+      "width": 6.0
+    },
+    "thumbnail": {
+      "file": "roof-hipped.png",
+      "sha256": "2b4592091ce0eb5a77e8cdc193f5f4852bb0ff6597f1e2e29045263c8644aebb",
+      "key": "5ff8886df14acbba81eeee08d20c4588593855270599c2601c8a0013a55771b0"
+    }
+  }
+}

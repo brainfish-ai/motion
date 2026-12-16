@@ -2,23 +2,34 @@
 //! applied, kept per (node, mesh) so a scene node can pick parts by name.
 //! Reads `.glb` and `.gltf` (buffers embedded as data URIs, or files that
 //! `resolve` loads). Skins and animation clips are kept so a node can play
-//! a clip ([`Model::posed`]). Morph targets (Blender shape keys) are kept
+//! a clip ([`Model::posed`]). Morph targets are kept
 //! too: their position and normal offsets blend by the mesh's default
-//! weights, a clip's `weights` channels and per-name overrides. Materials
-//! and textures are ignored: the scene node's material shades the model.
+//! weights, a clip's `weights` channels and per-name overrides. With the
+//! `model-materials` feature the file's materials and images are read too
+//! (see [`material`]): a node that sets no `material` is shaded with them.
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::Value;
 
 use crate::geometry::{MeshData, Vertex};
 
+#[cfg(feature = "meshopt")]
+mod meshopt;
+
+#[cfg(feature = "model-materials")]
+mod material;
+#[cfg(feature = "model-materials")]
+pub use material::{is_own_texture, material_name};
+
 /// A parsed model.
 #[derive(Debug, Clone, Default)]
 pub struct Model {
     parts: Vec<Part>,
-    nodes: Vec<Joint>,
+    pub(crate) nodes: Vec<Joint>,
     skins: Vec<Skin>,
-    clips: Vec<Clip>,
+    pub(crate) clips: Vec<Clip>,
+    #[cfg(feature = "model-materials")]
+    own: material::Materials,
 }
 
 #[derive(Debug, Clone)]
@@ -42,6 +53,9 @@ struct Part {
     targets: Vec<Target>,
     names: Vec<String>,
     defaults: Vec<f32>,
+    /// The primitive's glTF material.
+    #[cfg(feature = "model-materials")]
+    material: Option<usize>,
 }
 
 #[derive(Debug, Clone)]
@@ -112,12 +126,40 @@ pub fn no_morph(_: &str, _: usize) -> Option<f32> {
 
 /// A glTF node's name, parent and rest transform (what clips animate).
 #[derive(Debug, Clone)]
-struct Joint {
-    name: String,
-    parent: Option<usize>,
+pub(crate) struct Joint {
+    pub(crate) name: String,
+    pub(crate) parent: Option<usize>,
+    pub(crate) t: Vec3,
+    pub(crate) r: Quat,
+    pub(crate) s: Vec3,
+}
+
+/// A node's local translation, rotation and scale while it is posed.
+#[derive(Debug, Clone, Copy)]
+struct Trs {
     t: Vec3,
     r: Quat,
     s: Vec3,
+}
+
+impl Trs {
+    fn of(j: &Joint) -> Self {
+        Self {
+            t: j.t,
+            r: j.r,
+            s: j.s,
+        }
+    }
+}
+
+/// Buffers reused to pose a model every frame without allocating.
+#[derive(Debug, Clone, Default)]
+pub struct PoseScratch {
+    trs: Vec<Trs>,
+    world: Vec<Mat4>,
+    placed: Vec<bool>,
+    #[cfg(feature = "gpu-skin")]
+    w: Vec<f32>,
 }
 
 #[derive(Debug, Clone)]
@@ -129,26 +171,29 @@ struct Skin {
 /// An animation clip: channels that key one node's translation, rotation or
 /// scale.
 #[derive(Debug, Clone)]
-struct Clip {
-    name: String,
-    duration: f32,
-    channels: Vec<Channel>,
+pub(crate) struct Clip {
+    pub(crate) name: String,
+    pub(crate) duration: f32,
+    pub(crate) channels: Vec<Channel>,
+    /// Ground travel over one play of the clip (model space), taken out of
+    /// its hips by retargeting; root motion moves the node by it.
+    pub(crate) travel: Vec3,
 }
 
 #[derive(Debug, Clone)]
-struct Channel {
-    node: usize,
+pub(crate) struct Channel {
+    pub(crate) node: usize,
     /// 0 translation, 1 rotation, 2 scale, 3 morph weights.
-    path: u8,
+    pub(crate) path: u8,
     /// Values per key for `weights` (the mesh's target count), else 0.
-    width: usize,
-    /// 0 linear, 1 step, 2 cubic spline (three values per key).
-    interp: u8,
-    times: Vec<f32>,
-    values: Vec<f32>,
+    pub(crate) width: usize,
+    /// 0 linear, 1 step, 2 cubic Hermite (three values per key).
+    pub(crate) interp: u8,
+    pub(crate) times: Vec<f32>,
+    pub(crate) values: Vec<f32>,
 }
 
-type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
+pub(crate) type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
 
 impl Model {
     /// Parse `.glb` or `.gltf` bytes. `resolve` loads buffers stored in
@@ -164,6 +209,9 @@ impl Model {
         let doc: Value = serde_json::from_str(json).map_err(|e| format!("glTF JSON: {e}"))?;
         let mut buffers = Vec::new();
         for (i, b) in arr(&doc, "buffers").iter().enumerate() {
+            let fallback = b["extensions"]["EXT_meshopt_compression"]["fallback"]
+                .as_bool()
+                .unwrap_or(false);
             buffers.push(match b["uri"].as_str() {
                 Some(uri) => match uri.strip_prefix("data:") {
                     Some(rest) => rest
@@ -172,12 +220,22 @@ impl Model {
                         .ok_or("buffer data URI is not base64")?,
                     None => resolve(uri)?,
                 },
-                None if i == 0 => bin.ok_or("no BIN chunk for buffer 0")?.to_vec(),
+                None if i == 0 && !fallback => bin.ok_or("no BIN chunk for buffer 0")?.to_vec(),
+                None if fallback => Vec::new(),
                 None => return Err(format!("buffer {i} has no uri")),
             });
         }
-        let gl = Gltf { doc: &doc, buffers };
-        let mut model = Model::default();
+        let decoded_views = decode_meshopt_views(&doc, &buffers)?;
+        let gl = Gltf {
+            doc: &doc,
+            buffers,
+            decoded_views,
+        };
+        let mut model = Model {
+            #[cfg(feature = "model-materials")]
+            own: material::read(&doc, &gl.buffers, resolve),
+            ..Default::default()
+        };
         let nodes = arr(&doc, "nodes");
         for n in nodes {
             let (s, r, t) = local(n).to_scale_rotation_translation();
@@ -225,6 +283,7 @@ impl Model {
                     .map_or_else(|| format!("{k}"), Into::into),
                 duration: 0.0,
                 channels: Vec::new(),
+                travel: Vec3::ZERO,
             };
             let samplers = arr(a, "samplers");
             for c in arr(a, "channels") {
@@ -319,7 +378,7 @@ impl Model {
                     parts: vec![model.parts[k].clone()],
                     nodes: model.nodes.clone(),
                     skins: model.skins.clone(),
-                    clips: Vec::new(),
+                    ..Default::default()
                 };
                 one.posed(None, None, 0, 0.0, false, &mut rest);
                 model.parts[k].vertices.clone_from(&rest);
@@ -423,6 +482,85 @@ impl Model {
     /// Length of clip `clip` in seconds.
     pub fn clip_duration(&self, clip: usize) -> f32 {
         self.clips.get(clip).map_or(0.0, |c| c.duration)
+    }
+
+    /// Ground travel over one play of clip `clip` (model space, before
+    /// `fit`): zero unless retargeting took root motion out of it.
+    pub fn clip_travel(&self, clip: usize) -> Vec3 {
+        self.clips.get(clip).map_or(Vec3::ZERO, |c| c.travel)
+    }
+
+    /// For every glTF node, the rest-pose centroid of the vertices it moves
+    /// most (their largest skin weight is its, above one half): a bone's
+    /// direction when it has no child joint to point at.
+    #[cfg(feature = "humanoid")]
+    pub(crate) fn joint_centroids(&self) -> Vec<Option<Vec3>> {
+        let mut sum = vec![(Vec3::ZERO, 0u32); self.nodes.len()];
+        self.joint_vertices(|n, p| {
+            if let Some(s) = sum.get_mut(n) {
+                s.0 += p;
+                s.1 += 1;
+            }
+        });
+        sum.into_iter()
+            .map(|(p, n)| (n > 0).then(|| p / n as f32))
+            .collect()
+    }
+
+    /// Calls `f(node, rest position)` (model space) for every skinned
+    /// vertex whose largest weight, above one half, is node `node`'s.
+    #[cfg(feature = "humanoid")]
+    pub(crate) fn joint_vertices(&self, mut f: impl FnMut(usize, Vec3)) {
+        let world = world_from(&self.nodes);
+        for p in &self.parts {
+            let Some(skin) = p.skin.and_then(|k| self.skins.get(k)) else {
+                continue;
+            };
+            for (v, (j, w)) in p.local.iter().zip(&p.weights) {
+                let k = (0..4).fold(0, |b, k| if w[k] > w[b] { k } else { b });
+                let Some(&n) = skin.joints.get(j[k] as usize) else {
+                    continue;
+                };
+                if w[k] > 0.5 && n < world.len() {
+                    let ib = skin
+                        .inverse_bind
+                        .get(j[k] as usize)
+                        .copied()
+                        .unwrap_or(Mat4::IDENTITY);
+                    f(n, (world[n] * ib).transform_point3(v.position.into()));
+                }
+            }
+        }
+    }
+
+    /// The lowest rest-pose vertex along `dir` (model space), if the model
+    /// has any.
+    #[cfg(feature = "humanoid")]
+    pub(crate) fn rest_lowest(&self, dir: Vec3) -> Option<f32> {
+        self.parts
+            .iter()
+            .flat_map(|p| &p.vertices)
+            .map(|v| Vec3::from(v.position).dot(dir))
+            .reduce(f32::min)
+    }
+
+    /// Every node's local transform with clip `clip` sampled at clip time
+    /// `t` (no looping) over the rest pose, into `out`.
+    #[cfg(feature = "humanoid")]
+    pub(crate) fn local_pose(&self, clip: usize, t: f32, out: &mut Vec<Joint>) {
+        out.clone_from(&self.nodes);
+        let Some(c) = self.clips.get(clip) else {
+            return;
+        };
+        for ch in c.channels.iter().filter(|ch| ch.path != 3) {
+            let v = ch.sample(t);
+            let j = &mut out[ch.node];
+            match ch.path {
+                0 => j.t = Vec3::new(v[0], v[1], v[2]),
+                1 => j.r = Quat::from_array(v).normalize(),
+                _ => j.s = Vec3::new(v[0], v[1], v[2]),
+            }
+        }
     }
 
     /// Write the vertices of [`Model::select`] posed by clip `clip` at
@@ -530,6 +668,11 @@ impl Model {
         cache.mats = world;
     }
 
+    /// Name of glTF node `i` (empty when out of range or unnamed).
+    pub fn node_name(&self, i: usize) -> &str {
+        self.nodes.get(i).map_or("", |n| n.name.as_str())
+    }
+
     /// Index of the first glTF node with the given name.
     pub fn node_index(&self, name: &str) -> Option<usize> {
         self.nodes.iter().position(|n| n.name == name)
@@ -593,7 +736,16 @@ impl Model {
     /// World matrices of every glTF node posed by `play` (its main clip,
     /// then its layers), and the main clip time it sampled.
     fn pose(&self, play: &Playback<'_>) -> (Vec<Mat4>, f32) {
-        let mut nodes = self.nodes.clone();
+        let mut s = PoseScratch::default();
+        let t = self.pose_into(play, &mut s);
+        (s.world, t)
+    }
+
+    /// [`Model::pose`] into `s.world`, allocation-free once `s` has grown.
+    fn pose_into(&self, play: &Playback<'_>, s: &mut PoseScratch) -> f32 {
+        let nodes = &mut s.trs;
+        nodes.clear();
+        nodes.extend(self.nodes.iter().map(Trs::of));
         let mut t = 0.0;
         if let Some(c) = self.clips.get(play.clip) {
             t = c.wrap(play.time, play.looped);
@@ -651,7 +803,8 @@ impl Model {
                 (j.s, j.r, j.t) = (s, r.normalize(), t);
             }
         }
-        (world_from(&nodes), t)
+        world_into(&self.nodes, &s.trs, &mut s.world, &mut s.placed);
+        t
     }
 
     /// Names of the meshes and nodes it has (for error messages).
@@ -669,6 +822,175 @@ impl Model {
 
     pub fn triangle_count(&self) -> usize {
         self.parts.iter().map(|p| p.indices.len() / 3).sum()
+    }
+
+    /// The file's materials as spec materials, by glTF material index.
+    /// Their maps name [`Model::images`].
+    #[cfg(feature = "model-materials")]
+    pub fn materials(&self) -> &[motion_sdk_spec::Material] {
+        &self.own.materials
+    }
+
+    /// The decoded images the materials map, by texture name (PNG and
+    /// JPEG; other formats are left out and their maps dropped).
+    #[cfg(feature = "model-materials")]
+    pub fn images(&self) -> &[(String, crate::Image)] {
+        &self.own.images
+    }
+
+    /// The triangles of [`Model::select`] grouped by glTF material (in
+    /// order of first use; `None` for primitives without one), indexing
+    /// its vertices and those of every pose.
+    #[cfg(feature = "model-materials")]
+    pub fn material_groups(&self, name: Option<&str>) -> Vec<(Option<usize>, Vec<u32>)> {
+        let mut out: Vec<(Option<usize>, Vec<u32>)> = Vec::new();
+        let mut base = 0;
+        for p in self.picked(name) {
+            let k = match out.iter().position(|(m, _)| *m == p.material) {
+                Some(k) => k,
+                None => {
+                    out.push((p.material, Vec::new()));
+                    out.len() - 1
+                }
+            };
+            out[k].1.extend(p.indices.iter().map(|i| i + base));
+            base += p.vertices.len() as u32;
+        }
+        out
+    }
+}
+
+/// What the GPU needs to pose the parts named `name` (see `skin_gpu.rs`),
+/// in [`Model::select`] vertex order. Every vertex blends four slots of a
+/// matrix table: slot 0 is the identity, then each part's joints in skin
+/// order (or its node alone when it has no skin).
+#[cfg(feature = "gpu-skin")]
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SkinData {
+    /// Mesh-space rest vertices.
+    pub vertices: Vec<Vertex>,
+    /// Per vertex: four table slots, their weights, and the range of its
+    /// entries in `deltas` (start, count).
+    pub joints: Vec<([u32; 4], [f32; 4], [u32; 2])>,
+    /// Non-zero morph offsets: (morph weight slot, position, normal).
+    pub deltas: Vec<(u32, [f32; 3], [f32; 3])>,
+    /// Matrix table and morph weight lengths.
+    pub mats: usize,
+    pub weights: usize,
+}
+
+#[cfg(feature = "gpu-skin")]
+impl Model {
+    pub(crate) fn skin_data(&self, name: Option<&str>) -> SkinData {
+        let mut d = SkinData {
+            mats: 1,
+            ..Default::default()
+        };
+        for p in self.picked(name) {
+            let base = d.mats as u32;
+            let joints = p
+                .skin
+                .and_then(|k| self.skins.get(k))
+                .map(|s| s.joints.len());
+            d.mats += joints.unwrap_or(1);
+            let wbase = d.weights as u32;
+            d.weights += p.targets.len();
+            for (e, v) in p.local.iter().enumerate() {
+                d.vertices.push(*v);
+                // Out-of-range joints read the identity, as on the CPU.
+                let slot = |j: u16, n: usize| if (j as usize) < n { base + j as u32 } else { 0 };
+                let (j, w) = match (joints, p.weights.get(e)) {
+                    (Some(n), Some((j, w))) => (j.map(|j| slot(j, n)), *w),
+                    _ => ([base, 0, 0, 0], [1.0, 0.0, 0.0, 0.0]),
+                };
+                let start = d.deltas.len() as u32;
+                for (k, t) in p.targets.iter().enumerate() {
+                    let dp = t.position[e];
+                    let dn = t.normal.get(e).copied().unwrap_or_default();
+                    if dp != [0.0; 3] || dn != [0.0; 3] {
+                        d.deltas.push((wbase + k as u32, dp, dn));
+                    }
+                }
+                d.joints
+                    .push((j, w, [start, d.deltas.len() as u32 - start]));
+            }
+        }
+        d
+    }
+
+    /// The matrix table and morph weights of [`Model::skin_data`] for
+    /// `play`, with `fit` (a [`Model::fit_matrix`]) folded into every
+    /// matrix. Allocation-free once `s`, `mats` and `weights` have grown.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn skin_pose(
+        &self,
+        name: Option<&str>,
+        fit: Mat4,
+        play: Playback<'_>,
+        morph: MorphFn<'_>,
+        s: &mut PoseScratch,
+        mats: &mut Vec<Mat4>,
+        weights: &mut Vec<f32>,
+    ) {
+        let t = self.pose_into(&play, s);
+        let clip = self.clips.get(play.clip).map(|c| (c, t));
+        self.skin_table(
+            name,
+            (&s.world, fit),
+            clip,
+            morph,
+            &mut s.w,
+            (mats, weights),
+        );
+    }
+
+    /// [`Model::skin_pose`] from pre-fitted glTF node matrices, as
+    /// [`Model::posed_with_fitted_world`] takes them.
+    pub(crate) fn skin_pose_fitted(
+        &self,
+        name: Option<&str>,
+        fitted_world: &[Mat4],
+        morph: MorphFn<'_>,
+        s: &mut PoseScratch,
+        out: (&mut Vec<Mat4>, &mut Vec<f32>),
+    ) {
+        self.skin_table(
+            name,
+            (fitted_world, Mat4::IDENTITY),
+            None,
+            morph,
+            &mut s.w,
+            out,
+        );
+    }
+
+    fn skin_table(
+        &self,
+        name: Option<&str>,
+        (world, fit): (&[Mat4], Mat4),
+        clip: Option<(&Clip, f32)>,
+        morph: MorphFn<'_>,
+        w: &mut Vec<f32>,
+        (mats, weights): (&mut Vec<Mat4>, &mut Vec<f32>),
+    ) {
+        mats.clear();
+        weights.clear();
+        mats.push(Mat4::IDENTITY);
+        let at = |j: usize| world.get(j).copied().unwrap_or(Mat4::IDENTITY);
+        for p in self.picked(name) {
+            match p.skin.and_then(|k| self.skins.get(k)) {
+                Some(skin) => mats.extend(
+                    skin.joints
+                        .iter()
+                        .zip(&skin.inverse_bind)
+                        .map(|(&j, ib)| fit * at(j) * *ib),
+                ),
+                None => mats.push(fit * at(p.at)),
+            }
+            let (c, t) = clip.map_or((None, 0.0), |(c, t)| (Some(c), t));
+            p.weights_at(c, t, morph, w);
+            weights.extend_from_slice(w);
+        }
     }
 }
 
@@ -746,27 +1068,41 @@ impl Part {
     }
 }
 
-fn world_from(nodes: &[Joint]) -> Vec<Mat4> {
-    let mut world: Vec<Option<Mat4>> = vec![None; nodes.len()];
+pub(crate) fn world_from(nodes: &[Joint]) -> Vec<Mat4> {
+    let trs: Vec<Trs> = nodes.iter().map(Trs::of).collect();
+    let mut world = Vec::new();
+    world_into(nodes, &trs, &mut world, &mut Vec::new());
+    world
+}
+
+/// World matrices from local transforms `trs` and the parents in `nodes`.
+fn world_into(nodes: &[Joint], trs: &[Trs], world: &mut Vec<Mat4>, placed: &mut Vec<bool>) {
+    world.clear();
+    world.resize(nodes.len(), Mat4::IDENTITY);
+    placed.clear();
+    placed.resize(nodes.len(), false);
+    let mut chain = [0usize; 66];
     for i in 0..nodes.len() {
         // Walk up to the first placed ancestor, then back down.
-        let mut chain = vec![i];
-        while let Some(p) = nodes[*chain.last().unwrap_or(&i)].parent {
-            if world[p].is_some() || chain.len() > 64 {
+        chain[0] = i;
+        let mut n = 1;
+        while let Some(p) = nodes[chain[n - 1]].parent {
+            if placed[p] || n > 64 {
                 break;
             }
-            chain.push(p);
+            chain[n] = p;
+            n += 1;
         }
-        for &k in chain.iter().rev() {
-            let j = &nodes[k];
+        for &k in chain[..n].iter().rev() {
+            let j = &trs[k];
             let m = Mat4::from_scale_rotation_translation(j.s, j.r, j.t);
-            world[k] = Some(match j.parent.and_then(|p| world[p]) {
-                Some(pm) => pm * m,
+            world[k] = match nodes[k].parent.filter(|&p| placed[p]) {
+                Some(p) => world[p] * m,
                 None => m,
-            });
+            };
+            placed[k] = true;
         }
     }
-    world.into_iter().map(|m| m.unwrap_or_default()).collect()
 }
 
 fn glb(b: &[u8]) -> Result<(&[u8], Option<&[u8]>), String> {
@@ -816,9 +1152,72 @@ fn local(n: &Value) -> Mat4 {
     Mat4::from_scale_rotation_translation(s.into(), Quat::from_array(r).normalize(), t.into())
 }
 
+#[cfg(feature = "meshopt")]
+fn decode_meshopt_views(doc: &Value, buffers: &[Vec<u8>]) -> Result<Vec<Option<Vec<u8>>>, String> {
+    let views = arr(doc, "bufferViews");
+    let mut out = Vec::with_capacity(views.len());
+    for v in views {
+        let ext = &v["extensions"]["EXT_meshopt_compression"];
+        if ext.is_object() {
+            let bi = index(&ext["buffer"]).ok_or("EXT_meshopt_compression: missing buffer")?;
+            let buf = buffers
+                .get(bi)
+                .ok_or("EXT_meshopt_compression: buffer index out of range")?;
+            let byte_offset = ext["byteOffset"].as_u64().unwrap_or(0) as usize;
+            let byte_length = ext["byteLength"]
+                .as_u64()
+                .ok_or("EXT_meshopt_compression: missing byteLength")?
+                as usize;
+            let byte_stride = ext["byteStride"]
+                .as_u64()
+                .ok_or("EXT_meshopt_compression: missing byteStride")?
+                as usize;
+            let count = ext["count"]
+                .as_u64()
+                .ok_or("EXT_meshopt_compression: missing count")? as usize;
+            let mode = meshopt::Mode::parse(
+                ext["mode"]
+                    .as_str()
+                    .ok_or("EXT_meshopt_compression: missing mode")?,
+            )?;
+            let filter = meshopt::Filter::parse(ext["filter"].as_str())?;
+            let end = byte_offset
+                .checked_add(byte_length)
+                .ok_or("EXT_meshopt_compression: byteOffset overflow")?;
+            let src = buf
+                .get(byte_offset..end)
+                .ok_or("EXT_meshopt_compression: compressed slice out of bounds")?;
+            out.push(Some(meshopt::decode_gltf_buffer(
+                count,
+                byte_stride,
+                src,
+                mode,
+                filter,
+            )?));
+        } else {
+            out.push(None);
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(not(feature = "meshopt"))]
+fn decode_meshopt_views(doc: &Value, _buffers: &[Vec<u8>]) -> Result<Vec<Option<Vec<u8>>>, String> {
+    let views = arr(doc, "bufferViews");
+    for v in views {
+        if v["extensions"]["EXT_meshopt_compression"].is_object() {
+            return Err(
+                "glTF uses EXT_meshopt_compression; enable the `meshopt` feature to load it".into(),
+            );
+        }
+    }
+    Ok(Vec::new())
+}
+
 struct Gltf<'a> {
     doc: &'a Value,
     buffers: Vec<Vec<u8>>,
+    decoded_views: Vec<Option<Vec<u8>>>,
 }
 
 /// An accessor's elements as `f32` (normalized integers scaled to 0..1 or
@@ -829,6 +1228,20 @@ struct Accessor {
 }
 
 impl Gltf<'_> {
+    fn view_bytes(&self, vi: usize) -> Result<(&[u8], usize), String> {
+        if let Some(Some(decoded)) = self.decoded_views.get(vi) {
+            return Ok((decoded.as_slice(), 0));
+        }
+        let v = self.doc["bufferViews"]
+            .get(vi)
+            .ok_or("bufferView index out of range")?;
+        let buf = index(&v["buffer"])
+            .and_then(|b| self.buffers.get(b))
+            .ok_or("buffer index out of range")?;
+        let offset = v["byteOffset"].as_u64().unwrap_or(0) as usize;
+        Ok((buf.as_slice(), offset))
+    }
+
     fn accessor(&self, i: usize) -> Result<Accessor, String> {
         let a = self.doc["accessors"]
             .get(i)
@@ -857,11 +1270,8 @@ impl Gltf<'_> {
         let v = self.doc["bufferViews"]
             .get(vi)
             .ok_or("bufferView index out of range")?;
-        let buf = index(&v["buffer"])
-            .and_then(|b| self.buffers.get(b))
-            .ok_or("buffer index out of range")?;
-        let start = v["byteOffset"].as_u64().unwrap_or(0) as usize
-            + a["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let (buf, view_offset) = self.view_bytes(vi)?;
+        let start = view_offset + a["byteOffset"].as_u64().unwrap_or(0) as usize;
         let stride = v["byteStride"].as_u64().map_or(size * n, |s| s as usize);
         for e in 0..count {
             for c in 0..n {
@@ -885,22 +1295,20 @@ impl Gltf<'_> {
 
     fn indices(&self, i: usize) -> Result<Vec<u32>, String> {
         let a = &self.doc["accessors"][i];
-        if a["componentType"].as_u64() == Some(5125) && index(&a["bufferView"]).is_some() {
-            // Exact for any index (f32 is only exact below 2^24).
-            let v = &self.doc["bufferViews"][index(&a["bufferView"]).unwrap_or(0)];
-            let buf = index(&v["buffer"])
-                .and_then(|b| self.buffers.get(b))
-                .ok_or("buffer index out of range")?;
-            let start = v["byteOffset"].as_u64().unwrap_or(0) as usize
-                + a["byteOffset"].as_u64().unwrap_or(0) as usize;
-            let count = a["count"].as_u64().unwrap_or(0) as usize;
-            let bytes = buf
-                .get(start..start + count * 4)
-                .ok_or("indices read past their buffer")?;
-            return Ok(bytes
-                .chunks_exact(4)
-                .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-                .collect());
+        if a["componentType"].as_u64() == Some(5125) {
+            if let Some(vi) = index(&a["bufferView"]) {
+                // Exact for any index (f32 is only exact below 2^24).
+                let (buf, view_offset) = self.view_bytes(vi)?;
+                let start = view_offset + a["byteOffset"].as_u64().unwrap_or(0) as usize;
+                let count = a["count"].as_u64().unwrap_or(0) as usize;
+                let bytes = buf
+                    .get(start..start + count * 4)
+                    .ok_or("indices read past their buffer")?;
+                return Ok(bytes
+                    .chunks_exact(4)
+                    .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                    .collect());
+            }
         }
         Ok(self.accessor(i)?.values.iter().map(|&x| x as u32).collect())
     }
@@ -1051,6 +1459,8 @@ impl Gltf<'_> {
                 targets,
                 names,
                 defaults,
+                #[cfg(feature = "model-materials")]
+                material: index(&p["material"]),
             };
             let mut w = Vec::new();
             part.weights_at(None, 0.0, &no_morph, &mut w);

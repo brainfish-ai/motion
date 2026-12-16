@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.8"
+version = "0.3.1"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -17,6 +17,7 @@ motion-sdk-core = { path = "crates/motion-sdk-core" }
 motion-sdk-render = { path = "crates/motion-sdk-render", default-features = false }
 motion-sdk-export = { path = "crates/motion-sdk-export" }
 motion-sdk-verify = { path = "crates/motion-sdk-verify" }
+motion-sdk-assets = { path = "crates/motion-sdk-assets" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"
@@ -33,7 +34,7 @@ allocation-counter = "0.8"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 clap = { version = "4", features = ["derive"] }
 gif = "0.14"
-color_quant = "1.1"
+color_quant = "2.0"
 openh264 = { version = "0.9.10", default-features = false }
 taffy = { version = "0.9", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "taffy_tree"] }
 

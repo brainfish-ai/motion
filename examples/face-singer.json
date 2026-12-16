@@ -1,0 +1,674 @@
+{
+  "audio": [
+    {
+      "src": "face/juno-song.wav"
+    }
+  ],
+  "camera": {
+    "fov": 32,
+    "position": [
+      0.32,
+      1.86,
+      2.3
+    ],
+    "target": [
+      0,
+      1.62,
+      0
+    ]
+  },
+  "canvas": {
+    "fps": 30,
+    "height": 1080,
+    "width": 1080
+  },
+  "environment": {
+    "background": {
+      "radial_gradient": {
+        "inner": "#3a2f4f",
+        "outer": "#0e0b16"
+      }
+    },
+    "reflections": "none"
+  },
+  "lighting": {
+    "rig": "studio_soft"
+  },
+  "materials": {
+    "brow": {
+      "color": "#2e1b12",
+      "roughness": 0.7
+    },
+    "eye_white": {
+      "color": "#f6f3ee",
+      "roughness": 0.15
+    },
+    "hair": {
+      "color": "#3b2418",
+      "roughness": 0.6
+    },
+    "iris": {
+      "color": "#3c7a5a",
+      "roughness": 0.2
+    },
+    "mouth": {
+      "color": "#4a1420",
+      "roughness": 0.8
+    },
+    "pupil": {
+      "color": "#08080c",
+      "roughness": 0.1
+    },
+    "shirt": {
+      "color": "#e2c14b",
+      "roughness": 0.7
+    },
+    "skin": {
+      "color": "#e9a77f",
+      "roughness": 0.55
+    },
+    "teeth": {
+      "color": "#f4efe6",
+      "roughness": 0.35
+    },
+    "tongue": {
+      "color": "#c45a62",
+      "roughness": 0.5
+    }
+  },
+  "nodes": {
+    "brow_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "BrowL",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "brow"
+      },
+      "parent": "head"
+    },
+    "brow_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "BrowR",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "brow"
+      },
+      "parent": "head"
+    },
+    "chest": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Torso",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "shirt"
+      },
+      "parent": "juno",
+      "transform": {
+        "position": [
+          0,
+          1,
+          0
+        ]
+      }
+    },
+    "eye_l": {
+      "parent": "head",
+      "transform": {
+        "position": [
+          0.08830859420467572,
+          0.38081563332215645,
+          0.25461191598160493
+        ]
+      }
+    },
+    "eye_r": {
+      "parent": "head",
+      "transform": {
+        "position": [
+          -0.08830859420467572,
+          0.38081563332215645,
+          0.25461191598160493
+        ]
+      }
+    },
+    "eyeball_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Eye",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "eye_white"
+      },
+      "parent": "eye_l"
+    },
+    "eyeball_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Eye",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "eye_white"
+      },
+      "parent": "eye_r"
+    },
+    "gaze": {
+      "transform": {
+        "position": [
+          0.32,
+          1.86,
+          2.3
+        ]
+      }
+    },
+    "hair": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Hair",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "hair"
+      },
+      "parent": "head"
+    },
+    "head": {
+      "face": {
+        "blink": {
+          "at": [
+            3.05
+          ],
+          "lid_angle": 72,
+          "lids": [
+            "lid_l",
+            "lid_r"
+          ]
+        },
+        "breathe": {
+          "angle": 1.2,
+          "node": "chest",
+          "rate": 16
+        },
+        "eyes": {
+          "look_at": "gaze",
+          "nodes": [
+            "eye_l",
+            "eye_r"
+          ]
+        },
+        "head": {
+          "look_at": "gaze",
+          "neck": "neck",
+          "node": "head",
+          "range": [
+            35,
+            20
+          ]
+        }
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Head",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "neck",
+      "transform": {
+        "position": [
+          0,
+          0.12,
+          0
+        ]
+      }
+    },
+    "iris_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Iris",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "iris"
+      },
+      "parent": "eye_l"
+    },
+    "iris_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Iris",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "iris"
+      },
+      "parent": "eye_r"
+    },
+    "jaw": {
+      "parent": "head",
+      "transform": {
+        "position": [
+          0,
+          0.3919,
+          0.1423
+        ]
+      }
+    },
+    "juno": {},
+    "lid_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "LidUpper",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "head",
+      "transform": {
+        "position": [
+          0.08830859420467572,
+          0.38081563332215645,
+          0.25461191598160493
+        ]
+      }
+    },
+    "lid_low_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "LidLower",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "head",
+      "transform": {
+        "position": [
+          0.08830859420467572,
+          0.38081563332215645,
+          0.25461191598160493
+        ]
+      }
+    },
+    "lid_low_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "LidLower",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "head",
+      "transform": {
+        "position": [
+          -0.08830859420467572,
+          0.38081563332215645,
+          0.25461191598160493
+        ]
+      }
+    },
+    "lid_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "LidUpper",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "head",
+      "transform": {
+        "position": [
+          -0.08830859420467572,
+          0.38081563332215645,
+          0.25461191598160493
+        ]
+      }
+    },
+    "mouth": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "MouthInside",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "mouth"
+      },
+      "parent": "head"
+    },
+    "neck": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Neck",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "skin"
+      },
+      "parent": "chest",
+      "transform": {
+        "position": [
+          0,
+          0.3,
+          0
+        ]
+      }
+    },
+    "pupil_l": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Pupil",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "pupil"
+      },
+      "parent": "eye_l"
+    },
+    "pupil_r": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Pupil",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "pupil"
+      },
+      "parent": "eye_r"
+    },
+    "teeth_bottom": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "TeethLower",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "teeth"
+      },
+      "parent": "jaw"
+    },
+    "teeth_top": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "TeethUpper",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "teeth"
+      },
+      "parent": "head"
+    },
+    "tongue": {
+      "mesh": {
+        "geometry": {
+          "model": {
+            "mesh": "Tongue",
+            "src": "face/juno.glb"
+          }
+        },
+        "material": "tongue"
+      },
+      "parent": "jaw"
+    }
+  },
+  "timeline": {
+    "duration": 6.06,
+    "lipsync": {
+      "song": {
+        "audio": 0,
+        "jaw": {
+          "angle": 22,
+          "node": "jaw"
+        },
+        "target": "head",
+        "visemes": [
+          {
+            "t": 0.0,
+            "v": "X"
+          },
+          {
+            "t": 0.38,
+            "v": "A"
+          },
+          {
+            "t": 0.56,
+            "v": "D"
+          },
+          {
+            "t": 1.17,
+            "v": "E",
+            "w": 0.800000011920929
+          },
+          {
+            "t": 1.25,
+            "v": "D",
+            "w": 0.949999988079071
+          },
+          {
+            "t": 1.59,
+            "v": "E",
+            "w": 0.800000011920929
+          },
+          {
+            "t": 1.65,
+            "v": "C",
+            "w": 0.949999988079071
+          },
+          {
+            "t": 1.98,
+            "v": "F",
+            "w": 0.8500000238418579
+          },
+          {
+            "t": 2.03,
+            "v": "D",
+            "w": 0.949999988079071
+          },
+          {
+            "t": 2.61,
+            "v": "X"
+          },
+          {
+            "t": 2.77,
+            "v": "F",
+            "w": 0.8500000238418579
+          },
+          {
+            "t": 3.49,
+            "v": "B"
+          },
+          {
+            "t": 4.19,
+            "v": "D",
+            "w": 0.949999988079071
+          },
+          {
+            "t": 4.54,
+            "v": "C",
+            "w": 0.800000011920929
+          },
+          {
+            "t": 4.63,
+            "v": "D",
+            "w": 0.949999988079071
+          },
+          {
+            "t": 5.66,
+            "v": "X"
+          }
+        ]
+      }
+    },
+    "tracks": {
+      "brows": {
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 1.9,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 2.3,
+            "value": [
+              0,
+              0.012,
+              0
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0.012,
+              0
+            ]
+          },
+          {
+            "t": 3.4,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "property": "position",
+        "target": "brow_l"
+      },
+      "brows_r": {
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 1.9,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 2.3,
+            "value": [
+              0,
+              0.012,
+              0
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              0,
+              0.012,
+              0
+            ]
+          },
+          {
+            "t": 3.4,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "property": "position",
+        "target": "brow_r"
+      },
+      "gaze": {
+        "keyframes": [
+          {
+            "t": 0,
+            "value": [
+              0.32,
+              1.86,
+              2.3
+            ]
+          },
+          {
+            "t": 1.9,
+            "value": [
+              0.32,
+              1.86,
+              2.3
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 2.4,
+            "value": [
+              -0.5,
+              2.3,
+              1.6
+            ]
+          },
+          {
+            "t": 3,
+            "value": [
+              -0.4,
+              2.2,
+              1.7
+            ]
+          },
+          {
+            "easing": "ease_in_out_sine",
+            "t": 3.6,
+            "value": [
+              0.32,
+              1.86,
+              2.3
+            ]
+          }
+        ],
+        "property": "position",
+        "target": "gaze"
+      }
+    }
+  }
+}

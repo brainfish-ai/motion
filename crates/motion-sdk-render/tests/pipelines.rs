@@ -9,11 +9,11 @@ fn all_pipelines_build_on_lavapipe() {
     const MAX_VERTEX_ATTRS: usize = 16;
 
     // Current attribute layout:
-    // Vertex: 0=position(vec3), 1=normal(vec3), 2=uv(vec2), 13=uv1(vec2), 14=tangent(vec4)
-    // Instance: 3-6=model(mat4), 7-10=prev_model(mat4), 11=tint(vec4), 12=params(vec4)
-    // Total: 15 attributes (locations 0-14), which is within the 16-attribute limit
+    // Vertex: 0=position(vec3), 1=normal(vec3), 2=uv(vec2), 11=uv1(vec2), 12=tangent(vec4)
+    // Instance: 3-6=model(mat4), 7=tint, 8=params, 9-10=clip (vec4 x2)
+    // Total: 13 attributes (locations 0-12), which is within the 16-attribute limit
     const VERTEX_ATTRS: usize = 5; // position, normal, uv, uv1, tangent
-    const INSTANCE_ATTRS: usize = 10; // model(4), prev_model(4), tint, params
+    const INSTANCE_ATTRS: usize = 8; // model(4), tint, params, clip(2)
 
     // Verify total attributes stay within WebGPU/WebGL2 limit
     #[allow(clippy::assertions_on_constants)]

@@ -1,0 +1,127 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "buildings/window-sash-lit",
+  "name": "Sash window, lit",
+  "category": "buildings",
+  "kind": "model",
+  "description": "The white sash window glowing warm from inside, for night scenes.",
+  "tags": [
+    "window",
+    "sash",
+    "lit",
+    "night",
+    "glazing",
+    "frame",
+    "building"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/buildings.rs",
+  "source": {
+    "procedural": {
+      "generator": "window",
+      "seed": 0,
+      "params": {
+        "lit": true,
+        "style": "sash"
+      }
+    }
+  },
+  "build": {
+    "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811",
+    "bytes": 17144,
+    "pivot": "ground_center",
+    "size": [
+      1.24,
+      1.94,
+      0.27
+    ],
+    "bounds": {
+      "min": [
+        -0.62,
+        0.0,
+        -0.135
+      ],
+      "max": [
+        0.62,
+        1.94,
+        0.135
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 290,
+        "vertices": 580,
+        "bytes": 17144,
+        "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811"
+      },
+      {
+        "level": 1,
+        "triangles": 290,
+        "vertices": 580,
+        "bytes": 17144,
+        "sha256": "7b9cb7028283bf50ec129862c3cc27b02c0b5d26317e8508b7d35f4702e21811"
+      }
+    ],
+    "materials": {
+      "frame": {
+        "library": "materials/paint-wood",
+        "material": {
+          "color": "#eeebe3",
+          "metalness": 0.0,
+          "roughness": 0.45
+        }
+      },
+      "glass": {
+        "material": {
+          "clearcoat": 1.0,
+          "color": "#2a2a2c",
+          "metalness": 0.3,
+          "opacity": 0.3,
+          "roughness": 0.04
+        }
+      },
+      "room": {
+        "library": "materials/window-rooms",
+        "material": {
+          "color": "#ffffff",
+          "emissive": "#ffe1b8",
+          "emissive_intensity": 0.7,
+          "emissive_map": {
+            "texture": "albedo"
+          },
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      },
+      "stone": {
+        "preset": "stone",
+        "library": "materials/limestone",
+        "material": {
+          "color": "#cfc7b5",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 0.2,
+            "color": "#aaa394",
+            "contrast": 0.3,
+            "pattern": "noise",
+            "scale": 0.35
+          }
+        }
+      }
+    },
+    "params": {
+      "height": 1.6,
+      "lit": true,
+      "style": "sash",
+      "width": 1.0
+    },
+    "thumbnail": {
+      "file": "window-sash-lit.png",
+      "sha256": "183722146d6e5ab35dcf2bfe5fac29dbce829c436a144ac53ad655b82efa72f0",
+      "key": "80810a99bab6339358e8db3b90f5031ddaf579a034b0673fba5fda34742c7e89"
+    }
+  }
+}

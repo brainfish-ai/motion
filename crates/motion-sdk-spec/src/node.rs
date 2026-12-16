@@ -145,6 +145,40 @@ pub struct Node {
     #[cfg(feature = "splat")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub splats: Option<crate::Splats>,
+    /// Face life for a character: blinks, eye saccades, eyes and head
+    /// that look at something, breathing (see `Face`). Mouths move with
+    /// `timeline.lipsync`. Native renders and exports.
+    #[cfg(feature = "face")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<crate::Face>,
+    /// Rain, snow or ground mist over an area around this node, expanded
+    /// into particle systems `<id>#rain`, `<id>#splashes`, ... under it
+    /// (see `Weather`). Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather: Option<crate::Weather>,
+    /// A soft shadow on the ground under this node (`<id>#contact`), so it
+    /// sits on the floor. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact_shadow: Option<crate::ContactShadow>,
+    /// A light that belongs to this prop and moves with it: a lamp's pool
+    /// or a glowing prop's spill (`lighting.lights["<id>_practical"]`).
+    /// Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub practical: Option<crate::Practical>,
+    /// A sky dome around this node (node `<id>#dome`, material and texture
+    /// `<id>_dome`) so no shot looks past the set into the void. Film builds.
+    #[cfg(feature = "film")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dome: Option<crate::Dome>,
+    /// A library asset by id (`"street/lamp-post-iron"`, or `{"id": ...,
+    /// "seed": 3}`): native tools resolve it into model parts, materials
+    /// and lights under this node. `motion-sdk assets search` finds ids.
+    #[cfg(feature = "assets")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<crate::AssetRef>,
 }
 
 fn yes() -> bool {
@@ -233,6 +267,10 @@ impl Node {
         if self.html.is_some() {
             return true;
         }
+        #[cfg(feature = "film")]
+        if self.weather.is_some() {
+            return true;
+        }
         self.use_prefab.is_some() || self.repeat.is_some() || self.shatters()
     }
 
@@ -252,6 +290,10 @@ impl Node {
                 crate::Constraint::LookAt(a) => f(&mut a.at),
                 crate::Constraint::Limit(_) => {}
             }
+        }
+        #[cfg(feature = "face")]
+        if let Some(face) = &mut self.face {
+            face.refs(&mut f);
         }
     }
 
@@ -312,6 +354,12 @@ pub struct Mesh {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub billboard: Option<Billboard>,
+    /// Bend this mesh in the global wind (`environment.wind`): grass blades,
+    /// trees, flags. Vertices with local y > 0 tip along +x/+z; the root
+    /// stays put. Off by default. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wind: bool,
 }
 
 /// How a mesh turns to face the camera.
@@ -395,6 +443,21 @@ pub enum Geometry {
         #[serde(default = "lathe_segments", skip_serializing_if = "is_lathe_segments")]
         segments: u32,
     },
+    /// A vertical card standing on y = 0, tapered to a point at the tip:
+    /// grass blades, leaf cards. Face +z; pair with `double_sided` and
+    /// `mesh.wind`. Authoring builds.
+    #[cfg(feature = "authoring")]
+    Blade {
+        /// Root width in metres (tapers to a point at the tip).
+        #[serde(default = "blade_width")]
+        width: f32,
+        /// Height in metres.
+        #[serde(default = "one")]
+        height: f32,
+        /// Cross-sections from root to tip (1..=16).
+        #[serde(default = "blade_segments", skip_serializing_if = "is_blade_segments")]
+        segments: u32,
+    },
     Capsule {
         #[serde(default = "quarter")]
         radius: f32,
@@ -436,11 +499,22 @@ pub enum Geometry {
     /// A glTF 2.0 model (`.glb`, or `.gltf` with embedded buffers). Nothing
     /// draws until it loads.
     Model(Model),
+    /// Strand hair: curves (root first) drawn as tapered ribbons facing the
+    /// camera, for scalp hair, baby hair, flyaways, brows and lashes. Shade
+    /// it with a material that has `hair`. Native renders.
+    #[cfg(feature = "face")]
+    Hair(crate::HairGeometry),
 }
 
-/// Triangles from a glTF file, with its node transforms applied. The node's
-/// material shades it: give each part of a multi-material model its own
-/// node with `mesh` and `material`.
+/// Triangles from a glTF file, with its node transforms applied. Without a
+/// `material` on the mesh, the CLI and native renders shade it with the
+/// file's own materials: base colour, metal/rough, normal, occlusion and
+/// emissive factors and textures (embedded, data URIs or files next to the
+/// model; PNG and JPEG), `KHR_texture_transform`, alpha modes and
+/// `doubleSided`, one draw per material, also while a clip plays. A
+/// `material` on the mesh shades the whole model instead; set one in
+/// browser builds, which use the default material when it is missing, or
+/// give each part its own node with `mesh` and `material`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Model {
@@ -477,13 +551,34 @@ pub struct Model {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub morph: BTreeMap<String, f32>,
+    /// Humanoid bones the automatic detection gets wrong or misses:
+    /// canonical bone (`hips`, `spine`, `chest`, `upper_chest`, `neck`,
+    /// `head`, `left_shoulder`, `left_upper_arm`, `left_lower_arm`,
+    /// `left_hand`, `left_upper_leg`, `left_lower_leg`, `left_foot`,
+    /// `left_toes`, the `right_` ones, and optional fingers such as
+    /// `left_index_proximal`) -> glTF node name. Most rigs need none: bones
+    /// are found from common naming conventions and the skeleton's shape.
+    /// `library:` clips retarget through this map. Native renders (the CLI
+    /// and video export).
+    #[cfg(feature = "humanoid")]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub humanoid: BTreeMap<String, String>,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub humanoid: serde::de::IgnoredAny,
 }
 
 /// Which glTF clip a model plays, and how fast.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ModelAnimation {
-    /// The clip's name in the file (default: its first clip).
+    /// The clip's name in the file (default: its first clip), or
+    /// `library:<name>` for a clip from the bundled CC0 humanoid library
+    /// (`library:walk`, `library:sit`, `library:wave`, ...), retargeted onto
+    /// this model's skeleton: any humanoid rig plays any library clip.
+    /// Library clips play in native renders (CLI, export).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<String>,
     /// Playback rate: 2 is double speed, negative plays backwards.
@@ -511,6 +606,29 @@ pub struct ModelAnimation {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layers: Vec<ClipLayer>,
+    /// The ground a `library:` clip covers (a walk's stride): `apply`
+    /// (default) moves the model forward from its node as it plays, a
+    /// stride further every loop; `in_place` keeps it over the node, for
+    /// moving it with the timeline or a path. Native renders.
+    #[cfg(feature = "humanoid")]
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub root_motion: crate::humanoid::RootMotion,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub root_motion: serde::de::IgnoredAny,
+    /// Keep a `library:` clip's feet still while they're on the ground:
+    /// each planted foot holds its spot and the leg bends to reach it, so
+    /// retargeted walks don't slide. Native renders.
+    #[cfg(feature = "humanoid")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plant_feet: bool,
+    /// Read and ignored: only native builds act on it.
+    #[cfg(all(feature = "authoring", not(feature = "humanoid")))]
+    #[serde(default, skip_serializing)]
+    #[schemars(skip)]
+    pub plant_feet: serde::de::IgnoredAny,
 }
 
 /// A clip mixed over a model's main clip.
@@ -518,7 +636,8 @@ pub struct ModelAnimation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ClipLayer {
-    /// The clip's name in the file.
+    /// The clip's name in the file, or `library:<name>` (see
+    /// `ModelAnimation.clip`).
     pub clip: String,
     /// 0..1: how much it wins. A blend moves the pose this far toward the
     /// layer's; an additive layer adds this much of its motion.
@@ -539,6 +658,11 @@ pub struct ClipLayer {
     /// Repeat the clip (default); `false` plays it once and holds.
     #[serde(default = "yes", rename = "loop")]
     pub looped: bool,
+}
+
+#[cfg(feature = "humanoid")]
+fn is_default<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
 }
 
 #[cfg(feature = "authoring")]
@@ -583,6 +707,18 @@ fn is_lathe_segments(n: &u32) -> bool {
 }
 fn segments() -> u32 {
     48
+}
+#[cfg(feature = "authoring")]
+fn blade_width() -> f32 {
+    0.08
+}
+#[cfg(feature = "authoring")]
+fn blade_segments() -> u32 {
+    4
+}
+#[cfg(feature = "authoring")]
+fn is_blade_segments(n: &u32) -> bool {
+    *n == 4
 }
 
 /// A rectangular (optionally rounded) 2D clip region.
@@ -869,5 +1005,21 @@ mod tests {
             serde_json::from_str(r#"{"particles":{"preset":"sparkles","emitter":"point"}}"#)
                 .unwrap();
         assert_eq!(n.particles.unwrap().emitter, Emitter::Point);
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn blade_and_wind_round_trip() {
+        let n: Node = serde_json::from_str(
+            r#"{"mesh":{"geometry":{"blade":{"width":0.08,"height":1.2}},"wind":true}}"#,
+        )
+        .unwrap();
+        let m = n.mesh.unwrap();
+        assert!(m.wind);
+        assert!(matches!(
+            m.geometry,
+            Geometry::Blade { width, height, segments: 4 }
+                if (width - 0.08).abs() < 1e-6 && (height - 1.2).abs() < 1e-6
+        ));
     }
 }

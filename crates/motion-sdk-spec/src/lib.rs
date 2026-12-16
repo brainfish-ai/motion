@@ -15,13 +15,27 @@ pub mod audio;
 pub mod beats;
 pub mod camera;
 pub mod color;
+#[cfg(feature = "shader-graph")]
+pub mod custom_shader;
 pub mod easing;
 pub mod export;
 pub mod expr;
+#[cfg(feature = "face")]
+pub mod eye;
+#[cfg(feature = "face")]
+pub mod face;
+#[cfg(feature = "film")]
+pub mod film;
+#[cfg(feature = "film")]
+pub mod finish;
 #[cfg(feature = "authoring")]
 pub mod gradient;
+#[cfg(feature = "face")]
+pub mod hair;
 #[cfg(feature = "html")]
 pub mod html;
+#[cfg(feature = "authoring")]
+pub mod humanoid;
 pub mod instancing;
 pub mod light;
 pub mod material;
@@ -37,11 +51,19 @@ pub mod prefab;
 pub mod rig;
 pub mod scene;
 pub mod schema;
+#[cfg(feature = "shader-graph")]
+pub mod shader_graph_compiler;
+#[cfg(feature = "authoring")]
+pub mod shader_noise;
 #[cfg(feature = "authoring")]
 pub mod shape;
 pub mod shot;
+#[cfg(feature = "face")]
+pub mod skin;
 #[cfg(feature = "splat")]
 pub mod splat;
+#[cfg(feature = "film")]
+pub mod staging;
 pub mod state_machine;
 #[cfg(feature = "stylise")]
 pub mod stylise;
@@ -63,15 +85,35 @@ pub use camera::*;
 pub use color::*;
 pub use easing::*;
 pub use export::*;
+#[cfg(feature = "face")]
+pub use eye::{CatchlightShape, Cornea, EyeMaterial, Iris, LidShade, Sclera, TearFilm};
+#[cfg(feature = "face")]
+pub use face::{
+    Accent, AudioRef, Blink, Breathe, Coarticulation, Corrective, Cue, Eyes, Face, Head, Jaw,
+    LipSync, Saccade, Speech, Viseme,
+};
+#[cfg(feature = "film")]
+pub use film::{
+    Glow, GlowPulse, Mist, PostOverride, PulseShape, Rain, RemapKey, Sequence, Snow, TimeRemap,
+    Weather, WetSurfaces,
+};
+#[cfg(feature = "film")]
+pub use finish::{Finish, FinishOptions};
 #[cfg(feature = "authoring")]
 pub use gradient::Gradient;
+#[cfg(feature = "face")]
+pub use hair::{HairFlow, HairGeometry, HairMaterial, HairStrand};
 #[cfg(feature = "html")]
 pub use html::Html;
+#[cfg(feature = "authoring")]
+pub use humanoid::{RootMotion, HUMANOID_BONES, LIBRARY_CLIPS};
 pub use instancing::*;
 pub use light::*;
 pub use material::*;
 pub use node::*;
 pub use noise::{FlatArea, Terrain};
+#[cfg(feature = "authoring")]
+pub use noise::{TerrainBowl, TerrainValley};
 pub use patch::*;
 pub use path::*;
 #[cfg(feature = "authoring")]
@@ -85,9 +127,15 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 #[cfg(feature = "authoring")]
 pub use shape::Shape;
 pub use shot::*;
+#[cfg(feature = "face")]
+pub use skin::{Cavity, Lips, Mouth, Pores, SkinMaterial, SkinZones, Wrinkles};
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
+#[cfg(feature = "film")]
+pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
 pub use state_machine::*;
+#[cfg(feature = "print")]
+pub use stylise::{DitherMode, HalftoneMode, InkMode, Riso};
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};
 #[cfg(feature = "svg")]
@@ -112,3 +160,8 @@ pub type Vec3 = [f32; 3];
 #[doc = include_str!("../../../README.md")]
 #[cfg(all(doctest, feature = "authoring"))]
 pub struct ReadmeDoctests;
+
+#[cfg(feature = "assets")]
+pub mod asset;
+#[cfg(feature = "assets")]
+pub use asset::{asset_id_fix, AssetRef, AssetUse};

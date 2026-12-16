@@ -322,3 +322,84 @@ fn model_bones_layer_on_the_playing_clip() {
     let (l, rt) = render(&with_bones(true), 0.0).unwrap();
     assert!(l == 0 && rt > 8, "bone alone bends right: {l} / {rt}");
 }
+
+/// The arm lit and shadowed on a floor, playing "left" (looped) or, with
+/// `bones`, driven by a turning scene node instead.
+#[cfg(feature = "gpu-skin")]
+fn lit_scene(bones: bool) -> Scene {
+    let mut model = json!({"src": "arm.gltf", "animation": {"clip": "left", "loop": true}});
+    if bones {
+        model = json!({"src": "arm.gltf", "bones": {"elbow": "e"}});
+    }
+    serde_json::from_value(json!({
+        "camera": {"position": [2, 1.5, 5], "target": [0, 1, 0], "fov": 40},
+        "environment": {"background": {"solid": "#202020"}, "reflections": "none"},
+        "lighting": {"rig": "studio_soft"},
+        "post": {"vignette": 0, "grain": 0, "bloom": 0, "msaa": 1},
+        "materials": {"clay": {"color": "#d08050", "roughness": 0.5}},
+        "nodes": {
+            "arm": {"transform": {"rotation": [0, 30, 0]},
+                "mesh": {"geometry": {"model": model}, "material": "clay"}},
+            "floor": {"transform": {"position": [0, -0.05, 0]},
+                "mesh": {"geometry": {"box": {"size": [4, 0.1, 4]}}}},
+            "e": {"transform": {"position": [0, 1, 0]}}
+        },
+        "timeline": {"duration": 2, "tracks": {"turn": {"target": "e", "property": "rotation",
+            "keyframes": [{"t": 0, "value": [0, 0, 0]}, {"t": 2, "value": [0, 0, -120]}]}}}
+    }))
+    .unwrap()
+}
+
+#[cfg(feature = "gpu-skin")]
+#[test]
+fn gpu_skinning_matches_the_cpu() {
+    for bones in [false, true] {
+        let s = lit_scene(bones);
+        let Some(mut r) = common::renderer(&s) else {
+            return;
+        };
+        r.load_model(&s, "arm.gltf", arm().as_bytes()).unwrap();
+        if !r.gpu_skinning() {
+            assert!(
+                std::env::var_os("MOTION_SDK_REQUIRE_GPU").is_none(),
+                "no compute on this device"
+            );
+            return;
+        }
+        let opts = RenderOptions::new(160, 120);
+        let mut first = None;
+        for t in [0.3, 0.7, 1.4] {
+            r.set_gpu_skinning(true);
+            let gpu = r.render(t, opts).unwrap();
+            r.set_gpu_skinning(false);
+            let cpu = r.render(t, opts).unwrap();
+            let d = gpu.diff(&cpu).unwrap();
+            assert!(d.mean < 0.05 && d.max <= 8, "bones {bones}, t {t}: {d:?}");
+            let f = first.get_or_insert(gpu.clone());
+            if t > 1.0 {
+                let moved = gpu.diff(f).unwrap();
+                assert!(moved.outliers > 0.002, "the arm moves: {moved:?}");
+            }
+        }
+    }
+}
+
+#[cfg(feature = "gpu-skin")]
+#[test]
+fn gpu_skinned_frames_are_allocation_free() {
+    let s = lit_scene(false);
+    let Some(mut r) = common::renderer(&s) else {
+        return;
+    };
+    r.load_model(&s, "arm.gltf", arm().as_bytes()).unwrap();
+    let opts = RenderOptions::new(160, 120);
+    r.prepare(0.0, opts);
+    r.prepare(0.1, opts);
+    let n = allocation_counter::measure(|| {
+        for i in 0..60 {
+            r.prepare_cpu(i as f64 / 30.0, opts);
+        }
+    })
+    .count_total;
+    assert_eq!(n, 0, "{n} allocations in 60 skinned frames");
+}

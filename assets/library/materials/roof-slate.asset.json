@@ -1,0 +1,84 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/roof-slate",
+  "name": "Slate roof",
+  "category": "materials",
+  "kind": "material",
+  "description": "Overlapping natural grey-blue roof slates.",
+  "tags": [
+    "roof",
+    "slate",
+    "grey",
+    "tiles"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Overlapping rows of natural grey-blue roof slates seen straight on, uneven edges, slight weathering. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.4,
+        1.4
+      ],
+      "files": {
+        "albedo": {
+          "file": "roof-slate.albedo.webp",
+          "sha256": "03efc0cbc973297db908697219f4c41b08aaf2c0b32c5a028a49450fdf2d93b8",
+          "bytes": 162094,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "roof-slate.normal.webp",
+          "sha256": "1ac07891a9fe8e431ee4594648e03df307f9712acdb737c4773df746331659cc",
+          "bytes": 64506,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "roof-slate.orm.webp",
+          "sha256": "6a315df56762af85b85947105716e47cbf1f1522ef3fd603551202ac660bf2ed",
+          "bytes": 10640,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#717b83",
+        "metalness": 0.0,
+        "roughness": 0.632
+      }
+    }
+  },
+  "build": {
+    "sha256": "a123db1a22174bea7a71a363c18e3088956d7073d6f973751e09410a8c432907",
+    "bytes": 237240,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "roof-slate.png",
+      "sha256": "f9d40aa40487346476e938a7c06052a47da7c4d0abc9b5eed57331097581625f",
+      "key": "af420b407cf124d22858f6464f04442475835e3af3555e1fd68030b7d35a71a6"
+    }
+  }
+}

@@ -1,0 +1,130 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "fx/candle-stick",
+  "name": "Candlestick",
+  "category": "fx",
+  "kind": "model",
+  "description": "Tall taper candle in a brass candlestick with a lit flame and its own point light.",
+  "tags": [
+    "candle",
+    "candlestick",
+    "taper",
+    "flame",
+    "brass",
+    "light",
+    "interior",
+    "dinner"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/fx.rs",
+  "source": {
+    "procedural": {
+      "generator": "candle",
+      "seed": 0,
+      "params": {
+        "height": 0.22,
+        "holder": "stick",
+        "radius": 0.012
+      }
+    }
+  },
+  "build": {
+    "sha256": "0e407c19c5b89f9e1c3f7c8a371ef034b2e7fdc0d46e4af6a556f1a2984f0038",
+    "bytes": 25500,
+    "pivot": "ground_center",
+    "size": [
+      0.11,
+      0.398,
+      0.11
+    ],
+    "bounds": {
+      "min": [
+        -0.055,
+        0.0,
+        -0.055
+      ],
+      "max": [
+        0.055,
+        0.398,
+        0.055
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 702,
+        "vertices": 870,
+        "bytes": 25500,
+        "sha256": "0e407c19c5b89f9e1c3f7c8a371ef034b2e7fdc0d46e4af6a556f1a2984f0038"
+      },
+      {
+        "level": 1,
+        "triangles": 366,
+        "vertices": 534,
+        "bytes": 16748,
+        "sha256": "82ca388334f9da68b028ca4d2eda7adb53c2d142fe2c6e932b243bd8bca032c3"
+      }
+    ],
+    "materials": {
+      "flame": {
+        "material": {
+          "color": "#fff2c8",
+          "emissive": "#ffb347",
+          "emissive_intensity": 6.0,
+          "roughness": 0.4
+        }
+      },
+      "holder": {
+        "material": {
+          "color": "#a8834a",
+          "metalness": 0.85,
+          "roughness": 0.35
+        }
+      },
+      "wax": {
+        "tint": true,
+        "material": {
+          "color": "#f3ead8",
+          "metalness": 0.0,
+          "roughness": 0.55
+        }
+      },
+      "wick": {
+        "material": {
+          "color": "#1a1612",
+          "metalness": 0.0,
+          "roughness": 0.9
+        }
+      }
+    },
+    "lights": [
+      {
+        "point": {
+          "color": "#ffae55",
+          "intensity": 0.9,
+          "position": [
+            0.0,
+            0.385,
+            0.0
+          ],
+          "range": 4.0
+        }
+      }
+    ],
+    "params": {
+      "color": "#f3ead8",
+      "count": 1,
+      "height": 0.22,
+      "holder": "stick",
+      "intensity": 0.9,
+      "light": "#ffae55",
+      "radius": 0.012
+    },
+    "thumbnail": {
+      "file": "candle-stick.png",
+      "sha256": "87d5510c633874f0b8b16d123093ae91344435f9d7aa5d046c18566438e7a296",
+      "key": "04673ee767bd39fd053887d001635da5aaad6b26019e86884e1dad8518f2d6fa"
+    }
+  }
+}

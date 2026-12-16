@@ -2,6 +2,107 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: native visual language (ink, cel, print, dither, tilt-shift, hidden-line, wet-street, timing & post presets)
+
+- **Ink lines from G-buffer discontinuities (`inkLines`):** single-sample world-normal + object-ID + linear-depth G-buffer powering `stylise.ink_mode` (`luma`, `depth_normal`, `silhouette`, `object_id`) with independent `ink_depth_threshold`, `ink_normal_threshold`, `ink_crease`, and variable-width `ink_pressure`.
+- **Cel / toon shading (`cel`, `celPost`, `threeToneRamp`, `pixelRamp`):** explicit diffuse band `thresholds` or colour `ramp`, `shadow_color`, hard `specular_cutoff` / `specular_strength` / `specular_power`, grazing `rim` / `rim_threshold` / `rim_color`, and `softness`.
+- **Object/light-space halftone & Risograph overprint (`halftone`, `riso`):** triplanar object-space (`mode: "object"`), editorial light-space (`mode: "light"`), CMYK (`mode: "cmyk"`), and screen halftone; 2- or 3-drum `stylise.riso` spot-colour separation with independent plate misregistration offsets, multiply overprint darkening, and Risograph grain.
+- **1-bit & ordered Bayer dithering (`oneBitDither`, `bayerDither`):** 4×4 and 8×8 Bayer matrices with explicit `dither_ink`, `dither_paper`, `dither_scale`, and `dither_bias`.
+- **Isometric pixel-art camera & internal depth contours (`isometricPixelCam`, `pixelArtPost`):** orthographic 2:1 dimetric / true-isometric camera helper plus near-side depth-contour ink inside `post.pixel_art` (`depth_contour`, `depth_threshold`, `contour_color`).
+- **Tilt-shift depth of field (`tiltShift`):** screen-space tilt gradient (`dof.tilt`, `dof.tilt_center`) and world-space `dof.plane_normal` blur from distance to a tilted focus plane.
+- **Hidden-line & engineering blueprint materials (`hiddenLine`, `blueprintMaterial`):** depth-occluded wireframe/grid/edge shading (`material.hidden_line`) with dashed back-face lines and glow.
+- **Zero-wasm post presets (`@motion-sdk/shader`):** extended `post.passes` with `stage: "hdr" | "post"`, `params` uniforms, `texture` bindings, and optional `needs_gbuf` access (`pp_norm`, `pp_local`), plus pure-TS WGSL presets `glitchPost`, `asciiPost`, `blueprintGridPost`, and `inkWashPost`.
+- **Wet-street helper (`wetStreet`):** extended `material.water` with `roughness_stretch`, concentric raindrop `ripples`, and `puddles`.
+- **Timing helpers (`onTwos`, `lineBoil`):** `timeline.hold_fps` and per-track `hold_fps` for stepped stop-motion / animate-on-twos playback.
+- **Opt-in `print` WASM bundles:** gated behind the `print` Cargo feature with dedicated `webgpu-print` and `webgl-print` browser bundles auto-selected by `needsPrint` in `@motion-sdk/core` — zero bytes added to any existing lean, authoring, outdoor, or XR bundle and no existing `size-limit.json` cap raised.
+- **16 Visual Language examples & demos:** `examples/ts/cpp-styles/` and `/demos` (12 core + 4 stretch looks), based on [cpp-3d-styles](https://github.com/petergpt/cpp-3d-styles) by Peter Gostev ([@petergostev](https://x.com/petergostev)), MIT licensed.
+
+## 0.3.1 (2026-12-14)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.3.1 on npm (plus `@motion-sdk/shader` 0.3.1 in the workspace). A patch release delivering major CPU and GPU performance wins for dense outdoor scenes without growing any lean or XR bundle.
+
+### Fixed: valley/outdoor static instance cache, shadow-caster and reflection filtering - big perf win (#222)
+
+- **Static instance cache & dirty-tracked GPU uploads:** `MeshPass` caches static `draws` and `instance_data` via an allocation-free per-node state hash (`static_items_hash`), skipping per-frame rebuilds and multi-megabyte `instance_buf` uploads when static geometry hasn't moved (cutting `world-taste-valley` GPU uploads from `11.2 MB/frame` / `31.27 GB` over 54s down to `~4.0 kB/frame` / `14.93 MB`, a `2,094×` reduction, and WASM `cpuMs` p50 from `14.2 ms` to `1.0 ms`).
+- **CPU shadow-caster filtering:** `encode_shadow()` skips non-shadow-casting draws on CPU across all four shadow cascades instead of invoking vertex shading on dense non-casting grass and terrain.
+- **Planar reflection ground-cover filtering:** `encode_reflection()` skips dense non-shadow-casting instanced ground cover (`count > 1024`, matching world-taste `LAYER.NO_REFLECT`) in half-res planar water mirrors.
+- Gated to `outdoor` / native builds so lean `webgpu` and `webgpu-xr` WASM bundles keep a 0-byte delta and every `size-limit.json` cap is unchanged.
+
+## 0.3.0 (2026-12-14)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.3.0 on npm (plus `@motion-sdk/shader` 0.3.0 in the workspace). A minor release adding native custom shaders (`custom_shader` WGSL hooks, `post.passes`, and the pure-TypeScript `@motion-sdk/shader` node API), opt-in outdoor wasm bundles (`webgpu-outdoor` / `webgl-outdoor`), outdoor scene kits, the `world-taste` valley and meadow demos (credited to Prasenjit / [@prasenx](https://x.com/prasenx)), and rendering fixes. All new features are opt-in and every existing bundle stays under its `size-limit.json` cap.
+
+### Added: native custom shaders, outdoor bundles, scene kits and world-taste demos (#220)
+
+- **Native custom shaders:** material `custom_shader` WGSL slots (`displace`, `color`, `normal`, `emissive`, `transmission`, `alpha`), ordered HDR `post.passes` spliced into `custom_post.wgsl`, and the pure-TypeScript TSL-like node compiler `@motion-sdk/shader` (`compileMaterial`, `compilePostPass`, zero wasm bytes).
+- **Opt-in outdoor bundles:** `webgpu-outdoor` and `webgl-outdoor` loaded automatically via `needsOutdoor` for `blade` geometry, `mesh.wind` / `environment.wind`, `hemisphere` lights, height fog (`fog.height` + `height_falloff`), terrain `valley` / `bowl`, scatter `min_y` / `max_y`, and `custom_shader` hooks — keeping the lean player, authoring and XR bundles under their existing size caps.
+- **`@motion-sdk/scene/kits`:** `ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots` (mulberry32 seed-11 random cut director), `grassMesh` / `grassNodes` / `grassField`, and `treeStand` (near/mid leaf cards + far solid LOD).
+- **Demos:** `/demos/world-taste-valley` and `/demos/world-taste-meadow`, based on [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit ([@prasenx](https://x.com/prasenx)), MIT licensed. Procedural geometry and textures only.
+- **Rendering fixes:** preserve HDR alpha through `custom_post.wgsl` so `post.passes` never clobber procedural skies; overflow-safe analytical valley mist integral with `FogExp2` preserved when `height_falloff == 0`; opaque depth-writing thin foliage backlighting and `SunlitGroundMaterial` low-sun lift; unlit `alpha_cutoff` cutouts and updated `shader_graph` splice anchors; water vertical reflection streaks, procedural sky fallback and tighter CSM depth precision.
+
+## 0.2.1 (2026-12-13)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.2.1 on npm. This release adds the GPT-6.3 Astra × Seven Wonders showcase to /demos, closer-up realism for native faces, and fixes since 0.2.0. New scene fields are optional, and the golden images and export frame signatures are unchanged. The new face shading is native only (`face` feature), so no browser bundle grew.
+
+### Added: GPT-6.3 Astra × Seven Wonders demo (#217)
+
+- `/demos/gpt-63-astra`: a 20 s, 1080p film written end to end by `openai/gpt-6.3-astra` through the Vercel AI Gateway and rendered natively by Motion SDK: 609 nodes, 466 animation tracks, 14 shots, validating with zero issues. Its source is public in `examples/gpt-63-astra/`. It opens the Showcase and is the default stage on /demos.
+- Demos with a `video` field play a committed MP4 with a poster, a link to their source folder and a short list of facts, instead of loading the engine.
+
+### Added: digital-human realism (#200, #202, #211, #213, #216)
+
+- A realistic talking head with a lip sync evaluation, phoneme-timed mouths with dominance coarticulation, and a speech-driven head, eyes and brows.
+- Skin materials (pre-integrated scattering, pores, wet lips, wrinkles), strand hair and fibre shading, refractive eyes with catchlights and sclera scattering, cavities, skin zones and corrective shapes.
+
+### Added: asset library materials and the /assets page (#208, #209)
+
+- 41 photoreal Nano Banana 3 library materials. Library assets use them and look more realistic, so scenes that place assets by id render differently. motionsdk.dev has a searchable `/assets` page.
+
+### Fixed
+
+- `motion-sdk film lint` loads an example film's site-absolute models and textures, so film baselines measure the film as drawn (#214).
+- Film staging gives generated materials, textures and lights valid, unique ids (#204).
+- Eye, tear and groom values exactly on their bounds validate (compared in f32).
+- Skin materials are driven before the GPU skinning pass, and other materials beside skin keep their normal maps and two-sided facing.
+- The jaw crossfades under dominance mixing, and the mouth rests in aligner gaps.
+
+## 0.2.0 (2026-12-10)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.2.0 on npm. A minor release: it adds a reusable asset library, shader node materials, film finishing tools, performing faces, animated characters and an offline path tracer. New scene fields are optional. The heavy native features (film, faces and lip sync, path tracing, glTF materials) stay out of the browser player and XR bundles.
+
+### Added: asset library placed by id (#205)
+
+- Scenes can place ready-made assets by stable id, e.g. `{"asset": "street/lamp-post-iron"}`. Assets are real size in metres, stand on y = 0, cast shadows and bring their own materials; lamps, lanterns and candles bring their lights.
+- 100 assets to start, one manifest per asset. `motion-sdk assets add` grows the library. `examples/night-street.json` is built almost entirely from library assets.
+
+### Added: shader node materials (#196)
+
+- Materials take an optional `shader_graph`, a small JSON node graph (inputs, math, noise, colour, texture, fresnel, output) compiled to WGSL and spliced into the mesh shader. Its outputs drive base colour, roughness, metalness, emissive and alpha. Validation errors come with paths and fixes.
+
+### Added: film finishing tools (#198)
+
+- Dissolve and dip-to-colour shot transitions, per-shot time remaps (speed, freeze, reverse, curve), per-shot post, rain, a glow material and per-shot texture residency. Behind the native-only `film` feature.
+
+### Added: faces that perform (#197)
+
+- `timeline.lipsync` drives ARKit-named morph targets (and an optional jaw bone) from viseme cues against an audio clip, with lead, coarticulation blend and attack/release smoothing. Procedural blinks, saccades, look-at and breathing. Native only.
+
+### Added: animated humanoid characters (#199)
+
+- Any humanoid glTF character can play a clip from a bundled CC0 library by name (`"clip": "library:walk"`), retargeted onto its own skeleton, with GPU skinning and the file's own glTF materials in native renders.
+
+### Added: progressive path tracing (#194)
+
+- An offline compute path tracer (BVH, PBR materials, importance sampling, progressive accumulation) behind the `path-trace` feature of `motion-sdk-render`, for native and CLI renders.
+
+### Added: VR panoramas, AI texture skill and demo polish (#192, #191, #206)
+
+- Panorama VR helpers for depth-displaced spheres, with panorama demos.
+- A `motion-sdk-ai-textures` agent skill for generating tileable PBR textures, skyboxes and decals.
+- Polish for the five Motion & UI example scenes.
+
 ## 0.1.8 (2026-12-09)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.1.8 on npm. This release makes the Pyramid torch walk playable on phones and adds demo GIFs to the README. No engine, spec or API changes: existing scenes render as in 0.1.7.

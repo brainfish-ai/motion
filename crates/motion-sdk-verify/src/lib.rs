@@ -21,11 +21,13 @@
 //! ```
 
 pub mod checks;
+pub mod film_lint;
 pub mod report;
 mod sample;
 pub mod trace;
 
 pub use checks::*;
+pub use film_lint::{lint as film_lint, render_issues, FilmLint, LintIssue, ShotLint, ShotRender};
 pub use report::*;
 pub use trace::{trace, trace_str, NodeTraceData, TraceData};
 

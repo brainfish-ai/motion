@@ -283,6 +283,7 @@ A shot's `transition` covers the cut into it, centred on the cut and drawn over 
 - `fade` fades through a colour, black by default.
 - `wipe` sweeps a solid panel across the frame to cover it by the cut, then sweeps on to reveal the next shot. Its `angle` is 0 for left to right and 90 for top to bottom.
 - `whip` is a whip pan. The camera swings away fast towards `angle` (0 pans right and 90 pans down), the cut lands mid-swing, and the new shot swings in from the other side and settles. `distance` is how far each half swings, in frame heights (1.5 by default). There's no overlay, so the picture itself streaks. Exports blur it with 32 subframes over a full-frame shutter, and previews show the pan unblurred.
+- `dissolve` and `dip` (a cross-dissolve, and a dip to a colour with an optional hold) are film builds: see [Films](/docs/guides/films#dissolves-and-dips).
 
 A shot's `motion_blur` (`{"samples": 12, "shutter": 0.5}`) blurs exported frames inside that shot only, overriding the export's `motion_blur`. Use it on fast pushes and swings without slowing the whole render.
 

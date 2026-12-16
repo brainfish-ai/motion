@@ -1,0 +1,95 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "nature/hedge",
+  "name": "Clipped hedge",
+  "category": "nature",
+  "kind": "model",
+  "description": "Neatly clipped box hedge section with soft rounded edges and a leafy surface; tile in a row along a garden edge.",
+  "tags": [
+    "hedge",
+    "hedgerow",
+    "box",
+    "garden",
+    "border",
+    "modular",
+    "landscaping"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/crates/motion-sdk-assets/src/gen/nature.rs",
+  "source": {
+    "procedural": {
+      "generator": "bush",
+      "seed": 8,
+      "params": {
+        "style": "hedge"
+      }
+    }
+  },
+  "build": {
+    "sha256": "b4b1ff61bc6018651149e2faba0b7e37757ec349ca9f16cc4cf05460fc33a937",
+    "bytes": 27676,
+    "pivot": "ground_center",
+    "size": [
+      2.033,
+      1.218,
+      0.825
+    ],
+    "bounds": {
+      "min": [
+        -1.017,
+        0.0,
+        -0.413
+      ],
+      "max": [
+        1.017,
+        1.218,
+        0.413
+      ]
+    },
+    "lods": [
+      {
+        "level": 0,
+        "triangles": 1280,
+        "vertices": 940,
+        "bytes": 27676,
+        "sha256": "b4b1ff61bc6018651149e2faba0b7e37757ec349ca9f16cc4cf05460fc33a937"
+      },
+      {
+        "level": 1,
+        "triangles": 320,
+        "vertices": 237,
+        "bytes": 7852,
+        "sha256": "d306d862675cfdaa0bc714e31a39dbd6caae662909fcd329fd7ab84312e8ee19"
+      }
+    ],
+    "materials": {
+      "leaves": {
+        "tint": true,
+        "material": {
+          "color": "#3f6a2a",
+          "metalness": 0.0,
+          "roughness": 0.85,
+          "surface": {
+            "bump": 1.4,
+            "color": "#284a1b",
+            "contrast": 0.7,
+            "pattern": "noise",
+            "scale": 0.12
+          }
+        }
+      }
+    },
+    "params": {
+      "depth": 0.8,
+      "height": 1.2,
+      "length": 2.0,
+      "style": "hedge"
+    },
+    "thumbnail": {
+      "file": "hedge.png",
+      "sha256": "4e0741299fbb91f33a26a556dab950ab0f6afb46d4707440eb13de52759fc689",
+      "key": "ce5302f4dde693fc8753e4f9a5c4ea04009493857475b5aa21f7f1aa18e7b5d1"
+    }
+  }
+}

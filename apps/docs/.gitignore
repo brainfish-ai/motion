@@ -15,7 +15,9 @@ public/fonts/
 public/models/
 public/live/
 lib/posthog.bundle.mjs
+lib/github-stars.json
 public/prompts/
 public/prompts.md
 public/start.md
 public/search-index.json
+public/library/

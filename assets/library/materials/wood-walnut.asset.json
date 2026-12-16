@@ -1,0 +1,86 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/wood-walnut",
+  "name": "Walnut",
+  "category": "materials",
+  "kind": "material",
+  "description": "Dark walnut with flowing grain, satin finish.",
+  "tags": [
+    "wood",
+    "walnut",
+    "dark",
+    "furniture",
+    "bookcase",
+    "grain"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "Dark walnut wood with flowing straight grain, satin oiled finish. Seamless tileable texture, photographed straight on, orthographic top-down view, flat even diffuse overcast lighting, no shadows, no specular highlights, no vignette, no perspective, no text, no logos, no watermark, edges wrap seamlessly on all four sides, uniform detail across the whole frame, photoreal, high detail.",
+      "process": "albedo: low-frequency lighting flattened, wrap seams checked (rolled by half and the seam cross repaired by the same model as an image edit (kept in a feathered band, colour-matched; prompt: This square texture tiles seamlessly at its outer edges, but it has hard seam lines along its vertical and horizontal centre lines where four tiles meet. Repair only those two centre seams so the pattern continues naturally across them: courses, joints, grain and colour line up. Keep everything else exactly as it is, with the same framing, scale, colours and flat lighting, and leave the outer edges untouched. Output the whole image.)), 1024 px; normal (512 px): OpenGL +Y from the albedo's high-passed luminance; orm (512 px): occlusion from cavities, roughness from height and brightness, constant metalness",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "wood-walnut.albedo.webp",
+          "sha256": "0a34eb9ab6036f17a0b7c93621d0ce06c6c621218e5f70d5540cdc07ecb4b994",
+          "bytes": 114328,
+          "width": 1024,
+          "height": 1024
+        },
+        "normal": {
+          "file": "wood-walnut.normal.webp",
+          "sha256": "1cc6c246ddb21c73da9bec9a755ac667880a76bea83914afda74661682ceb2d5",
+          "bytes": 48134,
+          "width": 512,
+          "height": 512
+        },
+        "orm": {
+          "file": "wood-walnut.orm.webp",
+          "sha256": "f060b5607714bd7878745b85e3f6356e3225579607d92d4190a750b892b25904",
+          "bytes": 14196,
+          "width": 512,
+          "height": 512
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "metallic_roughness_map": {
+          "texture": "orm"
+        },
+        "metalness": 0.0,
+        "normal_map": {
+          "texture": "normal"
+        },
+        "normal_scale": 1.0,
+        "occlusion_map": {
+          "texture": "orm"
+        },
+        "roughness": 1.0
+      },
+      "fallback": {
+        "color": "#593c2c",
+        "metalness": 0.0,
+        "roughness": 0.473
+      }
+    }
+  },
+  "build": {
+    "sha256": "2a7fd7b85f1de0dc62254ffe1f26036565c92ba453c1eb99cd33da11c8950585",
+    "bytes": 176658,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "wood-walnut.png",
+      "sha256": "00e08013138437f7b0d70165d686e8efb2baad0ae5a4beebaa13bd9c50010a9a",
+      "key": "d2ea798ff4e0dd2a28eb575feca9c8ddb76b34b588111f4adc798d1e5839cda6"
+    }
+  }
+}

@@ -1,0 +1,205 @@
+[
+ {
+  "phone": "_",
+  "word": "",
+  "start": 0,
+  "end": 0.45,
+  "viseme": null
+ },
+ {
+  "phone": "h",
+  "word": "hello",
+  "start": 0.45,
+  "end": 0.52,
+  "viseme": null
+ },
+ {
+  "phone": "e",
+  "word": "hello",
+  "start": 0.52,
+  "end": 0.61,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "l",
+  "word": "hello",
+  "start": 0.61,
+  "end": 0.68,
+  "viseme": null
+ },
+ {
+  "phone": "o",
+  "word": "hello",
+  "start": 0.68,
+  "end": 0.98,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 0.98,
+  "end": 1.18,
+  "viseme": null
+ },
+ {
+  "phone": "b",
+  "word": "Bob",
+  "start": 1.18,
+  "end": 1.26,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "a",
+  "word": "Bob",
+  "start": 1.26,
+  "end": 1.48,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "b",
+  "word": "Bob",
+  "start": 1.48,
+  "end": 1.58,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 1.58,
+  "end": 2.08,
+  "viseme": null
+ },
+ {
+  "phone": "f",
+  "word": "five",
+  "start": 2.08,
+  "end": 2.19,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "a",
+  "word": "five",
+  "start": 2.19,
+  "end": 2.32,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "i",
+  "word": "five",
+  "start": 2.32,
+  "end": 2.42,
+  "viseme": null
+ },
+ {
+  "phone": "v",
+  "word": "five",
+  "start": 2.42,
+  "end": 2.5,
+  "viseme": "F/V"
+ },
+ {
+  "phone": "m",
+  "word": "more",
+  "start": 2.5,
+  "end": 2.58,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "o",
+  "word": "more",
+  "start": 2.58,
+  "end": 2.75,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "r",
+  "word": "more",
+  "start": 2.75,
+  "end": 2.85,
+  "viseme": null
+ },
+ {
+  "phone": "ae",
+  "word": "apples",
+  "start": 2.85,
+  "end": 3.05,
+  "viseme": "A/E"
+ },
+ {
+  "phone": "p",
+  "word": "apples",
+  "start": 3.05,
+  "end": 3.15,
+  "viseme": "M/B/P"
+ },
+ {
+  "phone": "l",
+  "word": "apples",
+  "start": 3.15,
+  "end": 3.23,
+  "viseme": null
+ },
+ {
+  "phone": "s",
+  "word": "apples",
+  "start": 3.23,
+  "end": 3.36,
+  "viseme": null
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 3.36,
+  "end": 3.86,
+  "viseme": null
+ },
+ {
+  "phone": "o",
+  "word": "oh",
+  "start": 3.86,
+  "end": 4.22,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 4.22,
+  "end": 4.4,
+  "viseme": null
+ },
+ {
+  "phone": "w",
+  "word": "we",
+  "start": 4.4,
+  "end": 4.48,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "i",
+  "word": "we",
+  "start": 4.48,
+  "end": 4.66,
+  "viseme": null
+ },
+ {
+  "phone": "n",
+  "word": "knew",
+  "start": 4.66,
+  "end": 4.73,
+  "viseme": null
+ },
+ {
+  "phone": "u",
+  "word": "knew",
+  "start": 4.73,
+  "end": 5.07,
+  "viseme": "O/U"
+ },
+ {
+  "phone": "_",
+  "word": "",
+  "start": 5.07,
+  "end": 5.57,
+  "viseme": null
+ }
+]

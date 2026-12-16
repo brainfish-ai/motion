@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../schema/asset.schema.json",
+  "id": "materials/car-details",
+  "name": "Car details",
+  "category": "materials",
+  "kind": "material",
+  "description": "Generic car detail atlas in quarters: headlight (top left), tail light (top right), grille mesh (bottom left), five-spoke alloy wheel face (bottom right). No badges or plates.",
+  "tags": [
+    "car",
+    "headlight",
+    "tail light",
+    "grille",
+    "wheel",
+    "decal",
+    "atlas"
+  ],
+  "licence": "MIT OR Apache-2.0",
+  "author": "Motion SDK contributors (images generated with Nano Banana 3)",
+  "source_url": "https://github.com/brainfish-ai/motion/blob/main/scripts/asset-textures.py",
+  "source": {
+    "textures": {
+      "model": "google/gemini-nano-banana-3",
+      "prompt": "A 2 by 2 grid of four close-up front views of generic modern car parts, each filling exactly one quarter: top left a clear projector headlight with chrome reflector; top right a red and amber LED tail light lens; bottom left a black honeycomb front grille mesh; bottom right a silver five spoke alloy wheel face with black tyre ring, centred. No badges, no logos, no number plates, no text, flat even lighting, photoreal. Square image.",
+      "process": "resized to 1024 px",
+      "tile": [
+        1.0,
+        1.0
+      ],
+      "files": {
+        "albedo": {
+          "file": "car-details.albedo.webp",
+          "sha256": "01998bb7bfe4214085244b3602167d381c77a1eeaaf93dbfedd4b6bfc24a5290",
+          "bytes": 186312,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "material": {
+        "color": "#ffffff",
+        "map": {
+          "texture": "albedo"
+        },
+        "roughness": 0.6
+      },
+      "fallback": {
+        "color": "#7c696a"
+      }
+    }
+  },
+  "build": {
+    "sha256": "064cfce5e865ebe19ee3fc4125834a4bfff48cfaf425e15453d6c9cfdb54860b",
+    "bytes": 186312,
+    "pivot": "none",
+    "thumbnail": {
+      "file": "car-details.png",
+      "sha256": "e68033de33f7337a27138b426d48547d240e676b982c6009babaa7540bc2836a",
+      "key": "563c747a32b22abd64f389735a0a529219f40cd9f68f2795945f8d0a1b84ca1a"
+    }
+  }
+}

@@ -32,6 +32,7 @@ A `Poly` has shared vertices and n-gon faces (`measure`, `isWatertight`, `weld`,
 
 - `sedan({ style: "sedan" | "wagon" })`: a body lofted through cross-sections with wheel arches, glass, window frames, panel gaps, sills, bumpers, lamps, grille, mirrors, plates and four wheels (lathe tyre, rim, spokes, brake disc). It faces -z and sits on y = 0.
 - `humanoid({ sex, height, pose, outfit })`: a smooth skin mesh from blended signed-distance limbs, with separate hands, head, eyes, hair, clothes and shoes. `poses.standing`, `poses.seated`, `poses.smoking` and `poses.walking` place the joints with two-bone IK, or give your own `Pose`. It faces +z.
+- Outdoor worlds: `ART` (twenty looks from [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit ([@prasenx](https://x.com/prasenx)), MIT licensed), `artLights`, `grassMesh` / `grassNodes` (`blade` cards on terrain with `mesh.wind`) and `treeStand` (paired trunk + crown `on_terrain` draws). See the world-taste valley and meadow demos.
 
 Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `top`...). `partNodes(parts, { id, materials })` turns them into nodes under one group, `withUv(parts, roles)` gives chosen roles box UVs so a material `map` can detail them, and `partSplatMesh(parts, look)` turns them into a splat model (below).
 
@@ -41,7 +42,7 @@ Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `t
 
 ## Importing glTF
 
-`model` geometry reads the triangles of a `.glb` or `.gltf` (Blender's glTF export works: node transforms and skins apply) but not its materials. `readGltf(bytes)` reads them in TypeScript, and `gltfNodes(import, { id })` makes one mesh node per glTF mesh, shaded with them. What maps across:
+`model` geometry reads the triangles of a `.glb` or `.gltf` with its node transforms and skins. Without a node `material`, native renders shade it with the file's own materials ([models](/docs/features/models#the-files-own-materials)); browser bundles don't. `readGltf(bytes)` reads them in TypeScript, and `gltfNodes(import, { id })` makes one mesh node per glTF mesh, shaded with them. What maps across:
 
 - PBR metallic-roughness factors and emissive (with `KHR_materials_emissive_strength`), and the factors of `KHR_materials_clearcoat` (with its roughness), `_transmission`, `_ior`, `_sheen`, `_specular`, `_iridescence` and `_unlit`. See [material layers](/docs/features/materials#layers-clearcoat-sheen-and-specular).
 - Base-colour, emissive, occlusion, normal (with its `scale` as `normal_scale`) and metallic-roughness textures, embedded in the GLB or by URI, with `KHR_texture_transform`. Each image becomes one scene texture, however many materials share it.

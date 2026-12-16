@@ -131,6 +131,10 @@ Render the frame and look at it: `motion-sdk render scene.json -t 2 -o debug.png
 | A model is invisible | It hasn't loaded. Check `src`. In the browser it needs the authoring bundle. |
 | Outline is a solid black shape | Outlines work on convex shapes. Concave ones like `torus_knot` fill in. |
 | Things slow to render | Lower particle `count`, use `instances` instead of many nodes, `segments` 5 to 8 on thin cylinders |
+| Black void behind a film set | `dome: {}` on the set's root (`void_in_frame` from `motion-sdk film lint`) |
+| Glittering specks on walls in rain | Leave `wet_surfaces` at `up` (`wet_everywhere`; `film lint --render` counts `sparkles`) |
+| A lamp lights nothing | `practical: {"lamp": {}}` on the lamp head, and a dark `sky` for reflections |
+| Lights missing in some shots | More than 8 in a frame (`too_many_lights`) |
 
 ## In the Browser
 

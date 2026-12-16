@@ -78,12 +78,18 @@ mod specialize_tests {
 }
 
 mod bloom;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod bvh;
 mod clip;
+#[cfg(feature = "shader-graph")]
+mod custom_post;
 mod dof;
 #[cfg(any(feature = "text3d", feature = "motion-graphics"))]
 mod fill;
 pub mod geometry;
 pub mod gpu;
+#[cfg(feature = "humanoid")]
+pub mod humanoid;
 pub mod image;
 mod mesh_pass;
 #[cfg(feature = "models")]
@@ -91,12 +97,24 @@ pub mod model;
 #[cfg(feature = "motion-blur")]
 mod motion_blur;
 pub mod particles;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod path_trace;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod path_trace_config;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod path_trace_scene;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
 pub mod shape2d;
+#[cfg(feature = "face")]
+mod skin;
+#[cfg(feature = "gpu-skin")]
+mod skin_gpu;
 #[cfg(feature = "splat")]
 pub mod splat;
 mod sprites;
+#[cfg(feature = "face")]
+pub mod strands;
 mod targets;
 pub mod text;
 #[cfg(feature = "text3d")]
@@ -107,6 +125,8 @@ pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};
 pub use mesh_pass::Frustum;
 pub use motion_sdk_core as core;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub use path_trace_config::PathTraceConfig;
 pub use renderer::{FrameStats, Output, RenderOptions, Renderer};
 pub use wgpu;
 
