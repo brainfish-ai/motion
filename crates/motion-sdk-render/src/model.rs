@@ -13,6 +13,9 @@ use serde_json::Value;
 
 use crate::geometry::{MeshData, Vertex};
 
+#[cfg(feature = "meshopt")]
+mod meshopt;
+
 #[cfg(feature = "model-materials")]
 mod material;
 #[cfg(feature = "model-materials")]
@@ -206,6 +209,9 @@ impl Model {
         let doc: Value = serde_json::from_str(json).map_err(|e| format!("glTF JSON: {e}"))?;
         let mut buffers = Vec::new();
         for (i, b) in arr(&doc, "buffers").iter().enumerate() {
+            let fallback = b["extensions"]["EXT_meshopt_compression"]["fallback"]
+                .as_bool()
+                .unwrap_or(false);
             buffers.push(match b["uri"].as_str() {
                 Some(uri) => match uri.strip_prefix("data:") {
                     Some(rest) => rest
@@ -214,11 +220,17 @@ impl Model {
                         .ok_or("buffer data URI is not base64")?,
                     None => resolve(uri)?,
                 },
-                None if i == 0 => bin.ok_or("no BIN chunk for buffer 0")?.to_vec(),
+                None if i == 0 && !fallback => bin.ok_or("no BIN chunk for buffer 0")?.to_vec(),
+                None if fallback => Vec::new(),
                 None => return Err(format!("buffer {i} has no uri")),
             });
         }
-        let gl = Gltf { doc: &doc, buffers };
+        let decoded_views = decode_meshopt_views(&doc, &buffers)?;
+        let gl = Gltf {
+            doc: &doc,
+            buffers,
+            decoded_views,
+        };
         let mut model = Model {
             #[cfg(feature = "model-materials")]
             own: material::read(&doc, &gl.buffers, resolve),
@@ -1140,9 +1152,72 @@ fn local(n: &Value) -> Mat4 {
     Mat4::from_scale_rotation_translation(s.into(), Quat::from_array(r).normalize(), t.into())
 }
 
+#[cfg(feature = "meshopt")]
+fn decode_meshopt_views(doc: &Value, buffers: &[Vec<u8>]) -> Result<Vec<Option<Vec<u8>>>, String> {
+    let views = arr(doc, "bufferViews");
+    let mut out = Vec::with_capacity(views.len());
+    for v in views {
+        let ext = &v["extensions"]["EXT_meshopt_compression"];
+        if ext.is_object() {
+            let bi = index(&ext["buffer"]).ok_or("EXT_meshopt_compression: missing buffer")?;
+            let buf = buffers
+                .get(bi)
+                .ok_or("EXT_meshopt_compression: buffer index out of range")?;
+            let byte_offset = ext["byteOffset"].as_u64().unwrap_or(0) as usize;
+            let byte_length = ext["byteLength"]
+                .as_u64()
+                .ok_or("EXT_meshopt_compression: missing byteLength")?
+                as usize;
+            let byte_stride = ext["byteStride"]
+                .as_u64()
+                .ok_or("EXT_meshopt_compression: missing byteStride")?
+                as usize;
+            let count = ext["count"]
+                .as_u64()
+                .ok_or("EXT_meshopt_compression: missing count")? as usize;
+            let mode = meshopt::Mode::parse(
+                ext["mode"]
+                    .as_str()
+                    .ok_or("EXT_meshopt_compression: missing mode")?,
+            )?;
+            let filter = meshopt::Filter::parse(ext["filter"].as_str())?;
+            let end = byte_offset
+                .checked_add(byte_length)
+                .ok_or("EXT_meshopt_compression: byteOffset overflow")?;
+            let src = buf
+                .get(byte_offset..end)
+                .ok_or("EXT_meshopt_compression: compressed slice out of bounds")?;
+            out.push(Some(meshopt::decode_gltf_buffer(
+                count,
+                byte_stride,
+                src,
+                mode,
+                filter,
+            )?));
+        } else {
+            out.push(None);
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(not(feature = "meshopt"))]
+fn decode_meshopt_views(doc: &Value, _buffers: &[Vec<u8>]) -> Result<Vec<Option<Vec<u8>>>, String> {
+    let views = arr(doc, "bufferViews");
+    for v in views {
+        if v["extensions"]["EXT_meshopt_compression"].is_object() {
+            return Err(
+                "glTF uses EXT_meshopt_compression; enable the `meshopt` feature to load it".into(),
+            );
+        }
+    }
+    Ok(Vec::new())
+}
+
 struct Gltf<'a> {
     doc: &'a Value,
     buffers: Vec<Vec<u8>>,
+    decoded_views: Vec<Option<Vec<u8>>>,
 }
 
 /// An accessor's elements as `f32` (normalized integers scaled to 0..1 or
@@ -1153,6 +1228,20 @@ struct Accessor {
 }
 
 impl Gltf<'_> {
+    fn view_bytes(&self, vi: usize) -> Result<(&[u8], usize), String> {
+        if let Some(Some(decoded)) = self.decoded_views.get(vi) {
+            return Ok((decoded.as_slice(), 0));
+        }
+        let v = self.doc["bufferViews"]
+            .get(vi)
+            .ok_or("bufferView index out of range")?;
+        let buf = index(&v["buffer"])
+            .and_then(|b| self.buffers.get(b))
+            .ok_or("buffer index out of range")?;
+        let offset = v["byteOffset"].as_u64().unwrap_or(0) as usize;
+        Ok((buf.as_slice(), offset))
+    }
+
     fn accessor(&self, i: usize) -> Result<Accessor, String> {
         let a = self.doc["accessors"]
             .get(i)
@@ -1181,11 +1270,8 @@ impl Gltf<'_> {
         let v = self.doc["bufferViews"]
             .get(vi)
             .ok_or("bufferView index out of range")?;
-        let buf = index(&v["buffer"])
-            .and_then(|b| self.buffers.get(b))
-            .ok_or("buffer index out of range")?;
-        let start = v["byteOffset"].as_u64().unwrap_or(0) as usize
-            + a["byteOffset"].as_u64().unwrap_or(0) as usize;
+        let (buf, view_offset) = self.view_bytes(vi)?;
+        let start = view_offset + a["byteOffset"].as_u64().unwrap_or(0) as usize;
         let stride = v["byteStride"].as_u64().map_or(size * n, |s| s as usize);
         for e in 0..count {
             for c in 0..n {
@@ -1209,22 +1295,20 @@ impl Gltf<'_> {
 
     fn indices(&self, i: usize) -> Result<Vec<u32>, String> {
         let a = &self.doc["accessors"][i];
-        if a["componentType"].as_u64() == Some(5125) && index(&a["bufferView"]).is_some() {
-            // Exact for any index (f32 is only exact below 2^24).
-            let v = &self.doc["bufferViews"][index(&a["bufferView"]).unwrap_or(0)];
-            let buf = index(&v["buffer"])
-                .and_then(|b| self.buffers.get(b))
-                .ok_or("buffer index out of range")?;
-            let start = v["byteOffset"].as_u64().unwrap_or(0) as usize
-                + a["byteOffset"].as_u64().unwrap_or(0) as usize;
-            let count = a["count"].as_u64().unwrap_or(0) as usize;
-            let bytes = buf
-                .get(start..start + count * 4)
-                .ok_or("indices read past their buffer")?;
-            return Ok(bytes
-                .chunks_exact(4)
-                .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-                .collect());
+        if a["componentType"].as_u64() == Some(5125) {
+            if let Some(vi) = index(&a["bufferView"]) {
+                // Exact for any index (f32 is only exact below 2^24).
+                let (buf, view_offset) = self.view_bytes(vi)?;
+                let start = view_offset + a["byteOffset"].as_u64().unwrap_or(0) as usize;
+                let count = a["count"].as_u64().unwrap_or(0) as usize;
+                let bytes = buf
+                    .get(start..start + count * 4)
+                    .ok_or("indices read past their buffer")?;
+                return Ok(bytes
+                    .chunks_exact(4)
+                    .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                    .collect());
+            }
         }
         Ok(self.accessor(i)?.values.iter().map(|&x| x as u32).collect())
     }

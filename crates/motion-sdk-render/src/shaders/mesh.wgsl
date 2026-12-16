@@ -1003,6 +1003,14 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
     let pm = print_mats.m[pm_idx];
     if (pm.cel_a.x > 0.5) {
         let view_p = normalize(frame.cam_pos.xyz - in.world_pos);
+        let has_sh = pm.cel_c.w >= 1.5;
+        let ns = clamp(select(pm.cel_c.w, pm.cel_c.w - 2.0, has_sh), 0.0, 1.0);
+        var n_cel = n;
+        if (ns > 0.001) {
+            let q_smooth = normalize(n - 0.35 * (dpdx(n) + dpdy(n)));
+            let macro_n = normalize(mix(q_smooth, normalize(view_p * 0.55 + vec3<f32>(0.0, 0.45, 0.0)), ns * 0.35));
+            n_cel = normalize(mix(n, macro_n, ns));
+        }
         var ndotl_sum = 0.0;
         var lit_col = vec3<f32>(0.0);
         var lit_w = 0.0;
@@ -1013,7 +1021,9 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
             if (li.pos_type.w > 3.5) { continue; }
             // #endif
             let la = light_at(li, in.world_pos);
-            var k = max(dot(n, la.xyz), 0.0) * la.w;
+            let raw_nd = dot(n_cel, la.xyz);
+            let k_raw = mix(max(raw_nd, 0.0), clamp(raw_nd * 0.5 + 0.5, 0.0, 1.0), ns * 0.35);
+            var k = k_raw * la.w;
             /*#if shadow*/
             if (i == shadow_light) {
                 k = k * shadow;
@@ -1025,7 +1035,7 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
             lit_w = lit_w + lum;
             if (pm.cel_b.y > 0.001 && k > 0.0) {
                 let h = normalize(la.xyz + view_p);
-                let sp = pow(max(dot(n, h), 0.0), max(pm.cel_b.w, 2.0)) * la.w * select(1.0, shadow, i == shadow_light);
+                let sp = pow(max(dot(n_cel, h), 0.0), max(pm.cel_b.w, 2.0)) * la.w * select(1.0, shadow, i == shadow_light);
                 spec_max = max(spec_max, sp);
             }
         }
@@ -1048,7 +1058,7 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
                 if (has1) { cel_rgb = mix(cel_rgb, c2, b1); }
                 if (has2) { cel_rgb = mix(cel_rgb, c3, b2); }
             } else {
-                let sh_col = select(base * 0.36, unpack_rgb(pm.cel_col.x), pm.cel_c.w > 0.5);
+                let sh_col = select(base * 0.36, unpack_rgb(pm.cel_col.x), has_sh);
                 let mid_col = select(base * 0.85, base, !has1);
                 let hi_col = base * 1.15;
                 cel_rgb = mix(sh_col, mid_col, b0);
@@ -1064,7 +1074,7 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
                 let c2 = select(c1, unpack_rgb(pm.cel_col.z), ramp_n >= 3u);
                 cel_rgb = select(mix(c0, c1, q * 2.0), mix(c1, c2, (q - 0.5) * 2.0), q > 0.5);
             } else {
-                let sh_col = select(base * 0.36, unpack_rgb(pm.cel_col.x), pm.cel_c.w > 0.5);
+                let sh_col = select(base * 0.36, unpack_rgb(pm.cel_col.x), has_sh);
                 cel_rgb = mix(sh_col, base * 1.08, q);
             }
         }
@@ -1075,7 +1085,7 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
             c_out = c_out + light_tint * sp_band;
         }
         if (pm.cel_c.x > 0.001) {
-            let fres = 1.0 - clamp(abs(dot(n, view_p)), 0.0, 1.0);
+            let fres = 1.0 - clamp(abs(dot(n_cel, view_p)), 0.0, 1.0);
             let rm_band = smoothstep(pm.cel_c.y - sf, pm.cel_c.y + sf, fres) * pm.cel_c.x;
             c_out = c_out + unpack_rgb(pm.hl_col.w) * rm_band;
         }
@@ -1301,7 +1311,11 @@ fn vs_gbuf(v: VsIn, @builtin(instance_index) inst_id: u32) -> GbufOut {
     out.local_pos = lpos;
     out.world_pos = world.xyz;
     out.uv = v.uv;
-    let oid = f32(inst_id + 1u) + fract(sin(dot(v.m3.xyz + vec3<f32>(v.params.x * 7.13, 1.37, 0.0), vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453) * 997.0;
+    let obj_seed = v.m0.xyz + v.m1.xyz * 1.7 + v.m2.xyz * 2.3 + v.m3.xyz * 3.1;
+    let obj_h = u32(fract(sin(dot(obj_seed, vec3<f32>(12.9898, 78.233, 37.719))) * 43758.5453) * 63.0);
+    let obj_slot = (obj_h % 63u) + 1u;
+    let mat_slot = (u32(v.params.x + 0.5) % 31u) + 1u;
+    let oid = f32((obj_slot << 5u) | mat_slot);
     let is_ortho = select(0.0, 1.0, abs(frame.view_proj[3][3] - 1.0) < 1e-4 && abs(frame.view_proj[0][3]) < 1e-4 && abs(frame.view_proj[1][3]) < 1e-4 && abs(frame.view_proj[2][3]) < 1e-4);
     out.ginfo = vec4<f32>(v.params.x, oid, is_ortho, v.params.w);
     return out;

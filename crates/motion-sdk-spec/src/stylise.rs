@@ -134,6 +134,10 @@ fn is_true(v: &bool) -> bool {
     *v
 }
 #[cfg(feature = "print")]
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+#[cfg(feature = "print")]
 fn is_zero_f32(v: &f32) -> bool {
     *v == 0.0
 }
@@ -254,6 +258,18 @@ pub struct Stylise {
     #[cfg(feature = "print")]
     #[serde(skip_serializing_if = "is_true")]
     pub ink_id: bool,
+    /// Draw lines at material-ID boundaries (e.g. armour plate vs gold trim)
+    /// when using G-buffer ink modes, independently of object-ID silhouettes.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ink_material_id: bool,
+    /// Minimum surface crease angle in degrees (`0..=180`, `0` = use
+    /// `ink_normal_threshold`). Filters out smooth micro-bevels on dense
+    /// meshes while keeping crisp structural creases.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0, max = 180.0))]
+    pub ink_crease_angle: f32,
     /// Variable nib pressure (0..1): thickens downward/shadow-facing edges
     /// and thins sunlit top edges like hand-inked animation cels.
     #[cfg(feature = "print")]
@@ -340,6 +356,10 @@ impl Default for Stylise {
             ink_crease: 0.7,
             #[cfg(feature = "print")]
             ink_id: true,
+            #[cfg(feature = "print")]
+            ink_material_id: false,
+            #[cfg(feature = "print")]
+            ink_crease_angle: 0.0,
             #[cfg(feature = "print")]
             ink_pressure: 0.0,
             #[cfg(feature = "print")]

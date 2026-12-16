@@ -249,14 +249,21 @@ fn print_uniform(
             motion_sdk_spec::DitherMode::OneBitBayer4 => 3.0,
             motion_sdk_spec::DitherMode::OneBitBayer8 => 4.0,
         };
+        let n_thr = if s.ink_crease_angle > 0.0 {
+            (1.0 - s.ink_crease_angle.clamp(1.0, 179.0).to_radians().cos()).clamp(0.02, 2.0)
+        } else {
+            s.ink_normal_threshold.clamp(0.05, 2.0)
+        };
+        let id_flags =
+            (if s.ink_id { 1.0 } else { 0.0 }) + (if s.ink_material_id { 2.0 } else { 0.0 });
         u[0] = [
             imode,
             s.ink_depth_threshold.clamp(0.001, 2.0),
-            s.ink_normal_threshold.clamp(0.05, 2.0),
+            n_thr,
             s.ink_crease.clamp(0.0, 1.0),
         ];
         u[1] = [
-            if s.ink_id { 1.0 } else { 0.0 },
+            id_flags,
             s.ink_pressure.clamp(0.0, 1.0),
             ht_mode,
             s.halftone_angle.to_radians(),

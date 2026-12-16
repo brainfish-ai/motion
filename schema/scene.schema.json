@@ -1093,6 +1093,13 @@
       "additionalProperties": false,
       "description": "Explicit cel/toon shading controls: hard diffuse band thresholds, custom\ncolour ramp or shadow tint, sharp specular cutoff, and rim highlight.",
       "properties": {
+        "normal_smooth": {
+          "description": "Smooth geometric normals before cel band quantization (`0..=1`, default `0`).\n\nBlends high-frequency surface micro-facets toward a locally smoothed\nnormal so dense sculpted or high-poly meshes hold clean anime cel planes.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "ramp": {
           "description": "Explicit band colours from shadow to highlight (2 to 4 colours). When\nset, each band takes its exact colour instead of darkening `color`.",
           "items": {
@@ -11805,6 +11812,13 @@
           "minimum": 0.0,
           "type": "number"
         },
+        "ink_crease_angle": {
+          "description": "Minimum surface crease angle in degrees (`0..=180`, `0` = use\n`ink_normal_threshold`). Filters out smooth micro-bevels on dense\nmeshes while keeping crisp structural creases.",
+          "format": "float",
+          "maximum": 180.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "ink_depth_threshold": {
           "description": "Relative linear-depth jump threshold for silhouette ink lines (0.001..2).",
           "format": "float",
@@ -11814,6 +11828,10 @@
         },
         "ink_id": {
           "description": "Draw lines at object-ID boundaries when using G-buffer ink modes.",
+          "type": "boolean"
+        },
+        "ink_material_id": {
+          "description": "Draw lines at material-ID boundaries (e.g. armour plate vs gold trim)\nwhen using G-buffer ink modes, independently of object-ID silhouettes.",
           "type": "boolean"
         },
         "ink_mode": {
