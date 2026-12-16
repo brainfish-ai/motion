@@ -292,6 +292,7 @@ function optimizeGlb(inBuf, opts, MeshoptEncoder) {
   for (let ai = 0; ai < (doc.accessors || []).length; ai++) {
     const a = doc.accessors[ai];
     let rawBytes;
+    let normFloats4 = null;
     let stride;
     let count = a.count;
     let filter = "NONE";
@@ -326,14 +327,22 @@ function optimizeGlb(inBuf, opts, MeshoptEncoder) {
       const { values } = readAccessorFloats(srcDoc, srcBin, ai);
       stride = 4;
       rawBytes = Buffer.alloc(count * 4);
+      normFloats4 = new Float32Array(count * 4);
       for (let i = 0; i < count; i++) {
         const x = values[i * 3 + 0];
         const y = values[i * 3 + 1];
         const z = values[i * 3 + 2];
         const l = Math.hypot(x, y, z) || 1;
-        rawBytes.writeInt8(Math.max(-127, Math.min(127, Math.round((x / l) * 127))), i * 4 + 0);
-        rawBytes.writeInt8(Math.max(-127, Math.min(127, Math.round((y / l) * 127))), i * 4 + 1);
-        rawBytes.writeInt8(Math.max(-127, Math.min(127, Math.round((z / l) * 127))), i * 4 + 2);
+        const nx = x / l;
+        const ny = y / l;
+        const nz = z / l;
+        normFloats4[i * 4 + 0] = nx;
+        normFloats4[i * 4 + 1] = ny;
+        normFloats4[i * 4 + 2] = nz;
+        normFloats4[i * 4 + 3] = 0;
+        rawBytes.writeInt8(Math.max(-127, Math.min(127, Math.round(nx * 127))), i * 4 + 0);
+        rawBytes.writeInt8(Math.max(-127, Math.min(127, Math.round(ny * 127))), i * 4 + 1);
+        rawBytes.writeInt8(Math.max(-127, Math.min(127, Math.round(nz * 127))), i * 4 + 2);
         rawBytes.writeInt8(0, i * 4 + 3);
       }
       a.componentType = 5120; // BYTE
@@ -391,8 +400,8 @@ function optimizeGlb(inBuf, opts, MeshoptEncoder) {
       let encoded;
       if (mode === "ATTRIBUTES") {
         let toEnc = new Uint8Array(rawBytes.buffer, rawBytes.byteOffset, rawBytes.byteLength);
-        if (filter === "OCTAHEDRAL") {
-          toEnc = MeshoptEncoder.encodeFilterOct(toEnc, count, stride, 8);
+        if (filter === "OCTAHEDRAL" && normFloats4) {
+          toEnc = MeshoptEncoder.encodeFilterOct(normFloats4, count, stride, 8);
         }
         encoded = MeshoptEncoder.encodeVertexBuffer(toEnc, count, stride);
       } else if (mode === "TRIANGLES") {
