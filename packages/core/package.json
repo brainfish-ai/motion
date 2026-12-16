@@ -1,6 +1,6 @@
 {
   "name": "@motion-sdk/core",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Motion SDK for the web: load a scene into a canvas (WebGPU, WebGL2 fallback), stream patches, wire input.",
   "license": "MIT OR Apache-2.0",
   "repository": {
@@ -35,7 +35,7 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "@motion-sdk/scene": "^0.3.1"
+    "@motion-sdk/scene": "^0.4.0"
   },
   "scripts": {
     "test:validate": "node --test test/validate.test.ts",
