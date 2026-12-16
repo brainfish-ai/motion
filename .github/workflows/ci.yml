@@ -101,6 +101,8 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,outdoor --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,outdoor --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,fur,gpu-skin --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,fur --locked -- -D warnings
 
   # The workspace tests split in three by nextest's hash partition: each part
   # builds every test binary (~1.5 min warm) and runs its third of the tests in
@@ -588,7 +590,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-print, webgl-print]
+        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-print, webgl-print, webgpu-fur, webgl-fur]
     env:
       # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
       MOTION_TOOLS: ${{ github.workspace }}/.web-tools

@@ -3593,6 +3593,75 @@
       ],
       "type": "object"
     },
+    "FurMaterial": {
+      "additionalProperties": false,
+      "description": "Multi-layer shell / silhouette fin fur parameters (opt-in `fur` feature).\n\nExpects `TEXCOORD_1.x` (`uv1.x`) to encode normalised height along each hair\nstrand (`0` at root, `1` at wispy tip) and `TEXCOORD_1.y` (`uv1.y`) as a\nper-strand wind phase.",
+      "properties": {
+        "density": {
+          "default": 44.0,
+          "description": "Procedural strand density across `TEXCOORD_0` (4..128, default 44).",
+          "format": "float",
+          "maximum": 128.0,
+          "minimum": 4.0,
+          "type": "number"
+        },
+        "fin": {
+          "default": false,
+          "description": "When `true`, renders silhouette fin cards using `map` alpha instead of\nprocedural shell strand cutout, keeping wind sway and fur lighting.",
+          "type": "boolean"
+        },
+        "rim_sheen": {
+          "default": 0.8500000238418579,
+          "description": "Backlit grazing rim sheen strength (0..3, default 0.85).",
+          "format": "float",
+          "maximum": 3.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "root_color": {
+          "$ref": "#/$defs/Color",
+          "default": "#1c1816",
+          "description": "Deep undercoat / root colour (default dark charcoal-brown `#1c1816`)."
+        },
+        "tip_color": {
+          "$ref": "#/$defs/Color",
+          "default": "#dcdde2",
+          "description": "Frosted guard-hair tip colour (default cool silver-grey `#dcdde2`)."
+        },
+        "wind_dir": {
+          "default": [
+            0.9200000166893005,
+            -0.15000000596046448,
+            0.36000001430511475
+          ],
+          "description": "Wind direction vector in world space (default `[0.92, -0.15, 0.36]`).",
+          "items": {
+            "format": "float",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "wind_speed": {
+          "default": 2.799999952316284,
+          "description": "Wind gust oscillation speed (0..12, default 2.8).",
+          "format": "float",
+          "maximum": 12.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "wind_strength": {
+          "default": 0.02199999988079071,
+          "description": "Blizzard wind gust tip displacement in world units (0..0.25, default 0.022).",
+          "format": "float",
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "Geometry": {
       "description": "Built-in procedural geometry. Written as `{\"sphere\": {\"radius\": 1}}`.",
       "oneOf": [
@@ -6338,6 +6407,17 @@
             }
           ],
           "description": "A built-in surface (`{\"brick\": {}}`, stucco, stone, planks, bark,\nasphalt, snow, grass, water): generated colour, normal and\nroughness maps tiled in world metres (maps set here win over the\ngenerated ones). Film builds."
+        },
+        "fur": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FurMaterial"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Multi-layer shell / silhouette fin fur with procedural strand tapering,\nroot-to-tip gradient, backlit rim sheen and wind sway (opt-in `fur` feature)."
         },
         "glow": {
           "anyOf": [

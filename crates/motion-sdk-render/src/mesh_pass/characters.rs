@@ -153,6 +153,8 @@ impl MeshPass {
                 vertices: vertices.clone(),
                 indices,
                 index_count: tris.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius,
                 owned: true,
                 cpu: None,

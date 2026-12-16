@@ -16,6 +16,7 @@ const getDemo = (id: string): DemoEntry => DEMO_BY_ID.get(id) ?? DEMOS[0];
  * reloads the page.
  */
 const bundleKind = (demo: DemoEntry) => {
+  if (demo.fur) return "fur";
   const json = JSON.stringify(demo.scene);
   return needsSplats(json)
     ? "splat"
@@ -116,20 +117,29 @@ async function main() {
   const startedWith = bundleKind(initialDemo);
 
   let player: Player;
+  const onError = (msg: string) => {
+    showError(msg);
+    try {
+      $("status").textContent = window.motion.player?.adapter() ?? "";
+    } catch {
+      // The engine is gone (recovery failed); keep the error visible.
+    }
+  };
   try {
-    player = await createPlayer($("view"), initialDemo.scene, {
-      backend,
-      // Streams arbitrary agent output, which may use prefabs mid-stream.
-      authoring: true,
-      onError: (msg) => {
-        showError(msg);
-        try {
-          $("status").textContent = window.motion.player?.adapter() ?? "";
-        } catch {
-          // The engine is gone (recovery failed); keep the error visible.
-        }
-      },
-    });
+    if (startedWith === "fur") {
+      const { createFurPlayer } = await import("@motion-sdk/core/fur");
+      player = (await createFurPlayer($("view"), initialDemo.scene, {
+        backend,
+        onError,
+      })) as unknown as Player;
+    } else {
+      player = await createPlayer($("view"), initialDemo.scene, {
+        backend,
+        // Streams arbitrary agent output, which may use prefabs mid-stream.
+        authoring: true,
+        onError,
+      });
+    }
   } catch (e) {
     $("status").textContent = `Could not start: ${e}`;
     window.motion.error = String(e);
@@ -214,15 +224,25 @@ async function main() {
       a.textContent = text;
       return a;
     };
-    el.replaceChildren(
-      "Based on ",
-      link(credit.project, credit.projectHref),
-      ` by ${credit.author} (`,
-      link(credit.handle, credit.handleHref),
-      "), ",
-      link(credit.license, credit.licenseHref),
-      " licensed.",
-    );
+    if (credit.author && credit.handle && credit.handleHref) {
+      el.replaceChildren(
+        `${credit.label ?? "Based on"} `,
+        link(credit.project, credit.projectHref),
+        ` by ${credit.author} (`,
+        link(credit.handle, credit.handleHref),
+        "), ",
+        link(credit.license, credit.licenseHref),
+        " licensed.",
+      );
+    } else {
+      el.replaceChildren(
+        `${credit.label ?? "Credits"}: `,
+        link(credit.project, credit.projectHref),
+        " · ",
+        link(credit.license, credit.licenseHref),
+        ...(credit.note ? [` · ${credit.note}`] : []),
+      );
+    }
     el.hidden = false;
   };
 

@@ -28,7 +28,7 @@ jpeg-decoder = { version = "0.3", default-features = false }
 image-webp = "0.2"
 
 [features]
-default = ["embedded-fonts", "models", "meshopt", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film"]
+default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -105,6 +105,13 @@ gpu-skin = ["models"]
 # planting and the bundled CC0 animation library (`library:` clips).
 # Native builds; not in the browser bundles.
 humanoid = ["models", "motion-sdk-spec/humanoid"]
+# Real topology `LineList` wireframe rendering for `material.wireframe: true`
+# (with automatic quad-diagonal suppression). Native builds and opt-in
+# `webgpu-fur`/`webgl-fur` bundles; left out of default browser bundles.
+wireframe = []
+# Shell and fin fur shading (`material.fur`) with wind sway, plus `meshopt`
+# and `wireframe`. Native builds and opt-in `webgpu-fur`/`webgl-fur` bundles.
+fur = ["motion-sdk-spec/fur", "models", "meshopt", "wireframe"]
 
 [lints]
 workspace = true

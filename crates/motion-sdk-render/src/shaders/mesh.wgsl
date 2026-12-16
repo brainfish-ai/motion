@@ -131,6 +131,43 @@ fn wet_puddle_mask(p: vec2<f32>) -> f32 {
 }
 // #endif
 
+// #if fur
+struct FurMat {
+    // x = mode (0 off, 1 shell fur, 2 fin fur), y = density, z = rim_sheen, w = wind_strength
+    a: vec4<f32>,
+    // xyz = wind_dir, w = wind_speed
+    b: vec4<f32>,
+    // rgb = root_color (linear), w = 0
+    root_col: vec4<f32>,
+    // rgb = tip_color (linear), w = 0
+    tip_col: vec4<f32>,
+};
+struct FurMaterials {
+    m: array<FurMat, MAX_MATERIALS>,
+};
+@group(0) @binding(16) var<uniform> fur_mats: FurMaterials;
+
+fn fur_hash2(p: vec2<f32>) -> vec2<f32> {
+    let q = vec2<f32>(dot(p, vec2<f32>(127.1, 311.7)), dot(p, vec2<f32>(269.5, 183.3)));
+    return fract(sin(q) * 43758.5453);
+}
+
+fn fur_wind_offset(world_p: vec3<f32>, uv1: vec2<f32>, fm: FurMat) -> vec3<f32> {
+    if (fm.a.x < 0.5) {
+        return vec3<f32>(0.0);
+    }
+    let h = clamp(uv1.x, 0.0, 1.0);
+    let h2 = h * h;
+    let t = frame.cam_pos.w * fm.b.w;
+    let ph = uv1.y * 6.2831853 + world_p.x * 4.5 + world_p.y * 3.2;
+    let gust = 0.52 + 0.32 * sin(t + ph) + 0.16 * sin(t * 2.37 - ph * 1.6);
+    let flutter = 0.22 * cos(t * 3.9 + ph * 2.1);
+    let wdir = fm.b.xyz;
+    let perp = vec3<f32>(-wdir.z, 0.25, wdir.x);
+    return (wdir * gust + perp * flutter) * (fm.a.w * h2) + vec3<f32>(0.0, -0.006 * h2, 0.0);
+}
+// #endif
+
 // Water surface normal: four travelling waves, each shorter and faster.
 fn water_normal(p: vec2<f32>, w: vec4<f32>, dist: f32) -> vec3<f32> {
     let t = frame.cam_pos.w * w.z;
@@ -326,12 +363,15 @@ fn vs_mesh(v: VsIn) -> VsOut {
     // #if shader-graph
     var local_pos = wind_pos(v);
     /*CS_DISPLACE*/
-    let world = model * vec4<f32>(local_pos, 1.0);
+    var world = model * vec4<f32>(local_pos, 1.0);
     // #else
-    let world = model * vec4<f32>(wind_pos(v), 1.0);
+    var world = model * vec4<f32>(wind_pos(v), 1.0);
     // #endif
     // #else
-    let world = model * vec4<f32>(v.position, 1.0);
+    var world = model * vec4<f32>(v.position, 1.0);
+    // #endif
+    // #if fur
+    world = vec4<f32>(world.xyz + fur_wind_offset(world.xyz, v.uv1, fur_mats.m[u32(v.params.x + 0.5)]), 1.0);
     // #endif
     // Inverse-transpose for TRS without shear: divide by squared axis scale.
     let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
@@ -1396,6 +1436,17 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
         let c = base + emissive * EMISSIVE_SCALE;
         return vec4<f32>(c * opacity, opacity * coverage(mat.tex.z));
     }
+    // #if wireframe
+    if (mat.extra.w < -0.5) {
+        return vec4<f32>(apply_fog(vec3<f32>(0.015, 0.021, 0.030), 1.0, in.world_pos), 1.0);
+    }
+    // #endif
+    // #if fur
+    let fur_m = fur_mats.m[u32(in.params.x + 0.5)];
+    if (fur_m.a.x > 0.5) {
+        return fur_shade(in, mat, fur_m, front, map);
+    }
+    // #endif
     // #if face
     /*#if hair*/
     if (face_kind(u32(in.params.x + 0.5)) == 3u) {
@@ -1835,3 +1886,155 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
     // #endif
     return vec4<f32>(premul, alpha * coverage(mat.tex.z));
 }
+
+// #if fur
+fn fur_shade(in: VsOut, mat: Material, fm: FurMat, front: bool, sampled_rgba: vec4<f32>) -> vec4<f32> {
+    let h = clamp(in.uv1.x, 0.0, 1.0);
+    var strand_var = 0.5;
+    var clump_var = 0.5;
+    if (fm.a.x < 1.5) {
+        // Multi-layer clumped shell fur: macro tufts pull strands together into
+        // organic pointed wolf-fur locks rather than uniform stippled noise.
+        let t = frame.cam_pos.w * fm.b.w;
+        let wind_uv = vec2<f32>(
+            0.015 * sin(t + in.uv1.y * 6.28318),
+            0.007 * cos(t * 1.6 + in.uv.x * 4.5),
+        ) * h * h;
+        let base_uv = in.uv + wind_uv;
+        // Macro clump grid: bold, cohesive Arctic wolf-fur tufts
+        let cp = base_uv * vec2<f32>(fm.a.y * 0.26, fm.a.y * 0.20);
+        let ccell = floor(cp);
+        let cf = fract(cp);
+        var c_md = 8.0;
+        var c_vec = vec2<f32>(0.0);
+        var c_seed = 0.5;
+        for (var cdy = -1; cdy <= 1; cdy = cdy + 1) {
+            for (var cdx = -1; cdx <= 1; cdx = cdx + 1) {
+                let g = vec2<f32>(f32(cdx), f32(cdy));
+                let o = fur_hash2(ccell + g);
+                let diff = g + o - cf;
+                let d = length(diff);
+                if (d < c_md) {
+                    c_md = d;
+                    c_vec = diff;
+                    c_seed = o.x;
+                }
+            }
+        }
+        // Pull fine hair coordinates firmly toward the parent tuft tip for chunky, cohesive locks
+        let pulled_uv = base_uv + c_vec * (h * 0.52 / vec2<f32>(fm.a.y * 0.26, fm.a.y * 0.20));
+        let p = pulled_uv * vec2<f32>(fm.a.y * 0.62, fm.a.y * 0.48);
+        let cell = floor(p);
+        let f = fract(p);
+        var md = 8.0;
+        var seed = 0.5;
+        for (var dy = -1; dy <= 1; dy = dy + 1) {
+            for (var dx = -1; dx <= 1; dx = dx + 1) {
+                let g = vec2<f32>(f32(dx), f32(dy));
+                let o = fur_hash2(cell + g);
+                let d = length(g + o - f);
+                if (d < md) {
+                    md = d;
+                    seed = o.x;
+                }
+            }
+        }
+        // Dense continuous underfur (h < 0.32) tapering cleanly into soft cohesive clumps
+        let clump_mask = clamp(1.0 - c_md * 0.48, 0.48, 1.0);
+        let max_h = clamp((0.62 + 0.42 * c_seed) * (0.82 + 0.24 * seed) * clump_mask, 0.32, 1.06);
+        let radius = clamp((max_h - h * 0.84) * 1.02, 0.0, 0.94);
+        if (h > 0.26 && md > radius) {
+            discard;
+        }
+        strand_var = seed;
+        clump_var = c_seed;
+    } else {
+        if (sampled_rgba.a < 0.22) {
+            discard;
+        }
+        let fin_luma = dot(sampled_rgba.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        strand_var = clamp(fin_luma * 1.05, 0.25, 0.92);
+        clump_var = clamp(fin_luma, 0.25, 0.92);
+    }
+    let v = normalize(frame.cam_pos.xyz - in.world_pos);
+    var n = normalize(in.normal);
+    if (!front) {
+        n = -n;
+    }
+    let fnv = clamp(abs(dot(n, v)), 1e-4, 1.0);
+    // Natural 3-stop Arctic wolf/coyote fur melanin gradient; strictly neutral in CLAY mode
+    let sat_hint = max(max(fm.tip_col.r, fm.tip_col.g), fm.tip_col.b) - min(min(fm.tip_col.r, fm.tip_col.g), fm.tip_col.b);
+    let warm_w = smoothstep(0.05, 0.14, sat_hint);
+    let mid_tint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(1.08, 0.96, 0.84), warm_w);
+    let mid_col = mix(fm.root_col.rgb, fm.tip_col.rgb, 0.52) * mid_tint;
+    var albedo = mix(fm.root_col.rgb, mid_col, smoothstep(0.0, 0.54, h));
+    albedo = mix(albedo, fm.tip_col.rgb, smoothstep(0.48, 0.98, h));
+    // Soft restrained tonal variation across clumps (no speckled noise)
+    let tone_var = mix(1.0, (0.82 + 0.28 * clump_var) * (0.93 + 0.14 * strand_var), mix(0.25, 1.0, warm_w));
+    albedo = albedo * tone_var * mat.base.rgb;
+    let fur_ao = mix(mix(0.68, 0.28, warm_w), 1.0, pow(h, 0.88));
+    let light_scale = frame.env.w;
+    let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
+    var direct = vec3<f32>(0.0);
+    let rim_tint = mix(albedo, fm.tip_col.rgb, 0.42);
+    for (var i = 0u; i < count; i = i + 1u) {
+        let li = frame.lights[i];
+        let la = light_at(li, in.world_pos);
+        let l = la.xyz;
+        let atten = la.w;
+        if (atten <= 0.0) {
+            continue;
+        }
+        let wrap = clamp((dot(n, l) + 0.38) / 1.38, 0.0, 1.0);
+        let back = pow(clamp(dot(v, -l), 0.0, 1.0), 3.0) * (0.20 + 0.80 * h);
+        let rim = pow(1.0 - fnv, 2.8) * fm.a.z * (0.22 + 0.78 * h);
+        direct = direct + li.color.rgb * atten * light_scale * (albedo * wrap * 0.68 + rim_tint * (back * 0.16 + rim * 0.16));
+    }
+    let env_k = frame.env.x;
+    let amb = (env_radiance(n, 1.0) * env_k * 0.34 + frame.ambient.rgb * 0.75) * albedo;
+    let rim_env = pow(1.0 - fnv, 3.2) * fm.a.z * (0.20 + 0.80 * h) * rim_tint * (0.08 + 0.12 * env_k);
+    let col = (direct + amb + rim_env) * fur_ao;
+    let premul = apply_fog(col, 1.0, in.world_pos);
+    return vec4<f32>(premul, 1.0);
+}
+// #endif
+
+// #if wireframe
+struct WireOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) @interpolate(flat) color: vec3<f32>,
+    @location(1) facing: f32,
+};
+
+@vertex
+fn vs_wire(v: VsIn) -> WireOut {
+    let mat = materials.m[u32(v.params.x + 0.5)];
+    var out: WireOut;
+    if (mat.extra.w > -0.5) {
+        out.clip = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+        out.color = vec3<f32>(0.0);
+        out.facing = 0.0;
+        return out;
+    }
+    let model = inst_model(v);
+    var world = model * vec4<f32>(v.position, 1.0);
+    // #if fur
+    world = vec4<f32>(world.xyz + fur_wind_offset(world.xyz, v.uv1, fur_mats.m[u32(v.params.x + 0.5)]), 1.0);
+    // #endif
+    var clip = frame.view_proj * world;
+    clip.z = clip.z - 0.00045 * clip.w;
+    let s2 = vec3<f32>(dot(v.m0.xyz, v.m0.xyz), dot(v.m1.xyz, v.m1.xyz), dot(v.m2.xyz, v.m2.xyz));
+    let n = normalize(mat3x3<f32>(model[0].xyz, model[1].xyz, model[2].xyz) * (v.normal / max(s2, vec3<f32>(1e-12))));
+    let view_dir = normalize(frame.cam_pos.xyz - world.xyz);
+    out.clip = clip;
+    out.color = mat.base.rgb * v.tint.rgb;
+    out.facing = abs(dot(n, view_dir));
+    return out;
+}
+
+@fragment
+fn fs_wire(in: WireOut) -> @location(0) vec4<f32> {
+    let shade = mix(0.42, 1.05, pow(in.facing, 0.55));
+    return vec4<f32>(in.color * shade, 1.0);
+}
+// #endif
