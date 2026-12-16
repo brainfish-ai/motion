@@ -301,7 +301,7 @@ jobs:
           $bin render examples/motion-blur.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/after.png 2>&1 | tee -a exports/log.txt
           node -e 'const s=require("./examples/motion-blur.json"); delete s.post.motion_blur; require("fs").writeFileSync("/tmp/motion-blur-off.json", JSON.stringify(s));'
           $bin render /tmp/motion-blur-off.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/before.png 2>&1 | tee -a exports/log.txt
-          # The spinning box's top-right corner at 1280x720, 4x nearest-neighbour, to judge ghosting.
+          # The whole spinning box at 1280x720, 2x nearest-neighbour, to judge ghosting.
           $bin render examples/motion-blur.json --t 1.0 --width 1280 --height 720 -o /tmp/motion-blur-after-hd.png 2>&1 | tee -a exports/log.txt
           $bin render /tmp/motion-blur-off.json --t 1.0 --width 1280 --height 720 -o /tmp/motion-blur-before-hd.png 2>&1 | tee -a exports/log.txt
           node scripts/crop-png.mjs /tmp/motion-blur-after-hd.png exports/motion-blur-frames/after_crop.png 180 150 270 270 2
