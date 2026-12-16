@@ -156,7 +156,9 @@ async function main() {
 
   const tick = (now: number) => {
     requestAnimationFrame(tick);
-    const dt = last ? Math.min(now - last, 250) : 16.7;
+    // A small cap makes slow (software) renderers play in slow motion: a large
+    // fixed step lands on the same phase of the looping spin every frame.
+    const dt = last ? Math.min(now - last, 50) : 16.7;
     last = now;
     if (playing) time += dt / 1000;
     const [w, h] = size(canvas);
