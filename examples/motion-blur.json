@@ -10,7 +10,7 @@
     "bloom": 0.6,
     "exposure": 0.2,
     "tone_mapping": "neutral",
-    "motion_blur": { "shutter": 1, "samples": 24 }
+    "motion_blur": { "shutter": 1, "samples": 16 }
   },
   "materials": {
     "red": { "preset": "glossy_plastic", "color": "#ff3366", "emissive_intensity": 0.3 },
@@ -30,7 +30,7 @@
       }
     },
     "sphere1": {
-      "transform": { "position": [0.6, 0.6, 0] },
+      "transform": { "position": [0, 0.6, 0] },
       "mesh": {
         "geometry": { "sphere": { "radius": 0.6 } },
         "material": "cyan"
@@ -67,12 +67,16 @@
         "target": "sphere1",
         "property": "position",
         "keyframes": [
-          {"t": 0, "value": [0.6, 0.6, 0], "easing": "linear"},
-          {"t": 0.8, "value": [0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
-          {"t": 1.2, "value": [-0.6, 0.6, 0], "easing": "linear"},
-          {"t": 1.5, "value": [-0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
-          {"t": 1.9, "value": [0.6, 0.6, 0], "easing": "linear"},
-          {"t": 2, "value": [0.6, 0.6, 0]}
+          {"t": 0, "value": [0, 0.6, 0], "easing": "ease_out_cubic"},
+          {"t": 0.075, "value": [0.6, 0.6, 0], "easing": "linear"},
+          {"t": 0.425, "value": [0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
+          {"t": 0.575, "value": [-0.6, 0.6, 0], "easing": "linear"},
+          {"t": 0.925, "value": [-0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
+          {"t": 1.075, "value": [0.6, 0.6, 0], "easing": "linear"},
+          {"t": 1.425, "value": [0.6, 0.6, 0], "easing": "ease_in_out_cubic"},
+          {"t": 1.575, "value": [-0.6, 0.6, 0], "easing": "linear"},
+          {"t": 1.925, "value": [-0.6, 0.6, 0], "easing": "ease_in_cubic"},
+          {"t": 2, "value": [0, 0.6, 0]}
         ]
       },
       "tumble": {
