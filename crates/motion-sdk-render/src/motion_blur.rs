@@ -2,7 +2,7 @@
 //! and previous transform (camera and node motion), a tile-max pass and a
 //! jittered, depth-aware gather along the strongest nearby motion.
 
-use crate::{DEPTH_FORMAT, HDR_FORMAT};
+use crate::{Gpu, DEPTH_FORMAT, HDR_FORMAT};
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
@@ -29,11 +29,11 @@ const FAR: f64 = 6.0e4;
 
 /// Most taps a blurred pixel gathers: `samples` up to 40, but at most 12 on
 /// WebGL2, where the gather runs on slower fragment hardware.
-pub(crate) fn max_taps(backend: wgpu::Backend) -> u32 {
+fn max_taps(backend: wgpu::Backend) -> f32 {
     if backend == wgpu::Backend::Gl {
-        12
+        12.0
     } else {
-        40
+        40.0
     }
 }
 
@@ -43,8 +43,9 @@ pub(crate) fn max_taps(backend: wgpu::Backend) -> u32 {
 pub(crate) struct MotionBlurPass {
     tile_layout: wgpu::BindGroupLayout,
     blur_layout: wgpu::BindGroupLayout,
-    pub params: wgpu::Buffer,
+    params: wgpu::Buffer,
     params_group: wgpu::BindGroup,
+    taps: f32,
     velocity: wgpu::RenderPipeline,
     tile_max: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
@@ -123,7 +124,8 @@ fn uniform_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
 }
 
 impl MotionBlurPass {
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(gpu: &Gpu) -> Self {
+        let device = &gpu.device;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("motion-blur"),
             source: wgpu::ShaderSource::Wgsl(crate::shader!("motion_blur.wgsl").into()),
@@ -238,11 +240,18 @@ impl MotionBlurPass {
             blur_layout,
             params,
             params_group,
+            taps: max_taps(gpu.adapter.get_info().backend),
             velocity,
             tile_max,
             blur,
             sampler,
         }
+    }
+
+    pub fn write_params(&self, queue: &wgpu::Queue, params: &MotionBlurParams) {
+        let mut p = *params;
+        p.a[1] = p.a[1].min(self.taps);
+        queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&p));
     }
 
     pub fn targets(

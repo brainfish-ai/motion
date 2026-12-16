@@ -6383,8 +6383,7 @@ export interface Rays {
  */
 export interface RealTimeMotionBlur {
   /**
-   * Quality: the most samples the blur gathers per pixel (5..40). Short
-   * smears use fewer, and WebGL2 stops at 12.
+   * Quality: the most samples the blur gathers per pixel (5..40, WebGL2 12).
    *
    * Range: min 5, max 40.
    * Integer.

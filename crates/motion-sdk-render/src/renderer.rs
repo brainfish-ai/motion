@@ -827,9 +827,6 @@ pub struct Renderer {
     motion_blur: Option<crate::motion_blur::MotionBlurPass>,
     #[cfg(feature = "motion-blur")]
     motion_blur_params: crate::motion_blur::MotionBlurParams,
-    /// Most blur taps per pixel this backend gets (fewer on WebGL2).
-    #[cfg(feature = "motion-blur")]
-    motion_blur_taps: u32,
     /// The scene a shutter before `frame`, for motion blur's velocity.
     #[cfg(feature = "motion-blur")]
     shutter_frame: FrameState,
@@ -920,8 +917,6 @@ impl Renderer {
             motion_blur: None,
             #[cfg(feature = "motion-blur")]
             motion_blur_params: crate::motion_blur::MotionBlurParams::default(),
-            #[cfg(feature = "motion-blur")]
-            motion_blur_taps: crate::motion_blur::max_taps(gpu.adapter.get_info().backend),
             #[cfg(feature = "motion-blur")]
             shutter_frame: FrameState::default(),
             #[cfg(feature = "xr")]
@@ -1512,10 +1507,10 @@ impl Renderer {
             });
             #[cfg(feature = "motion-blur")]
             let motion_blur = p.motion_blur.is_some().then(|| {
-                let device = &self.gpu.device;
+                let gpu = &self.gpu;
                 self.motion_blur
-                    .get_or_insert_with(|| crate::motion_blur::MotionBlurPass::new(device))
-                    .targets(device, &targets.hdr, sw, sh)
+                    .get_or_insert_with(|| crate::motion_blur::MotionBlurPass::new(gpu))
+                    .targets(&gpu.device, &targets.hdr, sw, sh)
             });
             #[cfg(not(feature = "motion-blur"))]
             let _motion_blur: Option<()> = None;
@@ -1802,7 +1797,7 @@ impl Renderer {
                 self.motion_blur_params = crate::motion_blur::MotionBlurParams {
                     a: [
                         mb.shutter,
-                        mb.samples.clamp(5, self.motion_blur_taps) as f32,
+                        mb.samples.clamp(5, 40) as f32,
                         1.0 / w as f32,
                         1.0 / h as f32,
                     ],
@@ -1880,7 +1875,7 @@ impl Renderer {
         }
         #[cfg(feature = "motion-blur")]
         if let Some(mb) = &self.motion_blur {
-            q.write_buffer(&mb.params, 0, bytemuck::bytes_of(&self.motion_blur_params));
+            mb.write_params(q, &self.motion_blur_params);
         }
         #[cfg(all(feature = "shader-graph", feature = "print"))]
         if let Some(s) = &self.sized {
