@@ -34,7 +34,7 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 ## Live Motion Blur
 
-`motion_blur` on `post` reconstructs blur in the live browser view from camera and object motion (`shutter` as a fraction of the frame interval, `samples` for quality). It loads the opt-in `webgpu-motion-blur` / `webgl-motion-blur` bundle. Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
+`motion_blur` on `post` reconstructs blur in the live browser view from camera and object motion (`shutter` as a fraction of the frame interval, `samples` for quality). The loader picks the physics wasm for it (`webgpu-physics` / `webgl-physics`). Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
 
 ## Finishing
 

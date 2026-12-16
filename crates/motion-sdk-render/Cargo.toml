@@ -33,7 +33,7 @@ default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatt
 # this off and loads fonts on demand.
 embedded-fonts = []
 # Real-time motion blur with per-object velocity buffer and tile-max optimization.
-# Opt-in browser bundles only (`webgpu-motion-blur` / `webgl-motion-blur`).
+# Opt-in: physics / mb browser bundles and the native CLI/export.
 motion-blur = ["motion-sdk-spec/motion-blur"]
 # glTF import (`model` geometry, with `model.morph` from the authoring spec).
 # The lean browser player leaves it out; the authoring and WebGL bundles have it.
