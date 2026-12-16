@@ -34,7 +34,7 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 ## Live Motion Blur
 
-`motion_blur` on `post` reconstructs blur in the live browser view from camera and object motion (`shutter` as a fraction of the frame interval, `samples` for quality). The loader picks the physics wasm for it (`webgpu-physics` / `webgl-physics`). Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
+`motion_blur` on `post` smears moving things in the live browser view. Each mesh's motion (its node and the camera) is measured over a fixed 1/60 s before the frame, so a frame at a given time always looks the same, paused or scrubbed. `shutter` scales the smear (1 covers the whole 1/60 s, 0.5 is a 180° shutter) and `samples` sets quality. The loader picks the physics wasm for it (`webgpu-physics` / `webgl-physics`); `webgpu-motion-blur` / `webgl-motion-blur` are the same feature on the authoring set, and the playground's `motion-blur.html` page runs [`examples/motion-blur.json`](https://github.com/brainfish-ai/motion/blob/main/examples/motion-blur.json) on them with an on/off toggle. Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
 
 ## Finishing
 

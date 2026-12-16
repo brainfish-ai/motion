@@ -37,6 +37,7 @@ export default defineConfig({
     rollupOptions: { input: { 
       main: fileURLToPath(new URL("index.html", import.meta.url)), 
       xr: fileURLToPath(new URL("xr.html", import.meta.url)),
+      "motion-blur": fileURLToPath(new URL("motion-blur.html", import.meta.url)),
       "vr-panoramas": fileURLToPath(new URL("vr-panoramas.html", import.meta.url))
     } },
   },
