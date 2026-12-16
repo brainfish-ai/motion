@@ -74,6 +74,43 @@ fn moving_nodes_smear_and_still_ones_stay_sharp() {
     );
 }
 
+/// Linear-light grey at column `x`, averaged over the mover's rows so the
+/// blur's per-pixel jitter cancels out.
+fn column(img: &Image, x: u32) -> f32 {
+    let lin = |v: u8| {
+        let v = v as f32 / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    (54..66).map(|y| lin(img.pixel(x, y)[0])).sum::<f32>() / 12.0
+}
+
+#[test]
+fn smears_fade_out_smoothly_instead_of_in_copies() {
+    let opts = RenderOptions::new(160, 120);
+    let Some(mut sharp) = common::renderer(&scene(false)) else {
+        return;
+    };
+    let sharp = sharp.render(0.04, opts).unwrap();
+    let mut r = common::renderer(&scene(true)).unwrap();
+    let blurred = r.render(0.04, opts).unwrap();
+    let (_, edge) = extent(&sharp, 80, 160).expect("sharp mover visible");
+    let (_, reach) = extent(&blurred, 80, 160).expect("blurred mover visible");
+    let profile: Vec<f32> = (edge..=reach + 1).map(|x| column(&blurred, x)).collect();
+    let fade = profile[0] - profile[profile.len() - 1];
+    let worst = profile
+        .windows(2)
+        .map(|w| w[0] - w[1])
+        .fold(0.0f32, f32::max);
+    // Stacked copies or a cut-off smear show up as one drop carrying most
+    // of the fade.
+    assert!(fade > 0.2, "{profile:?}");
+    assert!(worst < 0.35 * fade, "{profile:?}");
+}
+
 #[test]
 fn a_frame_looks_the_same_whatever_came_before() {
     let opts = RenderOptions::new(160, 120);

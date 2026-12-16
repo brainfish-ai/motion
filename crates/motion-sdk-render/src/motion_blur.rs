@@ -1,13 +1,13 @@
 //! Real-time motion blur: a velocity buffer drawn from each mesh's current
 //! and previous transform (camera and node motion), a tile-max pass and a
-//! gather filter along the strongest nearby motion.
+//! jittered, depth-aware gather along the strongest nearby motion.
 
 use crate::{DEPTH_FORMAT, HDR_FORMAT};
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct MotionBlurParams {
-    /// (shutter, max samples, 1/width, 1/height).
+    /// (shutter, max taps, 1/width, 1/height).
     pub a: [f32; 4],
     pub view_proj: [[f32; 4]; 4],
     /// The camera [`SHUTTER_DT`] earlier.
@@ -19,8 +19,23 @@ pub(crate) struct MotionBlurParams {
 /// since the last frame, so a frame at `t` always looks the same.
 pub(crate) const SHUTTER_DT: f64 = 1.0 / 60.0;
 
-const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
-const TILE_SIZE: u32 = 20;
+/// Screen velocity in pixels and view depth.
+const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+const TILE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
+/// Matches `TILE` in `motion_blur.wgsl`.
+const TILE_SIZE: u32 = 32;
+/// View depth of pixels no mesh covers.
+const FAR: f64 = 6.0e4;
+
+/// Most taps a blurred pixel gathers: `samples` up to 40, but at most 12 on
+/// WebGL2, where the gather runs on slower fragment hardware.
+pub(crate) fn max_taps(backend: wgpu::Backend) -> u32 {
+    if backend == wgpu::Backend::Gl {
+        12
+    } else {
+        40
+    }
+}
 
 /// Pipelines for the velocity, tile-max and blur passes, built on first use.
 // Tile-max is a fragment pass: rg16float is not a portable storage format
@@ -192,7 +207,7 @@ impl MotionBlurPass {
             &tile_layout,
             "motion-blur-tile",
             "fs_tile_max",
-            VELOCITY_FORMAT,
+            TILE_FORMAT,
         );
         let blur = fullscreen(
             device,
@@ -259,11 +274,7 @@ impl MotionBlurPass {
         let size = (width, height);
         let velocity = make("motion-blur-velocity", size, VELOCITY_FORMAT);
         let depth = make("motion-blur-depth", size, DEPTH_FORMAT);
-        let tile = make(
-            "motion-blur-tile",
-            tile_count(width, height),
-            VELOCITY_FORMAT,
-        );
+        let tile = make("motion-blur-tile", tile_count(width, height), TILE_FORMAT);
         let blurred = make("motion-blur-out", size, HDR_FORMAT);
         let tile_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("motion-blur-tile"),
@@ -322,7 +333,12 @@ impl MotionBlurPass {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    load: wgpu::LoadOp::Clear(wgpu::Color {
+                        r: 0.0,
+                        g: 0.0,
+                        b: FAR,
+                        a: 0.0,
+                    }),
                     store: wgpu::StoreOp::Store,
                 },
             })],

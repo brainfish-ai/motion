@@ -37,12 +37,18 @@ fn vs_velocity(in: VelIn) -> VelOut {
     return out;
 }
 
-// Screen-space motion over the shutter, in pixels (y down).
+// Pixels per tile; the gather reaches one tile past a pixel's own, so a
+// pixel's smear is capped at a tile either side.
+const TILE: i32 = 32;
+
+// Screen-space motion over the shutter in pixels (y down) and view depth.
 @fragment
-fn fs_velocity(in: VelOut) -> @location(0) vec2<f32> {
+fn fs_velocity(in: VelOut) -> @location(0) vec4<f32> {
     let c = in.cur.xy / max(in.cur.w, 1e-5);
     let p = in.prev.xy / max(in.prev.w, 1e-5);
-    return (c - p) * vec2<f32>(0.5 / params.a.z, -0.5 / params.a.w) * params.a.x;
+    let v = (c - p) * vec2<f32>(0.5 / params.a.z, -0.5 / params.a.w) * params.a.x;
+    let cap = 2.0 * f32(TILE);
+    return vec4<f32>(v * min(1.0, cap / max(length(v), 1e-5)), in.cur.w, 0.0);
 }
 
 struct VsOut {
@@ -61,15 +67,15 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsOut {
 
 @group(0) @binding(0) var velocity_tex: texture_2d<f32>;
 
-// Strongest velocity in each 20x20 tile.
+// Strongest velocity in each tile.
 @fragment
 fn fs_tile_max(in: VsOut) -> @location(0) vec2<f32> {
     let dims = vec2<i32>(textureDimensions(velocity_tex));
-    let base = vec2<i32>(in.pos.xy) * 20;
+    let base = vec2<i32>(in.pos.xy) * TILE;
     var max_vel = vec2<f32>(0.0);
     var max_len = 0.0;
-    for (var y = 0; y < 20; y = y + 1) {
-        for (var x = 0; x < 20; x = x + 1) {
+    for (var y = 0; y < TILE; y = y + 1) {
+        for (var x = 0; x < TILE; x = x + 1) {
             let p = base + vec2<i32>(x, y);
             if (p.x < dims.x && p.y < dims.y) {
                 let v = textureLoad(velocity_tex, p, 0).xy;
@@ -89,20 +95,47 @@ fn fs_tile_max(in: VsOut) -> @location(0) vec2<f32> {
 @group(0) @binding(3) var vel_tex: texture_2d<f32>;
 @group(0) @binding(4) var tile_tex: texture_2d<f32>;
 
-// How much a pixel moving `speed` pixels covers a point `dist` away; a
-// still one covers only itself, so sharp edges near a smear stay sharp.
-fn cover(dist: f32, speed: f32) -> f32 {
-    return select(0.0, clamp(1.0 - dist / speed, 0.0, 1.0), speed >= 0.5);
+// View depths closer than this count as level, so a surface blurs over
+// itself.
+const SOFT_Z: f32 = 0.5;
+
+fn cone(dist: f32, half: f32) -> f32 {
+    return clamp(1.0 - dist / half, 0.0, 1.0);
 }
 
+fn cylinder(dist: f32, half: f32) -> f32 {
+    return 1.0 - smoothstep(0.95 * half, 1.05 * half, dist);
+}
+
+// 1 when depth `z` is in front of `other` or level with it.
+fn in_front(z: f32, other: f32) -> f32 {
+    return clamp(1.0 + (other - z) / SOFT_Z, 0.0, 1.0);
+}
+
+// Interleaved gradient noise from the pixel position alone, so the same
+// frame always gets the same jitter.
+fn ign(p: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(floor(p), vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// Averaging weight that keeps a lone bright tap (a highlight) from
+// printing as a dot along the streak.
+fn tone_weight(c: vec3<f32>) -> f32 {
+    return 1.0 / (1.0 + dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)));
+}
+
+// Gathers along the neighbourhood's strongest motion. Each tap stands for an
+// equal slice of the smear; a moving surface level with or in front of this
+// pixel covers it for `vn_half / hs` of a slice when its smear reaches here.
+// The rest of the shutter shows this pixel's own surface if it is still, or
+// what lies behind it (the farther taps) if it moves away. Velocities are
+// halved: a pixel smears half its motion either side of where it is now.
 @fragment
 fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.pos.xy);
     let center = textureSampleLevel(color_tex, color_samp, in.uv, 0.0).rgb;
-    // Dilate: the strongest motion among neighbouring tiles, so pixels just
-    // outside a moving silhouette pick up its smear.
     let tiles = vec2<i32>(textureDimensions(tile_tex));
-    let tile = px / 20;
+    let tile = px / TILE;
     var vn = vec2<f32>(0.0);
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {
@@ -113,27 +146,41 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
             }
         }
     }
-    let vn_len = length(vn);
-    if (vn_len < 0.5) {
+    let vn_half = 0.5 * length(vn);
+    if (vn_half < 0.5) {
         return vec4<f32>(center, 1.0);
     }
-    let vc_len = length(textureLoad(vel_tex, px, 0).xy);
-    let n = u32(clamp(vn_len, 4.0, params.a.y));
+    let c = textureLoad(vel_tex, px, 0);
+    let hc = 0.5 * length(c.xy);
+    // One tap per two pixels of smear, within the quality setting.
+    let n = u32(clamp(ceil(vn_half), 6.0, params.a.y));
+    let jitter = ign(in.pos.xy);
     let dims = vec2<i32>(textureDimensions(vel_tex));
-    var weight = 1.0 / max(vc_len, 1.0);
-    var sum = center * weight;
+    var fg = vec3<f32>(0.0);
+    var fg_k = 0.0;
+    var covered = 0.0;
+    var bg = vec3<f32>(0.0);
+    var bg_k = 0.0;
     for (var i = 0u; i < n; i = i + 1u) {
-        let t = (f32(i) + 0.5) / f32(n) - 0.5;
-        let offset = vn * t;
-        let uv = in.uv + offset * params.a.zw;
-        let sp = clamp(px + vec2<i32>(round(offset)), vec2<i32>(0), dims - 1);
-        let vs_len = length(textureLoad(vel_tex, sp, 0).xy);
-        let dist = abs(t) * vn_len;
-        // A sample counts if it moved across this pixel, or this pixel moved
-        // across it.
-        let w = cover(dist, vs_len) + cover(dist, vc_len);
-        sum = sum + textureSampleLevel(color_tex, color_samp, uv, 0.0).rgb * w;
-        weight = weight + w;
+        let t = (f32(i) + jitter) / f32(n) * 2.0 - 1.0;
+        let offset = vn * (0.5 * t);
+        let sp = clamp(px + vec2<i32>(floor(offset + 0.5)), vec2<i32>(0), dims - 1);
+        let s = textureLoad(vel_tex, sp, 0);
+        let hs = 0.5 * length(s.xy);
+        let dist = abs(t) * vn_half;
+        let col = textureSampleLevel(color_tex, color_samp, in.uv + offset * params.a.zw, 0.0).rgb;
+        let k = tone_weight(col);
+        let front = in_front(s.z, c.z);
+        let f = select(0.0, front * cylinder(dist, hs) * vn_half / max(hs, 0.5), hs > 0.5);
+        covered = covered + f;
+        fg = fg + col * (f * k);
+        fg_k = fg_k + f * k;
+        let b = (1.0 - front) * cone(dist, max(hc, 0.5));
+        bg = bg + col * (b * k);
+        bg_k = bg_k + b * k;
     }
-    return vec4<f32>(sum / weight, 1.0);
+    let coverage = min(covered / f32(n), 1.0);
+    let passing = select(center, fg / max(fg_k, 1e-6), fg_k > 1e-6);
+    let behind = select(center, bg / max(bg_k, 1e-6), bg_k > 1e-6 && hc > 0.5);
+    return vec4<f32>(mix(behind, passing, coverage), 1.0);
 }

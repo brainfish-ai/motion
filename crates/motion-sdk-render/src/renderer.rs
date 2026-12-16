@@ -827,6 +827,9 @@ pub struct Renderer {
     motion_blur: Option<crate::motion_blur::MotionBlurPass>,
     #[cfg(feature = "motion-blur")]
     motion_blur_params: crate::motion_blur::MotionBlurParams,
+    /// Most blur taps per pixel this backend gets (fewer on WebGL2).
+    #[cfg(feature = "motion-blur")]
+    motion_blur_taps: u32,
     /// The scene a shutter before `frame`, for motion blur's velocity.
     #[cfg(feature = "motion-blur")]
     shutter_frame: FrameState,
@@ -917,6 +920,8 @@ impl Renderer {
             motion_blur: None,
             #[cfg(feature = "motion-blur")]
             motion_blur_params: crate::motion_blur::MotionBlurParams::default(),
+            #[cfg(feature = "motion-blur")]
+            motion_blur_taps: crate::motion_blur::max_taps(gpu.adapter.get_info().backend),
             #[cfg(feature = "motion-blur")]
             shutter_frame: FrameState::default(),
             #[cfg(feature = "xr")]
@@ -1797,7 +1802,7 @@ impl Renderer {
                 self.motion_blur_params = crate::motion_blur::MotionBlurParams {
                     a: [
                         mb.shutter,
-                        mb.samples.clamp(5, 40) as f32,
+                        mb.samples.clamp(5, self.motion_blur_taps) as f32,
                         1.0 / w as f32,
                         1.0 / h as f32,
                     ],
