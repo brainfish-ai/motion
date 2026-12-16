@@ -9,9 +9,23 @@
  */
 import type { PatchOp, Scene } from "@motion-sdk/scene";
 import type { Engine } from "../wasm/webgpu-fur/motion_sdk.js";
-import { detectBackend, OVERRIDE_LEN, type Backend, type FrameStats } from "./index";
+import type { Backend, FrameStats } from "./index";
 
 export type { Backend, FrameStats, PatchOp, Scene };
+
+const OVERRIDE_LEN = 10;
+
+async function detectBackend(): Promise<Backend> {
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  if (gpu) {
+    try {
+      if (await gpu.requestAdapter()) return "webgpu";
+    } catch {
+      /* fall back to WebGL2 */
+    }
+  }
+  return "webgl2";
+}
 
 export interface FurPlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */

@@ -1301,7 +1301,7 @@ fn upload_buffer(
 /// The mesh pass bind group: frame, materials, surfaces and texture slots
 /// (uniforms), the shadow map and the texture array.
 #[cfg_attr(
-    any(feature = "face", feature = "print"),
+    any(feature = "face", feature = "print", feature = "fur"),
     allow(clippy::too_many_arguments)
 )]
 fn mesh_bind_group(

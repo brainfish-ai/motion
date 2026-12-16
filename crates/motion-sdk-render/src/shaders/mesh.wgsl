@@ -1891,14 +1891,39 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f
 fn fur_shade(in: VsOut, mat: Material, fm: FurMat, front: bool, sampled_rgba: vec4<f32>) -> vec4<f32> {
     let h = clamp(in.uv1.x, 0.0, 1.0);
     var strand_var = 0.5;
+    var clump_var = 0.5;
     if (fm.a.x < 1.5) {
-        // Multi-layer procedural shell fur: coarse tuft clumps + dense Voronoi hair strands
+        // Multi-layer clumped shell fur: macro tufts pull strands together into
+        // organic pointed wolf-fur locks rather than uniform stippled noise.
         let t = frame.cam_pos.w * fm.b.w;
         let wind_uv = vec2<f32>(
-            0.018 * sin(t + in.uv1.y * 6.28318),
-            0.008 * cos(t * 1.7 + in.uv.x * 5.0),
+            0.015 * sin(t + in.uv1.y * 6.28318),
+            0.007 * cos(t * 1.6 + in.uv.x * 4.5),
         ) * h * h;
-        let p = (in.uv + wind_uv) * fm.a.y;
+        let base_uv = in.uv + wind_uv;
+        // Macro clump grid: bold, cohesive Arctic wolf-fur tufts
+        let cp = base_uv * vec2<f32>(fm.a.y * 0.26, fm.a.y * 0.20);
+        let ccell = floor(cp);
+        let cf = fract(cp);
+        var c_md = 8.0;
+        var c_vec = vec2<f32>(0.0);
+        var c_seed = 0.5;
+        for (var cdy = -1; cdy <= 1; cdy = cdy + 1) {
+            for (var cdx = -1; cdx <= 1; cdx = cdx + 1) {
+                let g = vec2<f32>(f32(cdx), f32(cdy));
+                let o = fur_hash2(ccell + g);
+                let diff = g + o - cf;
+                let d = length(diff);
+                if (d < c_md) {
+                    c_md = d;
+                    c_vec = diff;
+                    c_seed = o.x;
+                }
+            }
+        }
+        // Pull fine hair coordinates firmly toward the parent tuft tip for chunky, cohesive locks
+        let pulled_uv = base_uv + c_vec * (h * 0.52 / vec2<f32>(fm.a.y * 0.26, fm.a.y * 0.20));
+        let p = pulled_uv * vec2<f32>(fm.a.y * 0.62, fm.a.y * 0.48);
         let cell = floor(p);
         let f = fract(p);
         var md = 8.0;
@@ -1914,19 +1939,22 @@ fn fur_shade(in: VsOut, mat: Material, fm: FurMat, front: bool, sampled_rgba: ve
                 }
             }
         }
-        let clump_cell = floor(p * 0.24);
-        let clump = 0.72 + 0.34 * fur_hash2(clump_cell).y;
-        let max_h = clamp((0.55 + 0.58 * seed) * clump, 0.18, 1.05);
-        let radius = clamp((max_h - h * 0.92) * 0.64, 0.0, 0.58);
-        if (h > 0.04 && md > radius) {
+        // Dense continuous underfur (h < 0.32) tapering cleanly into soft cohesive clumps
+        let clump_mask = clamp(1.0 - c_md * 0.48, 0.48, 1.0);
+        let max_h = clamp((0.62 + 0.42 * c_seed) * (0.82 + 0.24 * seed) * clump_mask, 0.32, 1.06);
+        let radius = clamp((max_h - h * 0.84) * 1.02, 0.0, 0.94);
+        if (h > 0.26 && md > radius) {
             discard;
         }
         strand_var = seed;
+        clump_var = c_seed;
     } else {
-        if (sampled_rgba.a < 0.26) {
+        if (sampled_rgba.a < 0.22) {
             discard;
         }
-        strand_var = sampled_rgba.r;
+        let fin_luma = dot(sampled_rgba.rgb, vec3<f32>(0.299, 0.587, 0.114));
+        strand_var = clamp(fin_luma * 1.05, 0.25, 0.92);
+        clump_var = clamp(fin_luma, 0.25, 0.92);
     }
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     var n = normalize(in.normal);
@@ -1934,18 +1962,21 @@ fn fur_shade(in: VsOut, mat: Material, fm: FurMat, front: bool, sampled_rgba: ve
         n = -n;
     }
     let fnv = clamp(abs(dot(n, v)), 1e-4, 1.0);
-    // Natural 3-stop Arctic wolf-fur melanin gradient: dark roots -> warm taupe mid -> frosted tips
-    let mid_col = mix(fm.root_col.rgb, fm.tip_col.rgb, 0.50) * vec3<f32>(1.08, 0.98, 0.90);
-    var albedo = mix(fm.root_col.rgb, mid_col, smoothstep(0.0, 0.55, h));
-    albedo = mix(albedo, fm.tip_col.rgb, smoothstep(0.42, 0.98, h));
-    if (fm.a.x >= 1.5) {
-        albedo = mix(albedo, sampled_rgba.rgb, 0.45);
-    }
-    albedo = albedo * (0.82 + 0.36 * strand_var) * mat.base.rgb;
-    let fur_ao = mix(0.24, 1.0, pow(h, 0.68));
+    // Natural 3-stop Arctic wolf/coyote fur melanin gradient; strictly neutral in CLAY mode
+    let sat_hint = max(max(fm.tip_col.r, fm.tip_col.g), fm.tip_col.b) - min(min(fm.tip_col.r, fm.tip_col.g), fm.tip_col.b);
+    let warm_w = smoothstep(0.05, 0.14, sat_hint);
+    let mid_tint = mix(vec3<f32>(1.0, 1.0, 1.0), vec3<f32>(1.08, 0.96, 0.84), warm_w);
+    let mid_col = mix(fm.root_col.rgb, fm.tip_col.rgb, 0.52) * mid_tint;
+    var albedo = mix(fm.root_col.rgb, mid_col, smoothstep(0.0, 0.54, h));
+    albedo = mix(albedo, fm.tip_col.rgb, smoothstep(0.48, 0.98, h));
+    // Soft restrained tonal variation across clumps (no speckled noise)
+    let tone_var = mix(1.0, (0.82 + 0.28 * clump_var) * (0.93 + 0.14 * strand_var), mix(0.25, 1.0, warm_w));
+    albedo = albedo * tone_var * mat.base.rgb;
+    let fur_ao = mix(mix(0.68, 0.28, warm_w), 1.0, pow(h, 0.88));
     let light_scale = frame.env.w;
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
     var direct = vec3<f32>(0.0);
+    let rim_tint = mix(albedo, fm.tip_col.rgb, 0.42);
     for (var i = 0u; i < count; i = i + 1u) {
         let li = frame.lights[i];
         let la = light_at(li, in.world_pos);
@@ -1954,14 +1985,14 @@ fn fur_shade(in: VsOut, mat: Material, fm: FurMat, front: bool, sampled_rgba: ve
         if (atten <= 0.0) {
             continue;
         }
-        let wrap = clamp((dot(n, l) + 0.48) / 1.48, 0.0, 1.0);
-        let back = pow(clamp(dot(v, -l), 0.0, 1.0), 2.5) * (0.28 + 0.72 * h);
-        let rim = pow(1.0 - fnv, 2.3) * fm.a.z * (0.30 + 0.70 * h);
-        direct = direct + li.color.rgb * atten * light_scale * (albedo * wrap * 0.85 + fm.tip_col.rgb * (back * 0.42 + rim * 0.55));
+        let wrap = clamp((dot(n, l) + 0.38) / 1.38, 0.0, 1.0);
+        let back = pow(clamp(dot(v, -l), 0.0, 1.0), 3.0) * (0.20 + 0.80 * h);
+        let rim = pow(1.0 - fnv, 2.8) * fm.a.z * (0.22 + 0.78 * h);
+        direct = direct + li.color.rgb * atten * light_scale * (albedo * wrap * 0.68 + rim_tint * (back * 0.16 + rim * 0.16));
     }
     let env_k = frame.env.x;
-    let amb = (env_radiance(n, 1.0) * env_k * 0.55 + frame.ambient.rgb) * albedo;
-    let rim_env = pow(1.0 - fnv, 2.8) * fm.a.z * (0.25 + 0.75 * h) * fm.tip_col.rgb * (0.16 + 0.24 * env_k);
+    let amb = (env_radiance(n, 1.0) * env_k * 0.34 + frame.ambient.rgb * 0.75) * albedo;
+    let rim_env = pow(1.0 - fnv, 3.2) * fm.a.z * (0.20 + 0.80 * h) * rim_tint * (0.08 + 0.12 * env_k);
     let col = (direct + amb + rim_env) * fur_ao;
     let premul = apply_fog(col, 1.0, in.world_pos);
     return vec4<f32>(premul, 1.0);
