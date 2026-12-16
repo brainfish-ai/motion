@@ -572,8 +572,7 @@ pub(crate) fn decode_index_buffer(
         ));
     }
 
-    let mut code_offs = 1usize;
-    let mut data_offs = code_offs + tri_count;
+    let mut data_offs = 1 + tri_count;
     let codeaux_offs = source.len() - 16;
 
     let mut next = 0u32;
@@ -589,9 +588,7 @@ pub(crate) fn decode_index_buffer(
         *last
     };
 
-    for _ in 0..tri_count {
-        let code = source[code_offs];
-        code_offs += 1;
+    for &code in &source[1..1 + tri_count] {
         let b0 = (code >> 4) as usize;
         let b1 = (code & 0x0f) as usize;
 
