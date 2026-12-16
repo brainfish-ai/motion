@@ -109,6 +109,11 @@ pub struct Material {
     #[cfg(feature = "print")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden_line: Option<HiddenLine>,
+    /// Multi-layer shell / silhouette fin fur with procedural strand tapering,
+    /// root-to-tip gradient, backlit rim sheen and wind sway (opt-in `fur` feature).
+    #[cfg(feature = "fur")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fur: Option<FurMaterial>,
     /// Draw a solid silhouette outline around meshes using this material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<Outline>,
@@ -723,6 +728,54 @@ impl Default for HiddenLine {
             glow: 1.2,
             back_color: None,
             dash: [6.0, 4.0],
+        }
+    }
+}
+
+/// Multi-layer shell / silhouette fin fur parameters (opt-in `fur` feature).
+///
+/// Expects `TEXCOORD_1.x` (`uv1.x`) to encode normalised height along each hair
+/// strand (`0` at root, `1` at wispy tip) and `TEXCOORD_1.y` (`uv1.y`) as a
+/// per-strand wind phase.
+#[cfg(feature = "fur")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct FurMaterial {
+    /// Deep undercoat / root colour (default dark charcoal-brown `#1c1816`).
+    pub root_color: Color,
+    /// Frosted guard-hair tip colour (default cool silver-grey `#dcdde2`).
+    pub tip_color: Color,
+    /// Procedural strand density across `TEXCOORD_0` (4..128, default 44).
+    #[schemars(range(min = 4.0, max = 128.0))]
+    pub density: f32,
+    /// Backlit grazing rim sheen strength (0..3, default 0.85).
+    #[schemars(range(min = 0.0, max = 3.0))]
+    pub rim_sheen: f32,
+    /// Blizzard wind gust tip displacement in world units (0..0.25, default 0.022).
+    #[schemars(range(min = 0.0, max = 0.25))]
+    pub wind_strength: f32,
+    /// Wind gust oscillation speed (0..12, default 2.8).
+    #[schemars(range(min = 0.0, max = 12.0))]
+    pub wind_speed: f32,
+    /// Wind direction vector in world space (default `[0.92, -0.15, 0.36]`).
+    pub wind_dir: [f32; 3],
+    /// When `true`, renders silhouette fin cards using `map` alpha instead of
+    /// procedural shell strand cutout, keeping wind sway and fur lighting.
+    pub fin: bool,
+}
+
+#[cfg(feature = "fur")]
+impl Default for FurMaterial {
+    fn default() -> Self {
+        Self {
+            root_color: Color::from_rgb8(0x1c, 0x18, 0x16),
+            tip_color: Color::from_rgb8(0xdc, 0xdd, 0xe2),
+            density: 44.0,
+            rim_sheen: 0.85,
+            wind_strength: 0.022,
+            wind_speed: 2.8,
+            wind_dir: [0.92, -0.15, 0.36],
+            fin: false,
         }
     }
 }

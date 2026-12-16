@@ -75,6 +75,14 @@ shader-graph = ["authoring", "motion-sdk-spec/shader-graph", "motion-sdk-render/
 print = ["authoring", "stylise", "shader-graph", "motion-sdk-spec/print", "motion-sdk-render/print", "motion-sdk-render/meshopt"]
 # Standalone opt-in `EXT_meshopt_compression` glTF decoder feature.
 meshopt = ["authoring", "motion-sdk-render/meshopt"]
+# Opt-in character showcase bundle (`webgpu-fur`, `webgl-fur`): pure-Rust
+# `EXT_meshopt_compression` glTF decoding, multi-layer shell/fin fur with wind
+# sway (`material.fur`), and real-topology quad-preserving `LineList` wireframes
+# (`material.wireframe: true`). Separate bundle so default bundles add 0 bytes.
+fur = ["authoring", "stylise", "motion-sdk-spec/fur", "motion-sdk-render/fur"]
+# Compute-shader GPU skinning (auto-falls back to CPU when compute is unavailable);
+# used by `webgpu-fur` for high-FPS skinned character animation.
+gpu-skin = ["motion-sdk-render/gpu-skin"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

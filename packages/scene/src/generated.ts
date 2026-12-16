@@ -2461,6 +2461,65 @@ export interface FresnelParams {
 }
 
 /**
+ * Multi-layer shell / silhouette fin fur parameters (opt-in `fur` feature).
+ *
+ * Expects `TEXCOORD_1.x` (`uv1.x`) to encode normalised height along each hair
+ * strand (`0` at root, `1` at wispy tip) and `TEXCOORD_1.y` (`uv1.y`) as a
+ * per-strand wind phase.
+ */
+export interface FurMaterial {
+  /**
+   * Procedural strand density across `TEXCOORD_0` (4..128, default 44).
+   *
+   * Range: min 4, max 128.
+   * @default 44
+   */
+  density?: number;
+  /**
+   * When `true`, renders silhouette fin cards using `map` alpha instead of
+   * procedural shell strand cutout, keeping wind sway and fur lighting.
+   * @default false
+   */
+  fin?: boolean;
+  /**
+   * Backlit grazing rim sheen strength (0..3, default 0.85).
+   *
+   * Range: min 0, max 3.
+   * @default 0.85
+   */
+  rim_sheen?: number;
+  /**
+   * Deep undercoat / root colour (default dark charcoal-brown `#1c1816`).
+   * @default "#1c1816"
+   */
+  root_color?: Color;
+  /**
+   * Frosted guard-hair tip colour (default cool silver-grey `#dcdde2`).
+   * @default "#dcdde2"
+   */
+  tip_color?: Color;
+  /**
+   * Wind direction vector in world space (default `[0.92, -0.15, 0.36]`).
+   * @default [0.92, -0.15, 0.36]
+   */
+  wind_dir?: Vec3;
+  /**
+   * Wind gust oscillation speed (0..12, default 2.8).
+   *
+   * Range: min 0, max 12.
+   * @default 2.8
+   */
+  wind_speed?: number;
+  /**
+   * Blizzard wind gust tip displacement in world units (0..0.25, default 0.022).
+   *
+   * Range: min 0, max 0.25.
+   * @default 0.022
+   */
+  wind_strength?: number;
+}
+
+/**
  * Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
  */
 export type Geometry = {
@@ -4484,6 +4543,11 @@ export interface Material {
    * generated ones). Film builds.
    */
   finish?: Finish | null;
+  /**
+   * Multi-layer shell / silhouette fin fur with procedural strand tapering,
+   * root-to-tip gradient, backlit rim sheen and wind sway (opt-in `fur` feature).
+   */
+  fur?: FurMaterial | null;
   /**
    * Soft glow for emissive materials: a rim of the emissive colour
    * toward the silhouette, optionally pulsing on a beat (see `Glow`).

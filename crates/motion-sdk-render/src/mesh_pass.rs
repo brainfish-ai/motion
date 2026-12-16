@@ -147,6 +147,37 @@ struct PrintMatRaw {
     hl_col: [f32; 4],
 }
 
+#[cfg(feature = "fur")]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
+struct FurMatRaw {
+    a: [f32; 4],
+    b: [f32; 4],
+    root_col: [f32; 4],
+    tip_col: [f32; 4],
+}
+
+#[cfg(feature = "fur")]
+fn pack_fur_mat(m: &Material, legacy: bool) -> FurMatRaw {
+    let Some(f) = m.fur else {
+        return FurMatRaw::default();
+    };
+    let root = working(f.root_color, legacy);
+    let tip = working(f.tip_color, legacy);
+    let d = Vec3::from_array(f.wind_dir).normalize_or(Vec3::X);
+    FurMatRaw {
+        a: [
+            if f.fin { 2.0 } else { 1.0 },
+            f.density.clamp(4.0, 128.0),
+            f.rim_sheen.clamp(0.0, 3.0),
+            f.wind_strength.clamp(0.0, 0.25),
+        ],
+        b: [d.x, d.y, d.z, f.wind_speed.clamp(0.0, 12.0)],
+        root_col: [root[0], root[1], root[2], 0.0],
+        tip_col: [tip[0], tip[1], tip[2], 0.0],
+    }
+}
+
 #[cfg(feature = "print")]
 fn pack_print_mat(m: &Material, legacy: bool) -> (PrintMatRaw, bool) {
     let rgb = |c: motion_sdk_spec::Color| {
@@ -515,12 +546,96 @@ struct GpuMesh {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_count: u32,
+    #[cfg(feature = "wireframe")]
+    edges: Option<(wgpu::Buffer, u32)>,
     radius: f32,
     /// Re-posed every frame for one node (a [`Deform`]), so never shared.
     owned: bool,
     /// CPU copy of a 2D shape's triangles, kept to merge shapes into batches.
     #[cfg_attr(not(feature = "motion-graphics"), allow(dead_code))]
     cpu: Option<Box<geometry::MeshData>>,
+}
+
+/// Build a deduplicated `LineList` index buffer for `material.wireframe: true`,
+/// automatically suppressing internal quad diagonals so retopologised quad
+/// meshes render as crisp quad topology rather than cluttered triangulations.
+#[cfg(feature = "wireframe")]
+fn upload_wireframe_edges(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    verts: &[Vertex],
+    tris: &[u32],
+) -> Option<(wgpu::Buffer, u32)> {
+    if tris.len() < 3 {
+        return None;
+    }
+    let tri_count = tris.len() / 3;
+    // Collect (edge_key, tri_idx, is_longest_in_tri) for every triangle half-edge.
+    let mut half_edges: Vec<(u64, u32, bool)> = Vec::with_capacity(tri_count * 3);
+    let mut normals: Vec<Vec3> = Vec::with_capacity(tri_count);
+    for (ti, tri) in tris.chunks_exact(3).enumerate() {
+        let (a, b, c) = (tri[0], tri[1], tri[2]);
+        let (Some(va), Some(vb), Some(vc)) = (
+            verts.get(a as usize),
+            verts.get(b as usize),
+            verts.get(c as usize),
+        ) else {
+            normals.push(Vec3::Y);
+            continue;
+        };
+        let pa = Vec3::from_array(va.position);
+        let pb = Vec3::from_array(vb.position);
+        let pc = Vec3::from_array(vc.position);
+        let n = (pb - pa).cross(pc - pa).normalize_or_zero();
+        normals.push(n);
+        let l_ab = pa.distance_squared(pb);
+        let l_bc = pb.distance_squared(pc);
+        let l_ca = pc.distance_squared(pa);
+        let push = |out: &mut Vec<(u64, u32, bool)>, u: u32, v: u32, l: f32, o1: f32, o2: f32| {
+            let (lo, hi) = if u < v { (u, v) } else { (v, u) };
+            let key = ((lo as u64) << 32) | (hi as u64);
+            // Strictly longer than both other edges by >10% squared (~5% length),
+            // characteristic of a quad diagonal split into two triangles.
+            let is_diag = l > o1 * 1.12 && l > o2 * 1.12;
+            out.push((key, ti as u32, is_diag));
+        };
+        push(&mut half_edges, a, b, l_ab, l_bc, l_ca);
+        push(&mut half_edges, b, c, l_bc, l_ca, l_ab);
+        push(&mut half_edges, c, a, l_ca, l_ab, l_bc);
+    }
+    half_edges.sort_unstable_by_key(|e| e.0);
+    let mut lines: Vec<u32> = Vec::with_capacity(half_edges.len());
+    let mut i = 0;
+    while i < half_edges.len() {
+        let key = half_edges[i].0;
+        let mut j = i + 1;
+        while j < half_edges.len() && half_edges[j].0 == key {
+            j += 1;
+        }
+        let skip_diag = if j - i == 2 && half_edges[i].2 && half_edges[i + 1].2 {
+            let n0 = normals[half_edges[i].1 as usize];
+            let n1 = normals[half_edges[i + 1].1 as usize];
+            n0.dot(n1) > 0.85
+        } else {
+            false
+        };
+        if !skip_diag {
+            lines.push((key >> 32) as u32);
+            lines.push(key as u32);
+        }
+        i = j;
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    let buf = upload_buffer(
+        device,
+        queue,
+        "wireframe-edges",
+        bytemuck::cast_slice(&lines),
+        wgpu::BufferUsages::INDEX,
+    );
+    Some((buf, lines.len() as u32))
 }
 
 /// A mesh whose vertices are recomputed every frame: a model playing a
@@ -1030,6 +1145,12 @@ pub(crate) struct MeshPass {
     /// Occluded dashed back-line pipeline (`fs_hidden_back`), created lazily.
     #[cfg(feature = "print")]
     hidden_back_pipeline: Option<wgpu::RenderPipeline>,
+    /// Some material sets `wireframe: true`: run the real-topology `LineList` pass.
+    #[cfg(feature = "wireframe")]
+    has_wireframe: bool,
+    /// Real-topology `LineList` wireframe pipeline (`vs_wire` / `fs_wire`), created lazily.
+    #[cfg(feature = "wireframe")]
+    wireframe_pipeline: Option<wgpu::RenderPipeline>,
     /// Legacy color management: colors are used as-is.
     legacy: bool,
     pub frame_buf: wgpu::Buffer,
@@ -1038,6 +1159,10 @@ pub(crate) struct MeshPass {
     print_mat_buf: wgpu::Buffer,
     #[cfg(feature = "print")]
     print_mats: Vec<PrintMatRaw>,
+    #[cfg(feature = "fur")]
+    fur_mat_buf: wgpu::Buffer,
+    #[cfg(feature = "fur")]
+    fur_mats: Vec<FurMatRaw>,
     pub bind_group: wgpu::BindGroup,
     /// The mirrored pass above water: its frame uniform and bind group.
     mirror_buf: wgpu::Buffer,
@@ -1189,6 +1314,7 @@ fn mesh_bind_group(
     reflection: &wgpu::TextureView,
     #[cfg(feature = "face")] skin: &crate::skin::Skins,
     #[cfg(feature = "print")] print_mats: &wgpu::Buffer,
+    #[cfg(feature = "fur")] fur_mats: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("mesh"),
@@ -1250,6 +1376,11 @@ fn mesh_bind_group(
             wgpu::BindGroupEntry {
                 binding: 15,
                 resource: print_mats.as_entire_binding(),
+            },
+            #[cfg(feature = "fur")]
+            wgpu::BindGroupEntry {
+                binding: 16,
+                resource: fur_mats.as_entire_binding(),
             },
         ],
     })
@@ -1366,6 +1497,8 @@ impl MeshPass {
                 crate::skin::layout_entry(14),
                 #[cfg(feature = "print")]
                 uniform_entry(15),
+                #[cfg(feature = "fur")]
+                uniform_entry(16),
             ],
         });
         let shadow_view = device
@@ -1408,6 +1541,13 @@ impl MeshPass {
         let print_mat_buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("print-materials"),
             size: (MAX_MATERIALS * std::mem::size_of::<PrintMatRaw>()) as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        #[cfg(feature = "fur")]
+        let fur_mat_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("fur-materials"),
+            size: (MAX_MATERIALS * std::mem::size_of::<FurMatRaw>()) as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1454,6 +1594,8 @@ impl MeshPass {
             &skins,
             #[cfg(feature = "print")]
             &print_mat_buf,
+            #[cfg(feature = "fur")]
+            &fur_mat_buf,
         );
         let mirror_group = mesh_bind_group(
             device,
@@ -1467,6 +1609,8 @@ impl MeshPass {
             &skins,
             #[cfg(feature = "print")]
             &print_mat_buf,
+            #[cfg(feature = "fur")]
+            &fur_mat_buf,
         );
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("mesh"),
@@ -1559,6 +1703,10 @@ impl MeshPass {
             gbuf_pipeline: None,
             #[cfg(feature = "print")]
             hidden_back_pipeline: None,
+            #[cfg(feature = "wireframe")]
+            has_wireframe: false,
+            #[cfg(feature = "wireframe")]
+            wireframe_pipeline: None,
             legacy: false,
             frame_buf,
             material_buf,
@@ -1566,6 +1714,10 @@ impl MeshPass {
             print_mat_buf,
             #[cfg(feature = "print")]
             print_mats: Vec::new(),
+            #[cfg(feature = "fur")]
+            fur_mat_buf,
+            #[cfg(feature = "fur")]
+            fur_mats: Vec::new(),
             bind_group,
             mirror_buf,
             mirror_group,
@@ -1752,6 +1904,8 @@ impl MeshPass {
                 &self.skins,
                 #[cfg(feature = "print")]
                 &self.print_mat_buf,
+                #[cfg(feature = "fur")]
+                &self.fur_mat_buf,
             )
         };
         self.bind_group = group(&self.frame_buf, refl);
@@ -1787,6 +1941,8 @@ impl MeshPass {
             &self.skins,
             #[cfg(feature = "print")]
             &self.print_mat_buf,
+            #[cfg(feature = "fur")]
+            &self.fur_mat_buf,
         )
     }
 
@@ -1977,6 +2133,15 @@ impl MeshPass {
                 self.samples,
             ));
         }
+        #[cfg(feature = "wireframe")]
+        if self.has_wireframe && self.wireframe_pipeline.is_none() {
+            self.wireframe_pipeline = Some(build_wireframe_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                self.samples,
+            ));
+        }
     }
 
     #[cfg(feature = "print")]
@@ -2095,6 +2260,15 @@ impl MeshPass {
                 samples,
             ));
         }
+        #[cfg(feature = "wireframe")]
+        if self.wireframe_pipeline.is_some() {
+            self.wireframe_pipeline = Some(build_wireframe_pipeline(
+                device,
+                &self.module,
+                &self.layout,
+                samples,
+            ));
+        }
         #[cfg(feature = "face")]
         {
             self.frame.style[3] = samples as f32;
@@ -2125,6 +2299,8 @@ impl MeshPass {
         self.materials.clear();
         #[cfg(feature = "print")]
         self.print_mats.clear();
+        #[cfg(feature = "fur")]
+        self.fur_mats.clear();
         #[cfg(feature = "shader-graph")]
         self.graphs.clear();
         #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
@@ -2141,12 +2317,16 @@ impl MeshPass {
         let mut has_outline = false;
         #[cfg(feature = "print")]
         let mut has_hidden_back = false;
+        #[cfg(feature = "wireframe")]
+        let mut has_wireframe = false;
         let mut has_matte = false;
         let mut has_cutout = false;
         let mut has_flipbook = false;
         let surfaces = &mut self.surfaces;
         #[cfg(feature = "print")]
         let print_mats = &mut self.print_mats;
+        #[cfg(feature = "fur")]
+        let fur_mats = &mut self.fur_mats;
         #[cfg(feature = "shader-graph")]
         let graphs = &mut self.graphs;
         #[cfg(all(feature = "shader-graph", feature = "outdoor"))]
@@ -2391,7 +2571,18 @@ impl MeshPass {
                 }
                 t
             };
+            #[cfg(feature = "fur")]
+            let two_sided = (m.double_sided == Some(true) || m.fur.is_some()) && !transparent;
+            #[cfg(not(feature = "fur"))]
             let two_sided = m.double_sided == Some(true) && !transparent;
+            #[cfg(feature = "wireframe")]
+            let is_wire = r.wireframe;
+            #[cfg(feature = "wireframe")]
+            {
+                has_wireframe |= is_wire;
+            }
+            #[cfg(feature = "wireframe")]
+            let shading = if is_wire { -1.0 } else { shading };
             let variant = if m.water.is_some() {
                 Variant::Pbr
             } else if surface.is_some() {
@@ -2474,6 +2665,10 @@ impl MeshPass {
                 has_hidden_back |= hb;
                 print_mats.push(pm);
             }
+            #[cfg(feature = "fur")]
+            {
+                fur_mats.push(pack_fur_mat(m, legacy));
+            }
         };
         push(String::new(), &Material::default(), &mut self.materials);
         for p in MaterialPreset::ALL {
@@ -2510,6 +2705,10 @@ impl MeshPass {
                 bytemuck::cast_slice(&self.print_mats),
             );
         }
+        #[cfg(feature = "fur")]
+        if !self.fur_mats.is_empty() {
+            queue.write_buffer(&self.fur_mat_buf, 0, bytemuck::cast_slice(&self.fur_mats));
+        }
         #[cfg(feature = "face")]
         self.skins.write(queue);
         if !self.slots.is_empty() {
@@ -2519,6 +2718,10 @@ impl MeshPass {
         #[cfg(feature = "print")]
         {
             self.has_hidden_back = has_hidden_back;
+        }
+        #[cfg(feature = "wireframe")]
+        {
+            self.has_wireframe = has_wireframe;
         }
         self.has_matte = has_matte;
         self.has_cutout = has_cutout;
@@ -2609,6 +2812,8 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         let (index_count, radius) = (data.indices.len() as u32, data.radius);
         #[cfg(feature = "motion-graphics")]
         let cpu = matches!(g, Geometry::Shape(_)).then(|| Box::new(data));
@@ -2619,6 +2824,8 @@ impl MeshPass {
             vertices,
             indices,
             index_count,
+            #[cfg(feature = "wireframe")]
+            edges,
             radius,
             owned: false,
             cpu,
@@ -2682,11 +2889,15 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
+            #[cfg(feature = "wireframe")]
+            edges,
             // Room for physics-driven limbs to travel well beyond rest bounds.
             radius: (data.radius * 4.0).max(4.0),
             owned: true,
@@ -2827,11 +3038,15 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         self.meshes.push(GpuMesh {
             geometry: g.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
+            #[cfg(feature = "wireframe")]
+            edges,
             // Room for limbs to swing out of the rest pose's bounds.
             radius: data.radius * 2.0,
             owned: true,
@@ -2941,6 +3156,8 @@ impl MeshPass {
             vertices,
             indices,
             index_count: 0,
+            #[cfg(feature = "wireframe")]
+            edges: None,
             radius,
             owned: true,
             cpu: None,
@@ -3148,11 +3365,15 @@ impl MeshPass {
             bytemuck::cast_slice(&data.indices),
             wgpu::BufferUsages::INDEX,
         );
+        #[cfg(feature = "wireframe")]
+        let edges = upload_wireframe_edges(device, queue, &data.vertices, &data.indices);
         self.meshes.push(GpuMesh {
             geometry: geometry.clone(),
             vertices,
             indices,
             index_count: data.indices.len() as u32,
+            #[cfg(feature = "wireframe")]
+            edges,
             radius: data.radius + reach,
             owned: true,
             cpu: None,
@@ -3522,6 +3743,8 @@ impl MeshPass {
                 vertices: vbuf,
                 indices: ibuf,
                 index_count: indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: half + 10.0,
                 owned: true,
                 cpu: None,
@@ -3653,6 +3876,8 @@ impl MeshPass {
                 vertices: vbuf,
                 indices: ibuf,
                 index_count: indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: half * 3.0 + 10.0,
                 owned: true,
                 cpu: None,
@@ -3780,6 +4005,8 @@ impl MeshPass {
                 vertices: vbuf,
                 indices: ibuf,
                 index_count: indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: 2.0,
                 owned: true,
                 cpu: None,
@@ -3890,6 +4117,8 @@ impl MeshPass {
                     vertices,
                     indices,
                     index_count: data.indices.len() as u32,
+                    #[cfg(feature = "wireframe")]
+                    edges: None,
                     radius: data.radius,
                     owned: true,
                     cpu: None,
@@ -4417,6 +4646,8 @@ impl MeshPass {
                     wgpu::BufferUsages::INDEX,
                 ),
                 index_count: data.indices.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius: data.radius,
                 owned: true,
                 cpu: None,
@@ -5342,6 +5573,37 @@ impl MeshPass {
                 0..self.opaque_draws,
             );
         }
+        #[cfg(feature = "wireframe")]
+        if self.has_wireframe {
+            if let Some(p) = &self.wireframe_pipeline {
+                pass.set_bind_group(0, &self.bind_group, &[]);
+                pass.set_vertex_buffer(1, self.instance_buf.slice(..));
+                pass.set_pipeline(p);
+                let mut bound = u32::MAX;
+                for d in &self.draws[0..self.opaque_draws] {
+                    let has_w = self.instance_data[d.first as usize..(d.first + d.count) as usize]
+                        .iter()
+                        .any(|inst| {
+                            self.materials
+                                .get(inst.params[0] as usize)
+                                .is_some_and(|m| m.extra[3] < -0.5)
+                        });
+                    if !has_w {
+                        continue;
+                    }
+                    let m = &self.meshes[d.mesh as usize];
+                    let Some((ref edge_buf, edge_count)) = m.edges else {
+                        continue;
+                    };
+                    if bound != d.mesh {
+                        pass.set_vertex_buffer(0, m.vertices.slice(..));
+                        pass.set_index_buffer(edge_buf.slice(..), wgpu::IndexFormat::Uint32);
+                        bound = d.mesh;
+                    }
+                    pass.draw_indexed(0..edge_count, 0, d.first..d.first + d.count);
+                }
+            }
+        }
     }
 
     #[cfg(feature = "print")]
@@ -5710,6 +5972,67 @@ fn build_hidden_back_pipeline(
             targets: &[Some(wgpu::ColorTargetState {
                 format: HDR_FORMAT,
                 blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// Opaque and blended pipelines for procedural surfaces (`fs_mesh` from
+/// the surface module).
+#[cfg(feature = "wireframe")]
+fn build_wireframe_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    pl: &wgpu::PipelineLayout,
+    samples: u32,
+) -> wgpu::RenderPipeline {
+    let vertex_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 11 => Float32x2, 12 => Float32x4];
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("mesh-wireframe"),
+        layout: Some(pl),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some("vs_wire"),
+            compilation_options: Default::default(),
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<Vertex>() as u64,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &vertex_attrs,
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &InstanceRaw::ATTRS,
+                }),
+            ],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology: wgpu::PrimitiveTopology::LineList,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(false),
+            depth_compare: Some(wgpu::CompareFunction::LessEqual),
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        multisample: wgpu::MultisampleState {
+            count: samples,
+            ..Default::default()
+        },
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some("fs_wire"),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: HDR_FORMAT,
+                blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
