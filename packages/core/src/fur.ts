@@ -30,6 +30,10 @@ async function detectBackend(): Promise<Backend> {
 export interface FurPlayerOptions {
   /** Force a backend; default picks WebGPU when an adapter is available. */
   backend?: "auto" | Backend;
+  /** Accepted for parity with PlayerOptions (`webgpu-fur`/`webgl-fur` always include authoring). */
+  authoring?: boolean;
+  /** Accepted for parity with PlayerOptions. */
+  audio?: boolean;
   /** Base URL that relative texture and model `src` paths resolve against. */
   textureBase?: string;
   /** Base URL for on-demand font files (default `/fonts/`). */
@@ -253,6 +257,10 @@ export class FurPlayer {
 
   adapter(): string {
     return this.recovering ? "" : this.engine.backend();
+  }
+
+  machineStates(): Record<string, string> {
+    return this.recovering ? {} : (JSON.parse(this.engine.machine_states()) as Record<string, string>);
   }
 
   lastError(): string {

@@ -20,7 +20,7 @@
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, file?: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
- *   views?: (View & { label: string })[], director?: boolean, film?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, author?: { name: string, handle: string, href: string }, license: string, licenseHref: string, note?: string, label?: string },
+ *   views?: (View & { label: string })[], director?: boolean, film?: boolean, fur?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, author?: { name: string, handle: string, href: string }, license: string, licenseHref: string, note?: string, label?: string },
  *   video?: { src: string, poster: string, width: number, height: number }, source?: string, facts?: [string, string][] }} Demo
  */
 
@@ -36,6 +36,21 @@ const TOKYO_VIEWS = [
 ]
 const MONA_CREDIT = { text: "Mona Lisa by Leonardo da Vinci", href: "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg", license: "public domain", licenseHref: "https://creativecommons.org/publicdomain/mark/1.0/", label: "Painting", note: "C2RMF scan via Wikimedia Commons; 3D eyes, eyelids, frame and lighting by Motion SDK." }
 const TOKYO_CREDIT = { text: "Littlest Tokyo by Glen Fox", href: "https://artstation.com/artwork/1AGwX", license: "CC BY 4.0", licenseHref: "https://creativecommons.org/licenses/by/4.0/" }
+const POLAR_ORBIT = { position: [0.96, 0.98, 2.98], target: [0, 0.90, 0], fov: 36, minDistance: 0.75, maxDistance: 6.5, maxPolar: 98 }
+const POLAR_VIEWS = [
+  { label: "Hero 3/4", position: [0.96, 0.98, 2.98], target: [0, 0.90, 0], fov: 36 },
+  { label: "Hood & fur", position: [0.24, 1.54, 1.12], target: [0, 1.48, 0.04], fov: 34 },
+  { label: "Chest & rope", position: [0.30, 1.20, 1.26], target: [0, 1.16, 0.04], fov: 35 },
+  { label: "Back & pack", position: [-0.92, 1.02, -2.86], target: [0, 0.92, -0.04], fov: 36 },
+]
+const POLAR_CREDIT = {
+  label: "Assets",
+  text: "Z-Image-Turbo (Apache-2.0)",
+  href: "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+  license: "TRELLIS.2 (MIT)",
+  licenseHref: "https://huggingface.co/microsoft/TRELLIS.2-4B",
+  note: "Concept image via Tongyi-MAI/Z-Image-Turbo (Apache-2.0); base 3D mesh via microsoft/TRELLIS.2-4B (MIT); retopology, shell/fin fur, 27-bone rig & clips in Blender 5.0; compressed with meshoptimizer (MIT). Full credits in apps/docs/public/showcase/polar-explorer/CREDITS.md.",
+}
 const CPP_STYLES_CREDIT = {
   label: "Based on",
   text: "cpp-3d-styles",
@@ -61,6 +76,28 @@ export const demos = [
       ["Backdrops", "The Seven Wonders of the World (Great Wall, Petra, Colosseum, Chichén Itzá, Machu Picchu, Taj Mahal, Christ the Redeemer), generated with Nano Banana 3"],
       ["Post-process", "None: zero overlays. The emblem, coins, logos and end card are native scene nodes"],
       ["Output", "1920×1080, 30 fps, 20.2 s, rendered headless by the Motion SDK CLI"],
+    ],
+  },
+  {
+    id: "polar-explorer",
+    title: "Polar explorer",
+    category: "Showcase",
+    description: "Real-time 214,798-tri rigged and animated expedition character (2.53 MB meshopt GLB) with baked normal/AO/roughness maps, opt-in shell/fin wind fur, snow particles, and live LIT, CLAY and quad-preserving WIREFRAME passes. Concept image via Z-Image-Turbo (Apache-2.0); base 3D mesh via TRELLIS.2 (MIT).",
+    href: "/showcase/polar-explorer",
+    poster: "/renders/demos/polar-explorer.webp",
+    still: 1.5,
+    fur: true,
+    orbit: POLAR_ORBIT,
+    views: POLAR_VIEWS,
+    actions: true,
+    hint: "Drag to orbit · Keys 1–3 switch LIT / CLAY / WIREFRAME · Keys 4–5 switch Idle / Wind walk",
+    credit: POLAR_CREDIT,
+    facts: [
+      ["Geometry", "214,798 tris (108,467 verts) across 10 meshes — 95.6% fewer than a 4.91M-tri static sculpt"],
+      ["Rig & clips", "27 bones, GPU skinning, looping `blizzard_idle` (4.8 s) and `wind_walk` (2.0 s) + shader wind fur"],
+      ["Asset size", "2.53 MB `EXT_meshopt_compression` + `KHR_mesh_quantization` GLB + 7 WebP PBR maps (1.65 MB)"],
+      ["Opt-in bundle", "`@motion-sdk/core/fur` (`webgpu-fur` / `webgl-fur`) — 0 bytes added to default bundles"],
+      ["Asset credits", "Concept: Tongyi-MAI/Z-Image-Turbo (Apache-2.0) · Base 3D: microsoft/TRELLIS.2-4B (MIT) · Retopo/rig: Blender 5.0 · Compression: meshoptimizer (MIT)"],
     ],
   },
   { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },

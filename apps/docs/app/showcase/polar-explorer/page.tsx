@@ -395,6 +395,27 @@ export default function PolarExplorerShowcasePage() {
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: "-0.01em" }}>
               Polar Explorer
             </h1>
+            <div style={{ fontSize: 11, color: "rgba(196, 218, 240, 0.72)", pointerEvents: "auto" }}>
+              Assets:{" "}
+              <a
+                href="https://huggingface.co/Tongyi-MAI/Z-Image-Turbo"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#9fd0ff", textDecoration: "underline" }}
+              >
+                Z-Image-Turbo (Apache-2.0)
+              </a>{" "}
+              ·{" "}
+              <a
+                href="https://huggingface.co/microsoft/TRELLIS.2-4B"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#9fd0ff", textDecoration: "underline" }}
+              >
+                TRELLIS.2 (MIT)
+              </a>{" "}
+              · Blender 5.0 · meshoptimizer (MIT)
+            </div>
             <div style={{ fontSize: 12, color: "rgba(218, 232, 248, 0.76)" }}>
               {status.ready
                 ? `${status.backend.toUpperCase()} · ${status.fps} fps (${status.frameMs} ms) · Baked PBR + Shell/Fin Wind Fur`

@@ -109,6 +109,8 @@ export interface DemoCard {
   hint?: string
   /** A film made with film(): show its shot and beat strip (the example's `timeline` export). */
   film?: boolean
+  /** Uses the opt-in @motion-sdk/core/fur bundle (shell/fin fur, meshopt, wireframe). */
+  fur?: boolean
   /** First-person walk on a route (the example's `walk` export, lib/walk.ts): drag to look, arrows or WASD to walk. */
   walk?: boolean
   /** Music played in step with the scene clock; off until the reader turns sound on. */
@@ -386,15 +388,23 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       setSceneBg(backgroundCss(scene.environment?.background))
       const d = Number(scene.timeline?.duration)
       setDuration(d > 0 ? d : 6)
-      const { createPlayer } = await import("@motion-sdk/core")
-      if (current !== generation.current || !canvas.current) return
-      const instance = await createPlayer(canvas.current, json, {
+      const playerOpts = {
         // Showcase demos are made to be zoomed into: render at up to 2x.
         autoplay: false, audio: false, maxPixelRatio: demo.orbit ? 2 : 1.5,
         // ?renderer=webgl2 (or webgpu) forces a backend, to compare on a device.
         ...(["webgl2", "webgpu"].includes(new URLSearchParams(location.search).get("renderer") ?? "") ? { backend: new URLSearchParams(location.search).get("renderer") as "webgl2" | "webgpu" } : {}),
-        onError: (message) => setStatus(`Renderer: ${message}`),
-      })
+        onError: (message: string) => setStatus(`Renderer: ${message}`),
+      }
+      const instance: Player = demo.fur
+        ? await import("@motion-sdk/core/fur").then(({ createFurPlayer }) => {
+            if (current !== generation.current || !canvas.current) return null as unknown as Player
+            return createFurPlayer(canvas.current, json, playerOpts) as unknown as Player
+          })
+        : await import("@motion-sdk/core").then(({ createPlayer }) => {
+            if (current !== generation.current || !canvas.current) return null as unknown as Player
+            return createPlayer(canvas.current, json, playerOpts)
+          })
+      if (!instance) return
       if (current !== generation.current) { instance.destroy(); return }
       player.current = instance
       setReady(true)
