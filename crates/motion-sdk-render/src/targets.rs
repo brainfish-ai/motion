@@ -12,11 +12,6 @@ pub struct Targets {
     /// Single-sample HDR color the scene resolves into.
     pub hdr: wgpu::TextureView,
     pub depth: wgpu::TextureView,
-    /// Per-object velocity (Rg16Float) for mesh MRT motion blur. Reserved until
-    /// the scene pass and mesh pipelines share a matching second color target.
-    #[allow(dead_code)]
-    #[cfg(feature = "motion-blur")]
-    pub velocity: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Overlay nodes' color (multisampled view, resolve view), when the
     /// scene has any.
     #[cfg(feature = "stylise")]
@@ -82,8 +77,6 @@ pub struct TargetSpec {
     pub headless: bool,
     pub depth_sampled: bool,
     pub light: bool,
-    #[cfg(feature = "motion-blur")]
-    pub motion_blur: bool,
     #[cfg(feature = "stylise")]
     pub overlay: bool,
     /// Pixel-art composite target: art grid size and output format.
@@ -106,8 +99,6 @@ impl Targets {
             headless,
             depth_sampled,
             light,
-            #[cfg(feature = "motion-blur")]
-            motion_blur,
             #[cfg(feature = "stylise")]
             overlay,
             #[cfg(feature = "stylise")]
@@ -178,14 +169,6 @@ impl Targets {
             (ms, one)
         };
         let light = light.then(|| pair("light"));
-        // Depth-based velocity in MotionBlurPass until mesh MRT is wired with
-        // matching pipeline targets (a None second attachment is incompatible
-        // with Some(Rg16Float) on the pipeline).
-        #[cfg(feature = "motion-blur")]
-        let velocity = {
-            let _ = motion_blur;
-            None
-        };
         #[cfg(feature = "stylise")]
         let overlay = overlay.then(|| pair("overlay"));
         let output = headless.then(|| {
@@ -276,8 +259,6 @@ impl Targets {
             msaa,
             hdr,
             depth,
-            #[cfg(feature = "motion-blur")]
-            velocity,
             light,
             #[cfg(feature = "stylise")]
             overlay,
