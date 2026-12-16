@@ -32,6 +32,10 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 `range` keeps a band of depth around the focus fully sharp. With an orthographic (2D) camera the blur is the plain depth gap, so blur a background by pushing it back: focus on the drawing, set `range` to cover its layers (a drawing's layers stack up to 10 units toward the camera), and move the background group back with `transform.position` z.
 
+## Live Motion Blur
+
+`motion_blur` on `post` smears moving things in the live browser view. Each mesh's motion (its node and the camera) is measured over a fixed 1/60 s before the frame, so a frame at a given time always looks the same, paused or scrubbed. `shutter` scales the smear (1 covers the whole 1/60 s, 0.5 is a 180° shutter) and `samples` caps the taps per pixel (WebGL2 stops at 12). Taps scale with the length of the smear and are offset by a fixed per-pixel pattern, so what banding remains reads as fine grain rather than copies of the edge. The loader picks the physics wasm for it (`webgpu-physics` / `webgl-physics`); `webgpu-motion-blur` / `webgl-motion-blur` are the same feature on the authoring set, and the playground's `motion-blur.html` page runs [`examples/motion-blur.json`](https://github.com/brainfish-ai/motion/blob/main/examples/motion-blur.json) on them with an on/off toggle. Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
+
 ## Finishing
 
 `grain`, `vignette` and `chromatic_aberration` finish the image. `msaa` sets antialiasing samples. `color_management: "legacy"` reproduces old three.js colour handling.
@@ -45,3 +49,4 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 <SchemaTable def="Grade" />
 <SchemaTable def="LutPreset" />
 <SchemaTable def="Dof" />
+<SchemaTable def="RealTimeMotionBlur" />

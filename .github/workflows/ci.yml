@@ -103,6 +103,8 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,outdoor --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,fur,gpu-skin --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,fur --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,shader-graph,motion-blur --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,shader-graph,motion-blur --locked -- -D warnings
 
   # The workspace tests split in three by nextest's hash partition: each part
   # builds every test binary (~1.5 min warm) and runs its third of the tests in
@@ -293,6 +295,18 @@ jobs:
           $bin render examples/slide-hero.json --export slide --width 960 --height 540 -o exports/slide-hero.mp4 2>&1 | tee -a exports/log.txt
           $bin render examples/shader-graph-lava.json --t 0.0 -o exports/shader-graph-lava.png 2>&1 | tee -a exports/log.txt
           $bin render examples/shader-graph-hologram.json --t 0.0 -o exports/shader-graph-hologram.png 2>&1 | tee -a exports/log.txt
+          # Live `post.motion_blur` before/after frames for PR review (lavapipe).
+          set -o pipefail
+          mkdir -p exports/motion-blur-frames
+          $bin render examples/motion-blur.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/after.png 2>&1 | tee -a exports/log.txt
+          node -e 'const s=require("./examples/motion-blur.json"); delete s.post.motion_blur; require("fs").writeFileSync("/tmp/motion-blur-off.json", JSON.stringify(s));'
+          $bin render /tmp/motion-blur-off.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/before.png 2>&1 | tee -a exports/log.txt
+          # The whole spinning box at 1280x720, 2x nearest-neighbour, to judge ghosting.
+          $bin render examples/motion-blur.json --t 1.0 --width 1280 --height 720 -o /tmp/motion-blur-after-hd.png 2>&1 | tee -a exports/log.txt
+          $bin render /tmp/motion-blur-off.json --t 1.0 --width 1280 --height 720 -o /tmp/motion-blur-before-hd.png 2>&1 | tee -a exports/log.txt
+          node scripts/crop-png.mjs /tmp/motion-blur-after-hd.png exports/motion-blur-frames/after_crop.png 180 150 270 270 2
+          node scripts/crop-png.mjs /tmp/motion-blur-before-hd.png exports/motion-blur-frames/before_crop.png 180 150 270 270 2
+          for f in after before after_crop before_crop; do test -f exports/motion-blur-frames/$f.png; done
       - name: Export the example film as MP4, and one frame a second
         if: matrix.part == 'film'
         run: |
@@ -451,6 +465,13 @@ jobs:
           path: exports/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'gif + ffmpeg + slide + mcp'
+        with:
+          name: motion-blur-frames
+          path: exports/motion-blur-frames/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.part == 'film'
         with:
           name: film-frames
@@ -590,7 +611,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-print, webgl-print, webgpu-fur, webgl-fur]
+        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-motion-blur, webgl-motion-blur, webgpu-print, webgl-print, webgpu-fur, webgl-fur]
     env:
       # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
       MOTION_TOOLS: ${{ github.workspace }}/.web-tools

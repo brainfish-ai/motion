@@ -520,7 +520,7 @@ impl Evaluator {
             let end = (self.timeline.duration - 1e-6).max(0.0);
             t + self.film.enter(&self.shots, lt).clamp(0.0, end) - lt
         };
-        self.evaluate_inner(t, out, true);
+        self.evaluate_inner(t, out, Pass::Now);
     }
 
     /// Evaluate shot `shot` whatever the time (each side of a dissolve is
@@ -540,10 +540,19 @@ impl Evaluator {
     /// machines are left alone (they only move forward), so nodes they drive
     /// fall back to their timeline pose; the camera is not evaluated.
     pub fn evaluate_past_into(&mut self, t: f64, out: &mut FrameState) {
-        self.evaluate_inner(t, out, false);
+        self.evaluate_inner(t, out, Pass::Past);
     }
 
-    fn evaluate_inner(&mut self, t: f64, out: &mut FrameState, now: bool) {
+    /// The whole frame (camera, shots, state machine poses) a moment before
+    /// the last [`Evaluator::evaluate_into`], for motion vectors: `t` is on
+    /// that frame's clock (`FrameState::time`), and nothing advances, so
+    /// the same `t` always gives the same pose.
+    pub fn evaluate_shutter_into(&mut self, t: f64, out: &mut FrameState) {
+        self.evaluate_inner(t, out, Pass::Shutter);
+    }
+
+    fn evaluate_inner(&mut self, t: f64, out: &mut FrameState, pass: Pass) {
+        let now = pass == Pass::Now;
         let n = self.graph.len();
         out.ensure_len(n);
         out.time = t;
@@ -556,7 +565,7 @@ impl Evaluator {
                 m.advance(t, &self.clips);
             }
         }
-        for m in self.machines.iter().filter(|_| now) {
+        for m in self.machines.iter().filter(|_| pass != Pass::Past) {
             m.apply(
                 t,
                 &self.inputs,
@@ -598,13 +607,13 @@ impl Evaluator {
         #[cfg(feature = "rig")]
         self.rig
             .apply(&mut out.world, &out.local, &self.graph.parents);
-        if !now {
+        if pass == Pass::Past {
             #[cfg(feature = "face")]
             self.rig.faces.apply_world(lt, out);
             return;
         }
         #[cfg(feature = "contact")]
-        for m in &mut self.machines {
+        for m in self.machines.iter_mut().filter(|_| now) {
             m.collide(t, out);
         }
         #[cfg(feature = "physics")]
@@ -616,7 +625,11 @@ impl Evaluator {
             self.overrides.apply_camera(cam);
         }
         #[cfg(feature = "face")]
-        self.rig.faces.finish(lt, out);
+        if now {
+            self.rig.faces.finish(lt, out);
+        } else {
+            self.rig.faces.apply_world(lt, out);
+        }
     }
 
     /// The shot list's camera at timeline time `lt`, if there are shots.
@@ -793,6 +806,13 @@ impl Evaluator {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    Now,
+    Past,
+    Shutter,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -822,6 +842,21 @@ mod tests {
         assert_eq!(f.world[child].w_axis.truncate(), Vec3::new(2.0, 2.0, 0.0));
         assert!((f.world_opacity[child] - 0.25).abs() < 1e-6);
         assert_eq!(f.camera.unwrap().fov, 30.0);
+    }
+
+    #[test]
+    fn shutter_pass_matches_now_and_rewinds_without_advancing() {
+        let s = scene(SPIN);
+        let mut e = Evaluator::new(&s);
+        let now = e.evaluate(1.0);
+        let root = e.graph().index_of("root").unwrap() as usize;
+        let mut at = FrameState::default();
+        e.evaluate_shutter_into(1.0, &mut at);
+        assert_eq!(at.world, now.world);
+        assert_eq!(at.camera.unwrap().fov, 30.0);
+        e.evaluate_shutter_into(0.5, &mut at);
+        assert_eq!(at.world[root].w_axis.truncate(), Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(e.evaluate(1.0).world, now.world);
     }
 
     #[test]

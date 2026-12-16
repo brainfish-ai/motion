@@ -541,6 +541,34 @@ impl InstanceRaw {
     ];
 }
 
+/// Motion blur's velocity pass: position, the instance's model matrix and
+/// its model matrix a shutter earlier (9 attributes of the 16 allowed).
+#[cfg(feature = "motion-blur")]
+pub(crate) const VELOCITY_BUFFERS: [Option<wgpu::VertexBufferLayout<'static>>; 3] = {
+    const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
+    const MODEL: [wgpu::VertexAttribute; 4] =
+        wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4];
+    const PREV: [wgpu::VertexAttribute; 4] =
+        wgpu::vertex_attr_array![7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4];
+    [
+        Some(wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Vertex>() as u64,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &POSITION,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &MODEL,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<[[f32; 4]; 4]>() as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &PREV,
+        }),
+    ]
+};
+
 struct GpuMesh {
     geometry: Geometry,
     vertices: wgpu::Buffer,
@@ -1229,6 +1257,14 @@ pub(crate) struct MeshPass {
     flat: bool,
     instance_buf: wgpu::Buffer,
     instance_capacity: usize,
+    /// Motion blur: node world matrices a shutter earlier, and each opaque
+    /// instance's model matrix then (same order as `instance_data`).
+    #[cfg(feature = "motion-blur")]
+    prev_world: Vec<Mat4>,
+    #[cfg(feature = "motion-blur")]
+    prev_models: Vec<[[f32; 4]; 4]>,
+    #[cfg(feature = "motion-blur")]
+    prev_buf: wgpu::Buffer,
     /// Cached static scene state: skips rebuilding & re-uploading static
     /// `instance_data` (up to tens of MB/frame) when no node moved/changed.
     #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
@@ -1398,6 +1434,16 @@ fn instance_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("instances"),
         size: (capacity * std::mem::size_of::<InstanceRaw>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+#[cfg(feature = "motion-blur")]
+fn prev_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("prev-instances"),
+        size: (capacity * std::mem::size_of::<[[f32; 4]; 4]>()) as u64,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
@@ -1767,6 +1813,12 @@ impl MeshPass {
             flat: false,
             instance_buf: instance_buffer(device, 64),
             instance_capacity: 64,
+            #[cfg(feature = "motion-blur")]
+            prev_world: Vec::new(),
+            #[cfg(feature = "motion-blur")]
+            prev_models: Vec::new(),
+            #[cfg(feature = "motion-blur")]
+            prev_buf: prev_buffer(device, 64),
             #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
             static_hash: None,
             #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
@@ -4486,11 +4538,18 @@ impl MeshPass {
         let total = total + light;
         self.instance_data
             .reserve(total.saturating_sub(self.instance_data.len()));
+        #[cfg(feature = "motion-blur")]
+        self.prev_models
+            .reserve(total.saturating_sub(self.prev_models.len()));
         self.draws
             .reserve((self.meshes.len() * 2 + light).saturating_sub(self.draws.len()));
         if total > self.instance_capacity {
             self.instance_capacity = total.next_power_of_two();
             self.instance_buf = instance_buffer(device, self.instance_capacity);
+            #[cfg(feature = "motion-blur")]
+            {
+                self.prev_buf = prev_buffer(device, self.instance_capacity);
+            }
         }
         #[cfg(any(feature = "outdoor", not(target_arch = "wasm32")))]
         {
@@ -4555,7 +4614,6 @@ impl MeshPass {
                 || it.water
                 || overlay
                 || it.shadow_flags as u32 & 9 != 0
-                || it.clip.is_some()
                 || it.instances.len() != 1
                 || it.instances[0].0 != Mat4::IDENTITY
                 || m.owned
@@ -5045,6 +5103,8 @@ impl MeshPass {
         self.water_level = None;
         self.frame.rim[1][2] = 0.0;
         self.instance_data.clear();
+        #[cfg(feature = "motion-blur")]
+        self.prev_models.clear();
         self.blend_scratch.clear();
         self.draws.clear();
         let mut culled = 0u32;
@@ -5092,6 +5152,12 @@ impl MeshPass {
             let clip = crate::clip::raw(&item.clip, frame);
             // Path instances move every frame; others keep their layout.
             let moving = frame.path_instances(item.node);
+            #[cfg(feature = "motion-blur")]
+            let to_prev = self
+                .prev_world
+                .get(n)
+                .filter(|_| world.determinant().abs() > 1e-12)
+                .map(|p| *p * world.inverse());
             for (k, (local, tint)) in item.instances.iter().enumerate() {
                 let local = moving.and_then(|m| m.get(k)).unwrap_or(local);
                 #[cfg(feature = "text3d")]
@@ -5186,6 +5252,9 @@ impl MeshPass {
                         (item.shadow_flags as u32 & 1) != 0,
                     );
                     self.instance_data.push(raw);
+                    #[cfg(feature = "motion-blur")]
+                    self.prev_models
+                        .push(to_prev.map_or(model, |d| d * model).to_cols_array_2d());
                 }
             }
         }
@@ -5230,6 +5299,8 @@ impl MeshPass {
                 ],
                 clip: [[0.0; 4]; 2],
             });
+            #[cfg(feature = "motion-blur")]
+            self.prev_models.push(model.to_cols_array_2d());
         }
         self.opaque_draws = self.draws.len();
         self.overlay_draws = usize::MAX;
@@ -5355,6 +5426,10 @@ impl MeshPass {
                 0,
                 bytemuck::cast_slice(&self.instance_data),
             );
+        }
+        #[cfg(feature = "motion-blur")]
+        if upload_instances && !self.prev_models.is_empty() && !self.prev_world.is_empty() {
+            queue.write_buffer(&self.prev_buf, 0, bytemuck::cast_slice(&self.prev_models));
         }
         #[cfg(feature = "face")]
         self.skins.upload(queue);
@@ -5603,6 +5678,36 @@ impl MeshPass {
                     pass.draw_indexed(0..edge_count, 0, d.first..d.first + d.count);
                 }
             }
+        }
+    }
+
+    /// Node world matrices a shutter before the next [`MeshPass::build`]
+    /// (motion blur); empty turns velocity off.
+    #[cfg(feature = "motion-blur")]
+    pub fn set_prev_world(&mut self, world: &[Mat4]) {
+        self.prev_world.clear();
+        self.prev_world.extend_from_slice(world);
+    }
+
+    /// The opaque draws into motion blur's velocity pass (its pipeline is
+    /// already set; it reads `VELOCITY_BUFFERS`).
+    #[cfg(feature = "motion-blur")]
+    pub fn draw_velocity<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        pass.set_vertex_buffer(1, self.instance_buf.slice(..));
+        pass.set_vertex_buffer(2, self.prev_buf.slice(..));
+        let mut bound = u32::MAX;
+        let known = self.prev_models.len() as u32;
+        for d in &self.draws[0..self.opaque_draws] {
+            if d.first + d.count > known {
+                continue;
+            }
+            let m = &self.meshes[d.mesh as usize];
+            if bound != d.mesh {
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                bound = d.mesh;
+            }
+            pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
         }
     }
 

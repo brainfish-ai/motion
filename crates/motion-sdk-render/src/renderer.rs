@@ -776,6 +776,8 @@ struct SizedState {
     #[cfg(feature = "shader-graph")]
     custom_post: Option<CustomPostTargets>,
     dof: Option<DofTargets>,
+    #[cfg(feature = "motion-blur")]
+    motion_blur: Option<crate::motion_blur::MotionBlurTargets>,
     composite_group: wgpu::BindGroup,
 }
 
@@ -820,6 +822,14 @@ pub struct Renderer {
     dof_params: DofParams,
     /// The node `post.dof.focus` names, if it exists.
     dof_focus: Option<motion_sdk_core::graph::NodeIndex>,
+    /// Built when a scene first asks for real-time motion blur.
+    #[cfg(feature = "motion-blur")]
+    motion_blur: Option<crate::motion_blur::MotionBlurPass>,
+    #[cfg(feature = "motion-blur")]
+    motion_blur_params: crate::motion_blur::MotionBlurParams,
+    /// The scene a shutter before `frame`, for motion blur's velocity.
+    #[cfg(feature = "motion-blur")]
+    shutter_frame: FrameState,
     /// View and projection set by an XR host for the next frames.
     #[cfg(feature = "xr")]
     xr_view: Option<(Mat4, Mat4)>,
@@ -903,6 +913,12 @@ impl Renderer {
             dof: None,
             dof_params: DofParams::default(),
             dof_focus: None,
+            #[cfg(feature = "motion-blur")]
+            motion_blur: None,
+            #[cfg(feature = "motion-blur")]
+            motion_blur_params: crate::motion_blur::MotionBlurParams::default(),
+            #[cfg(feature = "motion-blur")]
+            shutter_frame: FrameState::default(),
             #[cfg(feature = "xr")]
             xr_view: None,
             #[cfg(feature = "film")]
@@ -1489,9 +1505,24 @@ impl Renderer {
                     sh,
                 )
             });
+            #[cfg(feature = "motion-blur")]
+            let motion_blur = p.motion_blur.is_some().then(|| {
+                let gpu = &self.gpu;
+                self.motion_blur
+                    .get_or_insert_with(|| crate::motion_blur::MotionBlurPass::new(gpu))
+                    .targets(&gpu.device, &targets.hdr, sw, sh)
+            });
+            #[cfg(not(feature = "motion-blur"))]
+            let _motion_blur: Option<()> = None;
+            #[cfg(feature = "motion-blur")]
+            let hdr_view = motion_blur
+                .as_ref()
+                .map_or(hdr_for_composite, |mb| &mb.blurred);
+            #[cfg(not(feature = "motion-blur"))]
+            let hdr_view = hdr_for_composite;
             let composite_group = self.composite.bind_group(
                 &self.gpu.device,
-                hdr_for_composite,
+                hdr_view,
                 bloom_view,
                 dof.as_ref(),
                 #[cfg(feature = "stylise")]
@@ -1515,6 +1546,8 @@ impl Renderer {
                 #[cfg(feature = "shader-graph")]
                 custom_post,
                 dof,
+                #[cfg(feature = "motion-blur")]
+                motion_blur,
                 composite_group,
             });
         }
@@ -1738,6 +1771,42 @@ impl Renderer {
                 inv_vp: view_proj.inverse().to_cols_array_2d(),
             };
         }
+        #[cfg(feature = "motion-blur")]
+        match &self.settings.post.motion_blur {
+            Some(mb) => {
+                let (w, h) = self.scene_size(opts.width, opts.height);
+                self.evaluator.evaluate_shutter_into(
+                    self.frame.time - crate::motion_blur::SHUTTER_DT,
+                    &mut self.shutter_frame,
+                );
+                let mut prev = self
+                    .shutter_frame
+                    .camera
+                    .unwrap_or_else(|| CameraState::from_spec(&self.settings.camera));
+                if opts.framing == Framing::Contain {
+                    prev.fov = prev.contain_fov(self.settings.design_aspect, aspect);
+                }
+                #[cfg(feature = "xr")]
+                let prev_vp = match self.xr_view {
+                    Some(_) => view_proj,
+                    None => prev.projection(aspect) * prev.view(),
+                };
+                #[cfg(not(feature = "xr"))]
+                let prev_vp = prev.projection(aspect) * prev.view();
+                self.meshes.set_prev_world(&self.shutter_frame.world);
+                self.motion_blur_params = crate::motion_blur::MotionBlurParams {
+                    a: [
+                        mb.shutter,
+                        mb.samples.clamp(5, 40) as f32,
+                        1.0 / w as f32,
+                        1.0 / h as f32,
+                    ],
+                    view_proj: view_proj.to_cols_array_2d(),
+                    prev_view_proj: prev_vp.to_cols_array_2d(),
+                };
+            }
+            None => self.meshes.set_prev_world(&[]),
+        }
         let (draw_calls, instances, culled) = self.meshes.build(
             &self.frame,
             view_proj,
@@ -1803,6 +1872,10 @@ impl Renderer {
         q.write_buffer(&self.bloom.params, 0, bytemuck::bytes_of(&bloom));
         if let Some(dof) = &self.dof {
             q.write_buffer(&dof.params, 0, bytemuck::bytes_of(&self.dof_params));
+        }
+        #[cfg(feature = "motion-blur")]
+        if let Some(mb) = &self.motion_blur {
+            mb.write_params(q, &self.motion_blur_params);
         }
         #[cfg(all(feature = "shader-graph", feature = "print"))]
         if let Some(s) = &self.sized {
@@ -2050,6 +2123,9 @@ impl Renderer {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
+            // Single HDR color target. Motion blur reconstructs velocity from
+            // depth in its own pass (mesh MRT would need a matching second
+            // pipeline target whenever the attachment is present).
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2147,6 +2223,11 @@ impl Renderer {
         }
         if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
             pass.encode(enc, dof);
+        }
+        #[cfg(feature = "motion-blur")]
+        if let (Some(mb), Some(pass)) = (&sized.motion_blur, &self.motion_blur) {
+            self.meshes.draw_velocity(&mut pass.begin_velocity(enc, mb));
+            pass.encode(enc, mb);
         }
         #[cfg(feature = "stylise")]
         if let Some((ms, one)) = &t.overlay {

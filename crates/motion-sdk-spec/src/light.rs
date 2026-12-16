@@ -693,6 +693,10 @@ pub struct PostFx {
     /// Depth of field from a physical lens (36x24 mm sensor).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dof: Option<Dof>,
+    /// Real-time motion blur in the live view from camera and object motion.
+    #[cfg(feature = "motion-blur")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub motion_blur: Option<RealTimeMotionBlur>,
     /// Edge darkening, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub vignette: f32,
@@ -1037,6 +1041,32 @@ impl Default for Dof {
     }
 }
 
+/// Real-time motion blur in the live view, reconstructed from per-pixel
+/// velocity (camera and animated nodes). Exported frames use subframe
+/// averaging instead ([`crate::MotionBlur`]).
+#[cfg(feature = "motion-blur")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct RealTimeMotionBlur {
+    /// How many times the frame interval a fully-smeared pixel has moved
+    /// (1 = blur a moving pixel across its full distance; 0.5 = 180° shutter).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub shutter: f32,
+    /// Quality: the most samples the blur gathers per pixel (5..40, WebGL2 12).
+    #[schemars(range(min = 5, max = 40))]
+    pub samples: u32,
+}
+
+#[cfg(feature = "motion-blur")]
+impl Default for RealTimeMotionBlur {
+    fn default() -> Self {
+        Self {
+            shutter: 0.5,
+            samples: 16,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ColorManagement {
@@ -1055,6 +1085,8 @@ impl Default for PostFx {
             exposure: 0.0,
             grade: None,
             dof: None,
+            #[cfg(feature = "motion-blur")]
+            motion_blur: None,
             vignette: 0.2,
             grain: 0.0,
             chromatic_aberration: 0.0,

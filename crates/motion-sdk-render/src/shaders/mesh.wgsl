@@ -1210,7 +1210,7 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
     let duv_dx = dpdx(in.uv);
     let duv_dy = dpdy(in.uv);
     let mat = materials.m[u32(in.params.x + 0.5)];
-    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, in.clip0, in.clip1)) {
+    if (mirror_clip(in.world_pos.y, mat.water.x) || clipped(in.world_pos.xy, vec4<f32>(0.0), vec4<f32>(0.0))) {
         discard;
     }
     let map = sample_map(mat.tex.x, in.uv, duv_dx, duv_dy, in.params.w);

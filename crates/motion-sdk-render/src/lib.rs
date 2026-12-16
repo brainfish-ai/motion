@@ -94,6 +94,8 @@ pub mod image;
 mod mesh_pass;
 #[cfg(feature = "models")]
 pub mod model;
+#[cfg(feature = "motion-blur")]
+mod motion_blur;
 pub mod particles;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace;

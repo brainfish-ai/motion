@@ -8,9 +8,9 @@
 // over its target is a warning (--strict makes it a failure). size-limit.json
 // holds hard caps just above today's sizes, so gains stay locked in: an entry
 // over its cap always fails. Lower a cap when a bundle shrinks.
-import { appendFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { build } from "esbuild";
 
@@ -39,6 +39,8 @@ for (const [key, bundle] of [
   ["@motion-sdk/core (wasm, webgl2 physics, brotli, opt-in)", "webgl-physics"],
   ["@motion-sdk/core (wasm, webgpu outdoor, brotli, opt-in)", "webgpu-outdoor"],
   ["@motion-sdk/core (wasm, webgl2 outdoor, brotli, opt-in)", "webgl-outdoor"],
+  ["@motion-sdk/core (wasm, webgpu motion-blur, brotli, opt-in)", "webgpu-motion-blur"],
+  ["@motion-sdk/core (wasm, webgl2 motion-blur, brotli, opt-in)", "webgl-motion-blur"],
   ["@motion-sdk/core (wasm, webgpu print, brotli, opt-in)", "webgpu-print"],
   ["@motion-sdk/core (wasm, webgl2 print, brotli, opt-in)", "webgl-print"],
   ["@motion-sdk/core/fur (wasm, webgpu fur, brotli, opt-in)", "webgpu-fur"],
@@ -51,7 +53,7 @@ for (const [key, bundle] of [
 if (existsSync(wasm("webgpu"))) {
   const out = mkdtempSync(join(tmpdir(), "motion-size-"));
   try {
-    await build({
+    const { metafile } = await build({
       entryPoints: [join(root, "packages/core/src/index.ts")],
       bundle: true,
       splitting: true,
@@ -61,15 +63,15 @@ if (existsSync(wasm("webgpu"))) {
       outdir: out,
       loader: { ".wasm": "file" },
       logLevel: "error",
+      metafile: true,
     });
-    const files = readdirSync(out).filter((f) => f.endsWith(".js"));
     const entry = readFileSync(join(out, "index.js"));
-    // The WebGPU glue is the chunk that calls navigator.gpu (the WebGL2 build has no WebGPU backend).
-    const webgpuGlue =
-      files
-        .filter((f) => f !== "index.js")
-        .map((f) => readFileSync(join(out, f)))
-        .find((b) => b.includes("requestAdapter")) ?? Buffer.alloc(0);
+    // A default WebGPU page loads the lean player's glue; every opt-in webgpu-*
+    // glue chunk looks alike, so pick it by its source file.
+    const glue = Object.entries(metafile.outputs).find(([, o]) =>
+      Object.keys(o.inputs).some((i) => i.endsWith("wasm/webgpu/motion_sdk.js")),
+    );
+    const webgpuGlue = glue ? readFileSync(resolve(glue[0])) : Buffer.alloc(0);
     measured["@motion-sdk/core (loader js, gzip)"] = sizes(entry);
     measured["@motion-sdk/core (js, gzip)"] = sizes(Buffer.concat([entry, webgpuGlue]));
   } finally {
