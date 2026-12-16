@@ -8,8 +8,8 @@ use crate::HDR_FORMAT;
 pub(crate) struct MotionBlurParams {
     /// (shutter scale, max samples, 1/width, 1/height).
     pub a: [f32; 4],
-    /// (prev_vp * inv_vp) rows 0, 1, 2 flattened.
-    pub prev_vp: [[f32; 4]; 3],
+    /// Columns of `prev_view_proj * inv(view_proj)` (current NDC → previous).
+    pub prev_vp: [[f32; 4]; 4],
 }
 
 const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
@@ -27,6 +27,7 @@ pub(crate) struct MotionBlurPass {
     blur: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
     use_compute: bool,
+    multisampled: bool,
 }
 
 pub(crate) struct MotionBlurTargets {
@@ -40,10 +41,14 @@ pub(crate) struct MotionBlurTargets {
 }
 
 impl MotionBlurPass {
-    pub fn new(device: &wgpu::Device, backend: wgpu::Backend) -> Self {
+    pub fn new(device: &wgpu::Device, backend: wgpu::Backend, multisampled: bool) -> Self {
+        let mut src = crate::shader!("motion_blur.wgsl").to_owned();
+        if multisampled {
+            src = src.replace("texture_depth_2d", "texture_depth_multisampled_2d");
+        }
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("motion-blur"),
-            source: wgpu::ShaderSource::Wgsl(crate::shader!("motion_blur.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(src.into()),
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -55,8 +60,12 @@ impl MotionBlurPass {
             ..Default::default()
         });
 
-        // WebGL2 has no compute shaders; use fragment shader for tile-max.
-        let use_compute = backend != wgpu::Backend::Gl;
+        // Tile-max via fragment pass: rg16float is not a portable storage
+        // format (lavapipe and WebGL2 reject STORAGE_WRITE_ONLY), and WebGL2
+        // has no compute shaders. A fragment write into the tile target works
+        // everywhere the rest of the renderer does.
+        let use_compute = false;
+        let _ = backend;
         let frag = wgpu::ShaderStages::FRAGMENT;
         let comp = wgpu::ShaderStages::COMPUTE;
 
@@ -80,7 +89,7 @@ impl MotionBlurPass {
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Depth,
                         view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
+                        multisampled,
                     },
                     count: None,
                 },
@@ -298,7 +307,12 @@ impl MotionBlurPass {
             blur,
             sampler,
             use_compute,
+            multisampled,
         }
+    }
+
+    pub fn multisampled(&self) -> bool {
+        self.multisampled
     }
 
     pub fn targets(
@@ -341,6 +355,11 @@ impl MotionBlurPass {
 
         let tile_w = width.div_ceil(TILE_SIZE);
         let tile_h = height.div_ceil(TILE_SIZE);
+        let tile_usage = if self.use_compute {
+            wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING
+        } else {
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING
+        };
         let tile = device
             .create_texture(&wgpu::TextureDescriptor {
                 label: Some("motion-blur-tile"),
@@ -353,7 +372,7 @@ impl MotionBlurPass {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: VELOCITY_FORMAT,
-                usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::TEXTURE_BINDING,
+                usage: tile_usage,
                 view_formats: &[],
             })
             .create_view(&Default::default());

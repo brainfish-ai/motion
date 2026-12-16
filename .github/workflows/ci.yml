@@ -296,10 +296,12 @@ jobs:
           $bin render examples/shader-graph-lava.json --t 0.0 -o exports/shader-graph-lava.png 2>&1 | tee -a exports/log.txt
           $bin render examples/shader-graph-hologram.json --t 0.0 -o exports/shader-graph-hologram.png 2>&1 | tee -a exports/log.txt
           # Live `post.motion_blur` before/after frames for PR review (lavapipe).
+          set -o pipefail
           mkdir -p exports/motion-blur-frames
           $bin render examples/motion-blur.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/after.png 2>&1 | tee -a exports/log.txt
           node -e 'const s=require("./examples/motion-blur.json"); delete s.post.motion_blur; require("fs").writeFileSync("/tmp/motion-blur-off.json", JSON.stringify(s));'
           $bin render /tmp/motion-blur-off.json --t 1.0 --width 640 --height 360 -o exports/motion-blur-frames/before.png 2>&1 | tee -a exports/log.txt
+          test -f exports/motion-blur-frames/after.png && test -f exports/motion-blur-frames/before.png
       - name: Export the example film as MP4, and one frame a second
         if: matrix.part == 'film'
         run: |

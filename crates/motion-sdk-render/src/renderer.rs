@@ -1459,7 +1459,16 @@ impl Renderer {
                     scene: (sw, sh),
                     samples,
                     headless: self.output == Output::Headless,
-                    depth_sampled: dof_on,
+                    depth_sampled: {
+                        #[cfg(feature = "motion-blur")]
+                        {
+                            dof_on || mb_enabled
+                        }
+                        #[cfg(not(feature = "motion-blur"))]
+                        {
+                            dof_on
+                        }
+                    },
                     light,
                     #[cfg(feature = "motion-blur")]
                     motion_blur: mb_enabled,
@@ -1515,10 +1524,16 @@ impl Renderer {
             let mb_on = p.motion_blur.is_some();
             #[cfg(feature = "motion-blur")]
             let motion_blur = mb_on.then(|| {
-                if self.motion_blur.is_none() {
+                let ms = samples > 1;
+                if self
+                    .motion_blur
+                    .as_ref()
+                    .is_none_or(|p| p.multisampled() != ms)
+                {
                     self.motion_blur = Some(crate::motion_blur::MotionBlurPass::new(
                         &self.gpu.device,
                         self.gpu.adapter.get_info().backend,
+                        ms,
                     ));
                 }
                 self.motion_blur.as_ref().unwrap().targets(
@@ -1808,6 +1823,7 @@ impl Renderer {
                     [m[0], m[1], m[2], m[3]],
                     [m[4], m[5], m[6], m[7]],
                     [m[8], m[9], m[10], m[11]],
+                    [m[12], m[13], m[14], m[15]],
                 ],
             };
             self.prev_view_proj = view_proj;

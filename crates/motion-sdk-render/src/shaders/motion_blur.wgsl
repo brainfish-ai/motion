@@ -3,11 +3,12 @@
 
 struct Params {
     a: vec4<f32>, // shutter scale, max samples, 1/width, 1/height
-    // Previous frame's view-projection * current inverse view-projection
+    // Columns of previous view-projection * current inverse view-projection
     // (transforms current NDC to previous NDC).
     prev_vp_0: vec4<f32>,
     prev_vp_1: vec4<f32>,
     prev_vp_2: vec4<f32>,
+    prev_vp_3: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -31,11 +32,16 @@ fn vs_fullscreen(@builtin(vertex_index) i: u32) -> VsOut {
 @fragment
 fn fs_velocity(in: VsOut) -> @location(0) vec2<f32> {
     let d = textureLoad(depth_tex, vec2<i32>(in.pos.xy), 0);
-    // Current pixel in NDC.
-    let ndc = vec3<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, d);
+    // Current pixel in NDC (homogeneous).
+    let ndc = vec4<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0, d, 1.0);
     // Transform to previous frame's NDC.
-    let prev = mat3x4<f32>(params.prev_vp_0, params.prev_vp_1, params.prev_vp_2) * vec4<f32>(ndc, 1.0);
-    let prev_ndc = prev.xy / prev.z;
+    let prev = mat4x4<f32>(
+        params.prev_vp_0,
+        params.prev_vp_1,
+        params.prev_vp_2,
+        params.prev_vp_3,
+    ) * ndc;
+    let prev_ndc = prev.xy / max(prev.w, 1e-5);
     // Velocity in screen space (pixels per frame).
     let vel = (ndc.xy - prev_ndc) * vec2<f32>(0.5 / params.a.z, -0.5 / params.a.w);
     return vel * params.a.x;
@@ -49,7 +55,7 @@ fn fs_velocity(in: VsOut) -> @location(0) vec2<f32> {
 @compute @workgroup_size(8, 8)
 fn cs_tile_max(@builtin(global_invocation_id) id: vec3<u32>) {
     let tile = vec2<i32>(id.xy);
-    let dims = textureDimensions(velocity_tex);
+    let dims = vec2<i32>(textureDimensions(velocity_tex));
     let base = tile * 20;
     var max_vel = vec2<f32>(0.0);
     var max_len = 0.0;
@@ -72,7 +78,7 @@ fn cs_tile_max(@builtin(global_invocation_id) id: vec3<u32>) {
 // Fragment shader version (WebGL2 fallback, no compute shaders)
 @fragment
 fn fs_tile_max(in: VsOut) -> @location(0) vec2<f32> {
-    let dims = textureDimensions(velocity_tex);
+    let dims = vec2<i32>(textureDimensions(velocity_tex));
     let tile_pos = vec2<i32>(in.pos.xy);
     let base = tile_pos * 20;
     var max_vel = vec2<f32>(0.0);
