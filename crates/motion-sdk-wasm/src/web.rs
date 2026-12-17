@@ -23,6 +23,10 @@ pub const MODELS_MISSING: u32 = 1 << 29;
 /// (splat bundles only).
 #[cfg(feature = "splat")]
 pub const SPLATS_MISSING: u32 = 1 << 28;
+/// Bit of [`Engine::frame`]'s result while BVH mocap files wait for loading
+/// (controlnet bundles only).
+#[cfg(feature = "controlnet")]
+pub const BVHS_MISSING: u32 = 1 << 27;
 
 /// Floats in the shared stats array (see [`Engine::stats_ptr`]).
 const STATS_LEN: usize = 9;
@@ -405,7 +409,15 @@ impl Engine {
         };
         #[cfg(not(feature = "splat"))]
         let splats = 0;
-        self.renderer.missing_fonts() | textures | models | splats
+        #[cfg(feature = "controlnet")]
+        let bvhs = if self.renderer.missing_bvhs().is_empty() {
+            0
+        } else {
+            BVHS_MISSING
+        };
+        #[cfg(not(feature = "controlnet"))]
+        let bvhs = 0;
+        self.renderer.missing_fonts() | textures | models | splats | bvhs
     }
 
     /// Models to load, one `src` per line: the loader fetches each and calls
@@ -443,6 +455,46 @@ impl Engine {
     pub fn load_splat(&mut self, src: &str, bytes: &[u8]) -> Result<(), JsError> {
         self.renderer
             .load_splat(self.stream.scene(), src, bytes)
+            .map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    /// Select the ControlNet presentation view: `"off"`, `"quad"`, `"clay"`,
+    /// `"depth"`, `"normal"`, or `"pose"`.
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_view(&mut self, mode: &str) -> Result<(), JsError> {
+        let view = motion_sdk_render::controlnet::ControlNetView::parse(mode)
+            .ok_or_else(|| JsError::new(&format!("unknown controlnet view {mode:?}")))?;
+        self.renderer.set_controlnet_view(view);
+        Ok(())
+    }
+
+    /// Select the studio clay cyclorama mood: `"studio"`, `"void"`,
+    /// `"rembrandt"`, `"noir"`, or `"overhead"`.
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_mood(&mut self, mood: &str) -> Result<(), JsError> {
+        let m = motion_sdk_render::controlnet::ClayMood::parse(mood)
+            .ok_or_else(|| JsError::new(&format!("unknown controlnet mood {mood:?}")))?;
+        self.renderer.set_controlnet_mood(m);
+        Ok(())
+    }
+
+    /// BVH mocap files to load, one `src` per line: the loader fetches each
+    /// UTF-8 `.bvh` file and calls [`Engine::load_bvh`].
+    #[cfg(feature = "controlnet")]
+    pub fn missing_bvhs(&self) -> String {
+        let mut out = String::new();
+        for src in self.renderer.missing_bvhs() {
+            out.push_str(src);
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Parse and register a `.bvh` mocap clip for `src`.
+    #[cfg(feature = "controlnet")]
+    pub fn load_bvh(&mut self, src: &str, text: &str) -> Result<(), JsError> {
+        self.renderer
+            .load_bvh(self.stream.scene(), src, text)
             .map_err(|e| JsError::new(&e.to_string()))
     }
 

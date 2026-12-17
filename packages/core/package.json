@@ -25,7 +25,8 @@
     "./controls": "./src/controls.ts",
     "./gaze": "./src/gaze.ts",
     "./xr": "./src/xr.ts",
-    "./fur": "./src/fur.ts"
+    "./fur": "./src/fur.ts",
+    "./controlnet": "./src/controlnet.ts"
   },
   "files": [
     "src",

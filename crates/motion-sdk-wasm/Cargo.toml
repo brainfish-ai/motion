@@ -86,6 +86,10 @@ fur = ["authoring", "stylise", "motion-sdk-spec/fur", "motion-sdk-render/fur"]
 # Compute-shader GPU skinning (auto-falls back to CPU when compute is unavailable);
 # used by `webgpu-fur` for high-FPS skinned character animation.
 gpu-skin = ["motion-sdk-render/gpu-skin"]
+# Opt-in ControlNet 4-pass previz + BVH mocap retargeting bundle
+# (`webgpu-controlnet`, `webgl-controlnet`), loaded only by
+# `@motion-sdk/core/controlnet`. Separate bundle so default bundles add 0 bytes.
+controlnet = ["authoring", "stylise", "motion-sdk-render/controlnet"]
 
 [dependencies]
 motion-sdk-spec.workspace = true
