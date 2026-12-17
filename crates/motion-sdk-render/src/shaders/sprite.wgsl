@@ -90,7 +90,7 @@ fn right_of(d: vec3<f32>) -> vec3<f32> {
 
 // #if lit-particles
 fn hash2(p: vec2<f32>) -> f32 {
-    var q = fract(p.xyx * 0.1031);
+    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
     q = q + dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
 }
@@ -99,11 +99,11 @@ fn vnoise(p: vec2<f32>) -> f32 {
     let i = floor(p);
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), u.x),
-        mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), u.x),
-        u.y,
-    );
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
 fn fbm(p_in: vec2<f32>) -> f32 {

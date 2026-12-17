@@ -542,6 +542,18 @@ impl SpritePass {
                 });
             }
         }
+        #[cfg(feature = "lit-particles")]
+        {
+            // Stable partition: unlit particle systems before lit ones without
+            // instantiating `slice::sort` for `ParticleItem`.
+            let mut next = 0;
+            for i in 0..self.particles.len() {
+                if !self.particles[i].system.look.lit {
+                    self.particles[next..=i].rotate_right(1);
+                    next += 1;
+                }
+            }
+        }
         self.upload_atlas(queue);
         self.instances
             .reserve(total.saturating_sub(self.instances.len()));
@@ -585,71 +597,66 @@ impl SpritePass {
         let mut particles = 0;
         let span = self.trail_span().unwrap_or(1.0) as f32;
         #[cfg(feature = "lit-particles")]
-        let passes: &[bool] = &[false, true];
-        #[cfg(not(feature = "lit-particles"))]
-        let passes: &[bool] = &[false];
-        for &lit_pass in passes {
+        let mut lit_started = false;
+        for item in &self.particles {
+            let look = item.system.look;
             #[cfg(feature = "lit-particles")]
-            if lit_pass {
+            if look.lit && !lit_started {
                 self.lit_start = self.instances.len().min(self.capacity) as u32;
+                lit_started = true;
             }
-            for item in &self.particles {
-                let look = item.system.look;
-                #[cfg(feature = "lit-particles")]
-                if look.lit != lit_pass {
-                    continue;
-                }
-                #[cfg(not(feature = "lit-particles"))]
-                let _ = lit_pass;
-                let n = item.node as usize;
-                if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
-                    continue;
-                }
-                let world: Mat4 = frame.world[n];
-                let opacity = frame.world_opacity[n];
-                let trail = item.history.len() == TRAIL_SAMPLES + 1;
-                for i in 0..item.system.count() {
-                    let Some(p) = item.system.eval(i, t) else {
-                        continue;
-                    };
-                    let (c, vel): (Vec3, Vec3) = if trail {
-                        // Where the emitter was when this particle was born.
-                        let x = (p.age / span.max(1e-3)).clamp(0.0, 1.0) * TRAIL_SAMPLES as f32;
-                        let j = (x as usize).min(TRAIL_SAMPLES - 1);
-                        let (a, b) = (item.history[j], item.history[j + 1]);
-                        let born = a + (b - a) * (x - j as f32);
-                        let g = Vec3::from(item.system.spec.gravity) * p.age;
-                        (
-                            born.transform_point3(p.position - p.fall) + p.fall,
-                            born.transform_vector3(p.velocity - g) + g,
-                        )
-                    } else {
-                        (
-                            world.transform_point3(p.position),
-                            world.transform_vector3(p.velocity),
-                        )
-                    };
-                    particles += 1;
-                    self.instances.push(SpriteRaw {
-                        m: [
-                            [vel.x, vel.y, vel.z, 0.0],
-                            [(c - cam_pos).length_squared(), 0.0, 0.0, 0.0],
-                            [0.0; 4],
-                            [c.x, c.y, c.z, 1.0],
-                        ],
-                        rect: [p.size, p.rotation, p.phase, p.life_k],
-                        uv: [0.0; 4],
-                        color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],
-                        style: [
-                            look.kind,
-                            if look.additive { 1.0 } else { 0.0 },
-                            if look.lit { 1.0 } else { 0.0 },
-                            look.stretch,
-                        ],
-                        clip: [[0.0; 4]; 2],
-                    });
-                }
+            let n = item.node as usize;
+            if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
+                continue;
             }
+            let world: Mat4 = frame.world[n];
+            let opacity = frame.world_opacity[n];
+            let trail = item.history.len() == TRAIL_SAMPLES + 1;
+            for i in 0..item.system.count() {
+                let Some(p) = item.system.eval(i, t) else {
+                    continue;
+                };
+                let (c, vel): (Vec3, Vec3) = if trail {
+                    // Where the emitter was when this particle was born.
+                    let x = (p.age / span.max(1e-3)).clamp(0.0, 1.0) * TRAIL_SAMPLES as f32;
+                    let j = (x as usize).min(TRAIL_SAMPLES - 1);
+                    let (a, b) = (item.history[j], item.history[j + 1]);
+                    let born = a + (b - a) * (x - j as f32);
+                    let g = Vec3::from(item.system.spec.gravity) * p.age;
+                    (
+                        born.transform_point3(p.position - p.fall) + p.fall,
+                        born.transform_vector3(p.velocity - g) + g,
+                    )
+                } else {
+                    (
+                        world.transform_point3(p.position),
+                        world.transform_vector3(p.velocity),
+                    )
+                };
+                particles += 1;
+                self.instances.push(SpriteRaw {
+                    m: [
+                        [vel.x, vel.y, vel.z, 0.0],
+                        [(c - cam_pos).length_squared(), 0.0, 0.0, 0.0],
+                        [0.0; 4],
+                        [c.x, c.y, c.z, 1.0],
+                    ],
+                    rect: [p.size, p.rotation, p.phase, p.life_k],
+                    uv: [0.0; 4],
+                    color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],
+                    style: [
+                        look.kind,
+                        if look.additive { 1.0 } else { 0.0 },
+                        if look.lit { 1.0 } else { 0.0 },
+                        look.stretch,
+                    ],
+                    clip: [[0.0; 4]; 2],
+                });
+            }
+        }
+        #[cfg(feature = "lit-particles")]
+        if !lit_started {
+            self.lit_start = self.instances.len().min(self.capacity) as u32;
         }
         #[cfg(feature = "lit-particles")]
         {

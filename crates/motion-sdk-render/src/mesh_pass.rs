@@ -331,7 +331,7 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     #[cfg(feature = "face")]
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned({
         const ENTRY: &str =
-            "@fragment\nfn fs_mesh(in:VsOut,@builtin(front_facing)front:bool)->@location(0)vec4f{";
+            "@fragment fn fs_mesh(in:VsOut,@builtin(front_facing)front:bool)->@location(0)vec4f{";
         debug_assert_eq!(src.matches(ENTRY).count(), 1, "fs_mesh anchor");
         src.replacen(ENTRY, "fn mesh_shade(in:VsOut,front:bool)->vec4f{", 1)
             + crate::shader!("skin_shading.wgsl")
@@ -343,8 +343,8 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned(crate::clip::splice(&src));
     #[cfg(feature = "fog-scatter")]
     let src: std::borrow::Cow<'static, str> = {
-        let from_std = "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog);\n";
-        let from_out = "\nreturn premul*T+fog_rgb*alpha;\n";
+        let from_std = "return mix(premul,frame.fog_color.rgb*alpha,fog);";
+        let from_out = "return premul*T+fog_rgb*alpha;";
         debug_assert!(
             src.contains(from_std) || src.contains(from_out),
             "fog anchor missing from mesh.wgsl"
@@ -353,24 +353,24 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
         if s.contains(from_out) {
             s = s.replacen(
                 from_out,
-                "\nreturn premul*T+fog_rgb*alpha+fog_scatter(world_pos)*alpha;\n",
+                "return premul*T+fog_rgb*alpha+fog_scatter(world_pos)*alpha;",
                 1,
             );
         }
         if s.contains(from_std) {
             s = s.replacen(
                 from_std,
-                "\nreturn mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;\n",
+                "return mix(premul,frame.fog_color.rgb*alpha,fog)+fog_scatter(world_pos)*alpha;",
                 1,
             );
         }
         #[cfg(feature = "print")]
         {
-            let from_prt = "\nreturn print_fog_res;\n";
+            let from_prt = "return print_fog_res;";
             if s.contains(from_prt) {
                 s = s.replacen(
                     from_prt,
-                    "\nreturn print_fog_res+fog_scatter(world_pos)*alpha;\n",
+                    "return print_fog_res+fog_scatter(world_pos)*alpha;",
                     1,
                 );
             }
@@ -388,24 +388,21 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
 fn splice_graphs(src: &str, graphs: &str) -> String {
     // mesh.wgsl keeps emissive/opacity as `var` so custom_shader and graphs
     // can assign later; anchors must match the minified source (build.rs).
-    const EMISSIVE: &str = "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;\n";
+    const EMISSIVE: &str = "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;";
     const PBR: &str =
-        "let metal=clamp(mat.pbr.x*pm_metal,0.0,1.0);\nlet rough=clamp(mat.pbr.y*pm_rough,0.03,1.0);\n";
+        "let metal=clamp(mat.pbr.x*pm_metal,0.,1.);let rough=clamp(mat.pbr.y*pm_rough,.03,1.);";
     debug_assert!(
         src.contains(EMISSIVE) && src.contains(PBR) && src.contains("opacity=cut("),
         "shader graph anchors missing from mesh.wgsl"
     );
-    let hook = EMISSIVE.to_owned()
-        + "var sg_r=-1.0;\nvar sg_m=-1.0;\nlet sg_i=u32(in.params.x+0.5);\n"
-        + graphs;
-    src.replace(EMISSIVE, &hook)
-        .replacen(
-            PBR,
-            "let metal=select(clamp(mat.pbr.x*pm_metal,0.0,1.0),clamp(sg_m,0.0,1.0),sg_m>=0.0);\n\
-             let rough=select(clamp(mat.pbr.y*pm_rough,0.03,1.0),clamp(sg_r,0.03,1.0),sg_r>=0.0);\n",
-            1,
-        )
-        + crate::shader!("graph.wgsl")
+    let hook =
+        EMISSIVE.to_owned() + "var sg_r=-1.;var sg_m=-1.;let sg_i=u32(in.params.x+.5);" + graphs;
+    src.replace(EMISSIVE, &hook).replacen(
+        PBR,
+        "let metal=select(clamp(mat.pbr.x*pm_metal,0.,1.),clamp(sg_m,0.,1.),sg_m>=0.);\
+             let rough=select(clamp(mat.pbr.y*pm_rough,.03,1.),clamp(sg_r,.03,1.),sg_r>=0.);",
+        1,
+    ) + crate::shader!("graph.wgsl")
 }
 
 /// Outdoor-only: splice `custom_shader` displace / fragment hooks and builtins.
@@ -427,8 +424,8 @@ fn splice_custom(src: &str, displace: &str, custom_frag: &str) -> String {
                 "var emissive=mat.emissive.rgb*emissive_k*sample_map(mat.tex.y,in.uv,duv_dx,duv_dy,in.params.w).rgb;",
             )
             .replace(
-                "let opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.0,1.0);",
-                "var opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.0,1.0);",
+                "let opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.,1.);",
+                "var opacity=clamp(mat.base.a*in.tint.a*map.a*mask,0.,1.);",
             );
         out.replace("/*CS_FRAG*/", custom_frag)
     };
@@ -500,20 +497,20 @@ pub(crate) fn surface_source() -> String {
     // spaces beside punctuation).
     let edits = [
         (
-            "\n@location(4)@interpolate(flat)params:vec4f,\n",
-            "\n@location(4)@interpolate(flat)params:vec4f,\n@location(5)@interpolate(flat)origin:vec3f,\n",
+            "@location(4)@interpolate(flat)params:vec4f,",
+            "@location(4)@interpolate(flat)params:vec4f,@location(5)@interpolate(flat)origin:vec3f,",
         ),
         (
-            "\nout.params=v.params;\n",
-            "\nout.params=v.params;\nout.origin=v.m3.xyz;\n",
+            "out.params=v.params;",
+            "out.params=v.params;out.origin=v.m3.xyz;",
         ),
         (
-            "\nlet nv=clamp(abs(dot(n,v)),1e-4,1.0);\n",
-            "\nlet sf=surface(u32(in.params.x+0.5),in.world_pos,in.origin,n,base);\nbase=sf.base;\nn=sf.n;\nlet nv=clamp(abs(dot(n,v)),1e-4,1.0);\n",
+            "let nv=clamp(abs(dot(n,v)),1e-4,1.);",
+            "let sf=surface(u32(in.params.x+.5),in.world_pos,in.origin,n,base);base=sf.base;n=sf.n;let nv=clamp(abs(dot(n,v)),1e-4,1.);",
         ),
         (
-            "\nlet rough=clamp(mat.pbr.y*pm_rough,0.03,1.0);\n",
-            "\nlet rough=clamp(mat.pbr.y*pm_rough*sf.rough,0.03,1.0);\n",
+            "let rough=clamp(mat.pbr.y*pm_rough,.03,1.);",
+            "let rough=clamp(mat.pbr.y*pm_rough*sf.rough,.03,1.);",
         ),
     ];
     for (from, to) in edits {

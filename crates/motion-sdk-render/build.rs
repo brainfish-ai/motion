@@ -35,10 +35,9 @@ fn select_features(src: &str) -> String {
     out
 }
 
-/// Strip `//` comments, indentation, blank lines and the spaces beside
-/// punctuation (WGSL has no string literals, so `//` always starts a
-/// comment). One statement stays per line so line-based `#` feature markers,
-/// splices, and cross-shader brotli back-references match.
+/// Strip `//` comments, indentation, blank lines, redundant float zeros and
+/// spaces beside punctuation (WGSL has no string literals, so `//` always
+/// starts a comment).
 fn minify(src: &str) -> String {
     let mut out = String::with_capacity(src.len() / 2);
     for line in src.lines() {
@@ -59,19 +58,147 @@ fn minify(src: &str) -> String {
             .replace("mat2x2<f32>", "mat2x2f")
             .replace("mat3x3<f32>", "mat3x3f")
             .replace("mat4x4<f32>", "mat4x4f");
-        let code = compact(&stripped)
-            .replace("vec2f(0.0,0.0)", "vec2f()")
-            .replace("vec3f(0.0,0.0,0.0)", "vec3f()")
-            .replace("vec4f(0.0,0.0,0.0,0.0)", "vec4f()")
-            .replace("vec2f(0.0)", "vec2f()")
-            .replace("vec3f(0.0)", "vec3f()")
-            .replace("vec4f(0.0)", "vec4f()")
-            .replace("vec2f(1.0,1.0)", "vec2f(1.0)")
-            .replace("vec3f(1.0,1.0,1.0)", "vec3f(1.0)");
+        let code = compact_assign(&trim_floats(&compact(&stripped)))
+            .replace("vec2f(0.,0.)", "vec2f()")
+            .replace("vec3f(0.,0.,0.)", "vec3f()")
+            .replace("vec4f(0.,0.,0.,0.)", "vec4f()")
+            .replace("vec2f(0.)", "vec2f()")
+            .replace("vec3f(0.)", "vec3f()")
+            .replace("vec4f(0.)", "vec4f()")
+            .replace("vec2f(1.,1.)", "vec2f(1.)")
+            .replace("vec3f(1.,1.,1.)", "vec3f(1.)")
+            .replace("vec4f(1.,1.,1.,1.)", "vec4f(1.)");
         if !code.is_empty() {
             out.push_str(&code);
             out.push('\n');
         }
+    }
+    out
+}
+
+/// Shorten WGSL decimal float literals: `0.0` -> `0.`, `1.0` -> `1.`,
+/// `0.5` -> `.5`, `0.50` -> `.5`, `1.20` -> `1.2`.
+fn trim_floats(line: &str) -> String {
+    let bytes = line.as_bytes();
+    let n = bytes.len();
+    let mut out = String::with_capacity(n);
+    let mut i = 0;
+    while i < n {
+        let prev_ident = i > 0
+            && (bytes[i - 1].is_ascii_alphanumeric()
+                || bytes[i - 1] == b'_'
+                || bytes[i - 1] == b'.');
+        if !prev_ident && bytes[i].is_ascii_digit() {
+            let start = i;
+            while i < n && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            if i < n && bytes[i] == b'.' && (i + 1 < n && bytes[i + 1].is_ascii_digit()) {
+                let int_part = &line[start..i];
+                let frac_start = i + 1;
+                i = frac_start;
+                while i < n && bytes[i].is_ascii_digit() {
+                    i += 1;
+                }
+                let frac_trimmed = line[frac_start..i].trim_end_matches('0');
+                if int_part == "0" && !frac_trimmed.is_empty() {
+                    out.push('.');
+                    out.push_str(frac_trimmed);
+                } else {
+                    out.push_str(int_part);
+                    out.push('.');
+                    out.push_str(frac_trimmed);
+                }
+            } else {
+                out.push_str(&line[start..i]);
+            }
+        } else {
+            let ch = line[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
+    }
+    out
+}
+
+fn is_ident(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Shorten statement-level `x=x+expr;` to `x+=expr;` and `for(...;i=i+1u?)`
+/// loop steps to `i++`.
+fn compact_assign(line: &str) -> String {
+    if let Some((head, tail)) = line.rsplit_once(';') {
+        if let Some(step) = tail.strip_suffix(')') {
+            if let Some((lhs, rhs)) = step.split_once('=') {
+                if is_ident(lhs)
+                    && (rhs == format!("{lhs}+1") || rhs == format!("{lhs}+1u"))
+                    && line.starts_with("for(")
+                {
+                    return format!("{head};{lhs}++)");
+                }
+            }
+        }
+        if let Some((step, rest)) = tail.split_once("){") {
+            if let Some((lhs, rhs)) = step.split_once('=') {
+                if is_ident(lhs)
+                    && (rhs == format!("{lhs}+1") || rhs == format!("{lhs}+1u"))
+                    && line.starts_with("for(")
+                {
+                    return format!("{head};{lhs}++){{{rest}");
+                }
+            }
+        }
+    }
+    if line.ends_with(';') && !line.contains("==") {
+        if let Some((lhs, rhs)) = line.split_once('=') {
+            if is_ident(lhs) {
+                if let Some(rest) = rhs.strip_prefix(lhs).and_then(|r| r.strip_prefix('+')) {
+                    if !rest.starts_with(['+', '=']) {
+                        return format!("{lhs}+={rest}");
+                    }
+                }
+            }
+        }
+    }
+    line.to_string()
+}
+
+/// Join consecutive non-`#` lines into single lines while keeping `#` feature
+/// markers on their own lines for `specialize()`.
+fn join_non_markers(src: &str) -> String {
+    const OPS: &str = "+-*/<>=!&|%^";
+    let mut out = String::with_capacity(src.len());
+    for line in src.lines() {
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with('#') {
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str(line);
+            out.push('\n');
+        } else {
+            if let (Some(prev), Some(next)) = (out.chars().last(), line.chars().next()) {
+                if prev != '\n' {
+                    let prev_id = prev.is_ascii_alphanumeric() || prev == '_';
+                    let next_id = next.is_ascii_alphanumeric() || next == '_';
+                    if (prev_id && next_id) || (OPS.contains(prev) && OPS.contains(next)) {
+                        out.push(' ');
+                    }
+                }
+            }
+            out.push_str(line);
+        }
+    }
+    if !out.is_empty() && !out.ends_with('\n') {
+        out.push('\n');
     }
     out
 }
@@ -203,7 +330,7 @@ fn main() {
                 "composite.wgsl" => compact_markers(&minified, FX_MARKERS),
                 _ => minified,
             };
-            fs::write(out.join(path.file_name().unwrap()), body).unwrap();
+            fs::write(out.join(path.file_name().unwrap()), join_non_markers(&body)).unwrap();
         }
     }
 }

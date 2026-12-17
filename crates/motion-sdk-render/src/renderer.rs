@@ -2527,6 +2527,12 @@ fn read_scene_post_passes(scene: &Scene) -> Vec<motion_sdk_spec::custom_shader::
             }
         })
         .collect();
-    passes.sort_by_key(|p| p.order);
+    for i in 1..passes.len() {
+        let mut j = i;
+        while j > 0 && passes[j - 1].order > passes[j].order {
+            passes.swap(j - 1, j);
+            j -= 1;
+        }
+    }
     passes
 }
