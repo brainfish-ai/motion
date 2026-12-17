@@ -13,13 +13,16 @@ publish = false
 motion-sdk-spec.workspace = true
 glam.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+serde_json = { workspace = true, optional = true }
+
 [features]
 # `overlap` / `contact` state-machine triggers and path-copy colliders
 # (authoring spec). Left out of the lean browser player.
 contact = ["motion-sdk-spec/authoring"]
 # Rigid-body physics (`body` on nodes). The lean browser player leaves it
 # out; authoring, WebGL and native builds have it.
-physics = ["motion-sdk-spec/authoring"]
+physics = ["motion-sdk-spec/authoring", "dep:serde_json"]
 # 2D node `layer` stacking (authoring spec field); left out of the lean player.
 layers = ["motion-sdk-spec/authoring"]
 # IK chains and constraints (`ik`, `constrain` on nodes); left out of the

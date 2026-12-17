@@ -269,7 +269,7 @@ impl FrameState {
 /// Compiled, incrementally updatable evaluator for one scene.
 #[derive(Debug, Clone)]
 pub struct Evaluator {
-    graph: SceneGraph,
+    graph: std::sync::Arc<SceneGraph>,
     base: Vec<NodeAnim>,
     visible: Vec<bool>,
     tracks: Vec<CompiledTrack>,
@@ -289,6 +289,10 @@ pub struct Evaluator {
     /// Baked rigid-body motion (empty without bodies).
     #[cfg(feature = "physics")]
     physics: std::sync::Arc<crate::physics::Baked>,
+    /// Externally parsed `.glb`/`.gltf` meshes keyed by `Model.src` for
+    /// `body.collider` baking.
+    #[cfg(feature = "physics")]
+    collider_meshes: std::sync::Arc<crate::physics::ExternalMeshes>,
     /// IK chains and constraints (empty without `ik` or `constrain`).
     #[cfg(feature = "rig")]
     rig: crate::rig::Rig,
@@ -319,7 +323,7 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
 impl Evaluator {
     pub fn new(scene: &Scene) -> Self {
         let mut e = Self {
-            graph: SceneGraph::default(),
+            graph: std::sync::Arc::new(SceneGraph::default()),
             base: Vec::new(),
             visible: Vec::new(),
             tracks: Vec::new(),
@@ -338,6 +342,8 @@ impl Evaluator {
             overrides: Overrides::default(),
             #[cfg(feature = "physics")]
             physics: Default::default(),
+            #[cfg(feature = "physics")]
+            collider_meshes: Default::default(),
             #[cfg(feature = "rig")]
             rig: Default::default(),
             #[cfg(feature = "film")]
@@ -365,7 +371,7 @@ impl Evaluator {
         let scene = &*scene.expanded();
         let d = changes.dirty;
         if d.contains(Dirty::STRUCTURE) {
-            self.graph = SceneGraph::build(scene);
+            self.graph = std::sync::Arc::new(SceneGraph::build(scene));
             self.overrides.reset(self.graph.len());
             self.base.clear();
             self.visible.clear();
@@ -444,6 +450,26 @@ impl Evaluator {
         }
     }
 
+    /// Supply a parsed external model's triangles for `body.collider` and
+    /// rebake physics if any node uses it.
+    #[cfg(feature = "physics")]
+    pub fn insert_collider_mesh(
+        &mut self,
+        scene: &Scene,
+        src: &str,
+        mesh: crate::physics::ColliderMesh,
+    ) {
+        std::sync::Arc::make_mut(&mut self.collider_meshes).insert(src.to_string(), mesh);
+        let expanded = scene.expanded();
+        self.bake_physics(&expanded);
+    }
+
+    /// Access the baked rigid-body poses (for profiling / inspection).
+    #[cfg(feature = "physics")]
+    pub fn physics_baked(&self) -> &crate::physics::Baked {
+        &self.physics
+    }
+
     /// Simulate the scene's rigid bodies from their keyed poses.
     #[cfg(feature = "physics")]
     fn bake_physics(&mut self, scene: &Scene) {
@@ -455,13 +481,19 @@ impl Evaluator {
         {
             return;
         }
-        let mut probe = self.clone();
+        let graph = std::sync::Arc::clone(&self.graph);
+        let config = crate::physics::BakeConfig {
+            external_meshes: (!self.collider_meshes.is_empty())
+                .then(|| std::sync::Arc::clone(&self.collider_meshes)),
+            ..Default::default()
+        };
         let mut frame = FrameState::default();
         let duration = self.timeline.duration;
-        let baked = crate::physics::bake(scene, &self.graph, duration, &mut |t| {
-            probe.evaluate_past_into(t, &mut frame);
-            frame.world.clone()
-        });
+        let (baked, _) =
+            crate::physics::bake_with_config(scene, &graph, duration, &config, &mut |t| {
+                self.evaluate_past_into(t, &mut frame);
+                frame.world.clone()
+            });
         self.physics = std::sync::Arc::new(baked);
     }
 
