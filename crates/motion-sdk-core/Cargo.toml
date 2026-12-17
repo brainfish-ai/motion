@@ -42,5 +42,9 @@ print = ["motion-sdk-spec/print"]
 motion-sdk-spec = { workspace = true, features = ["authoring", "shader-graph"] }
 serde_json.workspace = true
 
+[[example]]
+name = "physics_bench"
+required-features = ["physics"]
+
 [lints]
 workspace = true
