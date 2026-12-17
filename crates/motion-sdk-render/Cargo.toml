@@ -28,7 +28,7 @@ jpeg-decoder = { version = "0.3", default-features = false }
 image-webp = "0.2"
 
 [features]
-default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film"]
+default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "controlnet"]
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []
@@ -115,6 +115,11 @@ wireframe = []
 # Shell and fin fur shading (`material.fur`) with wind sway, plus `meshopt`
 # and `wireframe`. Native builds and opt-in `webgpu-fur`/`webgl-fur` bundles.
 fur = ["motion-sdk-spec/fur", "models", "meshopt", "wireframe"]
+# Synchronized ControlNet 4-pass previz (clay, depth, normal, OpenPose
+# skeleton) and BVH mocap import + bone retargeting. Native builds and opt-in
+# `webgpu-controlnet`/`webgl-controlnet` bundles; left out of default browser
+# bundles so they stay at +0 bytes.
+controlnet = ["models", "motion-sdk-spec/humanoid"]
 
 [lints]
 workspace = true

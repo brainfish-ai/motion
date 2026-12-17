@@ -535,7 +535,7 @@ pub(crate) struct InstanceRaw {
 }
 
 impl InstanceRaw {
-    const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
+    pub(crate) const ATTRS: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
         3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4,
         9 => Float32x4, 10 => Float32x4
     ];
@@ -1153,6 +1153,12 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "models")]
     models: Vec<(String, crate::model::Model)>,
     wanted_models: Vec<String>,
+    /// Loaded BVH mocap clips by `src`, and `src`s named by `bvh:` clips that
+    /// are not loaded yet.
+    #[cfg(feature = "controlnet")]
+    bvhs: Vec<(String, crate::mocap::BvhClip)>,
+    #[cfg(feature = "controlnet")]
+    wanted_bvhs: Vec<String>,
     /// The bundled humanoid animation library and its bone map, parsed
     /// the first time a scene plays a `library:` clip.
     #[cfg(feature = "humanoid")]
@@ -1736,6 +1742,10 @@ impl MeshPass {
             #[cfg(feature = "models")]
             models: Vec::new(),
             wanted_models: Vec::new(),
+            #[cfg(feature = "controlnet")]
+            bvhs: Vec::new(),
+            #[cfg(feature = "controlnet")]
+            wanted_bvhs: Vec::new(),
             #[cfg(feature = "humanoid")]
             library: None,
             #[cfg(feature = "humanoid")]
@@ -2795,6 +2805,19 @@ impl MeshPass {
         self.models.push((src.to_string(), model));
     }
 
+    /// BVH mocap files the scene's `bvh:` clips use that are not loaded yet.
+    #[cfg(feature = "controlnet")]
+    pub fn missing_bvhs(&self) -> &[String] {
+        &self.wanted_bvhs
+    }
+
+    /// Store a parsed BVH mocap clip for `src` (call `rebuild` after).
+    #[cfg(feature = "controlnet")]
+    pub fn insert_bvh(&mut self, src: &str, clip: crate::mocap::BvhClip) {
+        self.bvhs.retain(|(s, _)| s != src);
+        self.bvhs.push((src.to_string(), clip));
+    }
+
     /// Set (or with `None` clear) a morph target weight on the model of
     /// graph node `node` for this and later frames, by target name or
     /// index. Wins over `model.morph`, clips and the file.
@@ -2902,6 +2925,8 @@ impl MeshPass {
         if m.bones.is_empty() {
             return None;
         }
+        #[cfg(feature = "controlnet")]
+        self.bake_bvh(m);
         #[cfg(feature = "humanoid")]
         self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
@@ -3004,6 +3029,8 @@ impl MeshPass {
         let Geometry::Model(m) = g else {
             return None;
         };
+        #[cfg(feature = "controlnet")]
+        self.bake_bvh(m);
         #[cfg(feature = "humanoid")]
         self.bake_library(m);
         let (_, model) = self.models.iter().find(|(s, _)| *s == m.src)?;
@@ -4262,6 +4289,8 @@ impl MeshPass {
         }
         self.items.clear();
         self.wanted_models.clear();
+        #[cfg(feature = "controlnet")]
+        self.wanted_bvhs.clear();
         self.meshes.retain(|m| !m.owned);
         #[cfg(feature = "models")]
         {
@@ -5721,6 +5750,225 @@ impl MeshPass {
                 0..self.opaque_draws,
             );
         }
+    }
+
+    #[cfg(feature = "controlnet")]
+    pub(crate) fn draw_opaque_geometry<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if self.opaque_draws == 0 {
+            return;
+        }
+        pass.set_vertex_buffer(1, self.instance_buf.slice(..));
+        let mut bound = u32::MAX;
+        for d in &self.draws[0..self.opaque_draws] {
+            let m = &self.meshes[d.mesh as usize];
+            if bound != d.mesh {
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                bound = d.mesh;
+            }
+            pass.draw_indexed(0..m.index_count, 0, d.first..d.first + d.count);
+        }
+    }
+
+    #[cfg(feature = "controlnet")]
+    pub(crate) fn shadow_info(
+        &self,
+    ) -> (&wgpu::TextureView, &wgpu::Sampler, Mat4, Vec3, bool, f32) {
+        let shadow_vp = Mat4::from_cols_array_2d(&self.frame.shadow_mat);
+        let enabled = self.frame.shadow[0] > 0.5;
+        let texel = self.frame.shadow[2];
+        // Direction TO the key light (from shadow-casting light or studio default).
+        let light_idx = self.frame.shadow[1].round() as usize;
+        let key_dir = if enabled && light_idx < MAX_LIGHTS {
+            let l = &self.frame.lights[light_idx];
+            let d = Vec3::new(-l.dir_range[0], -l.dir_range[1], -l.dir_range[2]);
+            if d.length_squared() > 1e-4 {
+                d.normalize()
+            } else {
+                Vec3::new(0.55, 0.78, 0.48).normalize()
+            }
+        } else {
+            Vec3::new(0.55, 0.78, 0.48).normalize()
+        };
+        (
+            &self.shadow_view,
+            &self.shadow_sampler,
+            shadow_vp,
+            key_dir,
+            enabled,
+            texel,
+        )
+    }
+
+    #[cfg(feature = "controlnet")]
+    pub(crate) fn opaque_bounds(&self) -> Vec<(Vec3, f32)> {
+        let mut out = Vec::new();
+        for d in &self.draws[0..self.opaque_draws] {
+            let r = self.meshes[d.mesh as usize].radius;
+            for inst in &self.instance_data[d.first as usize..(d.first + d.count) as usize] {
+                let c0 = Vec3::new(inst.model[0][0], inst.model[0][1], inst.model[0][2]).length();
+                let c1 = Vec3::new(inst.model[1][0], inst.model[1][1], inst.model[1][2]).length();
+                let c2 = Vec3::new(inst.model[2][0], inst.model[2][1], inst.model[2][2]).length();
+                let scale = c0.max(c1).max(c2);
+                let center = Vec3::new(inst.model[3][0], inst.model[3][1], inst.model[3][2]);
+                out.push((center, r * scale));
+            }
+        }
+        out
+    }
+
+    /// Collect world-space humanoid joint positions for every visible humanoid
+    /// character (animated glTF models, static glTF models, or scene-graph rigs)
+    /// for OpenPose skeleton projection.
+    #[cfg(feature = "controlnet")]
+    pub(crate) fn collect_humanoid_actors(
+        &self,
+        graph: &SceneGraph,
+        frame: &FrameState,
+    ) -> Vec<crate::controlnet::ActorPose> {
+        use crate::controlnet::ActorPose;
+        use crate::mocap::{detect_humanoid_bones, map_bone_name, HumanoidBone};
+
+        let mut actors: Vec<ActorPose> = Vec::new();
+        let mut seen_nodes: Vec<u32> = Vec::new();
+        let mut scratch = crate::model::PoseScratch::default();
+
+        // 1. Animated / posed glTF models (`DeformKind::Clip`).
+        for d in &self.deforms {
+            let DeformKind::Clip {
+                node,
+                src,
+                name,
+                fit,
+                clip,
+                anim,
+                layers,
+                ..
+            } = &d.kind
+            else {
+                continue;
+            };
+            let ni = *node as usize;
+            if seen_nodes.contains(node) || !frame.world_visible.get(ni).copied().unwrap_or(false) {
+                continue;
+            }
+            let Some((_, model)) = self.models.iter().find(|(s, _)| s == src) else {
+                continue;
+            };
+            let bones = detect_humanoid_bones(model, &[]);
+            if bones.count() < 5 {
+                continue;
+            }
+            seen_nodes.push(*node);
+
+            let time_f32 = frame.time as f32;
+            let t = anim.offset + time_f32 * anim.speed;
+            let mix: Vec<crate::model::Layer> = layers
+                .iter()
+                .map(|(ci, l)| crate::model::Layer {
+                    clip: *ci,
+                    time: l.offset + time_f32 * l.speed,
+                    looped: l.looped,
+                    weight: l.weight,
+                    additive: l.additive,
+                })
+                .collect();
+            let play = crate::model::Playback {
+                clip: *clip,
+                time: t,
+                looped: anim.looped,
+                layers: &mix,
+                bones: &[],
+            };
+            model.pose_into(&play, &mut scratch);
+            let fit_mat = model.fit_matrix(name.as_deref(), *fit);
+            #[allow(unused_mut)]
+            let mut node_world = frame.world.get(ni).copied().unwrap_or(Mat4::IDENTITY);
+            #[cfg(feature = "humanoid")]
+            if let Some(off) = self.root_offset(*node) {
+                node_world *= Mat4::from_translation(off);
+            }
+            let xf = node_world * fit_mat;
+            let world_joints = scratch.world();
+
+            let mut pose = ActorPose::default();
+            for bone in HumanoidBone::ALL {
+                if let Some(ji) = bones.get(bone) {
+                    if let Some(&jm) = world_joints.get(ji) {
+                        let m = xf * jm;
+                        pose.joints[bone as usize] = Some(m.w_axis.truncate());
+                        if bone == HumanoidBone::Head {
+                            let (_, r, _) = m.to_scale_rotation_translation();
+                            pose.head_rot = Some(r.normalize());
+                        }
+                    }
+                }
+            }
+            actors.push(pose);
+        }
+
+        // 2. Static / un-animated humanoid glTF models.
+        for item in &self.items {
+            let ni = item.node as usize;
+            if seen_nodes.contains(&item.node)
+                || !frame.world_visible.get(ni).copied().unwrap_or(false)
+            {
+                continue;
+            }
+            let Geometry::Model(m) = &self.meshes[item.mesh as usize].geometry else {
+                continue;
+            };
+            let Some((_, model)) = self.models.iter().find(|(s, _)| s == &m.src) else {
+                continue;
+            };
+            let overrides: Vec<(&str, &str)> = m
+                .humanoid
+                .iter()
+                .map(|(b, n)| (b.as_str(), n.as_str()))
+                .collect();
+            let bones = detect_humanoid_bones(model, &overrides);
+            if bones.count() < 5 {
+                continue;
+            }
+            seen_nodes.push(item.node);
+            let fit_mat = model.fit_matrix(m.mesh.as_deref(), m.fit);
+            let rest = model.rest_world();
+            let node_world = frame.world.get(ni).copied().unwrap_or(Mat4::IDENTITY);
+            let xf = node_world * fit_mat;
+            let mut pose = ActorPose::default();
+            for bone in HumanoidBone::ALL {
+                if let Some(ji) = bones.get(bone) {
+                    if let Some(&jm) = rest.get(ji) {
+                        pose.joints[bone as usize] = Some((xf * jm).w_axis.truncate());
+                    }
+                }
+            }
+            actors.push(pose);
+        }
+
+        // 3. Fallback: procedural scene-graph rigs whose node IDs match humanoid bone names.
+        if actors.is_empty() {
+            let mut pose = ActorPose::default();
+            let mut matched = 0usize;
+            for (idx, id) in graph.ids.iter().enumerate() {
+                if !frame.world_visible.get(idx).copied().unwrap_or(false) {
+                    continue;
+                }
+                if let Some(bone) = map_bone_name(id) {
+                    if pose.joints[bone as usize].is_none() {
+                        if let Some(&m) = frame.world.get(idx) {
+                            pose.joints[bone as usize] = Some(m.w_axis.truncate());
+                            matched += 1;
+                        }
+                    }
+                }
+            }
+            if matched >= 5 {
+                actors.push(pose);
+            }
+        }
+
+        actors
     }
 
     /// Whether the last prepared view was orthographic. Flat 2D scenes
