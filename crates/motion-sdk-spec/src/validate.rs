@@ -1894,7 +1894,7 @@ fn draws_html(_: &crate::Node) -> bool {
     false
 }
 
-fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
+fn check_body(cx: &mut Ctx, node: &crate::Node, b: &crate::Body, base: String) {
     cx.positive(format!("{base}/mass"), "mass", b.mass as f64);
     cx.range(
         format!("{base}/bounce"),
@@ -1920,6 +1920,34 @@ fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
     );
     if let Some(shape) = &b.shape {
         check_body_shape(cx, shape, format!("{base}/shape"));
+    }
+    if let Some(collider) = b.collider {
+        if collider == crate::Collider::Mesh && b.body_type != crate::BodyType::Static {
+            cx.report.error(
+                "mesh_collider_not_static",
+                format!("{base}/collider"),
+                "`collider: \"mesh\"` is only supported on `static` bodies",
+                format!(
+                    "make it static: {{\"op\":\"add\",\"path\":\"{base}/type\",\"value\":\"static\"}} or use {{\"op\":\"replace\",\"path\":\"{base}/collider\",\"value\":\"convex\"}}"
+                ),
+            );
+        }
+        if node.mesh.is_none() {
+            cx.report.error(
+                "body_collider_without_mesh",
+                format!("{base}/collider"),
+                "`body.collider` requires a `mesh` on the same node",
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/collider\"}}"),
+            );
+        }
+        if b.shape.is_some() {
+            cx.report.error(
+                "body_shape_and_collider",
+                format!("{base}/collider"),
+                "set either `body.shape` or `body.collider`, not both",
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/shape\"}}"),
+            );
+        }
     }
 }
 
@@ -2774,7 +2802,7 @@ fn check_nodes(cx: &mut Ctx) {
         }
         #[cfg(feature = "authoring")]
         if let Some(b) = &node.body {
-            check_body(cx, b, format!("{base}/body"));
+            check_body(cx, node, b, format!("{base}/body"));
         }
         #[cfg(feature = "authoring")]
         if let Some(f) = &node.flood {
@@ -5478,6 +5506,78 @@ mod tests {
         }
         let ok = json!({"physics": {"ground": null}, "nodes": {"ball": {"body": {"type": "kinematic"}}}});
         assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[test]
+    fn body_collider_rules_are_checked() {
+        // Valid: convex on dynamic, mesh on static.
+        let valid = json!({
+            "nodes": {
+                "rock": {
+                    "mesh": {"geometry": {"icosahedron": {"radius": 0.5}}},
+                    "body": {"collider": "convex"}
+                },
+                "ground": {
+                    "mesh": {"geometry": {"terrain": {"size": [20, 20]}}},
+                    "body": {"type": "static", "collider": "mesh"}
+                }
+            }
+        });
+        assert!(issues(valid, Mode::Final).is_empty());
+
+        // Mesh collider on dynamic body fails with suggested_fix.
+        let bad_mesh = json!({
+            "nodes": {
+                "rock": {
+                    "mesh": {"geometry": {"icosahedron": {"radius": 0.5}}},
+                    "body": {"collider": "mesh"}
+                }
+            }
+        });
+        let found = issues(bad_mesh, Mode::Final);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, "mesh_collider_not_static");
+        assert_eq!(found[0].path, "/nodes/rock/body/collider");
+        assert!(found[0].suggested_fix.contains("/nodes/rock/body/type"));
+
+        // Mesh collider on kinematic body also fails.
+        let bad_kin = json!({
+            "nodes": {
+                "pusher": {
+                    "mesh": {"geometry": {"box": {}}},
+                    "body": {"type": "kinematic", "collider": "mesh"}
+                }
+            }
+        });
+        let found = issues(bad_kin, Mode::Final);
+        assert_eq!(found[0].code, "mesh_collider_not_static");
+
+        // Collider without mesh fails and suggested_fix removes collider.
+        let no_mesh = json!({"nodes": {"ghost": {"body": {"collider": "convex"}}}});
+        let found = issues(no_mesh.clone(), Mode::Final);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, "body_collider_without_mesh");
+        let mut patched = no_mesh;
+        let op: crate::PatchOp = serde_json::from_str(&found[0].suggested_fix).unwrap();
+        crate::apply_patch(&mut patched, &[op]).unwrap();
+        assert!(issues(patched, Mode::Final).is_empty());
+
+        // Both shape and collider set fails and suggested_fix removes shape.
+        let both = json!({
+            "nodes": {
+                "rock": {
+                    "mesh": {"geometry": {"icosahedron": {"radius": 0.5}}},
+                    "body": {"shape": {"sphere": {"radius": 0.5}}, "collider": "convex"}
+                }
+            }
+        });
+        let found = issues(both.clone(), Mode::Final);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, "body_shape_and_collider");
+        let mut patched = both;
+        let op: crate::PatchOp = serde_json::from_str(&found[0].suggested_fix).unwrap();
+        crate::apply_patch(&mut patched, &[op]).unwrap();
+        assert!(issues(patched, Mode::Final).is_empty());
     }
 
     #[test]

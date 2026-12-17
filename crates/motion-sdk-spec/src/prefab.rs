@@ -613,6 +613,7 @@ fn shatter(ex: &mut Expander, seed: u64, id: &str, mut node: Node) {
                     body: Some(crate::Body {
                         body_type: crate::BodyType::Dynamic,
                         shape: None,
+                        collider: None,
                         mass: piece.iter().product::<f32>().max(1e-4) * 600.0,
                         bounce: 0.15,
                         friction: 0.7,
