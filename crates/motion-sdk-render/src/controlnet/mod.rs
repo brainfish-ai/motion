@@ -173,8 +173,8 @@ pub fn auto_depth_bounds(
     cam_pos: Vec3,
     cam_target: Vec3,
 ) -> DepthBounds {
-    const BODY_PAD: f32 = 0.3;
-    const MIN_ACTOR_SPAN: f32 = 0.9;
+    const BODY_PAD: f32 = 0.2;
+    const MIN_ACTOR_SPAN: f32 = 0.7;
     let vz = |p: Vec3| -(view * Vec4::new(p.x, p.y, p.z, 1.0)).z;
 
     let mut a_min = f32::INFINITY;

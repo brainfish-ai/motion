@@ -60,12 +60,13 @@ impl Default for ActorPose {
 
 /// [`ActorPose::hip_spread`] for a mesh whose thigh joints sit `joint_half`
 /// from the midline and whose skin spans `mesh_half` at hip height: COCO hip
-/// landmarks land at about 80% of the visible half-width.
+/// landmarks land at about 70% of the visible half-width, over the hip joint
+/// centres rather than on the outer thigh.
 pub fn hip_spread_from_mesh(joint_half: f32, mesh_half: f32) -> f32 {
     if !(joint_half > 1e-4 && mesh_half > joint_half && mesh_half.is_finite()) {
         return 1.0;
     }
-    (0.8 * mesh_half / joint_half).clamp(1.0, 2.0)
+    (0.7 * mesh_half / joint_half).clamp(1.0, 2.0)
 }
 
 /// COCO-18 / OpenPose standard keypoint indices.
@@ -677,7 +678,7 @@ mod tests {
 
     #[test]
     fn hip_spread_tracks_mesh_width() {
-        assert!((hip_spread_from_mesh(0.089, 0.167) - 1.501).abs() < 0.01);
+        assert!((hip_spread_from_mesh(0.089, 0.167) - 1.313).abs() < 0.01);
         assert_eq!(hip_spread_from_mesh(0.1, 0.05), 1.0);
         assert_eq!(hip_spread_from_mesh(0.05, 1.0), 2.0);
         assert_eq!(hip_spread_from_mesh(0.0, 0.2), 1.0);
