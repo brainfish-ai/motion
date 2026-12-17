@@ -1,0 +1,267 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "ControlNet 4-pass & BVH mocap studio demo",
+    "description": "Two Quaternius CC0 rigged mannequins driven by an original procedural BVH mocap clip (`studio-kata.bvh` and its mirrored variant) on a minimal architectural stage with 3 directed shots for synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and 3x3 storyboard contact-sheet export."
+  },
+  "seed": 7,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "position": [0.4, 1.55, 4.4],
+    "target": [0.0, 0.95, 0.0],
+    "fov": 38,
+    "near": 0.1,
+    "far": 40
+  },
+  "shots": [
+    {
+      "name": "establishing_wide",
+      "duration": 2.0,
+      "camera": {
+        "position": [0.3, 1.55, 4.6],
+        "target": [0.0, 0.95, 0.0]
+      },
+      "to": {
+        "position": [1.3, 1.65, 4.2],
+        "target": [0.0, 0.95, 0.0]
+      }
+    },
+    {
+      "name": "three_quarter_hero",
+      "duration": 2.0,
+      "camera": {
+        "position": [-2.2, 1.35, 3.2],
+        "target": [-0.3, 1.0, 0.0]
+      },
+      "to": {
+        "position": [-1.2, 1.5, 3.5],
+        "target": [0.1, 1.0, 0.0]
+      }
+    },
+    {
+      "name": "low_angle_duet",
+      "duration": 2.0,
+      "camera": {
+        "position": [2.4, 1.1, 3.0],
+        "target": [0.0, 1.05, 0.0]
+      },
+      "to": {
+        "position": [0.2, 1.45, 4.1],
+        "target": [0.0, 0.95, 0.0]
+      }
+    }
+  ],
+  "environment": {
+    "background": "#181a1f",
+    "reflections": "studio"
+  },
+  "lighting": {
+    "rig": "studio_soft",
+    "rig_intensity": 0.55,
+    "shadows": {
+      "softness": 2.0,
+      "strength": 0.7
+    },
+    "lights": {
+      "key": {
+        "directional": {
+          "direction": [-0.55, -0.78, -0.45],
+          "intensity": 2.1,
+          "color": "#fff5e6",
+          "cast_shadows": true
+        }
+      },
+      "rim": {
+        "directional": {
+          "direction": [0.65, -0.35, 0.7],
+          "intensity": 0.9,
+          "color": "#cfe2ff"
+        }
+      },
+      "ambient": {
+        "ambient": {
+          "intensity": 0.35,
+          "color": "#dfe8f5"
+        }
+      }
+    }
+  },
+  "materials": {
+    "stage_floor": {
+      "color": "#c9c4bc",
+      "roughness": 0.85
+    },
+    "plinth": {
+      "color": "#b4afa6",
+      "roughness": 0.78
+    },
+    "pillar": {
+      "color": "#9fa5ad",
+      "roughness": 0.72
+    },
+    "accent_block": {
+      "color": "#7b8490",
+      "roughness": 0.55,
+      "metalness": 0.15
+    }
+  },
+  "timeline": {
+    "duration": 6.0,
+    "loop": "repeat"
+  },
+  "exports": {
+    "controlnet_video": {
+      "format": "mp4",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "duration": 6.0
+    },
+    "controlnet_gif": {
+      "format": "gif",
+      "width": 640,
+      "height": 360,
+      "fps": 15,
+      "duration": 6.0
+    }
+  },
+  "nodes": {
+    "floor": {
+      "transform": {
+        "position": [0, 0, 0],
+        "rotation": [-90, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [18, 18]
+          }
+        },
+        "material": "stage_floor"
+      }
+    },
+    "stage_dais": {
+      "transform": {
+        "position": [0, 0.04, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 2.4,
+            "height": 0.08
+          }
+        },
+        "material": "plinth"
+      }
+    },
+    "back_monolith_left": {
+      "transform": {
+        "position": [-2.8, 1.6, -2.4],
+        "rotation": [0, 14, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.9, 3.2, 0.35]
+          }
+        },
+        "material": "pillar"
+      }
+    },
+    "back_monolith_center": {
+      "transform": {
+        "position": [0.0, 1.9, -3.2]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [2.2, 3.8, 0.3]
+          }
+        },
+        "material": "pillar"
+      }
+    },
+    "back_monolith_right": {
+      "transform": {
+        "position": [2.8, 1.45, -2.2],
+        "rotation": [0, -16, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.85, 2.9, 0.35]
+          }
+        },
+        "material": "pillar"
+      }
+    },
+    "fg_marker_left": {
+      "transform": {
+        "position": [-1.85, 0.35, 1.15],
+        "rotation": [0, 22, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [0.36, 0.7, 0.36]
+          }
+        },
+        "material": "accent_block"
+      }
+    },
+    "fg_marker_right": {
+      "transform": {
+        "position": [1.95, 0.25, 0.95],
+        "rotation": [0, -18, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "cylinder": {
+            "radius": 0.22,
+            "height": 0.5
+          }
+        },
+        "material": "accent_block"
+      }
+    },
+    "performer_lead": {
+      "transform": {
+        "position": [-0.55, 0.08, 0.05],
+        "rotation": [0, 12, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "assets/characters/mannequin.glb",
+            "animation": {
+              "clip": "bvh:assets/mocap/studio-kata.bvh",
+              "plant_feet": true
+            }
+          }
+        }
+      }
+    },
+    "performer_partner": {
+      "transform": {
+        "position": [0.75, 0.08, -0.35],
+        "rotation": [0, -18, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "assets/characters/mannequin-f.glb",
+            "animation": {
+              "clip": "bvh-mirror:assets/mocap/studio-kata.bvh",
+              "time_offset": 1.2,
+              "plant_feet": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

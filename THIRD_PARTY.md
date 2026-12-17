@@ -237,3 +237,48 @@ commercial-safe models and tools:
 Blender 5.0, and
 [@gltf-transform/cli](https://github.com/donmccurdy/glTF-Transform) (MIT).
 See `apps/docs/public/showcase/polar-explorer/CREDITS.md` and `LICENSE.md`.
+
+## misen
+
+Portions based on misen by feifeifeimoon (https://github.com/feifeifeimoon/misen), MIT licensed.
+
+The synchronized ControlNet 4-pass previz pipeline (studio clay cyclorama
+shading, adaptive inverse linear depth, camera-space normal, 4x MSAA
+nearest-depth resolve, OpenPose COCO-18 skeleton rendering), 3x3 storyboard
+contact-sheet composition, and BVH mocap parser + humanoid bone-alias
+retargeting (`crates/motion-sdk-render/src/controlnet/`,
+`crates/motion-sdk-render/src/shaders/controlnet*.wgsl`,
+`crates/motion-sdk-render/src/mocap.rs`,
+`crates/motion-sdk-export/src/controlnet.rs`,
+`crates/motion-sdk-export/src/storyboard.rs`) are adapted from
+[feifeifeimoon/misen](https://github.com/feifeifeimoon/misen) (dual-licensed
+MIT OR Apache-2.0) and re-implemented on Motion SDK's wgpu 30 / glam 0.34
+renderer and export pipeline. Neither the `.misen` DSL, FFmpeg wrapper, NeDO
+cloth, brand SVGs, nor the CMU `135_04.bvh` file are included. The demo clip
+`examples/assets/mocap/studio-kata.bvh` is an original procedural BVH sequence
+authored for Motion SDK (MIT OR Apache-2.0), paired with the shipped
+[Quaternius](https://quaternius.com) CC0 1.0 mannequins
+(`examples/assets/characters/mannequin.glb` and `mannequin-f.glb`).
+
+> MIT License
+>
+> Copyright (c) feifeifeimoon
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
