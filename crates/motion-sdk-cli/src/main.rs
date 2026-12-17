@@ -201,6 +201,26 @@ struct RenderArgs {
     /// Skip the seamless-loop check.
     #[arg(long, conflicts_with = "require_seamless")]
     no_loop_check: bool,
+    /// Synchronized ControlNet previz output: quad (2x2 clay/depth/normal/pose),
+    /// clay, depth, normal, pose, all, or comma-separated list.
+    #[arg(long, value_name = "MODE")]
+    controlnet: Option<String>,
+    /// Studio clay lighting mood for --controlnet: studio, void, rembrandt, noir, overhead.
+    #[arg(long, default_value = "studio", value_name = "MOOD")]
+    controlnet_mood: String,
+    /// Render a fast storyboard contact-sheet PNG (default 3x3) instead of a
+    /// single frame or video.
+    #[arg(long)]
+    contact_sheet: bool,
+    /// Contact-sheet grid columns (with --contact-sheet).
+    #[arg(long, default_value_t = 3, value_name = "N")]
+    sheet_cols: u32,
+    /// Contact-sheet grid rows (with --contact-sheet).
+    #[arg(long, default_value_t = 3, value_name = "N")]
+    sheet_rows: u32,
+    /// Contact-sheet tile width in pixels (with --contact-sheet).
+    #[arg(long, default_value_t = 480, value_name = "PX")]
+    tile_width: u32,
 }
 
 fn main() -> ExitCode {
@@ -680,6 +700,133 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
         eprintln!("warning: {err} (not drawn)");
     }
     let init = start.elapsed();
+
+    let cn_mode = match &args.controlnet {
+        Some(spec) => Some(motion_sdk_export::controlnet::ControlNetMode::parse(spec)?),
+        None => None,
+    };
+    let cn_mood = motion_sdk_render::controlnet::ClayMood::parse(&args.controlnet_mood)
+        .ok_or_else(|| {
+            format!(
+                "unknown --controlnet-mood {:?} (expected: studio, void, rembrandt, noir, overhead)",
+                args.controlnet_mood
+            )
+        })?;
+    let cn_opts = motion_sdk_render::controlnet::ControlNetOptions {
+        mood: cn_mood,
+        ..Default::default()
+    };
+
+    if args.contact_sheet {
+        let output = args.output.clone().unwrap_or_else(|| {
+            let stem = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "scene".into());
+            path.with_file_name(format!("{stem}-contact-sheet.png"))
+        });
+        let sb = motion_sdk_export::storyboard::StoryboardOptions {
+            cols: args.sheet_cols,
+            rows: args.sheet_rows,
+            tile_width: args.tile_width,
+            controlnet: cn_mode
+                .as_ref()
+                .and_then(|m| m.passes.first().copied())
+                .map(|p| (p, cn_opts)),
+            ..Default::default()
+        };
+        let report = motion_sdk_export::storyboard::export_storyboard(
+            &mut renderer,
+            scene,
+            &resolved,
+            &output,
+            &sb,
+        )?;
+        eprintln!(
+            "{} -> {} ({}x{} storyboard, {} tiles, {}x{}) on {} | init {:.0} ms, total {:.0} ms",
+            path.display(),
+            report.output.display(),
+            report.cols,
+            report.rows,
+            report.tiles,
+            report.width,
+            report.height,
+            renderer.gpu().describe(),
+            init.as_secs_f64() * 1e3,
+            start.elapsed().as_secs_f64() * 1e3,
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    if let Some(ref cn_mode) = cn_mode {
+        if still {
+            let output = args
+                .output
+                .clone()
+                .unwrap_or_else(|| PathBuf::from("controlnet.png"));
+            let time = args.t.or(target.frame_time).unwrap_or(resolved.start);
+            let files = motion_sdk_export::controlnet::render_controlnet_still(
+                &mut renderer,
+                &resolved,
+                time,
+                &output,
+                cn_mode,
+                &cn_opts,
+            )?;
+            let joined: Vec<String> = files.iter().map(|p| p.display().to_string()).collect();
+            eprintln!(
+                "{} -> {} (controlnet {:?}, {w}x{h}, t={time}s) on {} | init {:.0} ms, total {:.0} ms",
+                path.display(),
+                joined.join(", "),
+                cn_mode.passes,
+                renderer.gpu().describe(),
+                init.as_secs_f64() * 1e3,
+                start.elapsed().as_secs_f64() * 1e3,
+            );
+            return Ok(ExitCode::SUCCESS);
+        }
+
+        let output = args.output.clone().unwrap_or_else(|| {
+            default_output(path, &format!("{name}-controlnet"), resolved.format)
+        });
+        let opts = ExportOptions {
+            duration: None,
+            gif_dither: args.dither,
+            gif_colors: args.gif_colors,
+            encoder: args.encoder,
+            verify_loop: Some(false),
+            asset_dir: Some(base.to_path_buf()),
+            #[cfg(feature = "path-trace")]
+            path_trace: path_trace_cfg,
+        };
+        let report = motion_sdk_export::controlnet::export_controlnet(
+            &mut renderer,
+            scene,
+            &target,
+            &output,
+            &opts,
+            cn_mode,
+            &cn_opts,
+        )?;
+        eprintln!(
+            "{} [controlnet {:?}] -> {} | {:?} {}x{} @ {} fps, {} frames ({:.2}s) | {} on {} | {:.1} s total ({:.1} s rendering)",
+            path.display(),
+            cn_mode.passes,
+            report.output.display(),
+            report.format,
+            report.width,
+            report.height,
+            report.fps,
+            report.frames,
+            report.duration,
+            report.encoder,
+            renderer.gpu().describe(),
+            report.elapsed,
+            report.render_secs,
+        );
+        return Ok(ExitCode::SUCCESS);
+    }
+
     if still {
         let output = args
             .output

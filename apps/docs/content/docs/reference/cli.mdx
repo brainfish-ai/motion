@@ -133,6 +133,17 @@ Give only `--width` or only `--height` and the other side keeps the shape the ta
 | `--dither <DITHER>` | `ordered` | GIF dithering. `ordered`, `fs` (Floyd-Steinberg) or `none`. |
 | `--gif-colors <N>` | from quality | GIF palette size, 2 to 255. |
 
+### ControlNet previz and storyboard contact sheets
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--controlnet <MODE>` | off | Synchronized ControlNet output: `quad` (2x2 clay/depth/normal/OpenPose), `clay`, `depth`, `normal`, `pose`, `all`, or a comma-separated list. Works with `-t` (still), `--export`/`--preset` (MP4/GIF/PNG sequence), and `--contact-sheet`. |
+| `--controlnet-mood <MOOD>` | `studio` | Studio clay cyclorama lighting mood for `--controlnet`: `studio`, `void`, `rembrandt`, `noir`, or `overhead`. |
+| `--contact-sheet` | off | Export a fast storyboard contact-sheet PNG (default 3x3) sampling shots or uniform midpoints across the scene duration. |
+| `--sheet-cols <N>` | `3` | Contact-sheet grid columns (with `--contact-sheet`). |
+| `--sheet-rows <N>` | `3` | Contact-sheet grid rows (with `--contact-sheet`). |
+| `--tile-width <PX>` | `480` | Tile width in pixels for each storyboard panel (with `--contact-sheet`). |
+
 ### Loops
 
 Exports with `seamless_loop` are checked after rendering. The first and last frames are compared and the result prints as `loop: ...`.
