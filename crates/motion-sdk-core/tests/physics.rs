@@ -672,3 +672,107 @@ fn multithreaded_bake_is_bit_identical_to_single_threaded() {
         }
     }
 }
+
+#[test]
+fn boxes_rest_flush_on_large_trimesh_without_sinking() {
+    // Large static terrain triangles (5 m each) with no ground plane: both flat
+    // and tilted dynamic boxes must obtain multi-point clipped manifolds so no
+    // corner sinks below the triangle surface.
+    let s = scene(
+        json!({
+            "floor": {
+                "mesh": {"geometry": {"terrain": {"size": [20, 20], "resolution": 4, "height": 0.0}}},
+                "body": {"type": "static", "collider": "mesh", "friction": 1.0, "bounce": 0.05}
+            },
+            "flat": {
+                "transform": {"position": [1.1, 0.5, 0.7]},
+                "mesh": {"geometry": {"box": {"size": [1.2, 0.36, 0.8]}}},
+                "body": {"mass": 2.0, "friction": 1.0, "bounce": 0.05}
+            },
+            "tilted": {
+                "transform": {"position": [-1.3, 0.8, -0.9], "rotation": [12, 25, -18]},
+                "mesh": {"geometry": {"box": {"size": [1.1, 0.34, 0.75]}}},
+                "body": {"mass": 2.0, "friction": 1.0, "bounce": 0.05}
+            }
+        }),
+        json!({"physics": {"ground": null}, "timeline": {"duration": 3.0, "loop": "once"}}),
+    );
+    let mut e = Evaluator::new(&s);
+    let st = e.evaluate(2.8);
+    let g = e.graph();
+    for (id, half) in [
+        ("flat", glam::Vec3::new(0.6, 0.18, 0.4)),
+        ("tilted", glam::Vec3::new(0.55, 0.17, 0.375)),
+    ] {
+        let idx = g.index_of(id).unwrap() as usize;
+        let m = st.world[idx];
+        let mut min_y = f32::INFINITY;
+        for sx in [-1.0f32, 1.0] {
+            for sy in [-1.0f32, 1.0] {
+                for sz in [-1.0f32, 1.0] {
+                    let c = m.transform_point3(half * glam::Vec3::new(sx, sy, sz));
+                    min_y = min_y.min(c.y);
+                }
+            }
+        }
+        assert!(
+            (-0.015..=0.05).contains(&min_y),
+            "box {id} lowest corner must rest flush on trimesh, got min_y={min_y:.4}"
+        );
+    }
+}
+
+#[test]
+fn heavy_impact_does_not_tunnel_boxes_through_trimesh_terrain() {
+    // A heavy fast sphere slams down onto stacked thin boxes resting on a
+    // zero-thickness static terrain mesh (no ground plane): front-side
+    // anti-push-through must keep every box above the terrain.
+    let mut nodes = serde_json::Map::new();
+    nodes.insert(
+        "floor".into(),
+        json!({
+            "mesh": {"geometry": {"terrain": {"size": [24, 24], "resolution": 6, "height": 0.0}}},
+            "body": {"type": "static", "collider": "mesh", "friction": 1.2, "bounce": 0.04}
+        }),
+    );
+    for layer in 0..4 {
+        for bx in -1..=1 {
+            nodes.insert(
+                format!("b_{layer}_{bx}"),
+                json!({
+                    "transform": {"position": [bx as f32 * 0.9, 0.16 + layer as f32 * 0.32, 0.0]},
+                    "mesh": {"geometry": {"box": {"size": [0.85, 0.32, 0.65]}}},
+                    "body": {"mass": 1.0, "friction": 1.0, "bounce": 0.04}
+                }),
+            );
+        }
+    }
+    nodes.insert(
+        "hammer".into(),
+        json!({
+            "transform": {"position": [0.0, 2.8, 0.0]},
+            "mesh": {"geometry": {"sphere": {"radius": 1.1}}},
+            "body": {"mass": 80.0, "velocity": [0, -14, 0], "friction": 0.8, "bounce": 0.05}
+        }),
+    );
+    let s = scene(
+        Value::Object(nodes),
+        json!({"physics": {"ground": null}, "timeline": {"duration": 2.5, "loop": "once"}}),
+    );
+    let mut e = Evaluator::new(&s);
+    for t in [0.5, 1.5, 2.4] {
+        let st = e.evaluate(t);
+        let g = e.graph();
+        for layer in 0..4 {
+            for bx in -1..=1 {
+                let id = format!("b_{layer}_{bx}");
+                let idx = g.index_of(&id).unwrap() as usize;
+                let y = st.world[idx].w_axis.y;
+                assert!(
+                    y > -0.05,
+                    "box {id} tunneled below trimesh at t={t}: y={y:.3}"
+                );
+            }
+        }
+    }
+}
