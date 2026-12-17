@@ -1,21 +1,22 @@
 /**
- * Medieval stone keep struck by a falling highland granite boulder (v5).
+ * Medieval stone keep struck by a falling highland granite boulder (v6).
  *
- * - A ~11.6 m two-wythe medieval Norman keep built from ~2,150 individual
- *   dynamic beveled & chipped ashlar stone blocks (~0.45–0.78 m × 0.31 m × 0.44 m,
- *   real 2,400 kg/m³ stone density, visible mortar recesses, recessed arrow
- *   slits, wrap-around stepped corner buttresses, corbel stringcourse, and
- *   crenellated battlements) stands atop a rocky Scottish highland knoll.
+ * - A ~10.4 m medieval border peel keep built from ~1,850 individual dynamic
+ *   rough-hewn & chipped quarry-stone blocks (real ashlar scale ~0.38–0.72 m ×
+ *   0.28 m × 0.38 m plus irregular faceted inner-core fieldstones at 2,400 kg/m³,
+ *   solid stone volume ~102 m³ matching a plausible collapsed talus heap, visible
+ *   mortar recesses, bridged arrow slits, stepped corner buttresses, corbel
+ *   stringcourse, and crenellated battlements) stands atop a rocky Scottish
+ *   highland knoll.
  * - Multi-map ground environment mixing three Nano Banana 3 ground PBR sets
  *   (rocky highland moorland, mossy meadow turf blankets, and granite scree
  *   beds) with world-space 3D fBm macro breakup, displaced knoll relief,
  *   fractured bedrock outcrops (`collider: "mesh"`), and instanced 3D granite
- *   scree rocks and highland grass tufts.
- * - A massive jagged highland granite boulder (`collider: "convex"`, subdiv 4,
- *   360 t) enters slower and steeper after the hero opening arc, punches in
- *   and through the upper keep wall, triggers a soft matte dust burst and
- *   short camera impact shake, and leaves the masonry slumping downward under
- *   gravity into a dense talus heap around the ruined keep stump.
+ *   scree rocks and 16-blade highland grass tufts.
+ * - A believable ~3.5 m heavy highland granite boulder (`collider: "convex"`,
+ *   subdiv 4, 220 t) punches slowly in and through the mid-shaft wall, triggers
+ *   a crisp seismic camera shake, and ends partly buried inside the collapsed
+ *   masonry talus mound with nothing perched atop it.
  *
  * Textures generated with Nano Banana 3 (see
  * `apps/docs/public/showcase/physics-tower-strike/LICENSE.md`).
@@ -122,29 +123,63 @@ function mixRgb(a: [number, number, number], b: [number, number, number], t: num
 }
 
 /**
- * Builds a chamfered, hand-dressed & micro-chipped ashlar stone block mesh
- * centered at the origin with exact metric world-space box UVs (`uvScale` =
- * tiles per metre) so stone grain never stretches across different block
- * lengths. Edges have a 2 cm stone bevel + seeded corner chips so mortar
- * joints read as crisp dark shadowed recesses while top/bottom bearing faces
- * stay flat for clean masonry stacking.
+ * Builds an irregular, rough-hewn & hand-chipped quarry-stone block mesh
+ * centered at the origin with exact metric box UVs (`uvPerMetre` tiles/m).
+ *
+ * Uses a 6x4x5 surface grid with multi-octave split-rock face displacement,
+ * subtle wedge skew, and 3-5 asymmetric corner/edge cleavage spalls so stones
+ * read as genuine rough-quarried masonry rather than factory-cut rectangles.
+ * All sculpted vertices are clamped strictly inside `[-sx/2..sx/2]`, guaranteeing
+ * the rendered mesh never inflates beyond its physics box collider.
  */
-function buildChippedAshlarMesh(size: Vec3, seed: number, uvPerMetre = 0.88): Mesh {
+function buildChippedAshlarMesh(
+  size: Vec3,
+  seed: number,
+  uvPerMetre = 0.90,
+  roughness = 1.0,
+): Mesh {
+  const rand = mulberry32(seed * 7919 + 13);
   const [sx, sy, sz] = size;
   const hx = sx * 0.5;
   const hy = sy * 0.5;
   const hz = sz * 0.5;
-  const bx = Math.min(0.022, sx * 0.08);
-  const by = Math.min(0.018, sy * 0.09);
-  const bz = Math.min(0.022, sz * 0.08);
+  const bx = Math.min(0.028 * roughness, sx * 0.11);
+  const by = Math.min(0.022 * roughness, sy * 0.11);
+  const bz = Math.min(0.028 * roughness, sz * 0.11);
 
-  // 5x3x4 surface grid over the 6 faces of a beveled prism via quantized cube projection.
-  const xs = [-hx, -hx + bx, 0, hx - bx, hx];
+  const xs = [-hx, -hx + bx, -hx * 0.34, hx * 0.34, hx - bx, hx];
   const ys = [-hy, -hy + by, hy - by, hy];
   const zs = [-hz, -hz + bz, 0, hz - bz, hz];
   const nx = xs.length;
   const ny = ys.length;
   const nz = zs.length;
+
+  // Asymmetric quarry wedge skew & face lean so opposing faces aren't parallel machine planes.
+  const taperX = (rand() - 0.5) * 0.14 * roughness;
+  const taperZ = (rand() - 0.5) * 0.15 * roughness;
+  const skewY = (rand() - 0.5) * 0.08 * roughness;
+
+  // 5-9 seeded corner/edge spall planes cleaving real chipped chunks off corners, edges & shoulders.
+  const chipCount = 5 + Math.floor(rand() * 3) + (roughness > 1.3 ? 2 : 0);
+  const chipPlanes: { n: V3; d: number }[] = [];
+  for (let c = 0; c < chipCount; c++) {
+    const sxSign = rand() < 0.5 ? 1 : -1;
+    const sySign = rand() < 0.5 ? 1 : -1;
+    const szSign = rand() < 0.5 ? 1 : -1;
+    // Mix corner chips (all 3 axes) and spalled edge chips (2 axes)
+    const isCorner = rand() < 0.62;
+    let cx = sxSign * (0.48 + rand() * 0.72);
+    let cy = (isCorner || rand() < 0.50 ? sySign : 0) * (0.42 + rand() * 0.68);
+    let cz = (isCorner || cy === 0 ? szSign : 0) * (0.48 + rand() * 0.72);
+    const l = Math.hypot(cx, cy, cz) || 1;
+    cx /= l;
+    cy /= l;
+    cz /= l;
+    // Support distance of the clean box along this outward chip normal
+    const support = Math.abs(cx) * hx + Math.abs(cy) * hy + Math.abs(cz) * hz;
+    const depth = (0.044 + rand() * 0.068) * roughness;
+    chipPlanes.push({ n: [cx, cy, cz], d: Math.max(0.055, support - depth) });
+  }
 
   const verts: V3[] = [];
   const idxMap = new Map<string, number>();
@@ -166,20 +201,46 @@ function buildChippedAshlarMesh(size: Vec3, seed: number, uvPerMetre = 0.88): Me
 
     // Pull chamfered 12 edges & 8 corners cleanly inward along each active face normal.
     if (edgeCount >= 2) {
-      const pull = edgeCount === 3 ? 0.62 : 0.46;
+      const pull = edgeCount === 3 ? 0.78 : 0.58;
       if (onX) x -= Math.sign(x) * bx * pull;
       if (onY) y -= Math.sign(y) * by * pull;
       if (onZ) z -= Math.sign(z) * bz * pull;
     }
 
-    // Organic hand-chiseled chip & quarry-face irregularity (keep top/bottom beds flat).
-    const n1 = valueNoise3(x * 7.5 + 3.1, y * 7.5 + 5.7, z * 7.5 + 9.3, seed) - 0.5;
-    const n2 = valueNoise3(x * 16.0 + 13.4, y * 16.0 + 2.2, z * 16.0 + 17.8, seed + 53) - 0.5;
-    const chip = edgeCount >= 2 ? Math.max(0, n1 + 0.14) * 0.022 : 0;
+    // Hand-quarried taper/skew (trimmed inward so nothing exceeds the box collider)
+    const uX = x / Math.max(hx, 1e-4);
+    const uY = y / Math.max(hy, 1e-4);
+    const uZ = z / Math.max(hz, 1e-4);
+    x *= 1 - Math.max(0, taperX * uZ + skewY * uY);
+    z *= 1 - Math.max(0, taperZ * uX - skewY * uY);
+    y *= 1 - Math.max(0, (taperX * 0.45) * uX + (taperZ * 0.35) * uZ);
 
-    if (onX) x += Math.sign(x) * (n1 * 0.008 + n2 * 0.004 - chip);
-    if (onZ) z += Math.sign(z) * (n1 * 0.008 + n2 * 0.004 - chip);
-    if (onY) y += Math.sign(y) * (n2 * 0.002 - chip * 0.45);
+    // Bold rough-hewn split-stone relief on all faces; softer bedding on ±Y so intact courses still seat.
+    const n1 = valueNoise3(x * 5.2 + 3.1, y * 6.0 + 5.7, z * 5.2 + 9.3, seed) - 0.5;
+    const n2 = valueNoise3(x * 12.8 + 13.4, y * 12.8 + 2.2, z * 12.8 + 17.8, seed + 53) - 0.5;
+    const ridge = (1 - Math.abs(n1 * 2)) - 0.5;
+    const faceAmp = 0.032 * roughness;
+    const bedAmp = (roughness > 1.3 ? 0.022 : 0.011) * roughness;
+
+    if (onX) x += Math.sign(x) * (n1 * faceAmp + ridge * faceAmp * 0.65 + n2 * 0.012 * roughness);
+    if (onZ) z += Math.sign(z) * (n1 * faceAmp + ridge * faceAmp * 0.65 + n2 * 0.012 * roughness);
+    if (onY) y += Math.sign(y) * (n1 * bedAmp + ridge * bedAmp * 0.45 + n2 * 0.006 * roughness);
+
+    // Apply asymmetric corner/edge fracture spall planes
+    for (const pl of chipPlanes) {
+      const proj = x * pl.n[0] + y * pl.n[1] + z * pl.n[2];
+      if (proj > pl.d) {
+        const cut = (proj - pl.d) * 0.92;
+        x -= pl.n[0] * cut;
+        y -= pl.n[1] * cut;
+        z -= pl.n[2] * cut;
+      }
+    }
+
+    // Strict clamp inside physics box extents so rendered volume NEVER inflates past collider.
+    x = Math.max(-hx, Math.min(hx, x));
+    y = Math.max(-hy, Math.min(hy, y));
+    z = Math.max(-hz, Math.min(hz, z));
 
     const outIdx = verts.length;
     verts.push([x, y, z]);
@@ -472,31 +533,51 @@ interface AshlarArchetype {
   name: string;
   size: Vec3;
   seed: number;
+  roughness: number;
 }
 
 const ASHLAR_ARCHETYPES: AshlarArchetype[] = [
-  // Short (~0.46 m), medium (~0.60 m), long (~0.76 m) real dressed ashlar stone blocks
-  { name: "stone_s0", size: [0.46, 0.31, 0.44], seed: 101 },
-  { name: "stone_s1", size: [0.46, 0.31, 0.44], seed: 102 },
-  { name: "stone_s2", size: [0.46, 0.31, 0.44], seed: 103 },
-  { name: "stone_m0", size: [0.60, 0.31, 0.44], seed: 201 },
-  { name: "stone_m1", size: [0.60, 0.31, 0.44], seed: 202 },
-  { name: "stone_m2", size: [0.60, 0.31, 0.44], seed: 203 },
-  { name: "stone_l0", size: [0.76, 0.31, 0.44], seed: 301 },
-  { name: "stone_l1", size: [0.76, 0.31, 0.44], seed: 302 },
-  { name: "stone_l2", size: [0.76, 0.31, 0.44], seed: 303 },
+  // 6 short squarish rough-hewn quoins/stretchers (~0.38 x 0.28 x 0.38 m)
+  { name: "stone_s0", size: [0.38, 0.28, 0.38], seed: 101, roughness: 0.95 },
+  { name: "stone_s1", size: [0.38, 0.28, 0.38], seed: 102, roughness: 1.15 },
+  { name: "stone_s2", size: [0.38, 0.28, 0.38], seed: 103, roughness: 1.05 },
+  { name: "stone_s3", size: [0.38, 0.28, 0.38], seed: 104, roughness: 1.25 },
+  { name: "stone_s4", size: [0.38, 0.28, 0.38], seed: 105, roughness: 1.10 },
+  { name: "stone_s5", size: [0.38, 0.28, 0.38], seed: 106, roughness: 1.30 },
+  // 6 medium hand-dressed irregular medieval ashlar (~0.54 x 0.28 x 0.38 m)
+  { name: "stone_m0", size: [0.54, 0.28, 0.38], seed: 201, roughness: 1.00 },
+  { name: "stone_m1", size: [0.54, 0.28, 0.38], seed: 202, roughness: 1.18 },
+  { name: "stone_m2", size: [0.54, 0.28, 0.38], seed: 203, roughness: 1.08 },
+  { name: "stone_m3", size: [0.54, 0.28, 0.38], seed: 204, roughness: 1.28 },
+  { name: "stone_m4", size: [0.54, 0.28, 0.38], seed: 205, roughness: 1.12 },
+  { name: "stone_m5", size: [0.54, 0.28, 0.38], seed: 206, roughness: 1.32 },
+  // 6 long rough-hewn bonder/header stones (~0.72 x 0.28 x 0.38 m)
+  { name: "stone_l0", size: [0.72, 0.28, 0.38], seed: 301, roughness: 0.95 },
+  { name: "stone_l1", size: [0.72, 0.28, 0.38], seed: 302, roughness: 1.15 },
+  { name: "stone_l2", size: [0.72, 0.28, 0.38], seed: 303, roughness: 1.05 },
+  { name: "stone_l3", size: [0.72, 0.28, 0.38], seed: 304, roughness: 1.22 },
+  { name: "stone_l4", size: [0.72, 0.28, 0.38], seed: 305, roughness: 1.10 },
+  { name: "stone_l5", size: [0.72, 0.28, 0.38], seed: 306, roughness: 1.26 },
+  // 6 heavily fractured & irregular quarry fieldstones for the lower inner wall core
+  { name: "rubble_0", size: [0.46, 0.28, 0.28], seed: 401, roughness: 1.65 },
+  { name: "rubble_1", size: [0.46, 0.28, 0.28], seed: 402, roughness: 1.75 },
+  { name: "rubble_2", size: [0.46, 0.28, 0.28], seed: 403, roughness: 1.60 },
+  { name: "rubble_3", size: [0.46, 0.28, 0.28], seed: 404, roughness: 1.80 },
+  { name: "rubble_4", size: [0.46, 0.28, 0.28], seed: 405, roughness: 1.70 },
+  { name: "rubble_5", size: [0.46, 0.28, 0.28], seed: 406, roughness: 1.85 },
 ];
 
 /**
- * Generates the shared `tower_meshes.glb` asset holding the 9 chipped/beveled
- * ashlar stone block archetypes, 2 angular granite scree rock archetypes, and
- * the 3D highland grass tuft mesh so all ~2,150 blocks, 320 scattered rocks,
- * and 2,200 grass clumps draw via GPU instancing with tiny scene JSON.
+ * Generates the shared `tower_meshes.glb` asset holding the 24 irregular,
+ * rough-hewn quarry-stone archetypes, 2 angular granite scree rock archetypes,
+ * and the 16-blade 3D highland grass tuft mesh so all ~1,900 blocks, 360
+ * scattered rocks, and ~2,700 grass clumps draw via GPU instancing with compact
+ * scene JSON.
  */
 export function buildSharedMeshesGlbBytes(): Uint8Array {
   const entries: { name: string; mesh: Mesh }[] = ASHLAR_ARCHETYPES.map((a) => ({
     name: a.name,
-    mesh: buildChippedAshlarMesh(a.size, a.seed, 0.90),
+    mesh: buildChippedAshlarMesh(a.size, a.seed, 0.92, a.roughness),
   }));
   entries.push({
     name: "scree_0",
@@ -714,19 +795,19 @@ function buildVariedAshlarRun(
   rand: () => number,
 ): Segment1D[] {
   const span = xEnd - xStart;
-  if (span <= 0.35) return [];
-  const targetLen = 0.60;
+  if (span <= 0.30) return [];
+  const targetLen = 0.54;
   const approxCount = Math.max(1, Math.round((span + jointGap) / (targetLen + jointGap)));
   if (approxCount === 1) {
     return [{ center: (xStart + xEnd) * 0.5, length: span }];
   }
 
-  // Generate varied relative block weights; alternate half-quoin starts on odd courses for true running bond.
+  // Wide varied quarry stone proportions (~0.28..0.88 m) with running-bond staggered quoins.
   const weights: number[] = [];
   for (let i = 0; i < approxCount; i++) {
-    let w = 0.78 + rand() * 0.46; // ~0.46..0.76 m range
+    let w = 0.50 + rand() * 1.15;
     if (courseOffset > 0 && (i === 0 || i === approxCount - 1)) {
-      w = 0.64 + rand() * 0.16;
+      w = 0.52 + rand() * 0.28;
     }
     weights.push(w);
   }
@@ -766,12 +847,16 @@ function buildWallSegments(
 }
 
 /**
- * Picks the nearest metric ashlar archetype mesh (`stone_s*`, `stone_m*`,
- * `stone_l*`) so scaling stays close to 1.0 and bevels/UVs stay true metric.
+ * Picks from the 24 irregular rough-hewn quarry-stone archetypes:
+ * 6 short (`stone_s0..5`), 6 medium (`stone_m0..5`), 6 long (`stone_l0..5`),
+ * plus 6 heavily fractured fieldstones (`rubble_0..5`) for inner-core backing.
  */
-function pickArchetype(len: number, rand: () => number): AshlarArchetype {
-  const bucket = len < 0.53 ? 0 : len < 0.68 ? 3 : 6;
-  return ASHLAR_ARCHETYPES[bucket + Math.floor(rand() * 3)]!;
+function pickArchetype(len: number, isInner: boolean, rand: () => number): AshlarArchetype {
+  if (isInner) {
+    return ASHLAR_ARCHETYPES[18 + Math.floor(rand() * 6)]!;
+  }
+  const bucket = len < 0.46 ? 0 : len < 0.62 ? 6 : 12;
+  return ASHLAR_ARCHETYPES[bucket + Math.floor(rand() * 6)]!;
 }
 
 /**
@@ -827,33 +912,34 @@ function computeStoneColor(
 /**
  * Generates smooth cinematic camera keyframes:
  * - Act 1 (0.0 -> 1.85 s): Slow majestic hero arc-dolly across the intact keep
- * - Act 2 (1.92 -> 2.75 s): Crisp damped ground-shock impact shake right on strike
- * - Act 3 (2.75 -> 11.0 s): Sweeping push-in & low-angle orbit diving into the rubble
+ * - Act 2 (2.02 -> 2.85 s): Crisp damped ground-shock impact shake right on strike
+ * - Act 3 (2.85 -> 11.0 s): Graceful push-in & arc finishing wide enough (~26.5 m)
+ *   that the collapsed talus mound, partly-buried boulder, hilltop outcrops, and
+ *   grassy horizon all stay cleanly framed for honest 1:1 scale readability.
  */
 function buildCameraTracks(): { posKeys: ReturnType<typeof key<Vec3>>[]; lookKeys: ReturnType<typeof key<Vec3>>[] } {
-  // Base macro path sampled densely enough so smooth spline + crisp impact shake read cleanly.
   const basePos = (t: number): Vec3 => {
     if (t <= 1.85) {
       const k = smoothstep(0.0, 1.85, t);
       return [
-        19.6 - 2.6 * k,
-        8.6 + 0.5 * k,
-        26.8 - 2.6 * k,
+        19.6 - 2.2 * k,
+        8.6 + 0.4 * k,
+        26.8 - 2.2 * k,
       ];
     }
     if (t <= 5.2) {
       const k = smoothstep(1.85, 5.2, t);
       return [
-        17.0 - 2.4 * k,
-        9.1 - 1.3 * k,
-        24.2 - 7.8 * k,
+        17.4 - 0.8 * k,
+        9.0 - 0.4 * k,
+        24.6 - 3.4 * k,
       ];
     }
     const k = smoothstep(5.2, DURATION, t);
     return [
-      14.6 + 1.8 * k,
-      7.8 - 1.3 * k,
-      16.4 - 6.8 * k,
+      16.6 + 3.2 * k,
+      8.6 - 0.2 * k,
+      21.2 - 1.6 * k,
     ];
   };
 
@@ -861,29 +947,29 @@ function buildCameraTracks(): { posKeys: ReturnType<typeof key<Vec3>>[]; lookKey
     if (t <= 1.85) {
       const k = smoothstep(0.0, 1.85, t);
       return [
-        -0.1 - 0.6 * k,
-        8.8 + 1.1 * k,
-        0.0 + 0.2 * k,
+        -0.1 - 0.5 * k,
+        8.6 + 0.8 * k,
+        0.0 + 0.1 * k,
       ];
     }
     if (t <= 5.2) {
       const k = smoothstep(1.85, 5.2, t);
       return [
-        -0.7 + 1.4 * k,
-        9.9 - 3.6 * k,
-        0.2 - 0.4 * k,
+        -0.6 + 1.4 * k,
+        9.4 - 3.4 * k,
+        0.1 - 0.3 * k,
       ];
     }
     const k = smoothstep(5.2, DURATION, t);
     return [
-      0.7 + 0.9 * k,
-      6.3 - 1.3 * k,
-      -0.2 - 0.9 * k,
+      0.8 + 0.8 * k,
+      6.0 - 1.0 * k,
+      -0.2 - 0.2 * k,
     ];
   };
 
-  // Damped seismic camera shockwave starting right at impact (t ~ 2.06 s)
-  const impactT = 2.06;
+  // Damped seismic camera shockwave starting right at impact (t ~ 1.96 s)
+  const impactT = 1.96;
   const shakeOffset = (t: number, amp: number): Vec3 => {
     const dt = t - impactT;
     if (dt <= 0 || dt > 0.85) return [0, 0, 0];
@@ -896,9 +982,9 @@ function buildCameraTracks(): { posKeys: ReturnType<typeof key<Vec3>>[]; lookKey
   };
 
   const times: number[] = [
-    0.0, 0.6, 1.25, 1.85, 2.02,
+    0.0, 0.6, 1.25, 1.85, 1.96,
     // Dense crisp keys across the 0.8 s impact shockwave
-    2.10, 2.16, 2.23, 2.31, 2.40, 2.50, 2.63, 2.80, 3.05,
+    2.04, 2.10, 2.17, 2.25, 2.34, 2.44, 2.57, 2.74, 2.99,
     // Smooth sweeping push-in through collapse & rubble settle
     3.6, 4.4, 5.2, 6.4, 7.8, 9.4, DURATION,
   ];
@@ -922,15 +1008,12 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
   const rand = mulberry32(25019);
   const sharedGlb = `${assetsBase}/tower_meshes.glb`;
 
-  // Textures: 6 Nano Banana 3 PBR packs (3 ground + 3 stone/rock) + 360 golden-hour sky panorama.
+  // Textures: 5 Nano Banana 3 PBR packs (2 ground/rock + 3 stone/granite) + 360 golden-hour sky panorama.
   const textures: Record<string, Texture> = {
     sky_pano: { src: `${assetsBase}/sky_golden_pano.jpg`, size: 2048 },
     hillside_albedo: { src: `${assetsBase}/hillside_ground_albedo.webp`, size: 1024 },
     hillside_normal: { src: `${assetsBase}/hillside_ground_normal.webp`, size: 1024 },
     hillside_orm: { src: `${assetsBase}/hillside_ground_orm.webp`, size: 1024 },
-    grass_moor_albedo: { src: `${assetsBase}/grass_moor_albedo.webp`, size: 1024 },
-    grass_moor_normal: { src: `${assetsBase}/grass_moor_normal.webp`, size: 1024 },
-    grass_moor_orm: { src: `${assetsBase}/grass_moor_orm.webp`, size: 1024 },
     rock_weathered_albedo: { src: `${assetsBase}/rock_weathered_albedo.webp`, size: 1024 },
     rock_weathered_normal: { src: `${assetsBase}/rock_weathered_normal.webp`, size: 1024 },
     rock_weathered_orm: { src: `${assetsBase}/rock_weathered_orm.webp`, size: 1024 },
@@ -945,8 +1028,8 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     ashlar_aged_orm: { src: `${assetsBase}/ashlar_aged_orm.webp`, size: 1024 },
   };
 
-  // GPU texture-slot budget: 57 / 64 slots.
-  // 1 (sky) + 4*4 (ground layers) + 4 (boulder) + 4 (bedrock) + 4 (plinth) + 7*4 (stone variants) = 57.
+  // GPU texture-slot budget: 53 / 64 slots.
+  // 1 (sky) + 3*4 (ground layers) + 4 (boulder) + 4 (bedrock) + 4 (plinth) + 7*4 (stone variants) = 53.
   const materials: Record<string, Material> = {
     sky_pano: {
       color: "#ffffff",
@@ -994,26 +1077,6 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
         bump: 0.68,
         roughness_variation: 0.38,
         seed: 73,
-      },
-    },
-    moor_grass_patch: {
-      color: "#5b5033",
-      map: { texture: "grass_moor_albedo", repeat: [4.5, 4.5] },
-      normal_map: { texture: "grass_moor_normal", repeat: [4.5, 4.5] },
-      metallic_roughness_map: { texture: "grass_moor_orm", repeat: [4.5, 4.5] },
-      occlusion_map: { texture: "grass_moor_orm", repeat: [4.5, 4.5] },
-      normal_scale: 2.35,
-      roughness: 0.98,
-      metalness: 0,
-      specular: 0.12,
-      surface: {
-        pattern: "noise",
-        color: "#4a4328",
-        scale: 9.5,
-        contrast: 0.62,
-        bump: 0.55,
-        roughness_variation: 0.34,
-        seed: 109,
       },
     },
     scree_ground: {
@@ -1196,24 +1259,6 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       bounce: 0.03,
     },
   };
-
-  // Organic displaced mossy meadow turf blankets (NB3 `grass_moor` PBR maps)
-  const grassPatches = [
-    { id: "turf_fg", cx: 7.2, cz: 13.8, rx: 10.5, rz: 7.8, lift: 0.045, uvScale: 0.24, seed: 301 },
-    { id: "turf_sw", cx: -11.5, cz: 8.6, rx: 11.0, rz: 8.4, lift: 0.045, uvScale: 0.22, seed: 302 },
-    { id: "turf_e", cx: 14.5, cz: -3.2, rx: 10.8, rz: 9.2, lift: 0.045, uvScale: 0.22, seed: 303 },
-    { id: "turf_nw", cx: -12.0, cz: -12.5, rx: 12.0, rz: 9.5, lift: 0.045, uvScale: 0.20, seed: 304 },
-  ];
-  for (const p of grassPatches) {
-    nodes[p.id] = {
-      mesh: {
-        geometry: { model: { src: buildGroundPatchGlb({ name: p.id, ...p }) } },
-        material: "moor_grass_patch",
-        cast_shadows: false,
-        receive_shadows: true,
-      },
-    };
-  }
 
   // Rocky granite scree & exposed bedrock aprons (NB3 `rock_weathered` PBR maps)
   const screePatches = [
@@ -1400,33 +1445,34 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     },
   };
 
-  // 5. Two-wythe medieval Norman stone keep (~2,150 individual beveled ashlar blocks).
-  // Real ashlar stone scale (~0.45–0.78 m × 0.31 m × 0.44 m), 2,400 kg/m³ stone density,
-  // visible mortar recesses, recessed arrow slits, stepped corner clasping buttresses,
-  // overhanging corbel stringcourse, parapet, and multi-stone crenellated merlons.
-  const OUTER = 6.40;
-  const HALF_OUT = OUTER * 0.5; // 3.20 m
-  const T_OUT = 0.44;
-  const WYTHE_GAP = 0.025;
-  const T_IN = 0.42;
-  const OUT_MID = HALF_OUT - T_OUT * 0.5; // 2.98 m
-  const OUT_IN = HALF_OUT - T_OUT; // 2.76 m
-  const IN_OUT = OUT_IN - WYTHE_GAP; // 2.735 m
-  const IN_MID = IN_OUT - T_IN * 0.5; // 2.525 m
-  const IN_IN = IN_OUT - T_IN; // 2.315 m
+  // 5. Medieval border peel keep (~1,900 individual rough-hewn quarry-stone blocks).
+  // Real ashlar proportions (~0.38–0.72 m × 0.28 m × 0.38 m) on the dressed outer shell
+  // plus irregular fractured quarry fieldstones backing the lower 14 courses (matching real
+  // tapered peel-tower wall thickness so total solid stone volume is ~102 m³, yielding a
+  // physically plausible collapsed talus heap that never dwarfs the intact tower).
+  const OUTER = 6.20;
+  const HALF_OUT = OUTER * 0.5; // 3.10 m
+  const T_OUT = 0.38;
+  const WYTHE_GAP = 0.020;
+  const T_IN = 0.28;
+  const OUT_MID = HALF_OUT - T_OUT * 0.5; // 2.91 m
+  const OUT_IN = HALF_OUT - T_OUT; // 2.72 m
+  const IN_OUT = OUT_IN - WYTHE_GAP; // 2.70 m
+  const IN_MID = IN_OUT - T_IN * 0.5; // 2.56 m
+  const IN_IN = IN_OUT - T_IN; // 2.42 m
 
-  const COURSE_H = 0.31;
-  const SHAFT_COURSES = 28; // 28 * 0.31 = 8.68 m shaft (y = 3.85 .. 12.53 m)
-  const JOINT_GAP = 0.015; // Visible mortar joint between adjacent dressed ashlar stones
+  const COURSE_H = 0.28;
+  const SHAFT_COURSES = 32; // 32 * 0.28 = 8.96 m shaft (y = 3.85 .. 12.81 m)
+  const INNER_CORE_COURSES = 14; // Thick base walls taper to single dressed wall above mid-storey
+  const JOINT_GAP = 0.016; // Visible mortar joint between rough-hewn stones
   const TOTAL_COURSES = SHAFT_COURSES + 5;
 
   let blockCount = 0;
 
   /**
-   * Places one individual beveled/chipped ashlar stone block (`model` visual
-   * with metric scale + slight hand-laid size/depth variance + unique per-block
-   * weathered `node.color`) backed by a fast primitive `Box` rigid-body collider
-   * at true 2,400 kg/m³ limestone density.
+   * Places one individual rough-hewn/chipped quarry stone (`model` visual
+   * scaled strictly <= 1.00× of its exact `Box` rigid-body collider so rendered
+   * rubble volume never inflates beyond true stone volume) at 2,400 kg/m³.
    */
   const addAshlarBlock = (opts: {
     id: string;
@@ -1441,15 +1487,15 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     const len = alongZ ? size[2] : size[0];
     const depth = alongZ ? size[0] : size[2];
     const h = size[1];
-    const arch = pickArchetype(len, rand);
+    const arch = pickArchetype(len, isInner, rand);
 
-    // Subtle per-block visual variance (hand-cut depth protrusion & tiny height/length jitter)
-    const lenJitter = 0.992 + rand() * 0.016;
-    const depthJitter = 0.965 + rand() * 0.070;
-    const hJitter = 0.985 + rand() * 0.020;
+    // Strictly inward-only hand-cut variance (never inflates visual mesh beyond collider)
+    const lenJitter = 0.965 + rand() * 0.035;
+    const depthJitter = 0.925 + rand() * 0.075;
+    const hJitter = 0.955 + rand() * 0.045;
 
     // Archetype local X is block length, Y is height, Z is depth.
-    // Rotate 90 deg around Y when running along Z; randomly flip 180 deg around Y or X for unique chip faces.
+    // Randomly flip 180 deg around Y or X so every adjacent block exposes a unique chipped face.
     const flipY = rand() < 0.5 ? 180 : 0;
     const flipX = rand() < 0.5 ? 180 : 0;
     const rotY = (alongZ ? 90 : 0) + flipY;
@@ -1458,7 +1504,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     const sy = (h * hJitter) / arch.size[1];
     const sz = (depth * depthJitter) / arch.size[2];
 
-    // Physics box collider in node-local space (scaled by transform.scale -> exact [len, h, depth] world box!)
+    // Exact world-matched box collider: colLocal * transform.scale === [len, h, depth]
     const colLocal: Vec3 = [
       +(len / sx).toFixed(4),
       +(h / sy).toFixed(4),
@@ -1466,7 +1512,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     ];
 
     const vol = len * h * depth;
-    const mass = +(Math.max(40, vol * STONE_DENSITY * massScale)).toFixed(1);
+    const mass = +(Math.max(35, vol * STONE_DENSITY * massScale)).toFixed(1);
 
     nodes[id] = {
       transform: {
@@ -1485,31 +1531,30 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
         type: "dynamic",
         shape: { box: { size: colLocal } },
         mass,
-        friction: 0.85,
+        friction: 0.84,
         bounce: 0.04,
-        // Releases into live rigid-body simulation 0.10 s before impact (t ~ 1.96 s) so the
-        // 33-course ashlar stack stays dead-level with zero pre-impact settling during Act 1.
-        start: 1.86,
+        // Releases into live rigid-body simulation 0.10 s before impact so the
+        // 37-course ashlar stack stays dead-level during the Act 1 hero arc.
+        start: 1.88,
       },
     };
     blockCount++;
   };
 
-  // 5a. Main hollow two-wythe running-bond keep shaft with two tiers of narrow Norman arrow slits
-  // (bridged by true solid lintel stones on courses 12 and 22) and a subtle projecting corbel
-  // stringcourse on course 27 beneath the parapet.
-  const isArrowSlitCourse = (c: number) => (c >= 8 && c <= 11) || (c >= 18 && c <= 21);
-  const isLintelCourse = (c: number) => c === 12 || c === 22;
+  // 5a. Hollow running-bond keep shaft with two tiers of narrow Norman arrow slits
+  // (bridged by true solid lintel stones) and a subtle projecting corbel stringcourse.
+  const isArrowSlitCourse = (c: number) => (c >= 9 && c <= 12) || (c >= 21 && c <= 24);
+  const isLintelCourse = (c: number) => c === 13 || c === 25;
 
   for (let c = 0; c < SHAFT_COURSES; c++) {
     const y = PLINTH_TOP_Y + (c + 0.5) * COURSE_H;
     const slitW = isArrowSlitCourse(c) ? 0.34 : 0;
-    const outLintelW = isLintelCourse(c) ? 0.86 : 0;
-    const inLintelW = isLintelCourse(c) ? 0.96 : 0;
+    const outLintelW = isLintelCourse(c) ? 0.84 : 0;
+    const inLintelW = isLintelCourse(c) ? 0.90 : 0;
     const nsFull = c % 2 === 0;
     const isCorbel = c === SHAFT_COURSES - 1;
-    const tOutHere = isCorbel ? T_OUT + 0.08 : T_OUT;
-    const outMidHere = isCorbel ? OUT_MID + 0.04 : OUT_MID;
+    const tOutHere = isCorbel ? T_OUT + 0.07 : T_OUT;
+    const outMidHere = isCorbel ? OUT_MID + 0.035 : OUT_MID;
     const halfOutHere = outMidHere + tOutHere * 0.5;
     const outInHere = outMidHere - tOutHere * 0.5;
 
@@ -1521,7 +1566,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       ["n", -1],
     ] as const) {
       nsSegs.forEach((seg, idx) => {
-        const bump = (rand() - 0.5) * 0.012;
+        const bump = (rand() - 0.5) * 0.014;
         addAshlarBlock({
           id: `o_c${c}_${side}_${idx}`,
           pos: [seg.center, y, zSign * (outMidHere + bump)],
@@ -1539,7 +1584,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       ["w", -1],
     ] as const) {
       ewSegs.forEach((seg, idx) => {
-        const bump = (rand() - 0.5) * 0.012;
+        const bump = (rand() - 0.5) * 0.014;
         addAshlarBlock({
           id: `o_c${c}_${side}_${idx}`,
           pos: [xSign * (outMidHere + bump), y, seg.center],
@@ -1550,11 +1595,11 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       });
     }
 
-    // Inner masonry backing wythe (courses 0..26, slightly wider stones, darker weathered mortar tone)
-    if (c < SHAFT_COURSES - 1) {
+    // Irregular fractured quarry fieldstone backing on lower ground storey (courses 0..13)
+    if (c < INNER_CORE_COURSES) {
       const inNsFull = !nsFull;
       const inNsHalf = inNsFull ? IN_OUT : IN_IN - JOINT_GAP;
-      const inNsSegs = buildWallSegments(inNsHalf, JOINT_GAP * 1.1, slitW > 0 ? 0.44 : 0, (c + 1) % 2, rand, inLintelW);
+      const inNsSegs = buildWallSegments(inNsHalf, JOINT_GAP * 1.15, slitW > 0 ? 0.42 : 0, (c + 1) % 2, rand, inLintelW);
       for (const [side, zSign] of [
         ["s", 1],
         ["n", -1],
@@ -1572,7 +1617,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       }
 
       const inEwHalf = inNsFull ? IN_IN - JOINT_GAP : IN_OUT;
-      const inEwSegs = buildWallSegments(inEwHalf, JOINT_GAP * 1.1, slitW > 0 ? 0.44 : 0, c % 2, rand, inLintelW);
+      const inEwSegs = buildWallSegments(inEwHalf, JOINT_GAP * 1.15, slitW > 0 ? 0.42 : 0, c % 2, rand, inLintelW);
       for (const [side, xSign] of [
         ["e", 1],
         ["w", -1],
@@ -1591,8 +1636,8 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     }
   }
 
-  // 5b. Stepped wrap-around Norman corner clasping buttress piers (lower 16 courses, L-bonded ashlar).
-  const BUTTRESS_COURSES = 16;
+  // 5b. Stepped wrap-around Norman corner clasping buttress piers (lower 18 courses, L-bonded ashlar).
+  const BUTTRESS_COURSES = 18;
   const corners: [string, number, number][] = [
     ["se", 1, 1],
     ["sw", -1, 1],
@@ -1601,8 +1646,8 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
   ];
   for (let c = 0; c < BUTTRESS_COURSES; c++) {
     const y = PLINTH_TOP_Y + (c + 0.5) * COURSE_H;
-    const depth = c < 9 ? 0.50 : 0.36;
-    const span = c < 9 ? 1.18 : 0.94;
+    const depth = c < 10 ? 0.42 : 0.30;
+    const span = c < 10 ? 1.06 : 0.84;
     const bGap = 0.020;
     const zFull = c % 2 === 0;
     for (const [cname, sx, sz] of corners) {
@@ -1801,13 +1846,13 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     }
   }
 
-  // 6. Massive slow-plunging highland granite boulder (`collider: "convex"`, subdiv 4, 360 t).
-  // Starts high off-frame upper-left (`start: 0.55 s`) so Frame 0 is a clean hero keep shot,
-  // drops steeper & slower (`vx = 7.4 m/s`) to punch right IN AND THROUGH the upper keep wall
-  // around t ~ 1.98 s so the tower crumbles and slumps downward under gravity instead of exploding.
+  // 6. Heavy ~3.5 m highland granite boulder (`collider: "convex"`, subdiv 4, 220 t).
+  // Starts well above Frame 0's frustum (`y = 26.2 m`, `start: 0.35 s`), plunges slower and
+  // lower into the mid-shaft wall (`y ~ 9.2 m` at `t ~ 2.02 s`), punches clean through into
+  // the core, and ends partly buried in the slumped rubble mound with nothing balanced atop it.
   nodes.boulder = {
     transform: {
-      position: [-22.4, 28.2, 4.7],
+      position: [-21.6, 26.8, 2.2],
       rotation: [18, -32, 12],
     },
     mesh: {
@@ -1815,14 +1860,14 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
         model: {
           src: buildGraniteRockGlb({
             name: "granite_boulder",
-            radius: 2.38,
+            radius: 1.62,
             subdiv: 4,
-            stretch: [1.14, 0.88, 1.05],
-            uvScale: 0.42,
+            stretch: [1.14, 0.84, 1.06],
+            uvScale: 0.52,
             seed: 9073,
             cleavagePlanes: 7,
-            jaggedness: 0.22,
-            cutBlend: 0.42,
+            jaggedness: 0.24,
+            cutBlend: 0.40,
           }),
         },
       },
@@ -1833,53 +1878,12 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     body: {
       type: "dynamic",
       collider: "convex",
-      mass: 520000,
-      friction: 0.88,
+      mass: 220000,
+      friction: 0.56,
       bounce: 0.04,
-      start: 0.30,
-      velocity: [11.0, 0.2, -2.1],
-      spin: [16, -18, -24],
-    },
-  };
-
-  // 7. Soft, natural, non-glowing limestone dust plumes triggered at impact & collapse.
-  // Both use non-additive `spray` / `smoke` presets with warm earth-limestone tones and
-  // zero glow so they look like dusty mortar haze catching late-afternoon sun.
-  nodes.dust_impact = {
-    transform: { position: [-1.8, 10.6, 1.6] },
-    opacity: 0,
-    particles: {
-      preset: "spray",
-      count: 170,
-      emitter: { sphere: { radius: 2.3 } },
-      lifetime: 3.6,
-      speed: 2.5,
-      size: 1.6,
-      grow: 3.8,
-      drag: 1.6,
-      direction: [0.65, 0.30, -0.30],
-      spread: 78,
-      gravity: [0.35, -0.50, -0.15],
-      colors: ["#aba08e", "#8d8475", "#6d665b"],
-      seed: 3141,
-    },
-  };
-
-  nodes.dust_collapse = {
-    transform: { position: [0.8, 5.2, 0.6] },
-    opacity: 0,
-    particles: {
-      preset: "smoke",
-      count: 210,
-      emitter: { box: { size: [7.4, 2.8, 7.4] } },
-      lifetime: 4.8,
-      speed: 1.2,
-      size: 2.0,
-      grow: 3.4,
-      drag: 1.1,
-      gravity: [0.35, 0.12, -0.12],
-      colors: ["#9e9382", "#7e7568", "#5f584e"],
-      seed: 2718,
+      start: 0.35,
+      velocity: [11.6, -1.7, -0.6],
+      spin: [-4, -14, -26],
     },
   };
 
@@ -1889,7 +1893,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     seed: 19,
     meta: {
       title: "Medieval stone tower strike",
-      description: `A ~11.6 m two-wythe medieval stone keep (${blockCount} real-scale beveled dynamic ashlar blocks at 2,400 kg/m³) atop a rocky Scottish highland knoll (collider: mesh), struck by a 360-ton falling granite boulder (collider: convex) at golden hour.`,
+      description: `A ~10.4 m medieval border stone keep (${blockCount} real-scale rough-hewn dynamic quarry-stone blocks at 2,400 kg/m³) atop a rocky Scottish highland knoll (collider: mesh), struck by a ~3.5 m, 220-ton falling granite boulder (collider: convex) at golden hour.`,
     },
     canvas: { width: 1920, height: 1080, fps: 30 },
     environment: {
@@ -1987,27 +1991,6 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       tracks: {
         cam_pos: track("$camera", "position", posKeys, { curve: "smooth" }),
         cam_target: track("$camera", "look_at", lookKeys, { curve: "smooth" }),
-        dust_impact_opacity: track("dust_impact", "opacity", [
-          key(0.0, 0.0),
-          key(2.00, 0.0),
-          key(2.16, 0.56),
-          key(2.95, 0.44),
-          key(4.9, 0.14),
-          key(6.5, 0.0),
-        ]),
-        dust_impact_pos: track("dust_impact", "position", [
-          key(2.02, [-1.8, 10.6, 1.6] as Vec3),
-          key(3.3, [0.4, 8.8, 0.6] as Vec3),
-          key(6.5, [2.6, 7.6, -0.4] as Vec3),
-        ]),
-        dust_collapse_opacity: track("dust_collapse", "opacity", [
-          key(0.0, 0.0),
-          key(2.30, 0.0),
-          key(3.25, 0.46),
-          key(5.1, 0.34),
-          key(7.9, 0.12),
-          key(9.9, 0.0),
-        ]),
       },
     },
     exports: {

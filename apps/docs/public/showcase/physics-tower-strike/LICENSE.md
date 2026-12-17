@@ -96,6 +96,7 @@ Shared tileable suffix:
 
 - `tower_meshes.glb` is generated deterministically from
   `examples/ts/physics-tower-strike.ts --write-glb` (MIT OR Apache-2.0). It
-  packs nine beveled and hand-chipped metric ashlar block archetypes
-  (`stone_s0..2`, `stone_m0..2`, `stone_l0..2`), two angular granite scree
-  archetypes (`scree_0..1`), and a 16-blade highland sedge tuft (`grass_tuft`).
+  packs 24 irregular, rough-hewn quarry-stone archetypes (`stone_s0..5`,
+  `stone_m0..5`, `stone_l0..5`, and fractured inner-core fieldstones
+  `rubble_0..5`), two angular granite scree archetypes (`scree_0..1`), and a
+  16-blade highland sedge tuft (`grass_tuft`).
