@@ -1,22 +1,21 @@
 /**
- * Medieval stone keep struck by a falling highland granite boulder (v6).
+ * Medieval stone keep struck by a falling highland granite boulder (v7).
  *
- * - A ~10.4 m medieval border peel keep built from ~1,850 individual dynamic
+ * - A ~10.4 m medieval border peel keep built from ~2,200 individual dynamic
  *   rough-hewn & chipped quarry-stone blocks (real ashlar scale ~0.38–0.72 m ×
  *   0.28 m × 0.38 m plus irregular faceted inner-core fieldstones at 2,400 kg/m³,
- *   solid stone volume ~102 m³ matching a plausible collapsed talus heap, visible
- *   mortar recesses, bridged arrow slits, stepped corner buttresses, corbel
- *   stringcourse, and crenellated battlements) stands atop a rocky Scottish
- *   highland knoll.
- * - Multi-map ground environment mixing three Nano Banana 3 ground PBR sets
- *   (rocky highland moorland, mossy meadow turf blankets, and granite scree
- *   beds) with world-space 3D fBm macro breakup, displaced knoll relief,
- *   fractured bedrock outcrops (`collider: "mesh"`), and instanced 3D granite
- *   scree rocks and 16-blade highland grass tufts.
- * - A believable ~3.5 m heavy highland granite boulder (`collider: "convex"`,
- *   subdiv 4, 220 t) punches slowly in and through the mid-shaft wall, triggers
- *   a crisp seismic camera shake, and ends partly buried inside the collapsed
- *   masonry talus mound with nothing perched atop it.
+ *   visible mortar recesses, bridged arrow slits, stepped corner buttresses,
+ *   corbel stringcourse, and crenellated battlements) stands atop a rocky
+ *   Scottish highland knoll.
+ * - Ground meshes (`hillside_terrain` and `hill_knoll`, both `collider: "mesh"`)
+ *   match the visual terrain surface with zero offset overlays, paired with
+ *   fractured bedrock outcrops (`collider: "mesh"`), instanced 3D granite scree
+ *   rocks, and 16-blade highland grass tufts.
+ * - A ~3.7 m heavy highland granite boulder (`collider: "convex"`, subdiv 4,
+ *   220 t) punches through the mid-shaft wall, triggers a crisp seismic camera
+ *   shake and layered sun-lit, shadow-receiving limestone dust plumes, and
+ *   settles partly buried inside a steep, compact masonry talus heap with zero
+ *   blocks perched atop it and every settled stone resting cleanly on the ground.
  *
  * Textures generated with Nano Banana 3 (see
  * `apps/docs/public/showcase/physics-tower-strike/LICENSE.md`).
@@ -32,6 +31,7 @@ import { resolve } from "node:path";
 import {
   defineScene,
   key,
+  particles,
   track,
   type Color,
   type Instance,
@@ -696,87 +696,6 @@ function buildHillKnollGlb(): string {
   return glbDataUri(toGlb([{ name: "hill_knoll", mesh }], { quantize: true }));
 }
 
-/**
- * Builds an organic undulating ground patch blanket (for blending a second and
- * third NB3 PBR ground map — lush mossy turf patches and rocky granite scree
- * aprons — seamlessly over the hillside terrain without visible grid seams).
- */
-function buildGroundPatchGlb(opts: {
-  name: string;
-  cx: number;
-  cz: number;
-  rx: number;
-  rz: number;
-  lift: number;
-  uvScale: number;
-  seed: number;
-  seg?: number;
-}): string {
-  const seg = opts.seg ?? 24;
-  const stride = seg + 1;
-  const vCount = stride * stride;
-  const positions = new Float32Array(vCount * 3);
-  const normals = new Float32Array(vCount * 3);
-  const uvs = new Float32Array(vCount * 2);
-
-  const eps = 0.25;
-  const evalY = (wx: number, wz: number) => {
-    const dx = (wx - opts.cx) / opts.rx;
-    const dz = (wz - opts.cz) / opts.rz;
-    const warp = (valueNoise3(wx * 0.14 + 3.2, 0.5, wz * 0.14 + 8.7, opts.seed) - 0.5) * 0.55;
-    const dist = Math.hypot(dx, dz) + warp;
-    const mask = 1 - smoothstep(0.18, 1.0, dist);
-    const bump = (valueNoise3(wx * 0.45, 0.2, wz * 0.45, opts.seed + 19) - 0.5) * 0.08;
-    // Skirt feathers cleanly below the base terrain at edges so no hard border lip ever shows.
-    const offset = mask * (opts.lift + bump) - (1 - mask) * 0.16;
-    return hillKnollHeight(wx, wz) + offset;
-  };
-
-  for (let r = 0; r <= seg; r++) {
-    const vz = -1 + (r / seg) * 2;
-    for (let c = 0; c <= seg; c++) {
-      const vx = -1 + (c / seg) * 2;
-      const wx = opts.cx + vx * opts.rx * 1.15;
-      const wz = opts.cz + vz * opts.rz * 1.15;
-      const idx = r * stride + c;
-      const y = evalY(wx, wz);
-      positions[idx * 3] = wx;
-      positions[idx * 3 + 1] = y;
-      positions[idx * 3 + 2] = wz;
-
-      const hx = evalY(wx + eps, wz) - evalY(wx - eps, wz);
-      const hz = evalY(wx, wz + eps) - evalY(wx, wz - eps);
-      const nx = -hx;
-      const ny = 2 * eps;
-      const nz = -hz;
-      const nLen = Math.hypot(nx, ny, nz) || 1;
-      normals[idx * 3] = nx / nLen;
-      normals[idx * 3 + 1] = ny / nLen;
-      normals[idx * 3 + 2] = nz / nLen;
-
-      uvs[idx * 2] = wx * opts.uvScale;
-      uvs[idx * 2 + 1] = wz * opts.uvScale;
-    }
-  }
-
-  const indices = new Uint32Array(seg * seg * 6);
-  let ptr = 0;
-  for (let r = 0; r < seg; r++) {
-    for (let c = 0; c < seg; c++) {
-      const a = r * stride + c;
-      const b = a + stride;
-      indices[ptr++] = a;
-      indices[ptr++] = b;
-      indices[ptr++] = a + 1;
-      indices[ptr++] = a + 1;
-      indices[ptr++] = b;
-      indices[ptr++] = b + 1;
-    }
-  }
-
-  return glbDataUri(toGlb([{ name: opts.name, mesh: { positions, normals, uvs, indices } }], { quantize: true }));
-}
-
 interface Segment1D {
   center: number;
   length: number;
@@ -1079,26 +998,6 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
         seed: 73,
       },
     },
-    scree_ground: {
-      color: "#6b665c",
-      map: { texture: "rock_weathered_albedo" },
-      normal_map: { texture: "rock_weathered_normal" },
-      metallic_roughness_map: { texture: "rock_weathered_orm" },
-      occlusion_map: { texture: "rock_weathered_orm" },
-      normal_scale: 2.6,
-      roughness: 0.98,
-      metalness: 0,
-      specular: 0.22,
-      surface: {
-        pattern: "gravel",
-        color: "#3f392e",
-        scale: 0.72,
-        contrast: 0.58,
-        bump: 0.85,
-        roughness_variation: 0.35,
-        seed: 211,
-      },
-    },
     bedrock_rock: {
       color: "#7f7c74",
       map: { texture: "rock_weathered_albedo" },
@@ -1240,8 +1139,8 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     body: {
       type: "static",
       collider: "mesh",
-      friction: 0.90,
-      bounce: 0.03,
+      friction: 1.55,
+      bounce: 0.02,
     },
   };
 
@@ -1255,27 +1154,10 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
     body: {
       type: "static",
       collider: "mesh",
-      friction: 0.90,
-      bounce: 0.03,
+      friction: 1.65,
+      bounce: 0.02,
     },
   };
-
-  // Rocky granite scree & exposed bedrock aprons (NB3 `rock_weathered` PBR maps)
-  const screePatches = [
-    { id: "scree_plinth", cx: 0.8, cz: 0.6, rx: 9.2, rz: 8.6, lift: 0.06, uvScale: 0.28, seed: 401 },
-    { id: "scree_se", cx: 9.8, cz: 7.2, rx: 5.8, rz: 4.8, lift: 0.08, uvScale: 0.30, seed: 402 },
-    { id: "scree_w", cx: -10.5, cz: -2.0, rx: 6.4, rz: 5.2, lift: 0.08, uvScale: 0.28, seed: 403 },
-  ];
-  for (const p of screePatches) {
-    nodes[p.id] = {
-      mesh: {
-        geometry: { model: { src: buildGroundPatchGlb({ name: p.id, ...p }) } },
-        material: "scree_ground",
-        cast_shadows: false,
-        receive_shadows: true,
-      },
-    };
-  }
 
   // 3. Fractured highland granite bedrock outcrops (`collider: "mesh"`) embedded around the knoll.
   const outcrops: {
@@ -1327,8 +1209,8 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       body: {
         type: "static",
         collider: "mesh",
-        friction: 0.90,
-        bounce: 0.04,
+        friction: 1.50,
+        bounce: 0.03,
       },
     };
   }
@@ -1423,7 +1305,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       cast_shadows: true,
       receive_shadows: true,
     },
-    body: { type: "static", friction: 0.92, bounce: 0.0 },
+    body: { type: "static", friction: 1.50, bounce: 0.0 },
   };
   nodes.keep_plinth_upper = {
     transform: { position: [0, 3.675, 0] },
@@ -1433,7 +1315,7 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       cast_shadows: true,
       receive_shadows: true,
     },
-    body: { type: "static", friction: 0.92, bounce: 0.0 },
+    body: { type: "static", friction: 1.50, bounce: 0.0 },
   };
   nodes.keep_interior_floor = {
     transform: { position: [0, 3.86, 0] },
@@ -1531,8 +1413,8 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
         type: "dynamic",
         shape: { box: { size: colLocal } },
         mass,
-        friction: 0.84,
-        bounce: 0.04,
+        friction: 1.40,
+        bounce: 0.03,
         // Releases into live rigid-body simulation 0.10 s before impact so the
         // 37-course ashlar stack stays dead-level during the Act 1 hero arc.
         start: 1.88,
@@ -1879,12 +1761,125 @@ export function buildScene(assetsBase: string = ASSETS): Scene {
       type: "dynamic",
       collider: "convex",
       mass: 220000,
-      friction: 0.56,
-      bounce: 0.04,
+      friction: 0.92,
+      bounce: 0.03,
       start: 0.35,
       velocity: [11.6, -1.7, -0.6],
       spin: [-4, -14, -26],
     },
+  };
+
+  // 7. Layered sun-lit, shadow-receiving limestone dust plumes (`preset: "dust"`, `lit: true`).
+  // Neutral pale limestone albedo lets the low golden-hour sun warm sun-facing lobes while
+  // tower/boulder cast shadows drop lee lobes into cool zenith sky bounce.
+  nodes.dust_impact_breach = {
+    transform: { position: [-3.7, 10.6, 1.35] },
+    particles: particles({
+      preset: "dust",
+      lit: true,
+      burst: true,
+      start: 1.88,
+      count: 108,
+      emitter: { sphere: { radius: 1.25 } },
+      direction: [-0.72, 0.12, 0.48],
+      spread: 64,
+      speed: 4.4,
+      drag: 1.95,
+      size: 0.96,
+      grow: 3.5,
+      lifetime: 3.2,
+      gravity: [0.45, 0.08, -0.14],
+      colors: ["#dfd5c3cc", "#cdc2ae90", "#b9ae9a28"],
+      seed: 7101,
+    }),
+  };
+
+  nodes.dust_exit_blowout = {
+    transform: { position: [2.2, 6.8, 0.35] },
+    particles: particles({
+      preset: "dust",
+      lit: true,
+      burst: true,
+      start: 2.15,
+      count: 112,
+      emitter: { sphere: { radius: 1.55 } },
+      direction: [0.78, 0.36, 0.08],
+      spread: 60,
+      speed: 4.6,
+      drag: 1.6,
+      size: 1.00,
+      grow: 3.9,
+      lifetime: 4.8,
+      gravity: [0.68, 0.24, -0.22],
+      colors: ["#dcd1bfc2", "#cabfa98c", "#b5aa9628"],
+      seed: 7102,
+    }),
+  };
+
+  nodes.dust_ground_surge_w = {
+    transform: { position: [-2.4, 3.85, 2.7] },
+    particles: particles({
+      preset: "dust",
+      lit: true,
+      burst: true,
+      start: 2.38,
+      count: 112,
+      emitter: { box: { size: [6.4, 0.72, 6.0] } },
+      direction: [-0.46, 0.14, 0.86],
+      spread: 82,
+      speed: 4.6,
+      drag: 1.85,
+      size: 0.95,
+      grow: 3.8,
+      lifetime: 5.2,
+      gravity: [0.58, 0.06, -0.16],
+      colors: ["#dad0bdc4", "#c8bda78c", "#b3a89428"],
+      seed: 7103,
+    }),
+  };
+
+  nodes.dust_ground_surge_e = {
+    transform: { position: [3.4, 3.8, 0.9] },
+    particles: particles({
+      preset: "dust",
+      lit: true,
+      burst: true,
+      start: 2.55,
+      count: 116,
+      emitter: { box: { size: [7.2, 0.80, 6.4] } },
+      direction: [0.80, 0.20, 0.20],
+      spread: 78,
+      speed: 4.5,
+      drag: 1.75,
+      size: 1.00,
+      grow: 3.8,
+      lifetime: 5.4,
+      gravity: [0.68, 0.10, -0.18],
+      colors: ["#d8cebbc2", "#c6bba58a", "#b2a79328"],
+      seed: 7104,
+    }),
+  };
+
+  nodes.dust_collapse_billow = {
+    transform: { position: [0.4, 5.6, 0.3] },
+    particles: particles({
+      preset: "dust",
+      lit: true,
+      burst: true,
+      start: 2.75,
+      count: 124,
+      emitter: { box: { size: [6.8, 2.3, 6.0] } },
+      direction: [0.30, 0.92, -0.12],
+      spread: 56,
+      speed: 3.0,
+      drag: 1.25,
+      size: 1.12,
+      grow: 4.0,
+      lifetime: 5.8,
+      gravity: [0.88, 0.26, -0.28],
+      colors: ["#ded4c2b8", "#ccc1ac84", "#b6ab9724"],
+      seed: 7105,
+    }),
   };
 
   const { posKeys, lookKeys } = buildCameraTracks();
