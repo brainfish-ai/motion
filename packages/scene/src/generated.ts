@@ -5605,13 +5605,18 @@ export interface OutputConnections {
 /**
  * - `"spray"`: White water or wheel spray: bursts out fast, billows and fades.
  * - `"sparks"`: Hot sparks: bright, fast, falling and shrinking.
+ * - `"dust"`: Sun-lit, shadowed volumetric dust / stone smoke: wispy multi-octave puffs that billow, grow, rotate slowly, and catch directional sunlight and shadows.
  */
-export type ParticlePreset = "confetti" | "sparkles" | "embers" | "snow" | "starfield" | "bokeh" | "smoke" | "spray" | "sparks";
+export type ParticlePreset = "confetti" | "sparkles" | "embers" | "snow" | "starfield" | "bokeh" | "smoke" | "spray" | "sparks" | "dust";
 
 /**
  * A deterministic (seeded) GPU particle system.
  */
 export interface Particles {
+  /**
+   * Emit once as a burst from `start` instead of cycling continuously.
+   */
+  burst?: boolean;
   /**
    * Color over lifetime (evenly spaced gradient stops).
    */
@@ -5659,6 +5664,12 @@ export interface Particles {
    */
   lifetime?: number;
   /**
+   * Shade particles with the scene's lights, sky/ambient bounce and
+   * directional shadow map (soft volumetric wrap lighting + forward
+   * scattering). Default `false` (unlit). Enabled automatically by `dust`.
+   */
+  lit?: boolean;
+  /**
    * Tuned look; explicit fields override it.
    */
   preset?: ParticlePreset | null;
@@ -5683,6 +5694,10 @@ export interface Particles {
    * Range: min 0, max 180.
    */
   spread?: number | null;
+  /**
+   * Delay emission until this time in seconds (default 0).
+   */
+  start?: number;
   /**
    * Motion streaks: draw each particle stretched along its velocity over
    * this many seconds of travel (0.05 to 0.1 for rain-like snow, sparks,

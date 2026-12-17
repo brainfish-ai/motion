@@ -330,9 +330,10 @@ pub(crate) fn mesh_source() -> std::borrow::Cow<'static, str> {
     let src = std::borrow::Cow::Borrowed(crate::shader!("mesh.wgsl"));
     #[cfg(feature = "face")]
     let src: std::borrow::Cow<'static, str> = std::borrow::Cow::Owned({
-        const ENTRY: &str = "@fragment\nfn fs_mesh(in:VsOut,@builtin(front_facing)front:bool)->@location(0)vec4<f32>{";
+        const ENTRY: &str =
+            "@fragment\nfn fs_mesh(in:VsOut,@builtin(front_facing)front:bool)->@location(0)vec4f{";
         debug_assert_eq!(src.matches(ENTRY).count(), 1, "fs_mesh anchor");
-        src.replacen(ENTRY, "fn mesh_shade(in:VsOut,front:bool)->vec4<f32>{", 1)
+        src.replacen(ENTRY, "fn mesh_shade(in:VsOut,front:bool)->vec4f{", 1)
             + crate::shader!("skin_shading.wgsl")
             + crate::shader!("eye.wgsl")
             + crate::shader!("hair.wgsl")
@@ -499,8 +500,8 @@ pub(crate) fn surface_source() -> String {
     // spaces beside punctuation).
     let edits = [
         (
-            "\n@location(4)@interpolate(flat)params:vec4<f32>,\n",
-            "\n@location(4)@interpolate(flat)params:vec4<f32>,\n@location(5)@interpolate(flat)origin:vec3<f32>,\n",
+            "\n@location(4)@interpolate(flat)params:vec4f,\n",
+            "\n@location(4)@interpolate(flat)params:vec4f,\n@location(5)@interpolate(flat)origin:vec3f,\n",
         ),
         (
             "\nout.params=v.params;\n",
@@ -2001,6 +2002,14 @@ impl MeshPass {
     /// World height of the water this frame (after `build`).
     pub fn water_level(&self) -> Option<f32> {
         self.water_level
+    }
+
+    pub fn shadow_view(&self) -> &wgpu::TextureView {
+        &self.shadow_view
+    }
+
+    pub fn shadow_sampler(&self) -> &wgpu::Sampler {
+        &self.shadow_sampler
     }
 
     /// Make sure the reflection target exists at `width` x `height` (water

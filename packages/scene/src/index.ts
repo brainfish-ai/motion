@@ -55,6 +55,7 @@ import type {
   MoveDirection,
   Node,
   NodeTraceData,
+  Particles,
   PatchOp,
   Property,
   Riso,
@@ -162,6 +163,11 @@ export function boneChain(
 /** A text block. */
 export function text(content: string, options: Omit<Text, "content"> = {}): Text {
   return { content, ...options };
+}
+
+/** A deterministic particle emitter (`dust` is sun-lit and shadowed by default). */
+export function particles(options: Particles): Particles {
+  return options;
 }
 
 /** A named material for `scene.materials`. */

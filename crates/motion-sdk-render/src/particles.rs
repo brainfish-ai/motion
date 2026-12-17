@@ -13,9 +13,11 @@ use crate::linear;
 /// How a preset looks and moves.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Look {
-    /// Sprite kind in `sprite.wgsl` (1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star, 6 streak).
+    /// Sprite kind in `sprite.wgsl` (1 glow, 2 confetti, 3 bokeh, 4 smoke, 5 star, 6 streak, 7 dust).
     pub kind: f32,
     pub additive: bool,
+    /// Shade with scene lights, sky/ambient bounce and directional shadows.
+    pub lit: bool,
     /// Size multiplier at end of life.
     pub grow: f32,
     /// Fade in/out fractions of lifetime.
@@ -35,6 +37,7 @@ pub fn look(p: Option<ParticlePreset>) -> Look {
     let base = Look {
         kind: 1.0,
         additive: true,
+        lit: false,
         grow: 1.0,
         fade_in: 0.1,
         fade_out: 0.3,
@@ -115,6 +118,17 @@ pub fn look(p: Option<ParticlePreset>) -> Look {
             stretch: 0.05,
             ..base
         },
+        Some(ParticlePreset::Dust) => Look {
+            kind: 7.0,
+            additive: false,
+            lit: true,
+            grow: 3.8,
+            fade_in: 0.05,
+            fade_out: 0.68,
+            lift: 0.35,
+            drag: 1.5,
+            ..base
+        },
     }
 }
 
@@ -137,6 +151,7 @@ pub fn default_colors(p: Option<ParticlePreset>) -> &'static [[u8; 3]] {
         Some(ParticlePreset::Sparks) => {
             &[[0xff, 0xf4, 0xc0], [0xff, 0xa0, 0x40], [0xd0, 0x30, 0x08]]
         }
+        Some(ParticlePreset::Dust) => &[[0xd8, 0xcc, 0xb6], [0xb6, 0xa8, 0x92]],
         _ => &[[0xff, 0xff, 0xff]],
     }
 }
@@ -153,6 +168,8 @@ pub struct Particle {
     pub color: [f32; 4],
     /// Seconds since this particle was born.
     pub age: f32,
+    /// Normalized lifetime progress in 0..1.
+    pub life_k: f32,
     /// The gravity part of `position` (applied in world space for trails).
     pub fall: Vec3,
     /// Node-local velocity (streak sprites stretch along it).
@@ -225,6 +242,13 @@ impl System {
                 look.kind = 6.0;
             }
         }
+        if spec.lit {
+            look.lit = true;
+            look.additive = false;
+            if look.kind == 1.0 || look.kind == 4.0 {
+                look.kind = 7.0;
+            }
+        }
         let colors: Vec<[f32; 4]> = if spec.colors.is_empty() {
             default_colors(spec.preset)
                 .iter()
@@ -275,7 +299,8 @@ impl System {
     /// active). Returns `None` when invisible.
     pub fn eval(&self, i: u32, t: f64) -> Option<Particle> {
         let s = &self.spec;
-        let burst = matches!(s.preset, Some(ParticlePreset::Confetti));
+        let is_confetti = matches!(s.preset, Some(ParticlePreset::Confetti));
+        let burst = s.burst || is_confetti;
         let mut life = s.lifetime.max(1e-3);
         let mut t = t;
         // Cycles per loop: emission and twinkle repeat with the loop period.
@@ -288,12 +313,17 @@ impl System {
                 cycles = Some(n as u64);
             }
         }
+        let t = t - s.start;
+        if s.start > 0.0 && t < 0.0 {
+            return None;
+        }
         let mut rng = hash_seed(self.seed, i as u64, 0);
         let offset = rng.next_f32() as f64 * life;
         // Continuous emission: each particle restarts every `life` seconds,
-        // staggered by a random offset. Bursts (confetti) fire once (per loop).
+        // staggered by a random offset. Bursts fire once from `start` (per loop).
         let (age, cycle) = if burst {
-            (t - offset * 0.08, 0)
+            let spread = if is_confetti { 0.08 } else { 0.22 };
+            (t - offset * spread, 0)
         } else {
             let x = t + offset;
             let cycle = (x / life).floor().max(0.0) as u64;
@@ -366,7 +396,7 @@ impl System {
         if color[3] <= 0.002 {
             return None;
         }
-        let spin = if burst { 6.0 } else { 0.6 };
+        let spin = if is_confetti { 6.0 } else { 0.55 };
         Some(Particle {
             position,
             size,
@@ -374,6 +404,7 @@ impl System {
             phase,
             color,
             age: a,
+            life_k: k,
             fall,
             velocity,
         })

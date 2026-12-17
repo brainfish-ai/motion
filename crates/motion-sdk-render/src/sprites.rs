@@ -84,6 +84,10 @@ pub(crate) struct SpritePass {
     samples: u32,
     frame_group: wgpu::BindGroup,
     atlas_group: wgpu::BindGroup,
+    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    atlas_layout: wgpu::BindGroupLayout,
+    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    sampler: wgpu::Sampler,
     atlas_tex: wgpu::Texture,
     atlas: Atlas,
     texts: Vec<TextItem>,
@@ -92,6 +96,10 @@ pub(crate) struct SpritePass {
     buffer: wgpu::Buffer,
     capacity: usize,
     count: u32,
+    /// Instances from here to `overlay_start` are lit particles (drawn after
+    /// transparent meshes so sky domes and water sit behind dust plumes).
+    #[cfg(feature = "lit-particles")]
+    lit_start: u32,
     /// Instances from here on are overlay text.
     overlay_start: u32,
     /// Legacy color management: colors are used as-is.
@@ -217,6 +225,9 @@ impl SpritePass {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame_buf: &wgpu::Buffer,
+        shadow_view: &wgpu::TextureView,
+        shadow_sampler: &wgpu::Sampler,
+        #[cfg(all(feature = "print", feature = "lit-particles"))] depth_view: &wgpu::TextureView,
         samples: u32,
     ) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -230,16 +241,39 @@ impl SpritePass {
         });
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sprite-frame"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    #[cfg(feature = "lit-particles")]
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    #[cfg(not(feature = "lit-particles"))]
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
                 },
-                count: None,
-            }],
+                #[cfg(feature = "lit-particles")]
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                #[cfg(feature = "lit-particles")]
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
+            ],
         });
         let atlas_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("sprite-atlas"),
@@ -260,6 +294,17 @@ impl SpritePass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -267,13 +312,27 @@ impl SpritePass {
             bind_group_layouts: &[Some(&frame_layout), Some(&atlas_layout)],
             immediate_size: 0,
         });
+        #[cfg(not(feature = "lit-particles"))]
+        let _ = (shadow_view, shadow_sampler);
         let frame_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sprite-frame"),
             layout: &frame_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: frame_buf.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: frame_buf.as_entire_binding(),
+                },
+                #[cfg(feature = "lit-particles")]
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(shadow_view),
+                },
+                #[cfg(feature = "lit-particles")]
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(shadow_sampler),
+                },
+            ],
         });
         let atlas_tex = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("glyph-atlas"),
@@ -309,6 +368,11 @@ impl SpritePass {
                     binding: 1,
                     resource: wgpu::BindingResource::Sampler(&sampler),
                 },
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(depth_view),
+                },
             ],
         });
         let pipeline = build_pipeline(device, &module, &layout, samples);
@@ -319,6 +383,10 @@ impl SpritePass {
             samples,
             frame_group,
             atlas_group,
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            atlas_layout,
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            sampler,
             atlas_tex,
             atlas: Atlas::new(),
             texts: Vec::new(),
@@ -327,6 +395,8 @@ impl SpritePass {
             buffer: sprite_buffer(device, 256),
             capacity: 256,
             count: 0,
+            #[cfg(feature = "lit-particles")]
+            lit_start: 0,
             overlay_start: 0,
             legacy: false,
         };
@@ -500,7 +570,7 @@ impl SpritePass {
 
     /// Per-frame CPU work: animate glyphs and evaluate particles.
     /// Returns (text nodes drawn, particles drawn).
-    pub fn build(&mut self, frame: &FrameState, t: f64) -> (u32, u32) {
+    pub fn build(&mut self, frame: &FrameState, t: f64, cam_pos: Vec3) -> (u32, u32) {
         self.instances.clear();
         #[cfg_attr(not(feature = "stylise"), allow(unused_mut))]
         let mut texts = push_texts(
@@ -514,55 +584,85 @@ impl SpritePass {
         );
         let mut particles = 0;
         let span = self.trail_span().unwrap_or(1.0) as f32;
-        for item in &self.particles {
-            let n = item.node as usize;
-            if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
-                continue;
+        #[cfg(feature = "lit-particles")]
+        let passes: &[bool] = &[false, true];
+        #[cfg(not(feature = "lit-particles"))]
+        let passes: &[bool] = &[false];
+        for &lit_pass in passes {
+            #[cfg(feature = "lit-particles")]
+            if lit_pass {
+                self.lit_start = self.instances.len().min(self.capacity) as u32;
             }
-            let world: Mat4 = frame.world[n];
-            let opacity = frame.world_opacity[n];
-            let look = item.system.look;
-            let trail = item.history.len() == TRAIL_SAMPLES + 1;
-            for i in 0..item.system.count() {
-                let Some(p) = item.system.eval(i, t) else {
+            for item in &self.particles {
+                let look = item.system.look;
+                #[cfg(feature = "lit-particles")]
+                if look.lit != lit_pass {
                     continue;
-                };
-                let (c, vel): (Vec3, Vec3) = if trail {
-                    // Where the emitter was when this particle was born.
-                    let x = (p.age / span.max(1e-3)).clamp(0.0, 1.0) * TRAIL_SAMPLES as f32;
-                    let j = (x as usize).min(TRAIL_SAMPLES - 1);
-                    let (a, b) = (item.history[j], item.history[j + 1]);
-                    let born = a + (b - a) * (x - j as f32);
-                    let g = Vec3::from(item.system.spec.gravity) * p.age;
-                    (
-                        born.transform_point3(p.position - p.fall) + p.fall,
-                        born.transform_vector3(p.velocity - g) + g,
-                    )
-                } else {
-                    (
-                        world.transform_point3(p.position),
-                        world.transform_vector3(p.velocity),
-                    )
-                };
-                particles += 1;
-                self.instances.push(SpriteRaw {
-                    m: [
-                        [vel.x, vel.y, vel.z, 0.0],
-                        [0.0; 4],
-                        [0.0; 4],
-                        [c.x, c.y, c.z, 1.0],
-                    ],
-                    rect: [p.size, p.rotation, p.phase, 0.0],
-                    uv: [0.0; 4],
-                    color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],
-                    style: [
-                        look.kind,
-                        if look.additive { 1.0 } else { 0.0 },
-                        1.0,
-                        look.stretch,
-                    ],
-                    clip: [[0.0; 4]; 2],
-                });
+                }
+                #[cfg(not(feature = "lit-particles"))]
+                let _ = lit_pass;
+                let n = item.node as usize;
+                if !frame.world_visible[n] || frame.world_opacity[n] <= 0.0 {
+                    continue;
+                }
+                let world: Mat4 = frame.world[n];
+                let opacity = frame.world_opacity[n];
+                let trail = item.history.len() == TRAIL_SAMPLES + 1;
+                for i in 0..item.system.count() {
+                    let Some(p) = item.system.eval(i, t) else {
+                        continue;
+                    };
+                    let (c, vel): (Vec3, Vec3) = if trail {
+                        // Where the emitter was when this particle was born.
+                        let x = (p.age / span.max(1e-3)).clamp(0.0, 1.0) * TRAIL_SAMPLES as f32;
+                        let j = (x as usize).min(TRAIL_SAMPLES - 1);
+                        let (a, b) = (item.history[j], item.history[j + 1]);
+                        let born = a + (b - a) * (x - j as f32);
+                        let g = Vec3::from(item.system.spec.gravity) * p.age;
+                        (
+                            born.transform_point3(p.position - p.fall) + p.fall,
+                            born.transform_vector3(p.velocity - g) + g,
+                        )
+                    } else {
+                        (
+                            world.transform_point3(p.position),
+                            world.transform_vector3(p.velocity),
+                        )
+                    };
+                    particles += 1;
+                    self.instances.push(SpriteRaw {
+                        m: [
+                            [vel.x, vel.y, vel.z, 0.0],
+                            [(c - cam_pos).length_squared(), 0.0, 0.0, 0.0],
+                            [0.0; 4],
+                            [c.x, c.y, c.z, 1.0],
+                        ],
+                        rect: [p.size, p.rotation, p.phase, p.life_k],
+                        uv: [0.0; 4],
+                        color: [p.color[0], p.color[1], p.color[2], p.color[3] * opacity],
+                        style: [
+                            look.kind,
+                            if look.additive { 1.0 } else { 0.0 },
+                            if look.lit { 1.0 } else { 0.0 },
+                            look.stretch,
+                        ],
+                        clip: [[0.0; 4]; 2],
+                    });
+                }
+            }
+        }
+        #[cfg(feature = "lit-particles")]
+        {
+            let start = self.lit_start as usize;
+            if start < self.instances.len() {
+                let lit = &mut self.instances[start..];
+                for i in 1..lit.len() {
+                    let mut j = i;
+                    while j > 0 && lit[j - 1].m[1][0] < lit[j].m[1][0] {
+                        lit.swap(j - 1, j);
+                        j -= 1;
+                    }
+                }
             }
         }
         self.overlay_start = self.instances.len().min(self.capacity) as u32;
@@ -592,28 +692,67 @@ impl SpritePass {
         }
     }
 
-    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
-        if self.count == 0 {
+    fn draw_range<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, start: u32, end: u32) {
+        if end <= start {
             return;
         }
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.frame_group, &[]);
         pass.set_bind_group(1, &self.atlas_group, &[]);
         pass.set_vertex_buffer(0, self.buffer.slice(..));
-        pass.draw(0..6, 0..self.overlay_start);
+        pass.draw(0..6, start..end);
+    }
+
+    pub fn draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        #[cfg(feature = "lit-particles")]
+        let end = self.lit_start;
+        #[cfg(not(feature = "lit-particles"))]
+        let end = self.overlay_start;
+        self.draw_range(pass, 0, end);
+    }
+
+    /// Lit particles, drawn after transparent meshes so sky domes and water
+    /// stay behind volumetric dust plumes.
+    #[cfg(feature = "lit-particles")]
+    pub fn draw_lit<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        self.draw_range(pass, self.lit_start, self.overlay_start);
     }
 
     /// Overlay text (`overlay` nodes), drawn into the overlay target.
     #[cfg(feature = "stylise")]
     pub fn draw_overlay<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
-        if self.count <= self.overlay_start {
-            return;
-        }
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.frame_group, &[]);
-        pass.set_bind_group(1, &self.atlas_group, &[]);
-        pass.set_vertex_buffer(0, self.buffer.slice(..));
-        pass.draw(0..6, self.overlay_start..self.count);
+        self.draw_range(pass, self.overlay_start, self.count);
+    }
+
+    /// Whether any particle system uses lit volumetric shading.
+    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    pub fn has_lit(&self) -> bool {
+        self.particles.iter().any(|p| p.system.look.lit)
+    }
+
+    /// Rebind the opaque G-buffer depth texture used for soft particle depth fade.
+    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    pub fn set_depth_view(&mut self, device: &wgpu::Device, depth_view: &wgpu::TextureView) {
+        self.atlas_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("sprite-atlas"),
+            layout: &self.atlas_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(
+                        &self.atlas_tex.create_view(&Default::default()),
+                    ),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(depth_view),
+                },
+            ],
+        });
     }
 
     /// Whether any text node is an overlay.

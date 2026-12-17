@@ -37,12 +37,37 @@ fn select_features(src: &str) -> String {
 
 /// Strip `//` comments, indentation, blank lines and the spaces beside
 /// punctuation (WGSL has no string literals, so `//` always starts a
-/// comment). One statement stays per line. Runtime hooks that splice the
-/// source match these minified lines.
+/// comment). One statement stays per line so line-based `#` feature markers,
+/// splices, and cross-shader brotli back-references match.
 fn minify(src: &str) -> String {
     let mut out = String::with_capacity(src.len() / 2);
     for line in src.lines() {
-        let code = compact(line.split("//").next().unwrap_or("").trim());
+        let stripped = line
+            .split("//")
+            .next()
+            .unwrap_or("")
+            .trim()
+            .replace("vec2<f32>", "vec2f")
+            .replace("vec3<f32>", "vec3f")
+            .replace("vec4<f32>", "vec4f")
+            .replace("vec2<i32>", "vec2i")
+            .replace("vec3<i32>", "vec3i")
+            .replace("vec4<i32>", "vec4i")
+            .replace("vec2<u32>", "vec2u")
+            .replace("vec3<u32>", "vec3u")
+            .replace("vec4<u32>", "vec4u")
+            .replace("mat2x2<f32>", "mat2x2f")
+            .replace("mat3x3<f32>", "mat3x3f")
+            .replace("mat4x4<f32>", "mat4x4f");
+        let code = compact(&stripped)
+            .replace("vec2f(0.0,0.0)", "vec2f()")
+            .replace("vec3f(0.0,0.0,0.0)", "vec3f()")
+            .replace("vec4f(0.0,0.0,0.0,0.0)", "vec4f()")
+            .replace("vec2f(0.0)", "vec2f()")
+            .replace("vec3f(0.0)", "vec3f()")
+            .replace("vec4f(0.0)", "vec4f()")
+            .replace("vec2f(1.0,1.0)", "vec2f(1.0)")
+            .replace("vec3f(1.0,1.0,1.0)", "vec3f(1.0)");
         if !code.is_empty() {
             out.push_str(&code);
             out.push('\n');

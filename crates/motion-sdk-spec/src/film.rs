@@ -848,6 +848,9 @@ fn blank() -> Particles {
         glow: None,
         stretch: None,
         trail: false,
+        lit: false,
+        burst: false,
+        start: 0.0,
     }
 }
 
