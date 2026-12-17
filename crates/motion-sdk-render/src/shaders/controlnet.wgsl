@@ -316,24 +316,29 @@ fn shade_mesh(in: VsOut, front: bool, actor: bool) -> MrtOut {
         let fill_diff = clay_base * fill_col * (max((dot(n, fill_dir) + 0.25) / 1.25, 0.0) / PI);
         let rim_ndl = max(dot(n, rim_dir), 0.0);
         let fres = pow(max(1.0 - max(dot(n, v), 0.0), 0.0), 3.0);
-        let rim_term = rim_col * (rim_ndl * 0.24 + fres * 0.50);
+        let rim_term = rim_col * (rim_ndl * 0.20 + fres * 0.34);
         let amb = clay_base * mix(amb_gnd, amb_sky, n.y * 0.5 + 0.5);
-        let spec_broad = ggx_spec(n, v, key_dir, 0.55) * 0.40;
-        let spec_tight = ggx_spec(n, v, key_dir, 0.28) * 0.18;
+        let spec_broad = ggx_spec(n, v, key_dir, 0.55) * 0.26;
+        let spec_tight = ggx_spec(n, v, key_dir, 0.28) * 0.11;
         let spec = key_col * (spec_broad + spec_tight) * max(ndl, 0.0) * shadow;
         hdr = key_diff + fill_diff + amb + rim_term + spec;
     } else {
         // Set geometry folds into the cyclorama: floors take the key pool
-        // around the actors and fade to the horizon tone, walls stay darker.
+        // around the actors and fade to the horizon tone; walls continue
+        // that tone at their base and darken with height, so the
+        // floor/wall seam reads as a sweep rather than a hard corner.
         let pal = cyc_palette(mood);
         let dxz = in.world_pos.xz - u.stage.xz;
         let pool = exp(-dot(dxz, dxz) / max(u.stage.w * u.stage.w, 1e-3));
         let floor_w = smoothstep(0.35, 0.85, n.y);
         let floor_col = mix(pal.horizon, pal.pool, pool);
-        let wall_col = mix(pal.horizon * 0.85, pal.pool * 0.62, pool)
-            * (0.55 + 0.45 * max((ndl + 0.3) / 1.3, 0.0));
+        let rise = smoothstep(0.0, 4.5, in.world_pos.y - u.stage.y);
+        let wall_col = mix(pal.horizon, pal.top, rise)
+            * (0.88 + 0.12 * max((ndl + 0.3) / 1.3, 0.0));
         let base = mix(wall_col, floor_col, floor_w);
-        let lit = mix(0.36, 1.0, shadow);
+        // Cast shadows stay soft so they ground the actors without
+        // competing with them; contact occlusion carries the planting.
+        let lit = mix(0.62, 1.0, shadow);
         hdr = base * lit * contact_occlusion(in.world_pos, n) * vignette(in.clip.xy);
     }
     let clay_rgb = select(hdr, studio_finalize(hdr, in.clip.xy), u.key_dir.w > 0.5);
