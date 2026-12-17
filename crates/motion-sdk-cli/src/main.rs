@@ -202,12 +202,16 @@ struct RenderArgs {
     #[arg(long, conflicts_with = "require_seamless")]
     no_loop_check: bool,
     /// Synchronized ControlNet previz output: quad (2x2 clay/depth/normal/pose),
-    /// clay, depth, normal, pose, all, or comma-separated list.
+    /// clay, depth, normal, pose, overlay, all, or comma-separated list.
     #[arg(long, value_name = "MODE")]
     controlnet: Option<String>,
     /// Studio clay lighting mood for --controlnet: studio, void, rembrandt, noir, overhead.
     #[arg(long, default_value = "studio", value_name = "MOOD")]
     controlnet_mood: String,
+    /// Depth range for --controlnet: matte (actors in the bright band, set
+    /// receding below them) or raw (one ramp by camera distance).
+    #[arg(long, default_value = "matte", value_name = "MODE")]
+    controlnet_depth: String,
     /// Render a fast storyboard contact-sheet PNG (default 3x3) instead of a
     /// single frame or video.
     #[arg(long)]
@@ -712,8 +716,16 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
                 args.controlnet_mood
             )
         })?;
+    let cn_depth = motion_sdk_render::controlnet::DepthMode::parse(&args.controlnet_depth)
+        .ok_or_else(|| {
+            format!(
+                "unknown --controlnet-depth {:?} (expected: matte, raw)",
+                args.controlnet_depth
+            )
+        })?;
     let cn_opts = motion_sdk_render::controlnet::ControlNetOptions {
         mood: cn_mood,
+        depth_mode: cn_depth,
         ..Default::default()
     };
 

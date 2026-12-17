@@ -137,8 +137,9 @@ Give only `--width` or only `--height` and the other side keeps the shape the ta
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--controlnet <MODE>` | off | Synchronized ControlNet output: `quad` (2x2 clay/depth/normal/OpenPose), `clay`, `depth`, `normal`, `pose`, `all`, or a comma-separated list. Works with `-t` (still), `--export`/`--preset` (MP4/GIF/PNG sequence), and `--contact-sheet`. |
+| `--controlnet <MODE>` | off | Synchronized ControlNet output: `quad` (2x2 clay/depth/normal/OpenPose), `clay`, `depth`, `normal`, `pose`, `overlay` (OpenPose skeleton with keypoint rings over the dimmed clay pass, for checking landmark registration), `all`, or a comma-separated list. Works with `-t` (still), `--export`/`--preset` (MP4/GIF/PNG sequence), and `--contact-sheet`. |
 | `--controlnet-mood <MOOD>` | `studio` | Studio clay cyclorama lighting mood for `--controlnet`: `studio`, `void`, `rembrandt`, `noir`, or `overhead`. |
+| `--controlnet-depth <MODE>` | `matte` | Depth range for `--controlnet`: `matte` puts the actors in the bright upper band over their own extent so feet stay separate from the floor, and the set recedes below them; `raw` is one inverse-linear ramp by camera distance over the whole scene. |
 | `--contact-sheet` | off | Export a fast storyboard contact-sheet PNG (default 3x3) sampling shots or uniform midpoints across the scene duration. |
 | `--sheet-cols <N>` | `3` | Contact-sheet grid columns (with `--contact-sheet`). |
 | `--sheet-rows <N>` | `3` | Contact-sheet grid rows (with `--contact-sheet`). |
