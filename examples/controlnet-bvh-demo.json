@@ -56,7 +56,9 @@
     }
   ],
   "environment": {
-    "background": "#181a1f",
+    "background": {
+      "solid": "#181a1f"
+    },
     "reflections": "studio"
   },
   "lighting": {
@@ -111,7 +113,7 @@
   },
   "timeline": {
     "duration": 6.0,
-    "loop": "repeat"
+    "loop": "loop"
   },
   "exports": {
     "controlnet_video": {
@@ -256,7 +258,7 @@
             "src": "assets/characters/mannequin-f.glb",
             "animation": {
               "clip": "bvh-mirror:assets/mocap/studio-kata.bvh",
-              "time_offset": 1.2,
+              "offset": 1.2,
               "plant_feet": true
             }
           }
