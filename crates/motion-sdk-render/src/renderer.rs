@@ -1170,7 +1170,39 @@ impl Renderer {
     /// Store an already parsed model for `src` (tests that tweak models).
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
+        #[cfg(feature = "physics")]
+        let collider_mesh = {
+            let expanded = scene.expanded();
+            let used = expanded.nodes.values().any(|n| {
+                n.body.as_ref().is_some_and(|b| b.collider.is_some())
+                    && matches!(
+                        n.mesh.as_ref().map(|m| &m.geometry),
+                        Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
+                    )
+            });
+            used.then(|| {
+                let md = model.select(None, None);
+                let vertices = md
+                    .vertices
+                    .iter()
+                    .map(|v| glam::Vec3::from(v.position))
+                    .collect::<Vec<_>>();
+                let triangles = md
+                    .indices
+                    .chunks_exact(3)
+                    .map(|c| [c[0], c[1], c[2]])
+                    .collect::<Vec<_>>();
+                motion_sdk_core::physics::ColliderMesh {
+                    vertices,
+                    triangles,
+                }
+            })
+        };
         self.meshes.insert_model(src, model);
+        #[cfg(feature = "physics")]
+        if let Some(cm) = collider_mesh {
+            self.evaluator.insert_collider_mesh(scene, src, cm);
+        }
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
