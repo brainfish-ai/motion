@@ -2279,6 +2279,7 @@ impl Renderer {
         let set = self.meshes.opaque_set_bounds();
         let mut b = crate::controlnet::auto_depth_bounds(
             self.last_view,
+            self.last_proj,
             &set,
             &actors,
             self.last_cam_pos,

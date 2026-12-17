@@ -164,23 +164,40 @@ pub struct DepthBounds {
     pub scene_span: f32,
 }
 
-/// Fit [`DepthBounds`] to the actors' joints (padded by body thickness) and
-/// the set's bounding spheres `(center, radius)` in view space `view`.
+/// Fit [`DepthBounds`] to the actors' joints in (or just outside) the frame
+/// of `view`/`proj`, padded by body thickness, and to the set's bounding
+/// spheres `(center, radius)`.
 pub fn auto_depth_bounds(
     view: Mat4,
+    proj: Mat4,
     set: &[(Vec3, f32)],
     actors: &[ActorPose],
     cam_pos: Vec3,
     cam_target: Vec3,
 ) -> DepthBounds {
     const BODY_PAD: f32 = 0.2;
-    const MIN_ACTOR_SPAN: f32 = 0.7;
+    const MIN_ACTOR_SPAN: f32 = 0.45;
+    // Joints this far past the frame edge (in NDC) still shape the band, so
+    // limbs reaching in from off-screen keep their depth.
+    const FRAME_MARGIN: f32 = 1.3;
     let vz = |p: Vec3| -(view * Vec4::new(p.x, p.y, p.z, 1.0)).z;
+    let view_proj = proj * view;
+    let in_frame = |p: Vec3| {
+        let c = view_proj * Vec4::new(p.x, p.y, p.z, 1.0);
+        c.w > 0.05 && c.x.abs() <= FRAME_MARGIN * c.w && c.y.abs() <= FRAME_MARGIN * c.w
+    };
 
+    let joints = || actors.iter().flat_map(|a| a.joints.iter().flatten());
+    let framed: Vec<Vec3> = joints().copied().filter(|p| in_frame(*p)).collect();
+    let fit: Vec<Vec3> = if framed.is_empty() {
+        joints().copied().collect()
+    } else {
+        framed
+    };
     let mut a_min = f32::INFINITY;
     let mut a_max = f32::NEG_INFINITY;
-    for p in actors.iter().flat_map(|a| a.joints.iter().flatten()) {
-        let z = vz(*p);
+    for p in fit {
+        let z = vz(p);
         if z > 0.05 {
             a_min = a_min.min(z);
             a_max = a_max.max(z);
@@ -216,5 +233,67 @@ pub fn auto_depth_bounds(
         actor_span: actor_far - actor_near,
         scene_near,
         scene_span: (set_far - scene_near).max(1.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mocap::HumanoidBone;
+
+    fn actor_at(x: f32, z: f32) -> ActorPose {
+        let mut a = ActorPose::default();
+        for (b, y) in [
+            (HumanoidBone::Pelvis, 0.95),
+            (HumanoidBone::Chest, 1.32),
+            (HumanoidBone::Neck, 1.48),
+            (HumanoidBone::Head, 1.62),
+            (HumanoidBone::LFoot, 0.05),
+            (HumanoidBone::RFoot, 0.05),
+        ] {
+            a.joints[b as usize] = Some(Vec3::new(x, y, z));
+        }
+        a
+    }
+
+    fn camera(pos: Vec3, target: Vec3, fov_deg: f32) -> (Mat4, Mat4) {
+        (
+            glam::camera::rh::view::look_at_mat4(pos, target, Vec3::Y),
+            glam::camera::rh::proj::directx::perspective(
+                fov_deg.to_radians(),
+                16.0 / 9.0,
+                0.1,
+                100.0,
+            ),
+        )
+    }
+
+    #[test]
+    fn depth_band_fits_only_framed_actors() {
+        let near_actor = actor_at(0.0, 0.0);
+        let far_actor = actor_at(-3.0, -6.0);
+        let (pos, target) = (Vec3::new(0.0, 1.62, 1.2), Vec3::new(0.0, 1.62, 0.0));
+        let (view, proj) = camera(pos, target, 14.0);
+        let both = [near_actor.clone(), far_actor];
+        let close = auto_depth_bounds(view, proj, &[], &both, pos, target);
+        let alone = auto_depth_bounds(view, proj, &[], &[near_actor], pos, target);
+        assert_eq!(close, alone, "an off-screen actor must not widen the band");
+        assert!(close.actor_span < 0.5, "close-up band {close:?}");
+    }
+
+    #[test]
+    fn depth_band_keeps_a_minimum_span_and_falls_back_off_screen() {
+        let a = actor_at(0.0, 0.0);
+        let (pos, target) = (Vec3::new(0.0, 1.0, 4.0), Vec3::new(0.0, 1.0, 0.0));
+        let (view, proj) = camera(pos, target, 40.0);
+        let b = auto_depth_bounds(view, proj, &[], std::slice::from_ref(&a), pos, target);
+        assert!(b.actor_span >= 0.45 - 1e-5);
+        assert!(b.actor_near < 4.0 && b.actor_near + b.actor_span > 4.0);
+        assert!(b.scene_near < b.actor_near && b.scene_span > b.actor_span);
+
+        let away = Vec3::new(0.0, 1.0, 8.0);
+        let (view, proj) = camera(pos, away, 40.0);
+        let b = auto_depth_bounds(view, proj, &[], &[a], pos, away);
+        assert!(b.actor_span.is_finite() && b.actor_span >= 0.45 - 1e-5);
     }
 }
