@@ -21,6 +21,8 @@ pub enum ControlNetPassKind {
     Normal,
     Pose,
     Quad,
+    /// Diagnostic: OpenPose skeleton over the clay pass with ringed keypoints.
+    Overlay,
 }
 
 impl ControlNetPassKind {
@@ -31,6 +33,7 @@ impl ControlNetPassKind {
             Self::Normal => "normal",
             Self::Pose => "pose",
             Self::Quad => "quad",
+            Self::Overlay => "overlay",
         }
     }
 
@@ -41,6 +44,7 @@ impl ControlNetPassKind {
             Self::Normal => frame.normal.clone(),
             Self::Pose => frame.pose.clone(),
             Self::Quad => frame.quad(gutter),
+            Self::Overlay => frame.pose_overlay(),
         }
     }
 }
@@ -66,6 +70,9 @@ impl ControlNetMode {
                 "pose" | "openpose" | "skeleton" => {
                     push_unique(&mut passes, ControlNetPassKind::Pose)
                 }
+                "overlay" | "pose-overlay" | "pose_overlay" => {
+                    push_unique(&mut passes, ControlNetPassKind::Overlay)
+                }
                 "all" => {
                     for p in [
                         ControlNetPassKind::Clay,
@@ -78,7 +85,7 @@ impl ControlNetMode {
                 }
                 other => {
                     return Err(format!(
-                        "unknown controlnet pass {other:?} (expected: quad, clay, depth, normal, pose, all)"
+                        "unknown controlnet pass {other:?} (expected: quad, clay, depth, normal, pose, overlay, all)"
                     ));
                 }
             }
@@ -340,6 +347,10 @@ mod tests {
                 ControlNetPassKind::Pose,
                 ControlNetPassKind::Depth,
             ]
+        );
+        assert_eq!(
+            ControlNetMode::parse("overlay").unwrap().passes,
+            vec![ControlNetPassKind::Overlay]
         );
         assert!(ControlNetMode::parse("invalid").is_err());
     }

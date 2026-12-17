@@ -158,8 +158,8 @@ pub fn export_storyboard(
     let rows = sb.rows.max(1);
     let count = (cols * rows) as usize;
 
-    let tile_w = sb.tile_width.clamp(64, 2048);
-    let tile_h = sb.tile_height.unwrap_or_else(|| {
+    let mut tile_w = sb.tile_width.clamp(64, 2048);
+    let mut tile_h = sb.tile_height.unwrap_or_else(|| {
         let aspect = resolved.height.max(1) as f64 / resolved.width.max(1) as f64;
         ((tile_w as f64 * aspect).round() as u32).clamp(64, 2048)
     });
@@ -170,9 +170,22 @@ pub fn export_storyboard(
         sb.times.iter().copied().take(count).collect()
     };
 
+    // A quad tile renders each pass at half the tile so the 2×2 lands on the
+    // tile pixel for pixel instead of being downsampled.
+    let quad_gutter = sb.controlnet.as_ref().map_or(0, |(_, o)| o.gutter.min(4));
+    let (render_w, render_h) = match &sb.controlnet {
+        Some((ControlNetPassKind::Quad, _)) => {
+            let pw = (tile_w.saturating_sub(3 * quad_gutter) / 2).max(32);
+            let ph = (tile_h.saturating_sub(3 * quad_gutter) / 2).max(32);
+            tile_w = 2 * pw + 3 * quad_gutter;
+            tile_h = 2 * ph + 3 * quad_gutter;
+            (pw, ph)
+        }
+        _ => (tile_w, tile_h),
+    };
     let ro = RenderOptions {
-        width: tile_w,
-        height: tile_h,
+        width: render_w,
+        height: render_h,
         framing: resolved.framing,
     };
 
@@ -181,7 +194,7 @@ pub fn export_storyboard(
         let img = match &sb.controlnet {
             Some((pass, cn_opts)) => {
                 let cf = renderer.render_controlnet(t, ro, cn_opts)?;
-                pass.extract(&cf, cn_opts.gutter.min(4))
+                pass.extract(&cf, quad_gutter)
             }
             None => renderer.render(t, ro)?,
         };
