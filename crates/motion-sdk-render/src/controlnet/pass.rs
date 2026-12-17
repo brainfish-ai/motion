@@ -3,7 +3,7 @@
 //! GPU MRT pass, 4× MSAA nearest-depth resolve (native/WebGPU), single-sample
 //! WebGL2 fallback, and canvas presenter for synchronized ControlNet output.
 
-use super::{ClayMood, ControlNetOptions, ControlNetView};
+use super::{ActorPose, ClayMood, ControlNetOptions, ControlNetView, DepthBounds, DepthMode};
 use crate::geometry::Vertex;
 use crate::gpu::Gpu;
 use crate::image::Image;
@@ -29,7 +29,65 @@ struct ControlNetUniform {
     cam_pos: [f32; 4],
     key_dir: [f32; 4],
     depth_params: [f32; 4],
+    scene_depth: [f32; 4],
+    shadow_tile: [f32; 4],
+    stage: [f32; 4],
     viewport: [f32; 4],
+    feet: [[f32; 4]; MAX_FEET],
+    bodies: [[f32; 4]; MAX_BODIES],
+}
+
+const MAX_FEET: usize = 8;
+const MAX_BODIES: usize = 4;
+const FOOT_CONTACT_RADIUS: f32 = 0.15;
+const BODY_OCCLUSION_RADIUS: f32 = 0.42;
+
+/// Floor-contact inputs for the clay set shading: the actors' centre on the
+/// ground with a key-pool radius, ankles and pelvises.
+fn stage_contacts(
+    actors: &[ActorPose],
+) -> ([f32; 4], [[f32; 4]; MAX_FEET], [[f32; 4]; MAX_BODIES]) {
+    use crate::mocap::HumanoidBone as B;
+    let mut feet = [[0.0; 4]; MAX_FEET];
+    let mut bodies = [[0.0; 4]; MAX_BODIES];
+    let (mut nf, mut nb) = (0, 0);
+    let (mut sum, mut cnt, mut ground) = (Vec3::ZERO, 0.0f32, f32::INFINITY);
+    let mut lo = Vec3::splat(f32::INFINITY);
+    let mut hi = Vec3::splat(f32::NEG_INFINITY);
+    for a in actors {
+        for foot in [B::LFoot, B::RFoot] {
+            if let Some(p) = a.joints[foot as usize] {
+                ground = ground.min(p.y);
+                if nf < MAX_FEET {
+                    feet[nf] = [p.x, p.y, p.z, FOOT_CONTACT_RADIUS];
+                    nf += 1;
+                }
+            }
+        }
+        if let Some(p) = a.joints[B::Pelvis as usize] {
+            sum += p;
+            cnt += 1.0;
+            lo = lo.min(p);
+            hi = hi.max(p);
+            if nb < MAX_BODIES {
+                bodies[nb] = [p.x, p.y, p.z, BODY_OCCLUSION_RADIUS];
+                nb += 1;
+            }
+        }
+    }
+    let stage = if cnt > 0.0 {
+        let c = sum / cnt;
+        let spread = Vec3::new(hi.x - lo.x, 0.0, hi.z - lo.z).length();
+        let ground = if ground.is_finite() {
+            ground - 0.08
+        } else {
+            0.0
+        };
+        [c.x, ground, c.z, 2.6 + spread * 0.6]
+    } else {
+        [0.0, 0.0, 0.0, 3.0]
+    };
+    (stage, feet, bodies)
 }
 
 #[repr(C)]
@@ -73,7 +131,8 @@ pub(crate) struct ControlNetPass {
     use_msaa: bool,
     mrt_bgl: wgpu::BindGroupLayout,
     backdrop_pipe: wgpu::RenderPipeline,
-    mesh_pipe: wgpu::RenderPipeline,
+    actor_pipe: wgpu::RenderPipeline,
+    set_pipe: wgpu::RenderPipeline,
     resolve_bgl: Option<wgpu::BindGroupLayout>,
     resolve_pipe: Option<wgpu::RenderPipeline>,
     present_bgl: wgpu::BindGroupLayout,
@@ -191,51 +250,55 @@ impl ControlNetPass {
             cache: None,
         });
 
-        let mesh_pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("controlnet mesh"),
-            layout: Some(&mrt_layout),
-            vertex: wgpu::VertexState {
-                module: &mrt_shader,
-                entry_point: Some("vs_mesh"),
-                compilation_options: Default::default(),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<Vertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &VERTEX_ATTRS,
-                    }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<InstanceRaw>() as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &InstanceRaw::ATTRS,
-                    }),
-                ],
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &mrt_shader,
-                entry_point: Some("fs_mesh"),
-                compilation_options: Default::default(),
-                targets: &mrt_targets,
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: sample_count,
-                mask: !0,
-                alpha_to_coverage_enabled: false,
-            },
-            multiview_mask: None,
-            cache: None,
-        });
+        let mesh_pipe = |label: &str, fs: &str| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&mrt_layout),
+                vertex: wgpu::VertexState {
+                    module: &mrt_shader,
+                    entry_point: Some("vs_mesh"),
+                    compilation_options: Default::default(),
+                    buffers: &[
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<Vertex>() as u64,
+                            step_mode: wgpu::VertexStepMode::Vertex,
+                            attributes: &VERTEX_ATTRS,
+                        }),
+                        Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<InstanceRaw>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &InstanceRaw::ATTRS,
+                        }),
+                    ],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &mrt_shader,
+                    entry_point: Some(fs),
+                    compilation_options: Default::default(),
+                    targets: &mrt_targets,
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: crate::DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: sample_count,
+                    mask: !0,
+                    alpha_to_coverage_enabled: false,
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let actor_pipe = mesh_pipe("controlnet actor mesh", "fs_mesh_actor");
+        let set_pipe = mesh_pipe("controlnet set mesh", "fs_mesh_set");
 
         // Custom 4x MSAA resolve pipeline (never compiled on WebGL2).
         let (resolve_bgl, resolve_pipe) = if use_msaa {
@@ -356,7 +419,8 @@ impl ControlNetPass {
             use_msaa,
             mrt_bgl,
             backdrop_pipe,
-            mesh_pipe,
+            actor_pipe,
+            set_pipe,
             resolve_bgl,
             resolve_pipe,
             present_bgl,
@@ -588,15 +652,26 @@ impl ControlNetPass {
         view: Mat4,
         proj: Mat4,
         cam_pos: Vec3,
-        depth_near: f32,
-        depth_span: f32,
+        depth: &DepthBounds,
+        actors: &[ActorPose],
         meshes: &MeshPass,
         opts: &ControlNetOptions,
     ) {
         self.ensure_targets(&gpu.device, width, height);
         let t = self.targets.as_ref().expect("targets allocated");
-        let (shadow_view, shadow_sampler, shadow_vp, key_dir, shadow_enabled, shadow_texel) =
-            meshes.shadow_info();
+        let focus: Vec<Vec3> = actors
+            .iter()
+            .flat_map(|a| a.joints.iter().flatten().copied())
+            .collect();
+        let (
+            shadow_view,
+            shadow_sampler,
+            shadow_vp,
+            shadow_tile,
+            key_dir,
+            shadow_enabled,
+            shadow_texel,
+        ) = meshes.shadow_info(&focus);
 
         let inv_vp = (proj * view).inverse();
         let mood_id = match opts.mood {
@@ -607,6 +682,12 @@ impl ControlNetPass {
             ClayMood::Overhead => 4.0,
         };
         let inline_tonemap = if self.use_msaa { 0.0 } else { 1.0 };
+        let (stage, feet, bodies) = stage_contacts(actors);
+        let raw = if opts.depth_mode == DepthMode::Raw {
+            1.0
+        } else {
+            0.0
+        };
 
         let uniform = ControlNetUniform {
             view: view.to_cols_array_2d(),
@@ -616,17 +697,22 @@ impl ControlNetPass {
             cam_pos: [cam_pos.x, cam_pos.y, cam_pos.z, mood_id],
             key_dir: [key_dir.x, key_dir.y, key_dir.z, inline_tonemap],
             depth_params: [
-                depth_near,
-                depth_span.max(0.5),
+                depth.actor_near,
+                depth.actor_span.max(0.1),
                 if shadow_enabled { 1.0 } else { 0.0 },
                 shadow_texel,
             ],
+            scene_depth: [depth.scene_near, depth.scene_span.max(0.1), raw, 0.0],
+            shadow_tile,
+            stage,
             viewport: [
                 t.width as f32,
                 t.height as f32,
                 1.0 / t.width as f32,
                 1.0 / t.height as f32,
             ],
+            feet,
+            bodies,
         };
         gpu.queue
             .write_buffer(&self.uniform_buf, 0, bytemuck::bytes_of(&uniform));
@@ -708,10 +794,12 @@ impl ControlNetPass {
             pass.set_bind_group(0, &mrt_bg, &[]);
             pass.draw(0..3, 0..1);
 
-            // 2. Opaque scene geometry (clay + adaptive depth + camera-space normal).
-            pass.set_pipeline(&self.mesh_pipe);
+            // 2. Opaque set, then actors (clay + depth matte + camera-space normal).
+            pass.set_pipeline(&self.set_pipe);
             pass.set_bind_group(0, &mrt_bg, &[]);
-            meshes.draw_opaque_geometry(&mut pass);
+            meshes.draw_opaque_geometry(&mut pass, false);
+            pass.set_pipeline(&self.actor_pipe);
+            meshes.draw_opaque_geometry(&mut pass, true);
         }
 
         // 3. Custom 4x MSAA resolve pass (non-WebGL2 only).

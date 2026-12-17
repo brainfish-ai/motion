@@ -10,7 +10,10 @@ pub mod pose;
 use crate::image::Image;
 use glam::{Mat4, Vec3, Vec4};
 
-pub use pose::{compose_grid, compose_quad, render_pose_frame, ActorPose, GUTTER_RGBA, POSE_EDGES};
+pub use pose::{
+    compose_grid, compose_quad, hip_spread_from_mesh, overlay_pose, project_keypoints,
+    render_pose_frame, stroke_radii, ActorPose, FaceFrame, GUTTER_RGBA, KP_NAMES, POSE_EDGES,
+};
 
 /// Which ControlNet view to display on an interactive surface (browser canvas).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -70,13 +73,40 @@ impl ClayMood {
     }
 }
 
+/// How the depth pass allocates its 0..1 range.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DepthMode {
+    /// Conditioning matte: humanoid actors get the bright upper band, fitted
+    /// to their own near/far extent, and the set (floor, walls, props)
+    /// recedes in a darker lower band so feet never merge into the floor.
+    #[default]
+    Matte,
+    /// One inverse linear ramp over the whole visible scene, ordered purely
+    /// by camera distance (geometrically faithful).
+    Raw,
+}
+
+impl DepthMode {
+    /// Parse a CLI / JS string (`"matte"`, `"actor"`, `"raw"`, `"geometric"`).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "matte" | "actor" | "actors" => Some(Self::Matte),
+            "raw" | "geometric" | "linear" => Some(Self::Raw),
+            _ => None,
+        }
+    }
+}
+
 /// Options controlling ControlNet 4-pass rendering.
 #[derive(Debug, Clone, Copy)]
 pub struct ControlNetOptions {
     pub mood: ClayMood,
     /// Dark studio border between quad panels in pixels (default: 4).
     pub gutter: u32,
-    /// Optional manual near depth distance in camera view space (auto-fit when `None`).
+    /// Depth range allocation (default: actor-prioritized matte).
+    pub depth_mode: DepthMode,
+    /// Optional manual near depth distance in camera view space (auto-fit
+    /// when `None`): the actor band in `Matte`, the whole ramp in `Raw`.
     pub depth_near: Option<f32>,
     /// Optional manual depth range span in camera view space (auto-fit when `None`).
     pub depth_span: Option<f32>,
@@ -87,11 +117,15 @@ impl Default for ControlNetOptions {
         Self {
             mood: ClayMood::Studio,
             gutter: 4,
+            depth_mode: DepthMode::Matte,
             depth_near: None,
             depth_span: None,
         }
     }
 }
+
+/// Projected COCO-18 keypoints (pixel coordinates) of one actor.
+pub type Keypoints2d = [Option<glam::Vec2>; pose::KP_COUNT];
 
 /// The four synchronized ControlNet passes rendered from one camera + pose state.
 #[derive(Debug, Clone)]
@@ -100,6 +134,8 @@ pub struct ControlNetFrame {
     pub depth: Image,
     pub normal: Image,
     pub pose: Image,
+    /// Projected COCO-18 keypoints per actor, in the pose pass's pixels.
+    pub keypoints: Vec<Keypoints2d>,
 }
 
 impl ControlNetFrame {
@@ -108,50 +144,77 @@ impl ControlNetFrame {
     pub fn quad(&self, gutter: u32) -> Image {
         compose_quad(&self.clay, &self.depth, &self.normal, &self.pose, gutter)
     }
+
+    /// Registration diagnostic: the OpenPose skeleton over a dimmed clay pass,
+    /// with every keypoint ringed so its landing spot on the mesh is visible.
+    pub fn pose_overlay(&self) -> Image {
+        pose::overlay_pose(&self.clay, &self.pose, &self.keypoints)
+    }
 }
 
-/// Estimate adaptive `(depth_near, depth_span)` in camera view space from
-/// visible scene bounds `(center, radius)` and actor joint positions so the
-/// subject spans rich 0..1 ControlNet depth contrast automatically.
+/// Camera-space depth ranges for the depth pass.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DepthBounds {
+    /// Near distance and span of the humanoid actors (the bright matte band).
+    pub actor_near: f32,
+    pub actor_span: f32,
+    /// Near distance and span of the whole visible set (the dark matte band,
+    /// and the single ramp in [`DepthMode::Raw`]).
+    pub scene_near: f32,
+    pub scene_span: f32,
+}
+
+/// Fit [`DepthBounds`] to the actors' joints (padded by body thickness) and
+/// the set's bounding spheres `(center, radius)` in view space `view`.
 pub fn auto_depth_bounds(
     view: Mat4,
-    spheres: &[(Vec3, f32)],
+    set: &[(Vec3, f32)],
     actors: &[ActorPose],
     cam_pos: Vec3,
     cam_target: Vec3,
-) -> (f32, f32) {
-    let mut z_min = f32::INFINITY;
-    let mut z_max = f32::NEG_INFINITY;
+) -> DepthBounds {
+    const BODY_PAD: f32 = 0.3;
+    const MIN_ACTOR_SPAN: f32 = 0.9;
+    let vz = |p: Vec3| -(view * Vec4::new(p.x, p.y, p.z, 1.0)).z;
 
-    // Prefer tight bounds around humanoid actors when present so wide ground
-    // planes don't compress the character's depth contrast.
-    for actor in actors {
-        for p in actor.joints.iter().flatten() {
-            let vz = -(view * Vec4::new(p.x, p.y, p.z, 1.0)).z;
-            if vz > 0.1 {
-                z_min = z_min.min(vz - 0.35);
-                z_max = z_max.max(vz + 0.35);
-            }
+    let mut a_min = f32::INFINITY;
+    let mut a_max = f32::NEG_INFINITY;
+    for p in actors.iter().flat_map(|a| a.joints.iter().flatten()) {
+        let z = vz(*p);
+        if z > 0.05 {
+            a_min = a_min.min(z);
+            a_max = a_max.max(z);
         }
     }
+    let focus = (cam_target - cam_pos).length().max(1.0);
+    if !a_min.is_finite() {
+        a_min = focus - 0.5;
+        a_max = focus + 0.5;
+    }
+    let mut actor_near = (a_min - BODY_PAD).max(0.05);
+    let mut actor_far = a_max + BODY_PAD;
+    if actor_far - actor_near < MIN_ACTOR_SPAN {
+        let grow = (MIN_ACTOR_SPAN - (actor_far - actor_near)) * 0.5;
+        actor_near = (actor_near - grow).max(0.05);
+        actor_far = actor_near + MIN_ACTOR_SPAN;
+    }
 
-    // Blend in nearby scene geometry (ignoring huge horizon floors > 12m radius).
-    for &(center, radius) in spheres {
-        let vz = -(view * Vec4::new(center.x, center.y, center.z, 1.0)).z;
-        let r = radius.min(4.0);
-        if vz + r > 0.1 && radius < 12.0 {
-            z_min = z_min.min((vz - r).max(0.1));
-            z_max = z_max.max(vz + r);
+    // The set recedes from just in front of the camera to well behind the
+    // actors; huge ground planes only count up to a few metres past them.
+    let mut set_far = actor_far + (actor_far - actor_near).max(3.0);
+    for &(center, radius) in set {
+        let z = vz(center);
+        if radius < 12.0 && z - radius < actor_far + 25.0 {
+            set_far = set_far.max(z + radius.min(6.0));
         }
     }
+    let scene_near = (actor_near * 0.3).max(0.1);
+    let set_far = set_far.min(actor_far + 25.0);
 
-    if !z_min.is_finite() || !z_max.is_finite() || z_max <= z_min + 0.1 {
-        let dist = (cam_target - cam_pos).length().max(1.5);
-        return ((dist * 0.45).max(0.2), (dist * 1.35).max(2.0));
+    DepthBounds {
+        actor_near,
+        actor_span: actor_far - actor_near,
+        scene_near,
+        scene_span: (set_far - scene_near).max(1.0),
     }
-
-    let pad = ((z_max - z_min) * 0.12).max(0.35);
-    let near = (z_min - pad).max(0.15);
-    let span = ((z_max + pad) - near).max(1.2);
-    (near, span)
 }

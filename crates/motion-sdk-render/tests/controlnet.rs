@@ -1,6 +1,6 @@
 mod common;
 
-use motion_sdk_render::controlnet::{compose_grid, ClayMood, ControlNetOptions};
+use motion_sdk_render::controlnet::{compose_grid, ClayMood, ControlNetOptions, DepthMode};
 use motion_sdk_render::RenderOptions;
 use motion_sdk_spec::Scene;
 
@@ -224,6 +224,60 @@ Frame Time: 0.5
     assert!(
         pose_px > 60,
         "expected visible OpenPose skeleton pixels: {pose_px}"
+    );
+
+    // Matte depth: the actor band (>= 0.5) is separated from the set (<= 0.4).
+    let depth_at = |img: &motion_sdk_render::Image, x: i32, y: i32| -> u8 {
+        let (x, y) = (x.clamp(0, 159) as usize, y.clamp(0, 89) as usize);
+        img.data[(y * 160 + x) * 4]
+    };
+    let between = frame
+        .depth
+        .data
+        .chunks_exact(4)
+        .filter(|px| px[0] > 108 && px[0] < 122)
+        .count();
+    assert!(
+        between * 100 < 160 * 90,
+        "actor and set depth bands blur together: {between} pixels in the gap"
+    );
+
+    // Every body keypoint registers on the actor's silhouette in the matte.
+    assert_eq!(frame.keypoints.len(), 1, "one humanoid actor");
+    let body: Vec<_> = frame.keypoints[0][..14].iter().flatten().collect();
+    assert!(body.len() >= 12, "expected projected body keypoints");
+    let on_actor = body
+        .iter()
+        .filter(|p| {
+            let (x, y) = (p.x.floor() as i32, p.y.floor() as i32);
+            (-2..=2).any(|dy| (-2..=2).any(|dx| depth_at(&frame.depth, x + dx, y + dy) >= 125))
+        })
+        .count();
+    assert_eq!(
+        on_actor,
+        body.len(),
+        "body keypoints off the actor silhouette: {on_actor}/{}",
+        body.len()
+    );
+
+    // Raw depth ramps over the whole scene, so the floor nearest the camera
+    // comes out brighter than it does in the matte.
+    let raw = renderer
+        .render_controlnet(
+            0.25,
+            opts,
+            &ControlNetOptions {
+                depth_mode: DepthMode::Raw,
+                ..cn_opts
+            },
+        )
+        .expect("render raw depth");
+    let (fx, fy) = (8, 88);
+    assert!(
+        depth_at(&raw.depth, fx, fy) > depth_at(&frame.depth, fx, fy) + 40,
+        "raw floor {} vs matte floor {}",
+        depth_at(&raw.depth, fx, fy),
+        depth_at(&frame.depth, fx, fy)
     );
 
     // Verify 2x2 quad and 3x3 contact sheet composition.

@@ -1159,6 +1159,9 @@ pub(crate) struct MeshPass {
     bvhs: Vec<(String, crate::mocap::BvhClip)>,
     #[cfg(feature = "controlnet")]
     wanted_bvhs: Vec<String>,
+    /// OpenPose hip and face placement measured once per loaded model `src`.
+    #[cfg(feature = "controlnet")]
+    actor_metrics: Vec<(String, ActorMetrics)>,
     /// The bundled humanoid animation library and its bone map, parsed
     /// the first time a scene plays a `library:` clip.
     #[cfg(feature = "humanoid")]
@@ -1746,6 +1749,8 @@ impl MeshPass {
             bvhs: Vec::new(),
             #[cfg(feature = "controlnet")]
             wanted_bvhs: Vec::new(),
+            #[cfg(feature = "controlnet")]
+            actor_metrics: Vec::new(),
             #[cfg(feature = "humanoid")]
             library: None,
             #[cfg(feature = "humanoid")]
@@ -2802,6 +2807,8 @@ impl MeshPass {
         self.models.retain(|(s, _)| s != src);
         self.meshes
             .retain(|m| !matches!(&m.geometry, Geometry::Model(g) if g.src == src));
+        #[cfg(feature = "controlnet")]
+        self.actor_metrics.retain(|(s, _)| s != src);
         self.models.push((src.to_string(), model));
     }
 
@@ -5752,8 +5759,20 @@ impl MeshPass {
         }
     }
 
+    /// Posed (skinned or clip-driven) glTF characters: the ControlNet passes
+    /// treat these as actors and everything else as the set.
     #[cfg(feature = "controlnet")]
-    pub(crate) fn draw_opaque_geometry<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+    fn is_actor_mesh(m: &GpuMesh) -> bool {
+        m.owned && matches!(m.geometry, Geometry::Model(_))
+    }
+
+    /// Draw the opaque actor meshes (`actors`) or the opaque set meshes.
+    #[cfg(feature = "controlnet")]
+    pub(crate) fn draw_opaque_geometry<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'a>,
+        actors: bool,
+    ) {
         if self.opaque_draws == 0 {
             return;
         }
@@ -5761,6 +5780,9 @@ impl MeshPass {
         let mut bound = u32::MAX;
         for d in &self.draws[0..self.opaque_draws] {
             let m = &self.meshes[d.mesh as usize];
+            if Self::is_actor_mesh(m) != actors {
+                continue;
+            }
             if bound != d.mesh {
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -5770,13 +5792,44 @@ impl MeshPass {
         }
     }
 
+    /// The shadow map for the ControlNet clay pass: the sharpest cascade that
+    /// keeps every `focus` point well inside its atlas tile, with the tile's
+    /// `[offset.x, offset.y, scale, 0]` in atlas UV.
     #[cfg(feature = "controlnet")]
     pub(crate) fn shadow_info(
         &self,
-    ) -> (&wgpu::TextureView, &wgpu::Sampler, Mat4, Vec3, bool, f32) {
-        let shadow_vp = Mat4::from_cols_array_2d(&self.frame.shadow_mat);
+        focus: &[Vec3],
+    ) -> (
+        &wgpu::TextureView,
+        &wgpu::Sampler,
+        Mat4,
+        [f32; 4],
+        Vec3,
+        bool,
+        f32,
+    ) {
         let enabled = self.frame.shadow[0] > 0.5;
         let texel = self.frame.shadow[2];
+        let count = self.cascade_mats.len();
+        let (shadow_vp, tile) = if count > 1 {
+            // Margin leaves room for the actors' cast shadows.
+            let covers = |m: &Mat4| {
+                focus.iter().all(|p| {
+                    let q = m.project_point3(*p);
+                    q.x.abs() < 0.7 && q.y.abs() < 0.7
+                })
+            };
+            let k = (0..count)
+                .find(|&k| covers(&self.cascade_mats[k]))
+                .unwrap_or(count - 1);
+            let off = [(k % 2) as f32 * 0.5, (k / 2) as f32 * 0.5];
+            (self.cascade_mats[k], [off[0], off[1], 0.5, 0.0])
+        } else {
+            (
+                Mat4::from_cols_array_2d(&self.frame.shadow_mat),
+                [0.0, 0.0, 1.0, 0.0],
+            )
+        };
         // Direction TO the key light (from shadow-casting light or studio default).
         let light_idx = self.frame.shadow[1].round() as usize;
         let key_dir = if enabled && light_idx < MAX_LIGHTS {
@@ -5794,17 +5847,24 @@ impl MeshPass {
             &self.shadow_view,
             &self.shadow_sampler,
             shadow_vp,
+            tile,
             key_dir,
             enabled,
             texel,
         )
     }
 
+    /// Bounding spheres of the opaque set (actors excluded: their skinned
+    /// bounds are loose, and their joints give tighter ranges).
     #[cfg(feature = "controlnet")]
-    pub(crate) fn opaque_bounds(&self) -> Vec<(Vec3, f32)> {
+    pub(crate) fn opaque_set_bounds(&self) -> Vec<(Vec3, f32)> {
         let mut out = Vec::new();
         for d in &self.draws[0..self.opaque_draws] {
-            let r = self.meshes[d.mesh as usize].radius;
+            let mesh = &self.meshes[d.mesh as usize];
+            if Self::is_actor_mesh(mesh) {
+                continue;
+            }
+            let r = mesh.radius;
             for inst in &self.instance_data[d.first as usize..(d.first + d.count) as usize] {
                 let c0 = Vec3::new(inst.model[0][0], inst.model[0][1], inst.model[0][2]).length();
                 let c1 = Vec3::new(inst.model[1][0], inst.model[1][1], inst.model[1][2]).length();
@@ -5822,12 +5882,25 @@ impl MeshPass {
     /// for OpenPose skeleton projection.
     #[cfg(feature = "controlnet")]
     pub(crate) fn collect_humanoid_actors(
-        &self,
+        &mut self,
         graph: &SceneGraph,
         frame: &FrameState,
     ) -> Vec<crate::controlnet::ActorPose> {
         use crate::controlnet::ActorPose;
         use crate::mocap::{detect_humanoid_bones, map_bone_name, HumanoidBone};
+
+        for (src, model) in &self.models {
+            if !self.actor_metrics.iter().any(|(s, _)| s == src) {
+                let metrics = measure_actor(model, &detect_humanoid_bones(model, &[]));
+                self.actor_metrics.push((src.clone(), metrics));
+            }
+        }
+        let metrics = |src: &str| {
+            self.actor_metrics
+                .iter()
+                .find(|(s, _)| s == src)
+                .map_or(ActorMetrics::default(), |(_, m)| *m)
+        };
 
         let mut actors: Vec<ActorPose> = Vec::new();
         let mut seen_nodes: Vec<u32> = Vec::new();
@@ -5891,7 +5964,11 @@ impl MeshPass {
             let xf = node_world * fit_mat;
             let world_joints = scratch.world();
 
-            let mut pose = ActorPose::default();
+            let am = metrics(src);
+            let mut pose = ActorPose {
+                hip_spread: am.hip_spread,
+                ..Default::default()
+            };
             for bone in HumanoidBone::ALL {
                 if let Some(ji) = bones.get(bone) {
                     if let Some(&jm) = world_joints.get(ji) {
@@ -5900,6 +5977,7 @@ impl MeshPass {
                         if bone == HumanoidBone::Head {
                             let (_, r, _) = m.to_scale_rotation_translation();
                             pose.head_rot = Some(r.normalize());
+                            pose.face = am.head.map(|h| h.posed(m));
                         }
                     }
                 }
@@ -5935,11 +6013,18 @@ impl MeshPass {
             let rest = model.rest_world();
             let node_world = frame.world.get(ni).copied().unwrap_or(Mat4::IDENTITY);
             let xf = node_world * fit_mat;
-            let mut pose = ActorPose::default();
+            let am = metrics(&m.src);
+            let mut pose = ActorPose {
+                hip_spread: am.hip_spread,
+                ..Default::default()
+            };
             for bone in HumanoidBone::ALL {
                 if let Some(ji) = bones.get(bone) {
                     if let Some(&jm) = rest.get(ji) {
                         pose.joints[bone as usize] = Some((xf * jm).w_axis.truncate());
+                        if bone == HumanoidBone::Head {
+                            pose.face = am.head.map(|h| h.posed(xf * jm));
+                        }
                     }
                 }
             }
@@ -6883,6 +6968,131 @@ fn face_weight(
         .morph(node, name)
         .filter(|_| !name.is_empty())
         .map(|w| (w + base).clamp(-1.0, 1.0))
+}
+
+/// Per-model OpenPose placement measured from the rest-pose skin.
+#[cfg(feature = "controlnet")]
+#[derive(Debug, Clone, Copy)]
+struct ActorMetrics {
+    hip_spread: f32,
+    head: Option<HeadLocal>,
+}
+
+#[cfg(feature = "controlnet")]
+impl Default for ActorMetrics {
+    fn default() -> Self {
+        Self {
+            hip_spread: 1.0,
+            head: None,
+        }
+    }
+}
+
+/// The head mesh's centroid, facing, up and half-height in the head joint's
+/// local space, so it follows the posed head.
+#[cfg(feature = "controlnet")]
+#[derive(Debug, Clone, Copy)]
+struct HeadLocal {
+    center: Vec3,
+    forward: Vec3,
+    up: Vec3,
+    radius: f32,
+}
+
+#[cfg(feature = "controlnet")]
+impl HeadLocal {
+    fn posed(&self, head_world: Mat4) -> crate::controlnet::FaceFrame {
+        crate::controlnet::FaceFrame {
+            center: head_world.transform_point3(self.center),
+            forward: head_world
+                .transform_vector3(self.forward)
+                .normalize_or(Vec3::Z),
+            up: head_world.transform_vector3(self.up).normalize_or(Vec3::Y),
+            radius: head_world.transform_vector3(Vec3::X * self.radius).length(),
+        }
+    }
+}
+
+#[cfg(feature = "controlnet")]
+fn measure_actor(model: &crate::model::Model, bones: &crate::mocap::HumanoidBones) -> ActorMetrics {
+    use crate::mocap::HumanoidBone;
+    let rest = model.rest_world();
+    let head = bones.get(HumanoidBone::Head).and_then(|hi| {
+        let hm = *rest.get(hi)?;
+        let (mut sum, mut n) = (Vec3::ZERO, 0.0f32);
+        let (mut lo, mut hi_y) = (f32::INFINITY, f32::NEG_INFINITY);
+        model.joint_vertices(|node, p| {
+            if node == hi {
+                sum += p;
+                n += 1.0;
+                lo = lo.min(p.y);
+                hi_y = hi_y.max(p.y);
+            }
+        });
+        if n < 8.0 || hi_y - lo < 1e-4 {
+            return None;
+        }
+        // glTF characters face +Z with +Y up in their rest pose.
+        let inv = hm.inverse();
+        let scale = hm.x_axis.truncate().length().max(1e-6);
+        Some(HeadLocal {
+            center: inv.transform_point3(sum / n),
+            forward: inv.transform_vector3(Vec3::Z).normalize_or(Vec3::Z),
+            up: inv.transform_vector3(Vec3::Y).normalize_or(Vec3::Y),
+            radius: (hi_y - lo) * 0.5 / scale,
+        })
+    });
+    ActorMetrics {
+        hip_spread: measure_hip_spread(model, bones, &rest),
+        head,
+    }
+}
+
+/// [`crate::controlnet::ActorPose::hip_spread`] for `model`: the rest-pose
+/// half-width of the skin around the hips (pelvis, lower spine and thigh
+/// vertices within a slab at thigh-joint height) over the thigh joints'
+/// half-spacing.
+#[cfg(feature = "controlnet")]
+fn measure_hip_spread(
+    model: &crate::model::Model,
+    bones: &crate::mocap::HumanoidBones,
+    rest: &[Mat4],
+) -> f32 {
+    use crate::mocap::HumanoidBone;
+    let (Some(li), Some(ri)) = (
+        bones.get(HumanoidBone::LThigh),
+        bones.get(HumanoidBone::RThigh),
+    ) else {
+        return 1.0;
+    };
+    let (Some(l), Some(r)) = (rest.get(li), rest.get(ri)) else {
+        return 1.0;
+    };
+    let (l, r) = (l.w_axis.truncate(), r.w_axis.truncate());
+    let mid = (l + r) * 0.5;
+    let joint_half = (l - r).length() * 0.5;
+    if joint_half < 1e-4 {
+        return 1.0;
+    }
+    let lateral = (l - r) / (2.0 * joint_half);
+    let height = bones
+        .get(HumanoidBone::Head)
+        .and_then(|h| rest.get(h))
+        .map_or(1.7, |h| (h.w_axis.y - mid.y).abs() * 1.8)
+        .max(0.2);
+    let hip_nodes = [
+        Some(li),
+        Some(ri),
+        bones.get(HumanoidBone::Pelvis),
+        bones.get(HumanoidBone::Spine),
+    ];
+    let mut mesh_half = 0.0f32;
+    model.joint_vertices(|node, p| {
+        if hip_nodes.contains(&Some(node)) && (p.y - mid.y).abs() < height * 0.04 {
+            mesh_half = mesh_half.max((p - mid).dot(lateral).abs());
+        }
+    });
+    crate::controlnet::hip_spread_from_mesh(joint_half, mesh_half)
 }
 
 #[cfg(all(feature = "models", not(feature = "face")))]

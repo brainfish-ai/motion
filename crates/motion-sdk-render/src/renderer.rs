@@ -2210,21 +2210,15 @@ impl Renderer {
         let height = opts.height.max(1);
         self.prepare(t, opts);
 
-        let actors = self
-            .meshes
-            .collect_humanoid_actors(self.evaluator.graph(), &self.frame);
-        let bounds = self.meshes.opaque_bounds();
-        let (auto_near, auto_span) = crate::controlnet::auto_depth_bounds(
-            self.last_view,
-            &bounds,
-            &actors,
-            self.last_cam_pos,
-            self.last_cam_target,
-        );
-        let d_near = cn_opts.depth_near.unwrap_or(auto_near);
-        let d_span = cn_opts.depth_span.unwrap_or(auto_span);
-
+        let (actors, bounds) = self.controlnet_scene(cn_opts);
         let pose = crate::controlnet::render_pose_frame(
+            &actors,
+            self.last_view,
+            self.last_proj,
+            width,
+            height,
+        );
+        let keypoints = crate::controlnet::project_keypoints(
             &actors,
             self.last_view,
             self.last_proj,
@@ -2252,8 +2246,8 @@ impl Renderer {
             self.last_view,
             self.last_proj,
             self.last_cam_pos,
-            d_near,
-            d_span,
+            &bounds,
+            &actors,
             &self.meshes,
             cn_opts,
         );
@@ -2264,7 +2258,43 @@ impl Renderer {
             depth,
             normal,
             pose,
+            keypoints,
         })
+    }
+
+    /// This frame's humanoid actors and the depth ranges fitted to them,
+    /// with `cn_opts`' manual near/span applied to the band they control.
+    #[cfg(feature = "controlnet")]
+    fn controlnet_scene(
+        &mut self,
+        cn_opts: &crate::controlnet::ControlNetOptions,
+    ) -> (
+        Vec<crate::controlnet::ActorPose>,
+        crate::controlnet::DepthBounds,
+    ) {
+        use crate::controlnet::DepthMode;
+        let actors = self
+            .meshes
+            .collect_humanoid_actors(self.evaluator.graph(), &self.frame);
+        let set = self.meshes.opaque_set_bounds();
+        let mut b = crate::controlnet::auto_depth_bounds(
+            self.last_view,
+            &set,
+            &actors,
+            self.last_cam_pos,
+            self.last_cam_target,
+        );
+        let (near, span) = match cn_opts.depth_mode {
+            DepthMode::Matte => (&mut b.actor_near, &mut b.actor_span),
+            DepthMode::Raw => (&mut b.scene_near, &mut b.scene_span),
+        };
+        if let Some(n) = cn_opts.depth_near {
+            *near = n.max(0.01);
+        }
+        if let Some(s) = cn_opts.depth_span {
+            *span = s.max(0.1);
+        }
+        (actors, b)
     }
 
     #[cfg(feature = "controlnet")]
@@ -2281,19 +2311,8 @@ impl Renderer {
             Output::View(f) => f,
         };
 
-        let actors = self
-            .meshes
-            .collect_humanoid_actors(self.evaluator.graph(), &self.frame);
-        let bounds = self.meshes.opaque_bounds();
-        let (auto_near, auto_span) = crate::controlnet::auto_depth_bounds(
-            self.last_view,
-            &bounds,
-            &actors,
-            self.last_cam_pos,
-            self.last_cam_target,
-        );
-        let d_near = self.cn_opts.depth_near.unwrap_or(auto_near);
-        let d_span = self.cn_opts.depth_span.unwrap_or(auto_span);
+        let cn_opts = self.cn_opts;
+        let (actors, bounds) = self.controlnet_scene(&cn_opts);
 
         self.meshes.encode_skin(enc);
         self.meshes.encode_shadow(enc);
@@ -2309,10 +2328,10 @@ impl Renderer {
             self.last_view,
             self.last_proj,
             self.last_cam_pos,
-            d_near,
-            d_span,
+            &bounds,
+            &actors,
             &self.meshes,
-            &self.cn_opts,
+            &cn_opts,
         );
 
         if matches!(

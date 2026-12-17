@@ -21,6 +21,28 @@ pub struct ActorPose {
     pub forward: Vec3,
     /// Character up unit vector in world space.
     pub up: Vec3,
+    /// How far the OpenPose hips sit outward from the pelvis centre relative
+    /// to the thigh joints. Rigs put the thigh pivots deep inside the pelvis,
+    /// while COCO hips are annotated on the visible hip surface; measured per
+    /// mesh by [`hip_spread_from_mesh`] (1.0 keeps the joints as they are).
+    pub hip_spread: f32,
+    /// The posed head mesh's centre, facing and size, when known: places the
+    /// nose, eyes and ears on the visible head rather than around the skull
+    /// base where rigs put the head joint.
+    pub face: Option<FaceFrame>,
+}
+
+/// A posed head in world space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FaceFrame {
+    /// Centroid of the head mesh.
+    pub center: Vec3,
+    /// Unit direction the face looks along.
+    pub forward: Vec3,
+    /// Unit direction from chin to crown.
+    pub up: Vec3,
+    /// Half the head's height.
+    pub radius: f32,
 }
 
 impl Default for ActorPose {
@@ -30,8 +52,20 @@ impl Default for ActorPose {
             head_rot: None,
             forward: Vec3::Z,
             up: Vec3::Y,
+            hip_spread: 1.0,
+            face: None,
         }
     }
+}
+
+/// [`ActorPose::hip_spread`] for a mesh whose thigh joints sit `joint_half`
+/// from the midline and whose skin spans `mesh_half` at hip height: COCO hip
+/// landmarks land at about 80% of the visible half-width.
+pub fn hip_spread_from_mesh(joint_half: f32, mesh_half: f32) -> f32 {
+    if !(joint_half > 1e-4 && mesh_half > joint_half && mesh_half.is_finite()) {
+        return 1.0;
+    }
+    (0.8 * mesh_half / joint_half).clamp(1.0, 2.0)
 }
 
 /// COCO-18 / OpenPose standard keypoint indices.
@@ -53,7 +87,30 @@ const KP_R_EYE: usize = 14;
 const KP_L_EYE: usize = 15;
 const KP_R_EAR: usize = 16;
 const KP_L_EAR: usize = 17;
-const KP_COUNT: usize = 18;
+/// Number of COCO-18 keypoints.
+pub const KP_COUNT: usize = 18;
+
+/// COCO-18 keypoint names, by index.
+pub const KP_NAMES: [&str; KP_COUNT] = [
+    "nose",
+    "neck",
+    "r_shoulder",
+    "r_elbow",
+    "r_wrist",
+    "l_shoulder",
+    "l_elbow",
+    "l_wrist",
+    "r_hip",
+    "r_knee",
+    "r_ankle",
+    "l_hip",
+    "l_knee",
+    "l_ankle",
+    "r_eye",
+    "l_eye",
+    "r_ear",
+    "l_ear",
+];
 
 /// Standard OpenPose COCO-18 limb edges `(from, to, [r, g, b])`.
 pub const POSE_EDGES: [(usize, usize, [u8; 3]); 17] = [
@@ -105,8 +162,14 @@ fn extract_openpose_keypoints(actor: &ActorPose) -> [Option<Vec3>; KP_COUNT] {
 
     let r_sh = g(HumanoidBone::RUpperArm).or_else(|| g(HumanoidBone::RShoulder));
     let l_sh = g(HumanoidBone::LUpperArm).or_else(|| g(HumanoidBone::LShoulder));
-    let r_hip = g(HumanoidBone::RThigh);
-    let l_hip = g(HumanoidBone::LThigh);
+    let (l_hip, r_hip) = match (g(HumanoidBone::LThigh), g(HumanoidBone::RThigh)) {
+        (Some(l), Some(r)) => {
+            let mid = (l + r) * 0.5;
+            let s = actor.hip_spread.clamp(1.0, 2.0);
+            (Some(mid + (l - mid) * s), Some(mid + (r - mid) * s))
+        }
+        (l, r) => (l, r),
+    };
 
     // Neck sits at the midpoint between shoulders (or the Neck bone when shoulders are absent).
     let neck = match (l_sh, r_sh) {
@@ -128,8 +191,19 @@ fn extract_openpose_keypoints(actor: &ActorPose) -> [Option<Vec3>; KP_COUNT] {
     kp[KP_L_KNEE] = g(HumanoidBone::LShin);
     kp[KP_L_ANKLE] = g(HumanoidBone::LFoot);
 
-    // Estimate head & facial keypoints (Nose, Eyes, Ears) from Head bone and anatomical frame.
-    if let Some(head) = g(HumanoidBone::Head).or_else(|| g(HumanoidBone::Neck)) {
+    if let Some(f) = actor.face {
+        let fwd = f.forward.normalize_or(Vec3::Z);
+        let up = (f.up - fwd * f.up.dot(fwd)).normalize_or(Vec3::Y);
+        // Subject's left, so `+left` lands on the image right of a facing actor.
+        let left = up.cross(fwd).normalize_or(Vec3::X);
+        let (c, r) = (f.center, f.radius);
+        kp[KP_NOSE] = Some(c + fwd * (r * 0.76) - up * (r * 0.12));
+        kp[KP_R_EYE] = Some(c + fwd * (r * 0.60) - left * (r * 0.27) + up * (r * 0.14));
+        kp[KP_L_EYE] = Some(c + fwd * (r * 0.60) + left * (r * 0.27) + up * (r * 0.14));
+        kp[KP_R_EAR] = Some(c - fwd * (r * 0.05) - left * (r * 0.60));
+        kp[KP_L_EAR] = Some(c - fwd * (r * 0.05) + left * (r * 0.60));
+    } else if let Some(head) = g(HumanoidBone::Head).or_else(|| g(HumanoidBone::Neck)) {
+        // Estimate facial keypoints from the head joint and the shoulder frame.
         // Measure scale from shoulder width or torso height so facial points match character proportions.
         let scale = match (l_sh, r_sh) {
             (Some(l), Some(r)) if (l - r).length() > 0.05 => (l - r).length() * 0.34,
@@ -191,6 +265,71 @@ fn project_point(p: Vec3, view: Mat4, proj: Mat4, w: f32, h: f32) -> Option<(Vec
     Some((Vec2::new(sx, sy), depth))
 }
 
+struct ProjectedActor {
+    avg_depth: f32,
+    pts: [Option<(Vec2, f32)>; KP_COUNT],
+}
+
+fn project_actors(
+    actors: &[ActorPose],
+    view: Mat4,
+    proj: Mat4,
+    w: f32,
+    h: f32,
+) -> Vec<ProjectedActor> {
+    let mut projected = Vec::with_capacity(actors.len());
+    for actor in actors {
+        let kp3 = extract_openpose_keypoints(actor);
+        let mut pts = [None; KP_COUNT];
+        let mut sum_z = 0.0f32;
+        let mut cnt = 0u32;
+        for (i, p) in kp3.iter().enumerate() {
+            if let Some(sp) = p.and_then(|wp| project_point(wp, view, proj, w, h)) {
+                pts[i] = Some(sp);
+                sum_z += sp.1;
+                cnt += 1;
+            }
+        }
+        if cnt > 0 {
+            projected.push(ProjectedActor {
+                avg_depth: sum_z / cnt as f32,
+                pts,
+            });
+        }
+    }
+    projected
+}
+
+/// Project every actor's COCO-18 keypoints to pixel coordinates of a
+/// `width × height` image (same order as `actors`, minus actors fully
+/// behind the camera).
+pub fn project_keypoints(
+    actors: &[ActorPose],
+    view: Mat4,
+    proj: Mat4,
+    width: u32,
+    height: u32,
+) -> Vec<super::Keypoints2d> {
+    project_actors(
+        actors,
+        view,
+        proj,
+        width.max(1) as f32,
+        height.max(1) as f32,
+    )
+    .into_iter()
+    .map(|a| a.pts.map(|p| p.map(|(xy, _)| xy)))
+    .collect()
+}
+
+/// Limb half-width and joint radius in pixels for an image whose short side
+/// is `short_px`: OpenPose's 4 px stick on a 512 px image, scaled, with a
+/// floor so distal limbs and face points stay legible on small tiles.
+pub fn stroke_radii(short_px: f32) -> (f32, f32) {
+    let s = short_px / 512.0;
+    ((3.6 * s).max(1.9), (4.2 * s).max(2.6))
+}
+
 /// Render an OpenPose COCO-18 skeleton pass (black background, color-coded
 /// anti-aliased limb capsules and joint discs, back-to-front actor depth sort).
 pub fn render_pose_frame(
@@ -207,69 +346,22 @@ pub fn render_pose_frame(
         px[3] = 255;
     }
 
-    if actors.is_empty() {
-        return Image {
-            width: w,
-            height: h,
-            data,
-        };
-    }
-
-    // Project all actors and sort back-to-front by average camera view depth.
-    let wf = w as f32;
-    let hf = h as f32;
-    let base_radius = (hf * 0.0065).clamp(2.0, 12.0);
-
-    struct ProjectedActor {
-        avg_depth: f32,
-        pts: [Option<(Vec2, f32)>; KP_COUNT],
-    }
-
-    let mut projected: Vec<ProjectedActor> = Vec::with_capacity(actors.len());
-    for actor in actors {
-        let kp3 = extract_openpose_keypoints(actor);
-        let mut pts = [None; KP_COUNT];
-        let mut sum_z = 0.0f32;
-        let mut cnt = 0u32;
-        for (i, p) in kp3.iter().enumerate() {
-            if let Some(world_p) = *p {
-                if let Some(sp) = project_point(world_p, view, proj, wf, hf) {
-                    pts[i] = Some(sp);
-                    sum_z += sp.1;
-                    cnt += 1;
-                }
-            }
-        }
-        if cnt > 0 {
-            projected.push(ProjectedActor {
-                avg_depth: sum_z / cnt as f32,
-                pts,
-            });
-        }
-    }
-
+    let (limb_r, joint_r) = stroke_radii(w.min(h) as f32);
+    let mut projected = project_actors(actors, view, proj, w as f32, h as f32);
     // Farther actors draw first so closer actors naturally paint over them.
     projected.sort_by(|a, b| b.avg_depth.total_cmp(&a.avg_depth));
 
     for actor in &projected {
-        // Draw limbs first, then bright joint discs on top (canonical OpenPose look).
+        // Limbs first, then bright joint discs on top (canonical OpenPose look).
         for &(a, b, color) in &POSE_EDGES {
-            if let (Some((pa, za)), Some((pb, zb))) = (actor.pts[a], actor.pts[b]) {
-                let z = (za + zb) * 0.5;
-                let r = (base_radius * (3.2 / z.max(0.8))).clamp(1.6, base_radius * 1.8);
-                // Slightly tinted darker limb body (matches ControlNet OpenPose convention).
-                let limb_col = [
-                    (color[0] as f32 * 0.72) as u8,
-                    (color[1] as f32 * 0.72) as u8,
-                    (color[2] as f32 * 0.72) as u8,
-                ];
-                draw_capsule(&mut data, w, h, pa, pb, r, limb_col);
+            if let (Some((pa, _)), Some((pb, _))) = (actor.pts[a], actor.pts[b]) {
+                let limb_col = color.map(|c| (c as f32 * 0.72) as u8);
+                draw_capsule(&mut data, w, h, pa, pb, limb_r, limb_col);
             }
         }
         for (i, pt) in actor.pts.iter().enumerate() {
-            if let Some((p, z)) = *pt {
-                let r = (base_radius * 1.15 * (3.2 / z.max(0.8))).clamp(2.0, base_radius * 2.1);
-                draw_disc(&mut data, w, h, p, r, KP_COLORS[i]);
+            if let Some((p, _)) = *pt {
+                draw_disc(&mut data, w, h, p, joint_r, KP_COLORS[i]);
             }
         }
     }
@@ -278,6 +370,58 @@ pub fn render_pose_frame(
         width: w,
         height: h,
         data,
+    }
+}
+
+/// Skeleton-over-clay registration image: `clay` dimmed, the `pose` pass's
+/// strokes on top, and a white ring around every keypoint in `keypoints`.
+pub fn overlay_pose(clay: &Image, pose: &Image, keypoints: &[super::Keypoints2d]) -> Image {
+    let w = clay.width;
+    let h = clay.height;
+    let mut data = clay.data.clone();
+    for px in data.chunks_exact_mut(4) {
+        for c in &mut px[..3] {
+            *c = (*c as f32 * 0.5) as u8;
+        }
+    }
+    if pose.width == w && pose.height == h {
+        for (dst, src) in data.chunks_exact_mut(4).zip(pose.data.chunks_exact(4)) {
+            let a = (src[0].max(src[1]).max(src[2]) as f32 / 140.0).min(1.0);
+            if a > 0.0 {
+                for c in 0..3 {
+                    dst[c] = (dst[c] as f32 * (1.0 - a) + src[c] as f32 * a).round() as u8;
+                }
+            }
+        }
+    }
+    let (_, joint_r) = stroke_radii(w.min(h) as f32);
+    for p in keypoints.iter().flat_map(|k| k.iter().flatten()) {
+        draw_ring(&mut data, w, h, *p, joint_r + 2.0, [255, 255, 255]);
+    }
+    Image {
+        width: w,
+        height: h,
+        data,
+    }
+}
+
+fn draw_ring(buf: &mut [u8], w: u32, h: u32, c: Vec2, radius: f32, color: [u8; 3]) {
+    let pad = radius + 2.0;
+    let min_x = (c.x - pad).floor().max(0.0) as u32;
+    let max_x = (c.x + pad).ceil().min((w.max(1) - 1) as f32) as u32;
+    let min_y = (c.y - pad).floor().max(0.0) as u32;
+    let max_y = (c.y + pad).ceil().min((h.max(1) - 1) as f32) as u32;
+    if min_x > max_x || min_y > max_y {
+        return;
+    }
+    for y in min_y..=max_y {
+        for x in min_x..=max_x {
+            let d = (Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - c).length();
+            let cov = (1.0 - (d - radius).abs()).clamp(0.0, 1.0);
+            if cov > 0.0 {
+                blend_pixel(buf, w, x, y, color, cov);
+            }
+        }
     }
 }
 
@@ -529,6 +673,88 @@ mod tests {
             colored > 150,
             "expected visible skeleton pixels, got {colored}"
         );
+    }
+
+    #[test]
+    fn hip_spread_tracks_mesh_width() {
+        assert!((hip_spread_from_mesh(0.089, 0.167) - 1.501).abs() < 0.01);
+        assert_eq!(hip_spread_from_mesh(0.1, 0.05), 1.0);
+        assert_eq!(hip_spread_from_mesh(0.05, 1.0), 2.0);
+        assert_eq!(hip_spread_from_mesh(0.0, 0.2), 1.0);
+        assert_eq!(hip_spread_from_mesh(f32::NAN, 0.2), 1.0);
+    }
+
+    #[test]
+    fn widens_hips_about_their_midpoint() {
+        let mut actor = standing_actor(Vec3::new(0.3, 0.0, -0.2));
+        let narrow = extract_openpose_keypoints(&actor);
+        actor.hip_spread = 1.5;
+        let wide = extract_openpose_keypoints(&actor);
+        let (nr, nl) = (narrow[KP_R_HIP].unwrap(), narrow[KP_L_HIP].unwrap());
+        let (wr, wl) = (wide[KP_R_HIP].unwrap(), wide[KP_L_HIP].unwrap());
+        assert!(((wl - wr).length() / (nl - nr).length() - 1.5).abs() < 1e-4);
+        assert!(((wl + wr) * 0.5 - (nl + nr) * 0.5).length() < 1e-5);
+        assert_eq!(wide[KP_L_KNEE], narrow[KP_L_KNEE]);
+    }
+
+    #[test]
+    fn face_keypoints_follow_the_head_frame() {
+        let mut actor = standing_actor(Vec3::ZERO);
+        actor.face = Some(FaceFrame {
+            center: Vec3::new(0.0, 1.72, 0.0),
+            forward: Vec3::Z,
+            up: Vec3::Y,
+            radius: 0.14,
+        });
+        let kp = extract_openpose_keypoints(&actor);
+        let c = Vec3::new(0.0, 1.72, 0.0);
+        let nose = kp[KP_NOSE].unwrap();
+        let (re, le) = (kp[KP_R_EYE].unwrap(), kp[KP_L_EYE].unwrap());
+        let (rr, lr) = (kp[KP_R_EAR].unwrap(), kp[KP_L_EAR].unwrap());
+        assert!(nose.z > re.z && re.z > rr.z, "nose leads the eyes and ears");
+        assert!(le.x > c.x && re.x < c.x, "subject's left eye is on +X");
+        assert!(lr.x > le.x && rr.x < re.x, "ears sit outside the eyes");
+        assert!(re.y > nose.y, "eyes above the nose");
+        for p in [nose, re, le, rr, lr] {
+            assert!((p - c).length() <= 0.14, "face point leaves the head: {p}");
+        }
+    }
+
+    #[test]
+    fn stroke_widths_scale_with_resolution() {
+        let (limb_512, joint_512) = stroke_radii(512.0);
+        let (limb_1k, joint_1k) = stroke_radii(1024.0);
+        assert!((limb_1k / limb_512 - 2.0).abs() < 1e-4);
+        assert!((joint_1k / joint_512 - 2.0).abs() < 1e-4);
+        assert!(joint_512 > limb_512);
+        let (limb_tiny, joint_tiny) = stroke_radii(32.0);
+        assert!(limb_tiny >= 1.9 && joint_tiny >= 2.6);
+    }
+
+    #[test]
+    fn overlay_rings_every_projected_keypoint() {
+        let actor = standing_actor(Vec3::ZERO);
+        let mut cam = motion_sdk_core::camera::CameraState::from_spec(&Default::default());
+        cam.position = Vec3::new(0.0, 1.1, 3.6);
+        cam.target = Vec3::new(0.0, 0.95, 0.0);
+        let (view, proj) = (cam.view(), cam.projection(16.0 / 9.0));
+        let pose = render_pose_frame(std::slice::from_ref(&actor), view, proj, 320, 180);
+        let kps = project_keypoints(&[actor], view, proj, 320, 180);
+        let clay = Image {
+            width: 320,
+            height: 180,
+            data: [100u8, 100, 100, 255].repeat(320 * 180),
+        };
+        let out = overlay_pose(&clay, &pose, &kps);
+        assert_eq!((out.width, out.height), (320, 180));
+        // The dimmed clay stays below the white keypoint rings.
+        assert!(out.data.chunks_exact(4).any(|px| px == [50, 50, 50, 255]));
+        let white = out
+            .data
+            .chunks_exact(4)
+            .filter(|px| px[0] > 240 && px[1] > 240 && px[2] > 240)
+            .count();
+        assert!(white > 40, "expected keypoint rings, got {white}");
     }
 
     #[test]

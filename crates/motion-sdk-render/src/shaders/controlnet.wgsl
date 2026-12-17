@@ -1,9 +1,13 @@
 // Portions based on misen by feifeifeimoon (https://github.com/feifeifeimoon/misen), MIT licensed.
-// Synchronized ControlNet MRT shader: warm sculpted studio clay + cyclorama cove,
-// adaptive inverse linear depth, and camera-space normal map.
+// Synchronized ControlNet MRT shader: neutral clay actors on a charcoal studio
+// cyclorama (set geometry folds into the cyc with a key pool, PCF shadows and
+// soft contact occlusion), actor-prioritized inverse linear depth matte, and
+// camera-space normal map.
 // WebGL2-compatible: uniform buffers only, no storage buffers or multisampled textures.
 
 const PI: f32 = 3.14159265;
+const MAX_FEET: u32 = 8u;
+const MAX_BODIES: u32 = 4u;
 
 struct ControlNetUniform {
     view: mat4x4<f32>,
@@ -12,8 +16,13 @@ struct ControlNetUniform {
     shadow_vp: mat4x4<f32>,
     cam_pos: vec4<f32>,      // xyz camera world pos, w mood (0 Studio, 1 Void, 2 Rembrandt, 3 Noir, 4 Overhead)
     key_dir: vec4<f32>,      // xyz direction TO key light, w inline_tonemap (1.0 on 1x/WebGL2, 0.0 on 4x HDR)
-    depth_params: vec4<f32>, // x d_near, y d_span, z shadow_enabled (0/1), w shadow_texel
+    depth_params: vec4<f32>, // x actor near, y actor span, z shadow_enabled (0/1), w shadow_texel
+    scene_depth: vec4<f32>,  // x scene near, y scene span, z depth mode (0 matte, 1 raw)
+    shadow_tile: vec4<f32>,  // xy atlas offset, z atlas scale of the cascade in shadow_vp
+    stage: vec4<f32>,        // xyz actors' centre on the ground, w key pool radius
     viewport: vec4<f32>,     // xy width/height, zw 1/w, 1/h
+    feet: array<vec4<f32>, 8>,   // xyz ankle world pos, w contact radius (0 = unused)
+    bodies: array<vec4<f32>, 4>, // xyz pelvis world pos, w occlusion radius (0 = unused)
 };
 
 @group(0) @binding(0) var<uniform> u: ControlNetUniform;
@@ -53,60 +62,48 @@ fn studio_finalize(hdr: vec3<f32>, frag_xy: vec2<f32>) -> vec3<f32> {
     return clamp(srgb + vec3<f32>(dither), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn eval_studio_cove(uv: vec2<f32>, mood: u32) -> vec3<f32> {
-    // Void backdrop: near-black editorial stage.
+struct Cyc {
+    top: vec3<f32>,
+    horizon: vec3<f32>,
+    pool: vec3<f32>,
+};
+
+// Linear (pre-tonemap) cyclorama tones per mood: dark sweep top, mid-gray
+// horizon, and the lit floor pool under the actors.
+fn cyc_palette(mood: u32) -> Cyc {
+    var c: Cyc;
+    c.top = vec3<f32>(0.036, 0.037, 0.040);
+    c.horizon = vec3<f32>(0.105, 0.106, 0.110);
+    c.pool = vec3<f32>(0.235, 0.234, 0.232);
     if (mood == 1u) {
-        let r2 = dot(uv - vec2<f32>(0.5, 0.56), uv - vec2<f32>(0.5, 0.56));
-        return vec3<f32>(0.014, 0.015, 0.018) * (1.0 - 0.35 * clamp(r2 * 1.6, 0.0, 1.0));
-    }
-
-    // Studio cyclorama vertical gradient + key pool + subtle vignette.
-    let y = clamp(1.0 - uv.y, 0.0, 1.0);
-    let d = uv - vec2<f32>(0.5, 0.52);
-    let vig = 1.0 - clamp(dot(d, d) * 0.95, 0.0, 0.55);
-
-    var wall_top = vec3<f32>(0.18, 0.19, 0.21);
-    var wall_mid = vec3<f32>(0.30, 0.31, 0.33);
-    var floor_col = vec3<f32>(0.22, 0.22, 0.23);
-    var spot_pos = vec2<f32>(0.52, 0.44);
-    var spot_gain = 0.22;
-
-    if (mood == 2u) {
-        // Rembrandt: warm chiaroscuro studio sweep.
-        wall_top = vec3<f32>(0.08, 0.075, 0.072);
-        wall_mid = vec3<f32>(0.17, 0.155, 0.14);
-        floor_col = vec3<f32>(0.11, 0.10, 0.095);
-        spot_pos = vec2<f32>(0.42, 0.40);
-        spot_gain = 0.26;
+        c.top = vec3<f32>(0.004, 0.004, 0.005);
+        c.horizon = vec3<f32>(0.014, 0.014, 0.016);
+        c.pool = vec3<f32>(0.050, 0.050, 0.052);
+    } else if (mood == 2u) {
+        c.top = vec3<f32>(0.012, 0.010, 0.009);
+        c.horizon = vec3<f32>(0.050, 0.044, 0.038);
+        c.pool = vec3<f32>(0.160, 0.140, 0.118);
     } else if (mood == 3u) {
-        // Noir: high-contrast cool slate backdrop.
-        wall_top = vec3<f32>(0.035, 0.04, 0.05);
-        wall_mid = vec3<f32>(0.085, 0.095, 0.115);
-        floor_col = vec3<f32>(0.05, 0.055, 0.065);
-        spot_pos = vec2<f32>(0.50, 0.38);
-        spot_gain = 0.18;
+        c.top = vec3<f32>(0.006, 0.007, 0.010);
+        c.horizon = vec3<f32>(0.026, 0.030, 0.038);
+        c.pool = vec3<f32>(0.100, 0.110, 0.130);
     } else if (mood == 4u) {
-        // Overhead: bright softbox cyclorama.
-        wall_top = vec3<f32>(0.26, 0.27, 0.29);
-        wall_mid = vec3<f32>(0.40, 0.41, 0.43);
-        floor_col = vec3<f32>(0.30, 0.31, 0.32);
-        spot_pos = vec2<f32>(0.50, 0.32);
-        spot_gain = 0.24;
+        c.top = vec3<f32>(0.070, 0.072, 0.076);
+        c.horizon = vec3<f32>(0.170, 0.172, 0.176);
+        c.pool = vec3<f32>(0.330, 0.330, 0.334);
     }
+    return c;
+}
 
-    let cove_t = smoothstep(0.08, 0.48, y);
-    let wall_t = smoothstep(0.45, 0.96, y);
-    var col = mix(floor_col, wall_mid, cove_t);
-    col = mix(col, wall_top, wall_t);
-
-    let sd = uv - spot_pos;
-    let spot = exp(-dot(sd, sd) * 5.0) * spot_gain;
-    return (col + vec3<f32>(spot * 1.02, spot * 0.98, spot * 0.92)) * vig;
+fn vignette(frag_xy: vec2<f32>) -> f32 {
+    let uv = frag_xy * u.viewport.zw;
+    let d = (uv - vec2<f32>(0.5, 0.48)) * vec2<f32>(1.0, 0.85);
+    return 1.0 - clamp(dot(d, d) * 1.25, 0.0, 0.45);
 }
 
 struct BackdropOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) uv: vec2<f32>,
+    @location(0) ndc: vec2<f32>,
 };
 
 @vertex
@@ -115,14 +112,23 @@ fn vs_backdrop(@builtin(vertex_index) vid: u32) -> BackdropOut {
     let y = select(-1.0, 3.0, vid == 2u);
     var out: BackdropOut;
     out.clip = vec4<f32>(x, y, 1.0, 1.0);
-    out.uv = vec2<f32>(x * 0.5 + 0.5, 0.5 - y * 0.5);
+    out.ndc = vec2<f32>(x, y);
     return out;
 }
 
 @fragment
 fn fs_backdrop(in: BackdropOut) -> MrtOut {
     let mood = u32(u.cam_pos.w + 0.5);
-    let hdr = eval_studio_cove(in.uv, mood);
+    let pal = cyc_palette(mood);
+    // Sweep by the view ray's elevation so the backdrop's horizon meets the
+    // set floor's far fade whatever the camera tilt.
+    let far_h = u.inv_vp * vec4<f32>(in.ndc, 1.0, 1.0);
+    let dir = normalize(far_h.xyz / max(far_h.w, 1e-6) - u.cam_pos.xyz);
+    let up_t = smoothstep(0.0, 0.6, dir.y);
+    let down_t = smoothstep(0.0, -0.6, dir.y);
+    var col = mix(pal.horizon, pal.top, up_t);
+    col = mix(col, pal.horizon * 1.15, down_t);
+    let hdr = col * vignette(in.clip.xy);
     let clay_rgb = select(hdr, studio_finalize(hdr, in.clip.xy), u.key_dir.w > 0.5);
     var out: MrtOut;
     out.clay = vec4<f32>(clay_rgb, 1.0);
@@ -172,13 +178,18 @@ fn vs_mesh(v: VsIn) -> VsOut {
     return out;
 }
 
+fn shadow_atlas(uv01: vec2<f32>) -> vec2<f32> {
+    return u.shadow_tile.xy + clamp(uv01, vec2<f32>(0.001), vec2<f32>(0.999)) * u.shadow_tile.z;
+}
+
 fn sample_shadow_pcf(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     let bias_pos = world_pos + n * 0.018;
     let lp = u.shadow_vp * vec4<f32>(bias_pos, 1.0);
     let ndc = lp.xyz / max(lp.w, 1e-5);
-    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+    let uv01 = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     let z = clamp(ndc.z - 0.0012, 0.0, 1.0);
-    let texel = max(u.depth_params.w, 1.0 / 2048.0) * 1.65;
+    let tile_scale = max(u.shadow_tile.z, 1e-3);
+    let texel = max(u.depth_params.w, 1.0 / 2048.0) * 1.65 / tile_scale;
 
     let o0 = vec2<f32>(-0.326, -0.406) * texel;
     let o1 = vec2<f32>(-0.840, -0.074) * texel;
@@ -191,19 +202,21 @@ fn sample_shadow_pcf(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
 
     // Unconditional samples keep control flow uniform for Chrome Tint and WebGL2.
     var acc = 0.0;
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o0, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o1, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o2, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o3, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o4, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o5, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o6, vec2<f32>(0.0), vec2<f32>(1.0)), z);
-    acc += textureSampleCompare(shadow_tex, shadow_samp, clamp(uv + o7, vec2<f32>(0.0), vec2<f32>(1.0)), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o0), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o1), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o2), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o3), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o4), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o5), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o6), z);
+    acc += textureSampleCompare(shadow_tex, shadow_samp, shadow_atlas(uv01 + o7), z);
     let pcf = acc * 0.125;
 
-    let in_bounds = uv.x >= 0.002 && uv.x <= 0.998 && uv.y >= 0.002 && uv.y <= 0.998 && ndc.z >= 0.0 && ndc.z <= 1.0;
-    let enabled = u.depth_params.z > 0.5 && in_bounds;
-    return select(1.0, pcf, enabled);
+    // Fade to lit towards the tile edge so the map's footprint never shows.
+    let edge = min(min(uv01.x, 1.0 - uv01.x), min(uv01.y, 1.0 - uv01.y));
+    let in_bounds = ndc.z >= 0.0 && ndc.z <= 1.0;
+    let weight = select(0.0, smoothstep(0.0, 0.08, edge), u.depth_params.z > 0.5 && in_bounds);
+    return mix(1.0, pcf, weight);
 }
 
 fn ggx_spec(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, rough: f32) -> f32 {
@@ -223,8 +236,32 @@ fn ggx_spec(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, rough: f32) -> f32 {
     return (d * gv * gl * f) / (4.0 * ndv * ndl + 1e-4);
 }
 
-@fragment
-fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> MrtOut {
+// Soft occlusion on the set from planted feet (tight, strong) and from each
+// actor's body mass (wide, gentle), fading as the surface drops away below.
+fn contact_occlusion(p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let facing_up = smoothstep(0.2, 0.7, n.y);
+    var occ = 0.0;
+    for (var i = 0u; i < MAX_FEET; i = i + 1u) {
+        let f = u.feet[i];
+        let d = p - f.xyz;
+        let r = max(f.w, 1e-3);
+        let horiz = dot(d.xz, d.xz) / (r * r);
+        let lift = clamp(1.0 - (-d.y - 0.07) / 0.30, 0.0, 1.0);
+        let below = select(0.0, 1.0, d.y < 0.05);
+        occ = max(occ, exp(-horiz) * lift * below * select(0.0, 0.72, f.w > 0.0));
+    }
+    for (var i = 0u; i < MAX_BODIES; i = i + 1u) {
+        let b = u.bodies[i];
+        let d = p - b.xyz;
+        let r = max(b.w, 1e-3);
+        let horiz = dot(d.xz, d.xz) / (r * r);
+        let lift = clamp(1.0 - (-d.y - 0.6) / 1.2, 0.0, 1.0);
+        occ = max(occ, exp(-horiz) * lift * select(0.0, 0.42, b.w > 0.0));
+    }
+    return 1.0 - occ * facing_up;
+}
+
+fn shade_mesh(in: VsOut, front: bool, actor: bool) -> MrtOut {
     let shadow = sample_shadow_pcf(in.world_pos, normalize(in.world_n));
     if (in.alpha < 0.05) {
         discard;
@@ -236,18 +273,15 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> MrtOut {
     let v = normalize(u.cam_pos.xyz - in.world_pos);
     let mood = u32(u.cam_pos.w + 0.5);
 
-    // Sculpted warm clay albedo with subtle upward bounce modulation.
-    let clay_base = vec3<f32>(0.68, 0.65, 0.61);
-
     // Mood-specific studio rig (key, fill, rim, ambient).
     var key_dir = normalize(u.key_dir.xyz);
-    var key_col = vec3<f32>(1.95, 1.84, 1.68);
+    var key_col = vec3<f32>(1.95, 1.90, 1.82);
     var fill_dir = normalize(vec3<f32>(-0.72, 0.35, 0.58));
-    var fill_col = vec3<f32>(0.42, 0.48, 0.58);
+    var fill_col = vec3<f32>(0.40, 0.42, 0.46);
     var rim_dir = normalize(vec3<f32>(-0.25, 0.55, -0.80));
-    var rim_col = vec3<f32>(0.85, 0.90, 1.00);
-    var amb_sky = vec3<f32>(0.18, 0.20, 0.24);
-    var amb_gnd = vec3<f32>(0.10, 0.09, 0.08);
+    var rim_col = vec3<f32>(0.95, 0.97, 1.00);
+    var amb_sky = vec3<f32>(0.15, 0.155, 0.165);
+    var amb_gnd = vec3<f32>(0.07, 0.07, 0.07);
 
     if (mood == 2u) {
         // Rembrandt: stronger warm key, deeper shadow side.
@@ -272,40 +306,64 @@ fn fs_mesh(in: VsOut, @builtin(front_facing) front: bool) -> MrtOut {
         amb_gnd = vec3<f32>(0.15, 0.14, 0.13);
     }
 
-    // Wrap diffuse softens studio softbox terminator on sculpted forms.
     let ndl = dot(n, key_dir);
-    let wrap_key = max((ndl + 0.18) / 1.18, 0.0);
-    let key_diff = clay_base * key_col * (wrap_key * mix(0.28, 1.0, shadow) / PI);
-
-    let fill_diff = clay_base * fill_col * (max((dot(n, fill_dir) + 0.25) / 1.25, 0.0) / PI);
-    let rim_ndl = max(dot(n, rim_dir), 0.0);
-    let fres = pow(max(1.0 - max(dot(n, v), 0.0), 0.0), 3.2);
-    let rim_term = rim_col * (rim_ndl * 0.22 + fres * 0.42);
-
-    // Hemisphere studio ambient + floor bounce.
-    let hemi = mix(amb_gnd, amb_sky, n.y * 0.5 + 0.5);
-    let amb = clay_base * hemi;
-
-    // Dual-lobe clay sheen (broad satin + subtle studio softbox highlight).
-    let spec_broad = ggx_spec(n, v, key_dir, 0.54) * 0.45;
-    let spec_tight = ggx_spec(n, v, key_dir, 0.26) * 0.22;
-    let spec = key_col * (spec_broad + spec_tight) * max(ndl, 0.0) * shadow;
-
-    let hdr = key_diff + fill_diff + amb + rim_term + spec;
+    var hdr: vec3<f32>;
+    if (actor) {
+        // Neutral matte-gray clay: wrapped softbox key, cool fill, crisp rim.
+        let clay_base = vec3<f32>(0.70, 0.695, 0.685);
+        let wrap_key = max((ndl + 0.18) / 1.18, 0.0);
+        let key_diff = clay_base * key_col * (wrap_key * mix(0.30, 1.0, shadow) / PI);
+        let fill_diff = clay_base * fill_col * (max((dot(n, fill_dir) + 0.25) / 1.25, 0.0) / PI);
+        let rim_ndl = max(dot(n, rim_dir), 0.0);
+        let fres = pow(max(1.0 - max(dot(n, v), 0.0), 0.0), 3.0);
+        let rim_term = rim_col * (rim_ndl * 0.24 + fres * 0.50);
+        let amb = clay_base * mix(amb_gnd, amb_sky, n.y * 0.5 + 0.5);
+        let spec_broad = ggx_spec(n, v, key_dir, 0.55) * 0.40;
+        let spec_tight = ggx_spec(n, v, key_dir, 0.28) * 0.18;
+        let spec = key_col * (spec_broad + spec_tight) * max(ndl, 0.0) * shadow;
+        hdr = key_diff + fill_diff + amb + rim_term + spec;
+    } else {
+        // Set geometry folds into the cyclorama: floors take the key pool
+        // around the actors and fade to the horizon tone, walls stay darker.
+        let pal = cyc_palette(mood);
+        let dxz = in.world_pos.xz - u.stage.xz;
+        let pool = exp(-dot(dxz, dxz) / max(u.stage.w * u.stage.w, 1e-3));
+        let floor_w = smoothstep(0.35, 0.85, n.y);
+        let floor_col = mix(pal.horizon, pal.pool, pool);
+        let wall_col = mix(pal.horizon * 0.85, pal.pool * 0.62, pool)
+            * (0.55 + 0.45 * max((ndl + 0.3) / 1.3, 0.0));
+        let base = mix(wall_col, floor_col, floor_w);
+        let lit = mix(0.36, 1.0, shadow);
+        hdr = base * lit * contact_occlusion(in.world_pos, n) * vignette(in.clip.xy);
+    }
     let clay_rgb = select(hdr, studio_finalize(hdr, in.clip.xy), u.key_dir.w > 0.5);
 
-    // Adaptive ControlNet inverse linear depth: bright near, dark far.
+    // Inverse linear depth, near bright. Matte: actors fill the upper band
+    // over their own extent and the set recedes in the lower band; raw: one
+    // ramp over the whole scene.
     let view_depth = max(-in.view_pos.z, 0.0);
-    let d_near = u.depth_params.x;
-    let d_span = max(u.depth_params.y, 0.5);
-    let inv_depth = clamp(1.0 - (view_depth - d_near) / d_span, 0.02, 1.0);
+    let inv_scene = clamp(1.0 - (view_depth - u.scene_depth.x) / max(u.scene_depth.y, 0.1), 0.0, 1.0);
+    let inv_actor = clamp(1.0 - (view_depth - u.depth_params.x) / max(u.depth_params.y, 0.1), 0.0, 1.0);
+    let matte = select(mix(0.03, 0.40, inv_scene), mix(0.50, 1.0, inv_actor), actor);
+    let raw = max(inv_scene, 0.02);
+    let d = select(matte, raw, u.scene_depth.z > 0.5);
 
     // Camera-space unit normal mapped to [0, 1].
     let enc_n = clamp(vn * 0.5 + 0.5, vec3<f32>(0.0), vec3<f32>(1.0));
 
     var out: MrtOut;
     out.clay = vec4<f32>(clay_rgb, 1.0);
-    out.depth = vec4<f32>(inv_depth, inv_depth, inv_depth, 1.0);
+    out.depth = vec4<f32>(d, d, d, 1.0);
     out.normal = vec4<f32>(enc_n, 1.0);
     return out;
+}
+
+@fragment
+fn fs_mesh_actor(in: VsOut, @builtin(front_facing) front: bool) -> MrtOut {
+    return shade_mesh(in, front, true);
+}
+
+@fragment
+fn fs_mesh_set(in: VsOut, @builtin(front_facing) front: bool) -> MrtOut {
+    return shade_mesh(in, front, false);
 }
