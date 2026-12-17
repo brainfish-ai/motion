@@ -281,13 +281,12 @@ pub(crate) fn collide_pair(
         ) => {
             let (p0, p1) = capsule_endpoints(b, hl);
             let c = closest_point_segment(a.pos, p0, p1);
-            let d = a.pos - c;
-            let l2 = d.length_squared();
+            let d = c - a.pos;
+            let l = d.length();
             let sum = rc + rs;
-            if l2 < sum * sum && l2 > 1e-12 {
-                let l = l2.sqrt();
+            if l < sum && l > 1e-6 {
                 let n = d / l;
-                out.push(Contact::new(i, Some(j), c + n * rc, n, sum - l, 0));
+                out.push(Contact::new(i, Some(j), a.pos + n * rs, -n, sum - l, 0));
             }
         }
         (
@@ -1609,5 +1608,63 @@ fn push_reduced_manifold(cands: &[Contact], normal: Vec3, out: &mut Vec<Contact>
     out.push(cands[i2]);
     if i3 != i0 {
         out.push(cands[i3]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use motion_sdk_spec::BodyType;
+
+    fn test_body(pos: Vec3, rot: Quat, shape: Shape) -> Rb {
+        Rb {
+            node: 0,
+            kind: BodyType::Dynamic,
+            shape,
+            pos,
+            rot,
+            scale: Vec3::ONE,
+            vel: Vec3::ZERO,
+            ang: Vec3::ZERO,
+            inv_mass: 1.0,
+            inv_inertia: Vec3::ONE,
+            friction: 0.5,
+            bounce: 0.0,
+            buoyancy: 0.0,
+            release: 0.0,
+            released: true,
+            launch: (Vec3::ZERO, Vec3::ZERO),
+            water: f32::NAN,
+            asleep: false,
+            still: 0.0,
+        }
+    }
+
+    #[test]
+    fn sphere_capsule_contact_is_symmetric_under_body_order() {
+        let sph = test_body(
+            Vec3::new(0.08, 0.78, 0.34),
+            Quat::IDENTITY,
+            Shape::Sphere(0.3),
+        );
+        let cap = test_body(
+            Vec3::new(0.35, 0.84, 0.28),
+            Quat::from_euler(glam::EulerRot::XYZ, -0.6, -0.4, -2.2),
+            Shape::Capsule {
+                radius: 0.08,
+                half_len: 0.09,
+            },
+        );
+        let store = ColliderStore::default();
+        let mut scratch = NarrowScratch::default();
+        let mut sc = Vec::new();
+        let mut cs = Vec::new();
+        collide_pair(0, &sph, 1, &cap, &store, &mut scratch, &mut sc);
+        collide_pair(0, &cap, 1, &sph, &store, &mut scratch, &mut cs);
+        assert_eq!(sc.len(), 1);
+        assert_eq!(cs.len(), 1);
+        assert_eq!(sc[0].point, cs[0].point);
+        assert_eq!(sc[0].normal, -cs[0].normal);
+        assert_eq!(sc[0].depth, cs[0].depth);
     }
 }
