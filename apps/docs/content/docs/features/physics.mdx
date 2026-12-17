@@ -99,7 +99,7 @@ The browser runs the same simulation code as the CLI: a fixed 120 Hz step from t
 
 Without the physics bundle, for example with `physics: false`, physics nodes are drawn at their keyframed poses and don't move. A scene with both `splats` and physics gets the splat bundle, which has no physics.
 
-The [demos](/demos) run every physics scene live this way. [`examples/ts/browser/physics-browser.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/browser/physics-browser.ts) is the example above, type-checked in CI.
+The [demos](/demos) run every physics scene live this way. [`examples/ts/browser/physics-browser.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/browser/physics-browser.ts) is the example above, type-checked in CI. For 10k, 50k and 100k rigid-body bake benchmarks on native and headless Chrome WebAssembly, see [Physics performance](/docs/features/physics-performance).
 
 
 ## API Reference
