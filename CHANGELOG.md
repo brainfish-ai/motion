@@ -2,6 +2,26 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.5.0 (2026-12-18)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.5.0 on npm (plus `@motion-sdk/shader` 0.5.0 and the private `@motion-sdk/mesh-gen` 0.5.0 in the workspace). A minor release that turns the rigid-body engine into a scalable physics engine: convex-hull and static triangle-mesh colliders, a spatial-hash broadphase with an island solver and sleeping, clipped multi-point contact manifolds, sun-lit dust particles, the Tower Strike showcase, and 10k to 100k body benchmarks with new docs pages. Physics stays in the existing opt-in physics bundles, and no `size-limit.json` cap was raised.
+
+### Added: convex-hull and triangle-mesh colliders, broadphase and island solver (#238)
+
+- **`Body.collider` (`"convex"` | `"mesh"`):** deterministic convex hulls (vertex-capped, coplanar faces merged, polyhedral inertia) for dynamic props, and static triangle-mesh colliders with a flat SAH BVH for concave terrain and architecture. Geometry comes from built-in primitives, procedural terrain and glTF/GLB models. New validation rules with JSON-patch fixes: `collider_mesh_not_static`, `collider_without_mesh`, `collider_shape_conflict`.
+- **Narrowphase:** analytical fast paths for spheres and capsules, 15-axis SAT with face clipping for boxes, and GJK + EPA with face-clipped 4-point manifolds for hulls and hull-vs-triangle contacts.
+- **Broadphase:** two-level spatial hash with SoA AABB buffers, a static grid built once and a persistent sleep grid, with deterministic, duplicate-free pair emission.
+- **Islands, sleeping and warm starting:** union-find islands with whole-island sleep and wake, a warm-started split-impulse Gauss-Seidel solver, chunked pose storage so settled bodies cost no pose memory, and optional deterministic native multithreading that is bit-identical to single-threaded bakes.
+
+### Added: benchmarks, docs, examples and lit dust particles (#239)
+
+- **Clipped contact manifolds for polyhedra on triangle meshes:** multi-point triangle manifolds so stacked and collapsing stones rest flat on terrain.
+- **Sun-lit dust particles (`lit-particles` feature, `ParticlePreset::Dust`):** opt-in particles that take sunlight and receive shadows, for impact bursts and collapse billows.
+- **Tower Strike showcase:** `examples/ts/physics-tower-strike.ts` (a boulder breaching a masonry tower on a hillside, with original textures and meshes under `apps/docs/public/showcase/physics-tower-strike/`) and `examples/ts/physics-avalanche.ts`.
+- **Benchmarks (`benchmarks/`, `crates/motion-sdk-core/examples/physics_bench.rs`, `benchmarks/physics-wasm/`):** on a 4-core Xeon VM, 100k dominoes bake in 12.3 s native with 4 threads and 35.8 s in wasm, 100k convex rocks in 74.5 s native, and 10k dominoes in 938 ms.
+- **Docs:** updated `/docs/features/physics` and a new `/docs/features/physics-performance` page, plus an updated `motion-sdk-physics` skill.
+- **Smaller wasm bundles:** fewer sort and value-serialiser instantiations and a tighter WGSL minifier keep every bundle under its existing cap.
+
 ## 0.4.0 (2026-12-16)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.4.0 on npm (plus `@motion-sdk/shader` 0.4.0 and the private `@motion-sdk/mesh-gen` 0.4.0 in the workspace). A minor release adding real-time motion blur in the live view, a native stylised visual language (ink, cel, halftone and Risograph, dither, tilt-shift, hidden-line, wet streets, stepped timing and post presets) with print-grade lighting (GTAO, soft PCSS shadows, volumetric light shafts and colour grading), `EXT_meshopt_compression` models, opt-in fur and wireframe materials, a build-time procedural mesh builder, and the cpp-3d-styles and Polar Explorer demos. Every new engine capability is opt-in: it ships in the `webgpu-motion-blur` / `webgl-motion-blur`, `webgpu-print` / `webgl-print` and `webgpu-fur` / `webgl-fur` bundles (and the existing physics pair) or in native builds, the lean player, authoring, WebGL2, outdoor and XR bundles stay under their existing caps (the lean player and XR bundles are smaller than in 0.3.1), and no existing `size-limit.json` cap was raised.
