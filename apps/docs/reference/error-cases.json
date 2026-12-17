@@ -19,6 +19,16 @@
     "mode": "final",
     "scene": "{\"nodes\": {\"a\": {}}, \"timeline\": {\"duration\": 2, \"loop\": \"once\", \"tracks\": {\"t\": {\"target\": \"a\", \"property\": \"opacity\", \"keyframes\": [{\"t\": 0, \"value\": 0}, {\"t\": 5, \"value\": 1}]}}}}"
   },
+  "body_collider_without_mesh": {
+    "description": "`body.collider` derives the collision shape from the node's mesh, so the node needs a `mesh`.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"rock\": {\"body\": {\"collider\": \"convex\"}}}}"
+  },
+  "body_shape_and_collider": {
+    "description": "A body sets both `shape` and `collider`. Pick one.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"rock\": {\"mesh\": {\"geometry\": {\"icosahedron\": {\"radius\": 0.5}}}, \"body\": {\"shape\": {\"sphere\": {\"radius\": 0.5}}, \"collider\": \"convex\"}}}}"
+  },
   "camera_move_ignored": {
     "description": "`camera.move` does nothing when there are shots.",
     "mode": "final",
@@ -289,6 +299,11 @@
     "description": "A normal or metal/rough map on a water material, which computes its own normals and ignores them.",
     "mode": "final",
     "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"water\": {}, \"normal_map\": {\"texture\": \"t\"}}}}"
+  },
+  "mesh_collider_not_static": {
+    "description": "`collider: \"mesh\"` builds a static triangle-mesh BVH and only works on `static` bodies.",
+    "mode": "final",
+    "scene": "{\"nodes\": {\"ground\": {\"mesh\": {\"geometry\": {\"plane\": {\"size\": [10, 10]}}}, \"body\": {\"collider\": \"mesh\"}}}}"
   },
   "missing_beats": {
     "description": "A track uses in_beats or pulse, but timeline.beats has no bpm or fewer than two ascending times.",

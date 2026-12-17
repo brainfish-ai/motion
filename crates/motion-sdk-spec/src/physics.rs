@@ -37,10 +37,11 @@ impl Physics {
 }
 
 /// Makes a node a rigid body. Its collision shape comes from its mesh (a
-/// sphere for spheres and icosahedra, else the box around it) unless
-/// `shape` says otherwise. Until `start` it follows its keyframes; then it
-/// is released with the speed it had (plus `velocity` and `spin`). Put
-/// bodies at the top level or under unmoving groups.
+/// sphere for spheres and icosahedra, a capsule for capsules, else the box
+/// around it) unless `shape` or `collider` says otherwise. Until `start` it
+/// follows its keyframes; then it is released with the speed it had (plus
+/// `velocity` and `spin`). Put bodies at the top level or under unmoving
+/// groups.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Body {
@@ -48,6 +49,12 @@ pub struct Body {
     pub body_type: BodyType,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shape: Option<BodyShape>,
+    /// Build the collision shape from the node's mesh: `"convex"` for an
+    /// auto-generated convex hull (simplified to at most 64 vertices), or
+    /// `"mesh"` for an exact static triangle mesh (requires `type: "static"`).
+    /// Omit to use `shape`, or the automatic sphere/capsule/box fast path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collider: Option<Collider>,
     /// Kilograms (only ratios between bodies matter).
     #[serde(default = "one")]
     pub mass: f32,
@@ -123,6 +130,19 @@ impl BodyType {
     fn is_dynamic(&self) -> bool {
         *self == BodyType::Dynamic
     }
+}
+
+/// How a [`Body`]'s collision shape is built from its node's mesh.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Collider {
+    /// Auto-generated convex hull fitted to the node's mesh (simplified to at
+    /// most 64 vertices for fast, stable rigid-body contacts). Works on
+    /// `dynamic`, `kinematic` and `static` bodies.
+    Convex,
+    /// Exact static triangle-mesh collider built from the node's mesh with a
+    /// bounding-volume hierarchy. Only allowed on `static` bodies.
+    Mesh,
 }
 
 /// An explicit collision shape, in the node's local units (before scale).

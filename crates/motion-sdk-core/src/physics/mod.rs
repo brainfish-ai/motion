@@ -2,9 +2,21 @@
 //! compiles, at a fixed step from timeline time 0, and baked into poses the
 //! evaluator plays back. Same scene, same motion, at any scrub position.
 //!
-//! Impulse-based: spheres and boxes, contacts against the floor and each
-//! other (box contacts from corners and edge midpoints), friction, bounce,
-//! and sleeping so resting piles stay still.
+//! Features analytical fast paths for spheres, boxes and capsules, exact
+//! 15-axis SAT + face-clipped manifolds for boxes, auto-generated convex hulls
+//! (GJK/EPA + face clipping), static triangle-mesh BVH colliders, a two-level
+//! spatial-hash broadphase, Union-Find islands with whole-island sleeping,
+//! warm-started persistent contacts, and optional deterministic native
+//! multithreading.
+
+mod broadphase;
+mod gjk;
+mod hull;
+mod mesh_extract;
+mod solver;
+mod trimesh;
+
+pub use mesh_extract::{ColliderMesh, ExternalMeshes};
 
 #[cfg(test)]
 mod contact_regressions {
@@ -36,7 +48,6 @@ mod contact_regressions {
             asleep: false,
             buoyancy: 0.0,
             water: f32::NAN,
-            poses: Vec::new(),
         }
     }
 
@@ -114,7 +125,7 @@ mod contact_regressions {
                 point: Vec3::new(1.0, -1.0, 0.0),
                 normal: Vec3::Y,
                 depth: 0.001,
-                bias: 0.0,
+                feature: 0,
                 jn: 1.0,
                 jt: 0.0,
             }];
@@ -177,7 +188,7 @@ mod contact_regressions {
                 point: q * Vec3::new(1.0, -1.0, 0.0),
                 normal: q * Vec3::Y,
                 depth: 0.001,
-                bias: 0.0,
+                feature: 0,
                 jn: 1.0,
                 jt: 0.0,
             };
@@ -347,8 +358,12 @@ mod contact_regressions {
     }
 }
 
+use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+
 use glam::{Mat3, Mat4, Quat, Vec3};
-use motion_sdk_spec::{BodyShape, BodyType, Geometry, Physics, Scene};
+use motion_sdk_spec::{BodyShape, BodyType, Collider, Geometry, Physics, Scene};
 
 use crate::cloth::{self, BakedCloth, Sim as ClothSim};
 use crate::flood::{BakedFlood, Sim, Solid};
@@ -356,12 +371,88 @@ use crate::graph::{NodeIndex, SceneGraph};
 use crate::joints::{self, JointDef};
 use crate::soft::{self, BakedSoft, SoftSim};
 
+use self::broadphase::Broadphase;
+use self::gjk::{ColliderStore, NarrowScratch};
+use self::hull::{ConvexHull, DEFAULT_MAX_HULL_VERTICES};
+use self::mesh_extract::extract_geometry;
+use self::solver::SolverWorkspace;
+use self::trimesh::TriMesh;
+
 /// Simulation steps per second, and how often poses are recorded.
 const RATE: f64 = 120.0;
 const RECORD_EVERY: usize = 2;
 /// The longest stretch simulated (later times hold the last pose).
 const MAX_SECONDS: f64 = 120.0;
-const ITERATIONS: usize = 10;
+/// Solver Gauss-Seidel iterations per 120 Hz impulse step.
+pub(crate) const ITERATIONS: usize = 10;
+/// Number of consecutive recorded frames stored per pose chunk.
+const POSE_CHUNK_LEN: usize = 32;
+/// Inline chunk handles per `BakedBody` (4 * 32 = 128 frames = 2.13 s with zero
+/// per-body heap allocation).
+const INLINE_CHUNKS: usize = 4;
+/// Minimum awake body count before spawning native worker threads for narrowphase.
+#[cfg(not(target_arch = "wasm32"))]
+const PARALLEL_NARROW_MIN_AWAKE: usize = 512;
+
+/// Configuration for [`bake_with_config`].
+#[derive(Debug, Clone)]
+pub struct BakeConfig {
+    /// Native worker thread count (`None` = auto-detect up to 8 cores on native,
+    /// always 1 on wasm32). `Some(1)` forces single-threaded execution.
+    pub threads: Option<usize>,
+    /// Maximum vertex count for auto-generated convex hulls.
+    pub max_hull_vertices: usize,
+    /// Optional externally loaded `.glb`/`.gltf` meshes keyed by `Model.src`.
+    pub external_meshes: Option<Arc<ExternalMeshes>>,
+}
+
+impl Default for BakeConfig {
+    fn default() -> Self {
+        Self {
+            threads: None,
+            max_hull_vertices: DEFAULT_MAX_HULL_VERTICES,
+            external_meshes: None,
+        }
+    }
+}
+
+/// Per-stage timing and memory breakdown returned by [`bake_with_config`].
+#[derive(Debug, Clone, Default)]
+pub struct BakeProfile {
+    pub bodies: usize,
+    pub dynamic_bodies: usize,
+    pub steps: usize,
+    pub threads: usize,
+    pub hulls: usize,
+    pub meshes: usize,
+    pub total_contacts: u64,
+    pub peak_awake: usize,
+    pub pose_bytes: usize,
+    pub setup_ms: f64,
+    pub broadphase_ms: f64,
+    pub narrowphase_ms: f64,
+    pub solver_ms: f64,
+    pub integrate_ms: f64,
+    pub record_ms: f64,
+    pub total_ms: f64,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn resolve_threads(requested: Option<usize>) -> usize {
+    match requested {
+        Some(n) => n.max(1),
+        None => std::thread::available_parallelism()
+            .map(|n| n.get().clamp(1, 8))
+            .unwrap_or(1),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn resolve_threads(_requested: Option<usize>) -> usize {
+    1
+}
+
+type PoseChunk = [(Vec3, Quat); POSE_CHUNK_LEN];
 
 /// Baked motion of every dynamic body.
 #[derive(Debug, Clone, Default)]
@@ -369,6 +460,8 @@ pub struct Baked {
     /// Index into `bodies` per graph node.
     by_node: Vec<Option<u32>>,
     bodies: Vec<BakedBody>,
+    /// Shared pool of 32-frame pose chunks for active motion windows.
+    pose_chunks: Vec<PoseChunk>,
     floods: Vec<BakedFlood>,
     cloths: Vec<BakedCloth>,
     softs: Vec<BakedSoft>,
@@ -378,28 +471,165 @@ pub struct Baked {
 struct BakedBody {
     release: f64,
     scale: Vec3,
-    /// Pose at each recorded step from release on.
-    poses: Vec<(Vec3, Quat)>,
+    /// First recorded frame step index (`step / RECORD_EVERY`) at or after release.
+    first_rec_step: u32,
+    /// Pose held from release until `active_start` (or forever if never moved).
+    first_pose: (Vec3, Quat),
+    /// Pose held from `active_start + active_len - 1` onward.
+    last_pose: (Vec3, Quat),
+    /// First local recorded frame stored in chunks (`u32::MAX` while stationary).
+    active_start: u32,
+    /// Number of local recorded frames covered by chunks.
+    active_len: u32,
+    /// Total chunk handles stored across `inline_chunks` + `extra_chunks`.
+    chunk_count: u32,
+    inline_chunks: [u32; INLINE_CHUNKS],
+    extra_chunks: Vec<u32>,
+    /// Whether `first_pose` has been captured yet.
+    initialized: bool,
+    /// Last local frame index visited by the recorder (dedup guard).
+    last_rec_local: u32,
+}
+
+impl BakedBody {
+    fn new(release: f64, first_rec_step: u32, scale: Vec3) -> Self {
+        Self {
+            release,
+            scale,
+            first_rec_step,
+            first_pose: (Vec3::ZERO, Quat::IDENTITY),
+            last_pose: (Vec3::ZERO, Quat::IDENTITY),
+            active_start: u32::MAX,
+            active_len: 0,
+            chunk_count: 0,
+            inline_chunks: [0; INLINE_CHUNKS],
+            extra_chunks: Vec::new(),
+            initialized: false,
+            last_rec_local: u32::MAX,
+        }
+    }
+
+    #[inline]
+    fn chunk_id(&self, ci: usize) -> u32 {
+        if ci < INLINE_CHUNKS {
+            self.inline_chunks[ci]
+        } else {
+            self.extra_chunks[ci - INLINE_CHUNKS]
+        }
+    }
+
+    #[inline]
+    fn push_chunk_id(&mut self, id: u32) {
+        let ci = self.chunk_count as usize;
+        if ci < INLINE_CHUNKS {
+            self.inline_chunks[ci] = id;
+        } else {
+            self.extra_chunks.push(id);
+        }
+        self.chunk_count += 1;
+    }
+
+    #[inline]
+    fn append_pose(&mut self, pose: (Vec3, Quat), pool: &mut Vec<PoseChunk>) {
+        let off = self.active_len as usize;
+        let ci = off / POSE_CHUNK_LEN;
+        let co = off % POSE_CHUNK_LEN;
+        if co == 0 {
+            let chunk_id = pool.len() as u32;
+            pool.push([pose; POSE_CHUNK_LEN]);
+            self.push_chunk_id(chunk_id);
+        } else {
+            let chunk_id = self.chunk_id(ci) as usize;
+            pool[chunk_id][co] = pose;
+        }
+        self.active_len += 1;
+    }
+
+    fn record_at(&mut self, rec_step: u32, pose: (Vec3, Quat), pool: &mut Vec<PoseChunk>) {
+        if rec_step < self.first_rec_step {
+            return;
+        }
+        let local = rec_step - self.first_rec_step;
+        if self.last_rec_local == local {
+            return;
+        }
+        self.last_rec_local = local;
+        if !self.initialized {
+            self.first_pose = pose;
+            self.last_pose = pose;
+            self.initialized = true;
+            return;
+        }
+        let moved = (pose.0 - self.last_pose.0).length_squared() > 1e-10
+            || pose.1.dot(self.last_pose.1).abs() < 0.9999995;
+        if !moved {
+            return;
+        }
+        if self.active_start == u32::MAX {
+            self.active_start = local.saturating_sub(1);
+            if local > 0 {
+                self.append_pose(self.first_pose, pool);
+            }
+            self.append_pose(pose, pool);
+        } else {
+            let end = self.active_start + self.active_len;
+            if local > end {
+                let fill = self.last_pose;
+                for _ in end..local {
+                    self.append_pose(fill, pool);
+                }
+            }
+            self.append_pose(pose, pool);
+        }
+        self.last_pose = pose;
+    }
+
+    #[inline]
+    fn sample(&self, frame: u32, pool: &[PoseChunk]) -> (Vec3, Quat) {
+        if self.active_start == u32::MAX || frame <= self.active_start {
+            return self.first_pose;
+        }
+        let off = frame - self.active_start;
+        if off >= self.active_len {
+            return self.last_pose;
+        }
+        let ci = (off as usize) / POSE_CHUNK_LEN;
+        let co = (off as usize) % POSE_CHUNK_LEN;
+        pool[self.chunk_id(ci) as usize][co]
+    }
 }
 
 impl Baked {
     /// The body's world matrix at timeline time `t`, once released.
     pub fn pose(&self, node: NodeIndex, t: f64) -> Option<Mat4> {
         let b = &self.bodies[(*self.by_node.get(node as usize)?)? as usize];
-        if t < b.release || b.poses.is_empty() {
+        if t < b.release || !b.initialized {
             return None;
         }
         let f = (t - b.release) * RATE / RECORD_EVERY as f64;
-        let i = (f.floor() as usize).min(b.poses.len() - 1);
-        let j = (i + 1).min(b.poses.len() - 1);
+        let i = f.floor().max(0.0) as u32;
+        let j = i.saturating_add(1);
         let u = (f - i as f64).clamp(0.0, 1.0) as f32;
-        let (p0, q0) = b.poses[i];
-        let (p1, q1) = b.poses[j];
+        let (p0, q0) = b.sample(i, &self.pose_chunks);
+        let (p1, q1) = b.sample(j, &self.pose_chunks);
         Some(Mat4::from_scale_rotation_translation(
             b.scale,
             q0.slerp(q1, u),
             p0.lerp(p1, u),
         ))
+    }
+
+    /// Total heap bytes used by baked rigid-body poses and lookup tables.
+    pub fn pose_memory_bytes(&self) -> usize {
+        let extra: usize = self
+            .bodies
+            .iter()
+            .map(|b| b.extra_chunks.capacity() * std::mem::size_of::<u32>())
+            .sum();
+        self.by_node.capacity() * std::mem::size_of::<Option<u32>>()
+            + self.bodies.capacity() * std::mem::size_of::<BakedBody>()
+            + self.pose_chunks.capacity() * std::mem::size_of::<PoseChunk>()
+            + extra
     }
 
     pub fn is_empty(&self) -> bool {
@@ -443,6 +673,14 @@ pub(crate) enum Shape {
         radius: f32,
         half_len: f32,
     },
+    /// Auto-generated convex hull stored in [`ColliderStore::hulls`], with
+    /// optional uniform scale so varied-size instances share one hull.
+    Hull {
+        id: u32,
+        scale: f32,
+    },
+    /// Static triangle mesh with BVH stored in [`ColliderStore::meshes`].
+    Mesh(u32),
 }
 
 #[derive(Debug, Clone)]
@@ -467,7 +705,6 @@ pub(crate) struct Rb {
     pub(crate) buoyancy: f32,
     /// Water surface under it when last awake (NaN: none).
     pub(crate) water: f32,
-    pub(crate) poses: Vec<(Vec3, Quat)>,
 }
 
 impl Rb {
@@ -489,43 +726,62 @@ impl Rb {
         let r = Mat3::from_quat(self.rot);
         r * Mat3::from_diagonal(self.inv_inertia) * r.transpose()
     }
-    fn vel_at(&self, p: Vec3) -> Vec3 {
+    #[inline]
+    pub(crate) fn vel_at(&self, p: Vec3) -> Vec3 {
         self.vel + self.ang.cross(p - self.pos)
-    }
-    /// Contact points to test against other shapes: a box's corners, edge
-    /// midpoints and face centres.
-    fn points(&self, out: &mut Vec<Vec3>) {
-        out.clear();
-        if let Shape::Box(h) = self.shape {
-            for x in [-1.0f32, 0.0, 1.0] {
-                for y in [-1.0f32, 0.0, 1.0] {
-                    for z in [-1.0f32, 0.0, 1.0] {
-                        let zeros = [x, y, z].iter().filter(|c| **c == 0.0).count();
-                        if zeros <= 2 {
-                            out.push(self.pos + self.rot * (h * Vec3::new(x, y, z)));
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Contact {
-    a: usize,
+pub(crate) struct Contact {
+    pub(crate) a: usize,
     /// `None` for the floor.
-    b: Option<usize>,
-    point: Vec3,
+    pub(crate) b: Option<usize>,
+    pub(crate) point: Vec3,
     /// From b toward a.
-    normal: Vec3,
-    depth: f32,
-    bias: f32,
-    jn: f32,
-    jt: f32,
+    pub(crate) normal: Vec3,
+    pub(crate) depth: f32,
+    /// Stable contact feature identifier for warm-starting across steps.
+    pub(crate) feature: u32,
+    pub(crate) jn: f32,
+    pub(crate) jt: f32,
 }
 
-/// The collision shape and extent of a node's mesh, before scale.
+impl Contact {
+    pub(crate) const ZERO: Self = Self {
+        a: 0,
+        b: None,
+        point: Vec3::ZERO,
+        normal: Vec3::Y,
+        depth: 0.0,
+        feature: 0,
+        jn: 0.0,
+        jt: 0.0,
+    };
+
+    #[inline]
+    pub(crate) fn new(
+        a: usize,
+        b: Option<usize>,
+        point: Vec3,
+        normal: Vec3,
+        depth: f32,
+        feature: u32,
+    ) -> Self {
+        Self {
+            a,
+            b,
+            point,
+            normal,
+            depth,
+            feature,
+            jn: 0.0,
+            jt: 0.0,
+        }
+    }
+}
+
+/// The collision shape and extent of a node's mesh, before scale (primitive fast path).
 fn auto_shape(scene: &Scene, id: &str) -> Shape {
     let Some(node) = scene.nodes.get(id) else {
         return Shape::Box(Vec3::splat(0.5));
@@ -566,6 +822,270 @@ fn auto_shape(scene: &Scene, id: &str) -> Shape {
     }
 }
 
+/// Deduplication fingerprint (128-bit FNV-1a) for built convex hulls and static
+/// triangle meshes so thousands of instanced props build their collider once
+/// without pulling `Geometry` serialization or a large hash map into wasm.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct ColliderKey(u64, u64);
+
+struct KeyHasher(u64, u64);
+
+impl KeyHasher {
+    fn new() -> Self {
+        Self(0xcbf2_9ce4_8422_2325, 0x8422_2325_cbf2_9ce4)
+    }
+    fn u32(&mut self, v: u32) {
+        self.0 = (self.0 ^ v as u64).wrapping_mul(0x0000_0100_0000_01b3);
+        self.1 = (self.1 ^ (v as u64).rotate_left(17)).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    fn f32(&mut self, x: f32) {
+        self.u32(if x == 0.0 { 0 } else { x.to_bits() });
+    }
+    fn bytes(&mut self, b: &[u8]) {
+        self.u32(b.len() as u32);
+        for &byte in b {
+            self.0 = (self.0 ^ byte as u64).wrapping_mul(0x0000_0100_0000_01b3);
+            self.1 = (self.1 ^ (byte as u64).wrapping_mul(31)).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    fn finish(self) -> ColliderKey {
+        ColliderKey(self.0, self.1)
+    }
+}
+
+fn collider_key(g: &Geometry, scale: Vec3, convex: bool) -> ColliderKey {
+    let mut h = KeyHasher::new();
+    h.u32(convex as u32);
+    h.f32(scale.x);
+    h.f32(scale.y);
+    h.f32(scale.z);
+    match g {
+        Geometry::Box { size } => {
+            h.u32(1);
+            for v in size {
+                h.f32(*v);
+            }
+        }
+        Geometry::RoundedBox { size, radius } => {
+            h.u32(2);
+            for v in size {
+                h.f32(*v);
+            }
+            h.f32(*radius);
+        }
+        Geometry::Sphere { radius, segments } => {
+            h.u32(3);
+            h.f32(*radius);
+            h.u32(*segments);
+        }
+        Geometry::Plane { size } => {
+            h.u32(4);
+            h.f32(size[0]);
+            h.f32(size[1]);
+        }
+        Geometry::Cylinder {
+            radius,
+            height,
+            segments,
+        } => {
+            h.u32(5);
+            h.f32(*radius);
+            h.f32(*height);
+            h.u32(*segments);
+        }
+        Geometry::Cone {
+            radius,
+            height,
+            segments,
+        } => {
+            h.u32(6);
+            h.f32(*radius);
+            h.f32(*height);
+            h.u32(*segments);
+        }
+        Geometry::Capsule { radius, length } => {
+            h.u32(7);
+            h.f32(*radius);
+            h.f32(*length);
+        }
+        Geometry::Torus { radius, tube } => {
+            h.u32(8);
+            h.f32(*radius);
+            h.f32(*tube);
+        }
+        Geometry::TorusKnot { radius, tube, p, q } => {
+            h.u32(9);
+            h.f32(*radius);
+            h.f32(*tube);
+            h.u32(*p);
+            h.u32(*q);
+        }
+        Geometry::Icosahedron { radius, detail } => {
+            h.u32(10);
+            h.f32(*radius);
+            h.u32(*detail);
+        }
+        Geometry::Blade {
+            width,
+            height,
+            segments,
+        } => {
+            h.u32(11);
+            h.f32(*width);
+            h.f32(*height);
+            h.u32(*segments);
+        }
+        Geometry::Terrain(t) => {
+            h.u32(12);
+            h.f32(t.size[0]);
+            h.f32(t.size[1]);
+            h.u32(t.resolution);
+            h.f32(t.height);
+            h.f32(t.scale);
+            h.u32(t.octaves);
+            h.u32(t.seed);
+            h.u32(t.ridged as u32);
+            if let Some(f) = t.flat {
+                h.u32(1);
+                h.f32(f.center[0]);
+                h.f32(f.center[1]);
+                h.f32(f.radius);
+                h.f32(f.falloff);
+            }
+            if let Some(v) = t.valley {
+                h.u32(2);
+                h.f32(v.width);
+                h.f32(v.walls);
+                h.f32(v.rise);
+                h.f32(v.wander);
+            }
+            if let Some(b) = t.bowl {
+                h.u32(3);
+                h.f32(b.center[0]);
+                h.f32(b.center[1]);
+                h.f32(b.radius);
+                h.f32(b.depth);
+                h.f32(b.falloff);
+            }
+        }
+        Geometry::Model(m) => {
+            h.u32(13);
+            h.bytes(m.src.as_bytes());
+            if let Some(ref name) = m.mesh {
+                h.u32(1);
+                h.bytes(name.as_bytes());
+            } else {
+                h.u32(0);
+            }
+            if let Some(fit) = m.fit {
+                h.u32(1);
+                h.f32(fit);
+            } else {
+                h.u32(0);
+            }
+        }
+        Geometry::Shape(s) => {
+            h.u32(14);
+            if let Some(r) = s.rect {
+                h.u32(1);
+                h.f32(r[0]);
+                h.f32(r[1]);
+                h.f32(s.radius);
+            }
+            if let Some(c) = s.circle {
+                h.u32(2);
+                h.f32(c);
+            }
+            if let Some(e) = s.ellipse {
+                h.u32(3);
+                h.f32(e[0]);
+                h.f32(e[1]);
+            }
+            if let Some(ref poly) = s.polygon {
+                h.u32(4);
+                h.u32(poly.len() as u32);
+                for p in poly {
+                    h.f32(p[0]);
+                    h.f32(p[1]);
+                }
+            }
+            if let Some(ref line) = s.line {
+                h.u32(5);
+                h.u32(line.len() as u32);
+                for p in line {
+                    h.f32(p[0]);
+                    h.f32(p[1]);
+                }
+            }
+        }
+        #[allow(unreachable_patterns)]
+        _ => {
+            h.u32(99);
+        }
+    }
+    h.finish()
+}
+
+/// Build or reuse a `Shape::Hull` or `Shape::Mesh` for a body with `body.collider`.
+#[allow(clippy::too_many_arguments)]
+fn build_mesh_collider(
+    scene: &Scene,
+    id: &str,
+    collider: Collider,
+    abs_scale: Vec3,
+    max_hull_vertices: usize,
+    external: &ExternalMeshes,
+    store: &mut ColliderStore,
+    cache: &mut Vec<(ColliderKey, u32)>,
+) -> Option<Shape> {
+    let geom = &scene.nodes.get(id)?.mesh.as_ref()?.geometry;
+    match collider {
+        Collider::Convex => {
+            // For uniform positive scale, share one unit-scale convex hull and
+            // scale it cheaply at query time so 100k varied-size rocks build
+            // only a single hull.
+            let uniform = (abs_scale.x - abs_scale.y).abs() <= 1e-5 * abs_scale.x.max(1.0)
+                && (abs_scale.y - abs_scale.z).abs() <= 1e-5 * abs_scale.y.max(1.0);
+            let (bake_scale, runtime_scale) = if uniform {
+                (Vec3::ONE, abs_scale.x.max(1e-4))
+            } else {
+                (abs_scale.max(Vec3::splat(1e-4)), 1.0)
+            };
+            let key = collider_key(geom, bake_scale, true);
+            if let Ok(pos) = cache.binary_search_by_key(&key, |&(k, _)| k) {
+                return Some(Shape::Hull {
+                    id: cache[pos].1,
+                    scale: runtime_scale,
+                });
+            }
+            let extracted = extract_geometry(geom, bake_scale, true, external)?;
+            let hull = ConvexHull::from_points(&extracted.vertices, max_hull_vertices)?;
+            let hid = store.hulls.len() as u32;
+            store.hulls.push(hull);
+            let pos = cache.binary_search_by_key(&key, |&(k, _)| k).unwrap_err();
+            cache.insert(pos, (key, hid));
+            Some(Shape::Hull {
+                id: hid,
+                scale: runtime_scale,
+            })
+        }
+        Collider::Mesh => {
+            let bake_scale = abs_scale.max(Vec3::splat(1e-4));
+            let key = collider_key(geom, bake_scale, false);
+            if let Ok(pos) = cache.binary_search_by_key(&key, |&(k, _)| k) {
+                return Some(Shape::Mesh(cache[pos].1));
+            }
+            let extracted = extract_geometry(geom, bake_scale, false, external)?;
+            let mesh = TriMesh::new(extracted.vertices, extracted.triangles)?;
+            let mid = store.meshes.len() as u32;
+            store.meshes.push(mesh);
+            let pos = cache.binary_search_by_key(&key, |&(k, _)| k).unwrap_err();
+            cache.insert(pos, (key, mid));
+            Some(Shape::Mesh(mid))
+        }
+    }
+}
+
 /// Simulate every body in `scene`. `world_at(t)` gives every node's world
 /// matrix at timeline time `t` from its keyframes alone.
 pub fn bake(
@@ -574,12 +1094,37 @@ pub fn bake(
     duration: f64,
     world_at: &mut dyn FnMut(f64) -> Vec<Mat4>,
 ) -> Baked {
+    bake_with_config(scene, graph, duration, &BakeConfig::default(), world_at).0
+}
+
+/// Simulate every body in `scene` with explicit [`BakeConfig`], returning both
+/// the baked poses and a [`BakeProfile`] timing/memory breakdown.
+pub fn bake_with_config(
+    scene: &Scene,
+    graph: &SceneGraph,
+    duration: f64,
+    config: &BakeConfig,
+    world_at: &mut dyn FnMut(f64) -> Vec<Mat4>,
+) -> (Baked, BakeProfile) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let t_total = Instant::now();
+    #[cfg(not(target_arch = "wasm32"))]
+    let t_setup = Instant::now();
+
     let phys: &Physics = &scene.physics;
+    let threads = resolve_threads(config.threads);
+    let mut profile = BakeProfile {
+        threads,
+        ..Default::default()
+    };
+
     let mut rbs: Vec<Rb> = Vec::new();
+    let mut collider_modes: Vec<Option<Collider>> = Vec::new();
     for (i, id) in graph.ids.iter().enumerate() {
         let Some(body) = scene.nodes.get(id).and_then(|n| n.body.as_ref()) else {
             continue;
         };
+        collider_modes.push(body.collider);
         rbs.push(Rb {
             node: i as NodeIndex,
             kind: body.body_type,
@@ -607,12 +1152,12 @@ pub fn bake(
             asleep: false,
             buoyancy: body.buoyancy.max(0.0),
             water: f32::NAN,
-            poses: Vec::new(),
         });
     }
     let mut baked = Baked {
         by_node: vec![None; graph.len()],
         bodies: Vec::new(),
+        pose_chunks: Vec::new(),
         floods: Vec::new(),
         cloths: Vec::new(),
         softs: Vec::new(),
@@ -626,13 +1171,13 @@ pub fn bake(
         .iter()
         .any(|id| scene.nodes.get(id).is_some_and(|n| n.cloth.is_some()));
     if !flooded && !has_cloth && !rbs.iter().any(|b| b.kind == BodyType::Dynamic) {
-        return baked;
+        return (baked, profile);
     }
+
     let dt = 1.0 / RATE;
     let steps = (duration.clamp(0.0, MAX_SECONDS) * RATE).ceil() as usize;
     let g = Vec3::from(phys.gravity);
-    // Keyed poses are needed every step while anything follows keys
-    // (kinematic bodies, or dynamic ones not yet released).
+
     let place = |rb: &mut Rb, w: &[Mat4]| {
         let m = w.get(rb.node as usize).copied().unwrap_or_default();
         let (s, r, t) = m.to_scale_rotation_translation();
@@ -642,20 +1187,48 @@ pub fn bake(
         rb.rot = r;
         (prev_p, prev_r)
     };
+
+    let mut store = ColliderStore::default();
+    let mut collider_cache: Vec<(ColliderKey, u32)> = Vec::new();
+    let empty_ext = ExternalMeshes::new();
+    let external = config.external_meshes.as_deref().unwrap_or(&empty_ext);
+
     let mut w = world_at(0.0);
-    for rb in &mut rbs {
+    let mut rb_to_baked: Vec<u32> = vec![u32::MAX; rbs.len()];
+    let mut dynamic_count = 0usize;
+    let mut has_kinematic_any = false;
+    let mut unreleased_dynamic = 0usize;
+
+    for (ri, rb) in rbs.iter_mut().enumerate() {
         place(rb, &w);
-        let (s, shape) = (rb.scale.abs(), rb.shape);
-        rb.shape = match shape {
-            Shape::Sphere(r) => Shape::Sphere(r * s.max_element()),
-            Shape::Box(h) => Shape::Box(h * s),
-            Shape::Capsule { radius, half_len } => Shape::Capsule {
-                radius: radius * s.x.max(s.z),
-                half_len: half_len * s.y,
-            },
-        };
+        let s = rb.scale.abs();
+        if let Some(mode) = collider_modes[ri] {
+            let effective = if mode == Collider::Mesh && rb.kind != BodyType::Static {
+                Collider::Convex
+            } else {
+                mode
+            };
+            let id = &graph.ids[rb.node as usize];
+            if let Some(built) = build_mesh_collider(
+                scene,
+                id,
+                effective,
+                s,
+                config.max_hull_vertices,
+                external,
+                &mut store,
+                &mut collider_cache,
+            ) {
+                rb.shape = built;
+            } else {
+                rb.shape = scale_primitive(rb.shape, s);
+            }
+        } else {
+            rb.shape = scale_primitive(rb.shape, s);
+        }
+
         let m = 1.0 / rb.inv_mass;
-        let i = match rb.shape {
+        let inertia = match rb.shape {
             Shape::Sphere(r) => Vec3::splat(0.4 * m * r * r),
             Shape::Box(h) => {
                 let d = h * 2.0;
@@ -681,17 +1254,55 @@ pub fn bake(
                     + ms * (0.4 * r * r + 0.5 * h * h * 0.5 + 0.375 * r * h);
                 Vec3::new(ix, iy, ix)
             }
+            Shape::Hull { id, scale } => {
+                store.hulls[id as usize].inertia_unit_mass * (m * scale * scale)
+            }
+            Shape::Mesh(_) => Vec3::splat(1.0),
         };
-        rb.inv_inertia = Vec3::ONE / i.max(Vec3::splat(1e-6));
+        rb.inv_inertia = if rb.kind == BodyType::Dynamic {
+            Vec3::ONE / inertia.max(Vec3::splat(1e-6))
+        } else {
+            Vec3::ZERO
+        };
+
+        if rb.kind == BodyType::Dynamic && rb.release < f64::INFINITY {
+            let bi = baked.bodies.len() as u32;
+            rb_to_baked[ri] = bi;
+            baked.by_node[rb.node as usize] = Some(bi);
+            let first = (rb.release * RATE).ceil() as usize;
+            let skip = first % RECORD_EVERY;
+            let first_step = first + (RECORD_EVERY - skip) % RECORD_EVERY;
+            let release = first_step as f64 / RATE;
+            baked.bodies.push(BakedBody::new(
+                release,
+                (first_step / RECORD_EVERY) as u32,
+                rb.scale,
+            ));
+            dynamic_count += 1;
+            unreleased_dynamic += 1;
+        } else if rb.kind == BodyType::Kinematic {
+            has_kinematic_any = true;
+        }
     }
+
     let mut joint_defs: Vec<JointDef> = joints::compile(scene, graph, &rbs);
     let joint_track = joint_defs.iter().any(|j| j.track_keyframes);
-    let mut keyed_rot: Vec<Quat> = rbs.iter().map(|rb| rb.rot).collect();
-    let has_joint_body: Vec<bool> = (0..rbs.len())
-        .map(|i| joint_defs.iter().any(|j| j.child == i || j.parent == i))
-        .collect();
-    // Static bodies hold water back; delayed-release dynamic bodies (like a
-    // shattering dam) hold water back until their release time.
+    let mut keyed_rot: Vec<Quat> = if joint_defs.is_empty() {
+        Vec::new()
+    } else {
+        rbs.iter().map(|rb| rb.rot).collect()
+    };
+    let has_joint_body: Vec<bool> = if joint_defs.is_empty() {
+        Vec::new()
+    } else {
+        let mut flags = vec![false; rbs.len()];
+        for j in &joint_defs {
+            flags[j.child] = true;
+            flags[j.parent] = true;
+        }
+        flags
+    };
+
     let to_solid = |b: &Rb| match b.shape {
         Shape::Sphere(radius) => Solid::Sphere { pos: b.pos, radius },
         Shape::Box(half) => Solid::Box {
@@ -705,43 +1316,72 @@ pub fn bake(
             radius,
             half_len,
         },
+        Shape::Hull { id, scale } => {
+            let h = &store.hulls[id as usize];
+            let local_center = (h.local_min + h.local_max) * (0.5 * scale);
+            let half = ((h.local_max - h.local_min) * (0.5 * scale)).max(Vec3::splat(1e-3));
+            Solid::Box {
+                pos: b.pos + b.rot * local_center,
+                rot: b.rot,
+                half,
+            }
+        }
+        Shape::Mesh(mi) => {
+            let m = &store.meshes[mi as usize];
+            let local_center = (m.local_min + m.local_max) * 0.5;
+            let half = ((m.local_max - m.local_min) * 0.5).max(Vec3::splat(1e-3));
+            Solid::Box {
+                pos: b.pos + b.rot * local_center,
+                rot: b.rot,
+                half,
+            }
+        }
     };
-    let solids: Vec<Solid> = rbs
-        .iter()
-        .filter(|b| b.kind == BodyType::Static)
-        .map(to_solid)
-        .collect();
-    let gates: Vec<(f64, Solid)> = rbs
-        .iter()
-        .filter(|b| b.kind == BodyType::Dynamic && b.release > 0.0 && b.release < f64::INFINITY)
-        .map(|b| (b.release, to_solid(b)))
-        .collect();
-    let mut sims: Vec<Sim> = graph
-        .ids
-        .iter()
-        .enumerate()
-        .filter_map(|(i, id)| {
-            let f = scene.nodes.get(id)?.flood.as_ref()?;
-            Some(Sim::new(
-                scene,
-                graph,
-                i as NodeIndex,
-                f,
-                &w,
-                &solids,
-                &gates,
-            ))
-        })
-        .collect();
-    let mut cloth_sims: Vec<ClothSim> = graph
-        .ids
-        .iter()
-        .enumerate()
-        .filter_map(|(i, id)| {
-            let c = scene.nodes.get(id)?.cloth.as_ref()?;
-            Some(ClothSim::new(scene, graph, i as NodeIndex, c, &w))
-        })
-        .collect();
+
+    let mut sims: Vec<Sim> = if flooded {
+        let solids: Vec<Solid> = rbs
+            .iter()
+            .filter(|b| b.kind == BodyType::Static)
+            .map(to_solid)
+            .collect();
+        let gates: Vec<(f64, Solid)> = rbs
+            .iter()
+            .filter(|b| b.kind == BodyType::Dynamic && b.release > 0.0 && b.release < f64::INFINITY)
+            .map(|b| (b.release, to_solid(b)))
+            .collect();
+        graph
+            .ids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, id)| {
+                let f = scene.nodes.get(id)?.flood.as_ref()?;
+                Some(Sim::new(
+                    scene,
+                    graph,
+                    i as NodeIndex,
+                    f,
+                    &w,
+                    &solids,
+                    &gates,
+                ))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut cloth_sims: Vec<ClothSim> = if has_cloth {
+        graph
+            .ids
+            .iter()
+            .enumerate()
+            .filter_map(|(i, id)| {
+                let c = scene.nodes.get(id)?.cloth.as_ref()?;
+                Some(ClothSim::new(scene, graph, i as NodeIndex, c, &w))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut soft_sims: Vec<SoftSim> = graph
         .ids
         .iter()
@@ -757,15 +1397,32 @@ pub fn bake(
         .collect();
     let soft_non_rb = soft_rb_idx.iter().any(Option::is_none);
     let cloth_keyed = cloth_sims.iter().any(ClothSim::has_carriers);
-    let mut cloth_solids: Vec<Solid> = Vec::with_capacity(rbs.len());
-    let mut soft_solids: Vec<(NodeIndex, Solid)> = Vec::with_capacity(rbs.len());
+    let mut cloth_solids: Vec<Solid> = Vec::new();
+    let mut soft_solids: Vec<(NodeIndex, Solid)> = Vec::new();
+
+    let mut bp = Broadphase::new(&rbs, &store);
+    let mut solver = SolverWorkspace::new(rbs.len());
     let mut contacts: Vec<Contact> = Vec::new();
-    let mut pts: Vec<Vec3> = Vec::new();
+    let mut narrow_scratch = NarrowScratch::default();
+    let mut neighbor_buf: Vec<u32> = Vec::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    let mut worker_scratches: Vec<WorkerNarrow> = Vec::new();
+    let mut dirty_record: Vec<u32> = Vec::new();
+    let mut prev_asleep: Vec<bool> = vec![false; rbs.len()];
+
+    profile.bodies = rbs.len();
+    profile.dynamic_bodies = dynamic_count;
+    profile.steps = steps;
+    profile.hulls = store.hulls.len();
+    profile.meshes = store.meshes.len();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        profile.setup_ms = t_setup.elapsed().as_secs_f64() * 1000.0;
+    }
+
     for step in 0..=steps {
         let t = step as f64 * dt;
-        let keyed = rbs
-            .iter()
-            .any(|b| !b.released && (b.kind == BodyType::Kinematic || b.release < f64::INFINITY));
+        let keyed = has_kinematic_any || unreleased_dynamic > 0;
         if (keyed || cloth_keyed || joint_track || soft_non_rb) && step > 0 {
             w = world_at(t);
             for csim in &mut cloth_sims {
@@ -778,26 +1435,30 @@ pub fn bake(
                 keyed_rot[i] = r;
             }
         }
-        for rb in &mut rbs {
-            if rb.released || rb.kind == BodyType::Static {
-                continue;
-            }
-            let (pp, pr) = place(rb, &w);
-            if step > 0 {
-                rb.vel = (rb.pos - pp) / dt as f32;
-                let dq = rb.rot * pr.inverse();
-                let (axis, angle) = dq.to_axis_angle();
-                let angle = if angle > std::f32::consts::PI {
-                    angle - std::f32::consts::TAU
-                } else {
-                    angle
-                };
-                rb.ang = axis * angle / dt as f32;
-            }
-            if rb.kind == BodyType::Dynamic && t + 1e-9 >= rb.release {
-                rb.released = true;
-                rb.vel += rb.launch.0;
-                rb.ang += rb.launch.1;
+        if step == 0 || keyed {
+            for (ri, rb) in rbs.iter_mut().enumerate() {
+                if rb.released || rb.kind == BodyType::Static {
+                    continue;
+                }
+                let (pp, pr) = place(rb, &w);
+                if step > 0 {
+                    rb.vel = (rb.pos - pp) / dt as f32;
+                    let dq = rb.rot * pr.inverse();
+                    let (axis, angle) = dq.to_axis_angle();
+                    let angle = if angle > std::f32::consts::PI {
+                        angle - std::f32::consts::TAU
+                    } else {
+                        angle
+                    };
+                    rb.ang = axis * angle / dt as f32;
+                }
+                if rb.kind == BodyType::Dynamic && t + 1e-9 >= rb.release {
+                    rb.released = true;
+                    rb.vel += rb.launch.0;
+                    rb.ang += rb.launch.1;
+                    unreleased_dynamic = unreleased_dynamic.saturating_sub(1);
+                    dirty_record.push(ri as u32);
+                }
             }
         }
         #[cfg(test)]
@@ -812,8 +1473,53 @@ pub fn bake(
             thumb_experiment::matrix(&rbs, &joint_defs, world_at);
         }
         if step % RECORD_EVERY == 0 {
-            for rb in rbs.iter_mut().filter(|b| b.released) {
-                rb.poses.push((rb.pos, rb.rot));
+            #[cfg(not(target_arch = "wasm32"))]
+            let t_rec = Instant::now();
+            let rec_step = (step / RECORD_EVERY) as u32;
+            if joint_defs.is_empty() && step > 0 {
+                for &ri in &bp.awake {
+                    let bi = rb_to_baked[ri as usize];
+                    if bi != u32::MAX {
+                        let rb = &rbs[ri as usize];
+                        baked.bodies[bi as usize].record_at(
+                            rec_step,
+                            (rb.pos, rb.rot),
+                            &mut baked.pose_chunks,
+                        );
+                    }
+                }
+                for &ri in &dirty_record {
+                    let bi = rb_to_baked[ri as usize];
+                    if bi != u32::MAX {
+                        let rb = &rbs[ri as usize];
+                        if rb.released {
+                            baked.bodies[bi as usize].record_at(
+                                rec_step,
+                                (rb.pos, rb.rot),
+                                &mut baked.pose_chunks,
+                            );
+                        }
+                    }
+                }
+                dirty_record.clear();
+            } else {
+                for (ri, rb) in rbs.iter().enumerate() {
+                    if rb.released {
+                        let bi = rb_to_baked[ri];
+                        if bi != u32::MAX {
+                            baked.bodies[bi as usize].record_at(
+                                rec_step,
+                                (rb.pos, rb.rot),
+                                &mut baked.pose_chunks,
+                            );
+                        }
+                    }
+                }
+                dirty_record.clear();
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                profile.record_ms += t_rec.elapsed().as_secs_f64() * 1000.0;
             }
         }
         if step % crate::flood::RECORD_EVERY == 0 {
@@ -839,36 +1545,128 @@ pub fn bake(
             break;
         }
         if joint_defs.is_empty() {
-            // Gravity, then contacts.
-            for rb in rbs.iter_mut().filter(|b| b.moving()) {
-                rb.vel += g * dt as f32;
-            }
+            // 1. Broadphase update (only awake dynamic + moving kinematic bodies).
+            #[cfg(not(target_arch = "wasm32"))]
+            let t_bp = Instant::now();
             if !sims.is_empty() {
-                float(&mut rbs, &mut sims, g, dt as f32);
+                float(&mut rbs, &mut sims, &store, g, dt as f32);
             }
-            contacts.clear();
-            collide(&rbs, phys, &joint_defs, &mut contacts, &mut pts);
-            solve(&mut rbs, phys, &mut contacts, dt as f32);
-            for rb in rbs.iter_mut().filter(|b| b.moving()) {
-                rb.vel *= 0.999;
-                rb.ang *= 0.995;
-                rb.pos += rb.vel * dt as f32;
-                let w4 = Quat::from_xyzw(rb.ang.x, rb.ang.y, rb.ang.z, 0.0);
-                rb.rot = (rb.rot + w4 * rb.rot * (0.5 * dt as f32)).normalize();
-                // Sleep after half a second nearly still.
-                if rb.vel.length_squared() < 0.0025 && rb.ang.length_squared() < 0.0025 {
-                    rb.still += dt as f32;
-                    if rb.still > 0.5 {
-                        rb.asleep = true;
-                        rb.vel = Vec3::ZERO;
-                        rb.ang = Vec3::ZERO;
+            bp.update(&rbs, &store, false);
+            profile.peak_awake = profile.peak_awake.max(bp.awake.len());
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                profile.broadphase_ms += t_bp.elapsed().as_secs_f64() * 1000.0;
+            }
+
+            if !bp.awake.is_empty() || !bp.moving_kinematics.is_empty() {
+                // 2. Gravity on awake dynamic bodies.
+                #[cfg(not(target_arch = "wasm32"))]
+                let t_int = Instant::now();
+                let g_dt = g * dt as f32;
+                for &bi in &bp.awake {
+                    rbs[bi as usize].vel += g_dt;
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    profile.integrate_ms += t_int.elapsed().as_secs_f64() * 1000.0;
+                }
+
+                // 3. Narrowphase (ground + broadphase pairs).
+                #[cfg(not(target_arch = "wasm32"))]
+                let t_np = Instant::now();
+                contacts.clear();
+                #[cfg(not(target_arch = "wasm32"))]
+                collide_broadphase_mt(
+                    &rbs,
+                    phys,
+                    &joint_defs,
+                    &store,
+                    &bp,
+                    &mut contacts,
+                    &mut narrow_scratch,
+                    &mut neighbor_buf,
+                    &mut worker_scratches,
+                    threads,
+                );
+                #[cfg(target_arch = "wasm32")]
+                collide_broadphase_st(
+                    &rbs,
+                    phys,
+                    &joint_defs,
+                    &store,
+                    &bp,
+                    &mut contacts,
+                    &mut narrow_scratch,
+                    &mut neighbor_buf,
+                );
+                profile.total_contacts += contacts.len() as u64;
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    profile.narrowphase_ms += t_np.elapsed().as_secs_f64() * 1000.0;
+                }
+
+                // 4. Warm-started island PGS impulse solver.
+                #[cfg(not(target_arch = "wasm32"))]
+                let t_sol = Instant::now();
+                solver.solve(&mut rbs, phys, &contacts, dt as f32, threads);
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    profile.solver_ms += t_sol.elapsed().as_secs_f64() * 1000.0;
+                }
+
+                // 5. Semi-implicit Euler integration + whole-island sleeping
+                //    over awake + newly woken bodies only (O(awake)).
+                #[cfg(not(target_arch = "wasm32"))]
+                let t_int2 = Instant::now();
+                let dt32 = dt as f32;
+                let half_dt = 0.5 * dt32;
+                let integrate_body = |i: usize, rbs: &mut [Rb]| {
+                    let rb = &mut rbs[i];
+                    rb.vel *= 0.999;
+                    rb.ang *= 0.995;
+                    rb.pos += rb.vel * dt32;
+                    let w4 = Quat::from_xyzw(rb.ang.x, rb.ang.y, rb.ang.z, 0.0);
+                    rb.rot = (rb.rot + w4 * rb.rot * half_dt).normalize();
+                };
+                for &bi in &bp.awake {
+                    integrate_body(bi as usize, &mut rbs);
+                }
+                for &bi in &solver.woken {
+                    let i = bi as usize;
+                    if prev_asleep[i] {
+                        dirty_record.push(bi);
+                        prev_asleep[i] = false;
                     }
-                } else {
-                    rb.still = 0.0;
+                    integrate_body(i, &mut rbs);
+                }
+                solver.update_island_sleep(&mut rbs, &bp.awake, &contacts, dt32);
+                let mut any_slept = false;
+                for &bi in &bp.awake {
+                    let i = bi as usize;
+                    if rbs[i].asleep && !prev_asleep[i] {
+                        dirty_record.push(bi);
+                        prev_asleep[i] = true;
+                        any_slept = true;
+                    }
+                }
+                for &bi in &solver.woken {
+                    let i = bi as usize;
+                    if rbs[i].asleep && !prev_asleep[i] {
+                        dirty_record.push(bi);
+                        prev_asleep[i] = true;
+                        any_slept = true;
+                    }
+                }
+                if any_slept {
+                    bp.mark_sleep_dirty();
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    profile.integrate_ms += t_int2.elapsed().as_secs_f64() * 1000.0;
                 }
             }
         } else {
-            // NVIDIA SCA 2020 unified XPBD solver for articulated chains:
+            // Unified XPBD solver for articulated chains:
             // 12 substeps @ 120 Hz = 1440 Hz effective, 1 Gauss-Seidel pass per substep,
             // positional contacts + static friction unified with joints, followed by
             // the velocity pass (dynamic Coulomb friction + jitter-threshold restitution).
@@ -876,9 +1674,6 @@ pub fn bake(
             let h = dt as f32 / SUBSTEPS as f32;
             let g_mag = g.length();
 
-            // Pre-sample kinematic targets at `t + dt` so kinematic parents (e.g. a
-            // lifting palm) interpolate smoothly across all 12 substeps instead of
-            // teleporting once per 120 Hz step and spiking joint velocities 12x.
             let has_kinematic = rbs
                 .iter()
                 .any(|b| !b.released && b.kind == BodyType::Kinematic);
@@ -941,7 +1736,6 @@ pub fn bake(
                         );
                     }
                     let alpha = (sub + 1) as f32 / SUBSTEPS as f32;
-                    // 1. Save previous pose, interpolate kinematics, integrate gravity + gyro, predict pose.
                     for (i, rb) in rbs.iter_mut().enumerate() {
                         if has_joint_body[i] && rb.kind == BodyType::Dynamic && rb.released {
                             rb.asleep = false;
@@ -971,7 +1765,6 @@ pub fn bake(
                         }
                         if rb.moving() {
                             rb.vel += g * h;
-                            // Gyroscopic term: ω ← ω + h I⁻¹(-(ω × (Iω))) in body frame.
                             let w_loc = rb.rot.inverse() * rb.ang;
                             let i_diag = Vec3::new(
                                 if rb.inv_inertia.x > 1e-9 {
@@ -1003,13 +1796,9 @@ pub fn bake(
                         }
                     }
                     if !sims.is_empty() {
-                        float(&mut rbs, &mut sims, g, h);
+                        float(&mut rbs, &mut sims, &store, g, h);
                     }
 
-                    // 2. Unified XPBD position solve: joints + contacts + positional static friction.
-                    // Motor inputs and kinematic parents describe the same substep
-                    // endpoint. Holding the motor input at t introduces a sawtooth
-                    // lag even for a constant angular-speed animation.
                     if joint_track {
                         for i in 0..keyed_sub.len() {
                             let end = if keyed_rot[i].dot(keyed_end[i]) < 0.0 {
@@ -1027,10 +1816,32 @@ pub fn bake(
                     hand_event_replay::sample("joints", &rbs, &joint_defs, None);
                     contacts.clear();
                     #[cfg(not(test))]
-                    collide(&rbs, phys, &joint_defs, &mut contacts, &mut pts);
+                    {
+                        bp.update(&rbs, &store, true);
+                        collide_broadphase_st(
+                            &rbs,
+                            phys,
+                            &joint_defs,
+                            &store,
+                            &bp,
+                            &mut contacts,
+                            &mut narrow_scratch,
+                            &mut neighbor_buf,
+                        );
+                    }
                     #[cfg(test)]
                     if !thumb_experiment::ENABLED.with(|v| v.get()) {
-                        collide(&rbs, phys, &joint_defs, &mut contacts, &mut pts);
+                        bp.update(&rbs, &store, true);
+                        collide_broadphase_st(
+                            &rbs,
+                            phys,
+                            &joint_defs,
+                            &store,
+                            &bp,
+                            &mut contacts,
+                            &mut narrow_scratch,
+                            &mut neighbor_buf,
+                        );
                     }
                     #[cfg(test)]
                     hand_event_replay::contacts(&contacts);
@@ -1041,7 +1852,6 @@ pub fn bake(
                     #[cfg(test)]
                     hand_event_replay::sample("pin_anchors", &rbs, &joint_defs, None);
 
-                    // 3. Derive velocities from positional/orientational deltas.
                     for (i, rb) in rbs.iter_mut().enumerate() {
                         if !rb.moving() {
                             continue;
@@ -1062,8 +1872,6 @@ pub fn bake(
 
                     #[cfg(test)]
                     hand_event_replay::sample("reconstruction", &rbs, &joint_defs, None);
-                    // 4. NVIDIA SCA 2020 Section 3.6 velocity pass:
-                    // dynamic Coulomb friction, restitution with 2|g|h jitter threshold, joint damping.
                     solve_contact_velocities_xpbd(
                         &mut rbs, &pre_vel, &pre_ang, &contacts, phys, g_mag, h,
                     );
@@ -1111,14 +1919,9 @@ pub fn bake(
         }
         if !cloth_sims.is_empty() {
             cloth_solids.clear();
+            cloth_solids.reserve(rbs.len());
             for b in &rbs {
-                cloth_solids.push(match b.shape {
-                    Shape::Sphere(radius) => cloth::solid_sphere(b.pos, radius),
-                    Shape::Box(half) => cloth::solid_box(b.pos, b.rot, half),
-                    Shape::Capsule { radius, half_len } => {
-                        cloth::solid_capsule(b.pos, b.rot, radius, half_len)
-                    }
-                });
+                cloth_solids.push(body_to_cloth_solid(b, &store));
             }
             for csim in &mut cloth_sims {
                 csim.step(t, dt as f32, &cloth_solids);
@@ -1126,15 +1929,9 @@ pub fn bake(
         }
         if !soft_sims.is_empty() {
             soft_solids.clear();
+            soft_solids.reserve(rbs.len());
             for b in &rbs {
-                let solid = match b.shape {
-                    Shape::Sphere(radius) => cloth::solid_sphere(b.pos, radius),
-                    Shape::Box(half) => cloth::solid_box(b.pos, b.rot, half),
-                    Shape::Capsule { radius, half_len } => {
-                        cloth::solid_capsule(b.pos, b.rot, radius, half_len)
-                    }
-                };
-                soft_solids.push((b.node, solid));
+                soft_solids.push((b.node, body_to_cloth_solid(b, &store)));
             }
             for (ssim, &rb_i) in soft_sims.iter_mut().zip(soft_rb_idx.iter()) {
                 let bone_m = match rb_i {
@@ -1148,21 +1945,44 @@ pub fn bake(
     baked.floods = sims.into_iter().map(Sim::finish).collect();
     baked.cloths = cloth_sims.into_iter().map(ClothSim::finish).collect();
     baked.softs = soft_sims.into_iter().map(SoftSim::finish).collect();
-    for rb in rbs {
-        if rb.kind == BodyType::Dynamic && rb.release < f64::INFINITY {
-            baked.by_node[rb.node as usize] = Some(baked.bodies.len() as u32);
-            // Poses are recorded on even steps from the release step on.
-            let first = (rb.release * RATE).ceil() as usize;
-            let skip = first % RECORD_EVERY;
-            let release = (first + (RECORD_EVERY - skip) % RECORD_EVERY) as f64 / RATE;
-            baked.bodies.push(BakedBody {
-                release,
-                scale: rb.scale,
-                poses: rb.poses,
-            });
+    profile.pose_bytes = baked.pose_memory_bytes();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        profile.total_ms = t_total.elapsed().as_secs_f64() * 1000.0;
+    }
+    (baked, profile)
+}
+
+fn scale_primitive(shape: Shape, s: Vec3) -> Shape {
+    match shape {
+        Shape::Sphere(r) => Shape::Sphere(r * s.max_element()),
+        Shape::Box(h) => Shape::Box(h * s),
+        Shape::Capsule { radius, half_len } => Shape::Capsule {
+            radius: radius * s.x.max(s.z),
+            half_len: half_len * s.y,
+        },
+        other => other,
+    }
+}
+
+fn body_to_cloth_solid(b: &Rb, store: &ColliderStore) -> Solid {
+    match b.shape {
+        Shape::Sphere(radius) => cloth::solid_sphere(b.pos, radius),
+        Shape::Box(half) => cloth::solid_box(b.pos, b.rot, half),
+        Shape::Capsule { radius, half_len } => cloth::solid_capsule(b.pos, b.rot, radius, half_len),
+        Shape::Hull { id, scale } => {
+            let h = &store.hulls[id as usize];
+            let local_center = (h.local_min + h.local_max) * (0.5 * scale);
+            let half = ((h.local_max - h.local_min) * (0.5 * scale)).max(Vec3::splat(1e-3));
+            cloth::solid_box(b.pos + b.rot * local_center, b.rot, half)
+        }
+        Shape::Mesh(mi) => {
+            let m = &store.meshes[mi as usize];
+            let local_center = (m.local_min + m.local_max) * 0.5;
+            let half = ((m.local_max - m.local_min) * 0.5).max(Vec3::splat(1e-3));
+            cloth::solid_box(b.pos + b.rot * local_center, b.rot, half)
         }
     }
-    baked
 }
 
 /// Linear viscous drag on a submerged body, per second.
@@ -1174,7 +1994,7 @@ const QUAD_DRAG: f32 = 0.6;
 /// drag between floods and released dynamic bodies. Each box floats as eight
 /// sub-boxes so it rights itself, tilts with the waves, and pushes wakes and
 /// splashes back into the water field.
-fn float(rbs: &mut [Rb], sims: &mut [Sim], g: Vec3, dt: f32) {
+fn float(rbs: &mut [Rb], sims: &mut [Sim], store: &ColliderStore, g: Vec3, dt: f32) {
     let weight = g.length();
     let up = if weight > 0.0 { -g / weight } else { Vec3::Y };
     for rb in rbs.iter_mut() {
@@ -1187,7 +2007,7 @@ fn float(rbs: &mut [Rb], sims: &mut [Sim], g: Vec3, dt: f32) {
             let wake = match (here, rb.water.is_nan()) {
                 (Some((h, v)), false) => (h - rb.water).abs() > 0.02 || v.length() > 0.15,
                 (Some((h, v)), true) => {
-                    let (lo, _) = aabb(rb);
+                    let (lo, _) = broadphase::body_aabb(rb, store);
                     h > lo.y || v.length() > 0.15
                 }
                 (None, false) => true,
@@ -1232,7 +2052,30 @@ fn float(rbs: &mut [Rb], sims: &mut [Sim], g: Vec3, dt: f32) {
                 parts[2] = (rb.pos + axis, radius);
                 3
             }
+            Shape::Hull { id, scale } => {
+                let hull = &store.hulls[id as usize];
+                let center = (hull.local_min + hull.local_max) * (0.5 * scale);
+                let q = (hull.local_max - hull.local_min) * (0.25 * scale);
+                let e = Vec3::new(
+                    rm.row(0).abs().dot(q),
+                    rm.row(1).abs().dot(q),
+                    rm.row(2).abs().dot(q),
+                );
+                for (k, p) in parts.iter_mut().enumerate() {
+                    let s = Vec3::new(
+                        if k & 1 == 0 { -1.0 } else { 1.0 },
+                        if k & 2 == 0 { -1.0 } else { 1.0 },
+                        if k & 4 == 0 { -1.0 } else { 1.0 },
+                    );
+                    *p = (rb.pos + rm * (center + q * s), e.dot(up.abs()));
+                }
+                8
+            }
+            Shape::Mesh(_) => 0,
         };
+        if count == 0 {
+            continue;
+        }
         let share = 1.0 / count as f32;
         let inv_i = rb.inv_i_world();
         let mut wet = 0.0;
@@ -1252,494 +2095,193 @@ fn float(rbs: &mut [Rb], sims: &mut [Sim], g: Vec3, dt: f32) {
             let v_pt = rb.vel_at(c);
             let rel = flow - v_pt;
             let rel_speed = rel.length().min(20.0);
-            // Added-mass inertia (M_eff = M_body + 0.5 * M_displaced):
-            // divides the net force (gravity + buoyancy + drag) so equilibrium
-            // stays at the exact Archimedes waterline while damping bobbing.
             let added_mass_scale = 1.0 / (1.0 + 0.5 * rb.buoyancy * under);
             let grav_part = g * (m * share);
             let lift = up * (rb.buoyancy * 2.0 * m * weight * share * under);
-            // Linear viscous + quadratic dynamic pressure drag (Padilla et al. 2026),
-            // clamped so drag never reverses relative velocity in a single step.
             let drag_rate = (DRAG + QUAD_DRAG * rel_speed) * under;
             let drag_coeff = (drag_rate * dt).min(0.85) / dt;
             let drag = rel * (m * share * drag_coeff);
-            // Gravity was already integrated as `g * dt`; replace its submerged
-            // share with the added-mass-scaled net force.
             let j = ((grav_part + lift + drag) * added_mass_scale - grav_part) * dt;
             rb.vel += j * rb.inv_mass;
             rb.ang += inv_i * (c - rb.pos).cross(j);
-            // Two-way feedback: push wakes and downward-plunge splashes into the water.
             sims[sim_idx].interact(c.x, c.z, v_pt, m * share * under, dt);
         }
         rb.ang *= (-2.2 * wet * dt).exp();
     }
 }
 
-fn aabb(rb: &Rb) -> (Vec3, Vec3) {
-    let e = match rb.shape {
-        Shape::Sphere(r) => Vec3::splat(r),
-        Shape::Box(h) => {
-            let m = Mat3::from_quat(rb.rot);
-            Vec3::new(
-                m.row(0).abs().dot(h),
-                m.row(1).abs().dot(h),
-                m.row(2).abs().dot(h),
-            )
+#[allow(clippy::too_many_arguments)]
+fn collide_awake_slice(
+    awake_slice: &[u32],
+    rbs: &[Rb],
+    phys: &Physics,
+    joint_defs: &[JointDef],
+    store: &ColliderStore,
+    bp: &Broadphase,
+    scratch: &mut NarrowScratch,
+    neighbors: &mut Vec<u32>,
+    out: &mut Vec<Contact>,
+) {
+    let ground = phys.ground;
+    for &bi in awake_slice {
+        let i = bi as usize;
+        let a = &rbs[i];
+        if let Some(y) = ground {
+            gjk::collide_ground(i, a, bp.aabb_min[i].y, y, store, out);
         }
-        Shape::Capsule { radius, half_len } => {
-            let axis = (rb.rot * Vec3::Y).abs() * half_len;
-            axis + Vec3::splat(radius)
-        }
-    };
-    (rb.pos - e, rb.pos + e)
-}
-
-/// Closest points between line segments `p0..p1` and `q0..q1`.
-fn closest_segment_segment(p0: Vec3, p1: Vec3, q0: Vec3, q1: Vec3) -> (Vec3, Vec3) {
-    let d1 = p1 - p0;
-    let d2 = q1 - q0;
-    let r = p0 - q0;
-    let a = d1.dot(d1);
-    let e = d2.dot(d2);
-    let f = d2.dot(r);
-    let (s, t) = if a <= 1e-8 && e <= 1e-8 {
-        (0.0, 0.0)
-    } else if a <= 1e-8 {
-        (0.0, (f / e).clamp(0.0, 1.0))
-    } else {
-        let c = d1.dot(r);
-        if e <= 1e-8 {
-            ((-c / a).clamp(0.0, 1.0), 0.0)
-        } else {
-            let b = d1.dot(d2);
-            let denom = a * e - b * b;
-            let mut s = if denom != 0.0 {
-                ((b * f - c * e) / denom).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            let mut t = (b * s + f) / e;
-            if t < 0.0 {
-                t = 0.0;
-                s = (-c / a).clamp(0.0, 1.0);
-            } else if t > 1.0 {
-                t = 1.0;
-                s = ((b - c) / a).clamp(0.0, 1.0);
+        bp.query_neighbors(i, neighbors);
+        for &bj in neighbors.iter() {
+            let j = bj as usize;
+            if !joint_defs.is_empty() && joints::skip_pair(joint_defs, i, j) {
+                continue;
             }
-            (s, t)
+            gjk::collide_pair(i, a, j, &rbs[j], store, scratch, out);
         }
-    };
-    (p0 + d1 * s, q0 + d2 * t)
-}
-
-#[inline]
-fn closest_point_segment(p: Vec3, a: Vec3, b: Vec3) -> Vec3 {
-    let ab = b - a;
-    let ab2 = ab.length_squared();
-    if ab2 <= 1e-8 {
-        return a;
     }
-    a + ab * ((p - a).dot(ab) / ab2).clamp(0.0, 1.0)
 }
 
-#[inline]
-fn capsule_endpoints(rb: &Rb, half_len: f32) -> (Vec3, Vec3) {
-    let axis = rb.rot * Vec3::Y * half_len;
-    (rb.pos - axis, rb.pos + axis)
-}
-
-/// Point `p` inside box `b`: the depth and outward normal of the nearest face.
-fn inside_box(b: &Rb, h: Vec3, p: Vec3) -> Option<(f32, Vec3)> {
-    let q = b.rot.inverse() * (p - b.pos);
-    let d = h - q.abs();
-    if d.min_element() <= 0.0 {
-        return None;
+fn collide_moving_kinematics(
+    rbs: &[Rb],
+    joint_defs: &[JointDef],
+    store: &ColliderStore,
+    bp: &Broadphase,
+    scratch: &mut NarrowScratch,
+    neighbors: &mut Vec<u32>,
+    out: &mut Vec<Contact>,
+) {
+    for &ki in &bp.moving_kinematics {
+        let k = ki as usize;
+        bp.query_sleeping_for_kinematic(k, rbs, neighbors);
+        for &si in neighbors.iter() {
+            let s = si as usize;
+            if !joint_defs.is_empty() && joints::skip_pair(joint_defs, s, k) {
+                continue;
+            }
+            gjk::collide_pair(s, &rbs[s], k, &rbs[k], store, scratch, out);
+        }
     }
-    let (axis, depth) = if d.x <= d.y && d.x <= d.z {
-        (Vec3::X * q.x.signum(), d.x)
-    } else if d.y <= d.z {
-        (Vec3::Y * q.y.signum(), d.y)
-    } else {
-        (Vec3::Z * q.z.signum(), d.z)
-    };
-    Some((depth, b.rot * axis))
 }
 
+#[allow(clippy::too_many_arguments)]
+fn collide_broadphase_st(
+    rbs: &[Rb],
+    phys: &Physics,
+    joint_defs: &[JointDef],
+    store: &ColliderStore,
+    bp: &Broadphase,
+    out: &mut Vec<Contact>,
+    scratch: &mut NarrowScratch,
+    neighbors: &mut Vec<u32>,
+) {
+    collide_awake_slice(
+        &bp.awake, rbs, phys, joint_defs, store, bp, scratch, neighbors, out,
+    );
+    if !bp.moving_kinematics.is_empty() {
+        collide_moving_kinematics(rbs, joint_defs, store, bp, scratch, neighbors, out);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Default)]
+struct WorkerNarrow {
+    scratch: NarrowScratch,
+    neighbors: Vec<u32>,
+    contacts: Vec<Contact>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
+fn collide_broadphase_mt(
+    rbs: &[Rb],
+    phys: &Physics,
+    joint_defs: &[JointDef],
+    store: &ColliderStore,
+    bp: &Broadphase,
+    out: &mut Vec<Contact>,
+    scratch: &mut NarrowScratch,
+    neighbors: &mut Vec<u32>,
+    workers: &mut Vec<WorkerNarrow>,
+    threads: usize,
+) {
+    if threads <= 1 || bp.awake.len() < PARALLEL_NARROW_MIN_AWAKE {
+        collide_broadphase_st(rbs, phys, joint_defs, store, bp, out, scratch, neighbors);
+        return;
+    }
+
+    let n_chunks = threads.min(bp.awake.len() / 256).max(1);
+    if n_chunks <= 1 {
+        collide_broadphase_st(rbs, phys, joint_defs, store, bp, out, scratch, neighbors);
+        return;
+    }
+    if workers.len() < n_chunks {
+        workers.resize_with(n_chunks, WorkerNarrow::default);
+    }
+    let chunk_size = bp.awake.len().div_ceil(n_chunks);
+
+    // Deterministic chunk-ordered parallel narrowphase: each thread builds the
+    // exact contacts for its contiguous slice of `bp.awake`, then we append
+    // chunks in ascending order so `out` is bit-for-bit identical to single-threaded.
+    std::thread::scope(|scope| {
+        let mut rem_workers = &mut workers[..n_chunks];
+        for ci in 0..n_chunks {
+            let start = ci * chunk_size;
+            let end = (start + chunk_size).min(bp.awake.len());
+            let (w, rest) = rem_workers.split_at_mut(1);
+            rem_workers = rest;
+            let worker = &mut w[0];
+            worker.contacts.clear();
+            if start >= end {
+                continue;
+            }
+            let slice = &bp.awake[start..end];
+            scope.spawn(move || {
+                collide_awake_slice(
+                    slice,
+                    rbs,
+                    phys,
+                    joint_defs,
+                    store,
+                    bp,
+                    &mut worker.scratch,
+                    &mut worker.neighbors,
+                    &mut worker.contacts,
+                );
+            });
+        }
+    });
+
+    for w in &workers[..n_chunks] {
+        out.extend_from_slice(&w.contacts);
+    }
+    if !bp.moving_kinematics.is_empty() {
+        collide_moving_kinematics(rbs, joint_defs, store, bp, scratch, neighbors, out);
+    }
+}
+
+/// Test helper preserving the legacy `collide()` signature used by unit tests.
+#[cfg(test)]
 fn collide(
     rbs: &[Rb],
     phys: &Physics,
     joint_defs: &[JointDef],
     out: &mut Vec<Contact>,
-    pts: &mut Vec<Vec3>,
+    _pts: &mut Vec<Vec3>,
 ) {
-    let mut push = |a: usize, b: Option<usize>, point: Vec3, normal: Vec3, depth: f32| {
-        out.push(Contact {
-            a,
-            b,
-            point,
-            normal,
-            depth,
-            bias: 0.0,
-            jn: 0.0,
-            jt: 0.0,
-        });
-    };
-    let boxes: Vec<(Vec3, Vec3)> = rbs.iter().map(aabb).collect();
-    for (i, a) in rbs.iter().enumerate() {
-        if a.kind != BodyType::Dynamic || !a.released {
-            continue;
-        }
-        if let Some(y) = phys.ground {
-            match a.shape {
-                Shape::Sphere(r) => {
-                    let d = y - (a.pos.y - r);
-                    if d > 0.0 {
-                        push(i, None, a.pos - Vec3::Y * r, Vec3::Y, d);
-                    }
-                }
-                Shape::Box(_) if boxes[i].0.y < y => {
-                    a.points(pts);
-                    for p in pts.iter().filter(|p| p.y < y) {
-                        push(i, None, *p, Vec3::Y, y - p.y);
-                    }
-                }
-                Shape::Box(_) => {}
-                Shape::Capsule { radius, half_len } => {
-                    let (p0, p1) = capsule_endpoints(a, half_len);
-                    for p in [p0, p1] {
-                        let d = y - (p.y - radius);
-                        if d > 0.0 {
-                            push(i, None, p - Vec3::Y * radius, Vec3::Y, d);
-                        }
-                    }
-                }
-            }
-        }
-        for (j, b) in rbs.iter().enumerate() {
-            // Each pair once: dynamic pairs from the lower index.
-            if j == i || (b.kind == BodyType::Dynamic && b.released && j < i) {
-                continue;
-            }
-            if !joint_defs.is_empty() && joints::skip_pair(joint_defs, i, j) {
-                continue;
-            }
-            let (la, ha) = boxes[i];
-            let (lb, hb) = boxes[j];
-            if la.cmpgt(hb).any() || lb.cmpgt(ha).any() {
-                continue;
-            }
-            match (a.shape, b.shape) {
-                (Shape::Sphere(ra), Shape::Sphere(rb_)) => {
-                    let d = a.pos - b.pos;
-                    let l = d.length();
-                    if l < ra + rb_ && l > 1e-6 {
-                        let n = d / l;
-                        push(i, Some(j), a.pos - n * ra, n, ra + rb_ - l);
-                    }
-                }
-                (
-                    Shape::Capsule {
-                        radius: rc,
-                        half_len: hl,
-                    },
-                    Shape::Sphere(rs),
-                )
-                | (
-                    Shape::Sphere(rs),
-                    Shape::Capsule {
-                        radius: rc,
-                        half_len: hl,
-                    },
-                ) => {
-                    let (cap, sph, ci, si) = if matches!(a.shape, Shape::Capsule { .. }) {
-                        (a, b, i, j)
-                    } else {
-                        (b, a, j, i)
-                    };
-                    let (p0, p1) = capsule_endpoints(cap, hl);
-                    let c = closest_point_segment(sph.pos, p0, p1);
-                    let d = c - sph.pos;
-                    let l = d.length();
-                    if l < rc + rs && l > 1e-6 {
-                        let n = d / l; // from sphere toward capsule
-                        let point = sph.pos + n * rs;
-                        if ci == i {
-                            push(ci, Some(si), point, n, rc + rs - l);
-                        } else {
-                            push(i, Some(j), point, -n, rc + rs - l);
-                        }
-                    }
-                }
-                (
-                    Shape::Capsule {
-                        radius: ra,
-                        half_len: hla,
-                    },
-                    Shape::Capsule {
-                        radius: rb_,
-                        half_len: hlb,
-                    },
-                ) => {
-                    let (a0, a1) = capsule_endpoints(a, hla);
-                    let (b0, b1) = capsule_endpoints(b, hlb);
-                    let (ca, cb) = closest_segment_segment(a0, a1, b0, b1);
-                    let d = ca - cb;
-                    let l = d.length();
-                    if l < ra + rb_ && l > 1e-6 {
-                        let n = d / l;
-                        push(i, Some(j), cb + n * rb_, n, ra + rb_ - l);
-                    }
-                }
-                (
-                    Shape::Capsule {
-                        radius: r,
-                        half_len: hl,
-                    },
-                    Shape::Box(h),
-                )
-                | (
-                    Shape::Box(h),
-                    Shape::Capsule {
-                        radius: r,
-                        half_len: hl,
-                    },
-                ) => {
-                    let (cap, bx, ci, bi) = if matches!(a.shape, Shape::Capsule { .. }) {
-                        (a, b, i, j)
-                    } else {
-                        (b, a, j, i)
-                    };
-                    let (p0, p1) = capsule_endpoints(cap, hl);
-                    let mid = (p0 + p1) * 0.5;
-                    let q0 = bx.rot.inverse() * (p0 - bx.pos);
-                    let q1 = bx.rot.inverse() * (p1 - bx.pos);
-                    // Sample endpoints, midpoint, and the segment point closest to the box center.
-                    let c_center = closest_point_segment(bx.pos, p0, p1);
-                    let samples = [p0, mid, p1, c_center];
-                    // Also check segment-clamped point closest to the box surface.
-                    let q_mid_clamp = ((q0 + q1) * 0.5).clamp(-h, h);
-                    let w_clamp = bx.pos + bx.rot * q_mid_clamp;
-                    let c_surf = closest_point_segment(w_clamp, p0, p1);
-                    let all = [samples[0], samples[1], samples[2], samples[3], c_surf];
-                    let mut best_depth = 0.0f32;
-                    let mut best: Option<(Vec3, Vec3, f32)> = None;
-                    for sp in all {
-                        let q = bx.rot.inverse() * (sp - bx.pos);
-                        let c = q.clamp(-h, h);
-                        let (n, depth, point) = if q == c {
-                            match inside_box(bx, h, sp) {
-                                Some((d, n)) => (n, d + r, sp - n * r),
-                                None => continue,
-                            }
-                        } else {
-                            let d = q - c;
-                            let l = d.length();
-                            if l >= r || l < 1e-6 {
-                                continue;
-                            }
-                            let n = bx.rot * (d / l);
-                            (n, r - l, bx.pos + bx.rot * c)
-                        };
-                        if depth > best_depth {
-                            best_depth = depth;
-                            best = Some((point, n, depth));
-                        }
-                    }
-                    if let Some((point, n, depth)) = best {
-                        if ci == i {
-                            push(ci, Some(bi), point, n, depth);
-                        } else {
-                            push(i, Some(j), point, -n, depth);
-                        }
-                    }
-                }
-                (Shape::Sphere(r), Shape::Box(h)) | (Shape::Box(h), Shape::Sphere(r)) => {
-                    let (s, bx, si, bi) = if matches!(a.shape, Shape::Sphere(_)) {
-                        (a, b, i, j)
-                    } else {
-                        (b, a, j, i)
-                    };
-                    let q = bx.rot.inverse() * (s.pos - bx.pos);
-                    let c = q.clamp(-h, h);
-                    let (n, depth, point) = if q == c {
-                        // Centre inside the box: out through the nearest face.
-                        match inside_box(bx, h, s.pos) {
-                            Some((d, n)) => (n, d + r, s.pos - n * r),
-                            None => continue,
-                        }
-                    } else {
-                        let d = q - c;
-                        let l = d.length();
-                        if l >= r {
-                            continue;
-                        }
-                        let n = bx.rot * (d / l);
-                        (n, r - l, bx.pos + bx.rot * c)
-                    };
-                    // Normal points from the box to the sphere; flip if the
-                    // box is `a`.
-                    if si == i {
-                        push(si, Some(bi), point, n, depth);
-                    } else {
-                        push(i, Some(j), point, -n, depth);
-                    }
-                }
-                (Shape::Box(ha), Shape::Box(hb)) => {
-                    // Separating axes: the six face normals. Contact along the
-                    // one with the least overlap (pointing from b to a).
-                    let (ra, rbm) = (Mat3::from_quat(a.rot), Mat3::from_quat(b.rot));
-                    let d = a.pos - b.pos;
-                    let reach = |m: &Mat3, h: Vec3, n: Vec3| {
-                        m.x_axis.dot(n).abs() * h.x
-                            + m.y_axis.dot(n).abs() * h.y
-                            + m.z_axis.dot(n).abs() * h.z
-                    };
-                    let mut best: Option<(f32, Vec3)> = None;
-                    for n in [
-                        ra.x_axis, ra.y_axis, ra.z_axis, rbm.x_axis, rbm.y_axis, rbm.z_axis,
-                    ] {
-                        let overlap = reach(&ra, ha, n) + reach(&rbm, hb, n) - d.dot(n).abs();
-                        if overlap <= 0.0 {
-                            best = None;
-                            break;
-                        }
-                        if best.is_none_or(|(o, _)| overlap < o) {
-                            best = Some((overlap, if d.dot(n) < 0.0 { -n } else { n }));
-                        }
-                    }
-                    let Some((_, n)) = best else {
-                        continue;
-                    };
-                    // a's points past b's face, inside b's footprint; and b's
-                    // points past a's face, inside a's footprint.
-                    for (from, onto, h_onto, dir) in [(a, b, hb, n), (b, a, ha, -n)] {
-                        from.points(pts);
-                        let face =
-                            onto.pos.dot(dir) + reach(&Mat3::from_quat(onto.rot), h_onto, dir);
-                        let inv = onto.rot.inverse();
-                        let local_n = (inv * dir).abs();
-                        for p in pts.iter() {
-                            let depth = face - p.dot(dir);
-                            if depth <= 0.0 {
-                                continue;
-                            }
-                            let q = (inv * (*p - onto.pos)).abs();
-                            let within =
-                                (0..3).all(|k| local_n[k] > 0.7 || q[k] <= h_onto[k] * 1.02 + 1e-3);
-                            if within {
-                                push(i, Some(j), *p, n, depth);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn solve(rbs: &mut [Rb], phys: &Physics, cs: &mut [Contact], dt: f32) {
-    let floor = (
-        phys.ground_bounce.clamp(0.0, 1.0),
-        phys.ground_friction.max(0.0),
+    let store = ColliderStore::default();
+    let mut bp = Broadphase::new(rbs, &store);
+    bp.update(rbs, &store, true);
+    let mut scratch = NarrowScratch::default();
+    let mut neighbors = Vec::new();
+    collide_broadphase_st(
+        rbs,
+        phys,
+        joint_defs,
+        &store,
+        &bp,
+        out,
+        &mut scratch,
+        &mut neighbors,
     );
-    // Wake sleepers hit by something moving, then everything resting on
-    // them in turn (a whole pile wakes together, or the woken body would be
-    // wedged between immovable sleepers).
-    let mut woke: Vec<bool> = vec![false; rbs.len()];
-    loop {
-        let mut changed = false;
-        for c in cs.iter() {
-            let Some(b) = c.b else { continue };
-            for (x, y) in [(c.a, b), (b, c.a)] {
-                let (wx, wy) = (&rbs[x], &rbs[y]);
-                let active = wx.moving() && (woke[x] || wx.vel.length_squared() > 0.04);
-                if active && wy.asleep {
-                    let rel = wx.vel_at(c.point) - wy.vel_at(c.point);
-                    if woke[x] || rel.length_squared() > 0.04 {
-                        rbs[y].asleep = false;
-                        rbs[y].still = 0.0;
-                        woke[y] = true;
-                        changed = true;
-                    }
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    for c in cs.iter_mut() {
-        let a = &rbs[c.a];
-        let (vb, e) = match c.b {
-            // The bouncier surface wins (a rubber ball bounces on stone).
-            Some(b) => (rbs[b].vel_at(c.point), a.bounce.max(rbs[b].bounce)),
-            None => (Vec3::ZERO, a.bounce.max(floor.0)),
-        };
-        let vn = (a.vel_at(c.point) - vb).dot(c.normal);
-        let restitution = if vn < -1.0 { -e * vn } else { 0.0 };
-        c.bias = restitution.max(0.2 / dt * (c.depth - 0.005).max(0.0));
-    }
-    for _ in 0..ITERATIONS {
-        for c in cs.iter_mut() {
-            let (ia, ib) = (c.a, c.b);
-            let a = &rbs[ia];
-            let ra = c.point - a.pos;
-            let (mb, ib_w, rb_, vb, fr) = match ib {
-                Some(b) => {
-                    let b = &rbs[b];
-                    (
-                        b.inv_m(),
-                        b.inv_i_world(),
-                        c.point - b.pos,
-                        b.vel_at(c.point),
-                        (a.friction * b.friction).sqrt(),
-                    )
-                }
-                None => (
-                    0.0,
-                    Mat3::ZERO,
-                    Vec3::ZERO,
-                    Vec3::ZERO,
-                    (a.friction * floor.1).sqrt(),
-                ),
-            };
-            let (ma, ia_w) = (a.inv_m(), a.inv_i_world());
-            if ma + mb == 0.0 {
-                continue;
-            }
-            let k = |n: Vec3| {
-                ma + mb
-                    + n.dot((ia_w * ra.cross(n)).cross(ra))
-                    + n.dot((ib_w * rb_.cross(n)).cross(rb_))
-            };
-            let rel = a.vel_at(c.point) - vb;
-            let vn = rel.dot(c.normal);
-            let j = (-(vn) + c.bias) / k(c.normal).max(1e-9);
-            let old = c.jn;
-            c.jn = (old + j).max(0.0);
-            let jn = c.jn - old;
-            // Friction along the sliding direction, within the cone.
-            let vt = rel - c.normal * vn;
-            let (tangent, jt) = if vt.length_squared() > 1e-10 {
-                let t = vt.normalize();
-                let jt = -vt.length() / k(t).max(1e-9);
-                let old = c.jt;
-                c.jt = (old + jt).clamp(-fr * c.jn, fr * c.jn);
-                (t, c.jt - old)
-            } else {
-                (Vec3::ZERO, 0.0)
-            };
-            let imp = c.normal * jn + tangent * jt;
-            let a = &mut rbs[ia];
-            a.vel += imp * ma;
-            a.ang += ia_w * ra.cross(imp);
-            if let Some(b) = ib {
-                let b = &mut rbs[b];
-                b.vel -= imp * mb;
-                b.ang -= ib_w * rb_.cross(imp);
-            }
-        }
-    }
 }
 
 /// NVIDIA SCA 2020 Section 3.5: positional XPBD contact non-penetration and

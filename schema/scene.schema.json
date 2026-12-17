@@ -556,7 +556,7 @@
     },
     "Body": {
       "additionalProperties": false,
-      "description": "Makes a node a rigid body. Its collision shape comes from its mesh (a\nsphere for spheres and icosahedra, else the box around it) unless\n`shape` says otherwise. Until `start` it follows its keyframes; then it\nis released with the speed it had (plus `velocity` and `spin`). Put\nbodies at the top level or under unmoving groups.",
+      "description": "Makes a node a rigid body. Its collision shape comes from its mesh (a\nsphere for spheres and icosahedra, a capsule for capsules, else the box\naround it) unless `shape` or `collider` says otherwise. Until `start` it\nfollows its keyframes; then it is released with the speed it had (plus\n`velocity` and `spin`). Put bodies at the top level or under unmoving\ngroups.",
       "properties": {
         "bounce": {
           "default": 0.30000001192092896,
@@ -568,6 +568,17 @@
           "description": "How it floats in a `flood`: 1 rides half under the surface (wood,\na crate), 2 bobs high (a beach ball), below 0.5 sinks (stone), 0\nsinks like a rock (water still drags it).",
           "format": "float",
           "type": "number"
+        },
+        "collider": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Collider"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Build the collision shape from the node's mesh: `\"convex\"` for an\nauto-generated convex hull (simplified to at most 64 vertices), or\n`\"mesh\"` for an exact static triangle mesh (requires `type: \"static\"`).\nOmit to use `shape`, or the automatic sphere/capsule/box fast path."
         },
         "friction": {
           "default": 0.6000000238418579,
@@ -1566,6 +1577,21 @@
         {
           "const": "dominance",
           "description": "Overlapping dominance functions (Cohen and Massaro), jaw and lips\napart.",
+          "type": "string"
+        }
+      ]
+    },
+    "Collider": {
+      "description": "How a [`Body`]'s collision shape is built from its node's mesh.",
+      "oneOf": [
+        {
+          "const": "convex",
+          "description": "Auto-generated convex hull fitted to the node's mesh (simplified to at\nmost 64 vertices for fast, stable rigid-body contacts). Works on\n`dynamic`, `kinematic` and `static` bodies.",
+          "type": "string"
+        },
+        {
+          "const": "mesh",
+          "description": "Exact static triangle-mesh collider built from the node's mesh with a\nbounding-volume hierarchy. Only allowed on `static` bodies.",
           "type": "string"
         }
       ]
