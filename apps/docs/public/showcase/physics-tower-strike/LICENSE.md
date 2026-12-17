@@ -75,3 +75,27 @@ Shared tileable suffix:
    > along the vertical middle, seamless horizontal wrap, photographic HDRI sky
    > dome look, no foreground objects, no buildings, no trees close to camera,
    > no text, no logos, no watermark.
+
+6. **Highland meadow grass turf (`grass_moor_*.webp`):**
+
+   Copied from the repository's Nano Banana 3 material library
+   (`assets/library/materials/grass-lawn.*.webp`, MIT OR Apache-2.0):
+
+   > Dense green lawn grass seen from directly above with a little clover and a
+   > few dry blades.
+
+7. **Weathered cracked highland rock (`rock_weathered_*.webp`):**
+
+   Copied from the repository's Nano Banana 3 material library
+   (`assets/library/materials/rock-granite.*.webp`, MIT OR Apache-2.0):
+
+   > Weathered grey granite rock face with cracks, rough grain and pale lichen
+   > patches.
+
+## Procedural geometry
+
+- `tower_meshes.glb` is generated deterministically from
+  `examples/ts/physics-tower-strike.ts --write-glb` (MIT OR Apache-2.0). It
+  packs nine beveled and hand-chipped metric ashlar block archetypes
+  (`stone_s0..2`, `stone_m0..2`, `stone_l0..2`), two angular granite scree
+  archetypes (`scree_0..1`), and a 16-blade highland sedge tuft (`grass_tuft`).
