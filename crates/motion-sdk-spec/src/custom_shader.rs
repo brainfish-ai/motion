@@ -341,6 +341,12 @@ pub fn read_post_passes(v: &Value) -> Result<Vec<CustomPostPass>, ReadError> {
             needs_gbuf,
         });
     }
-    out.sort_by_key(|p| p.order);
+    for i in 1..out.len() {
+        let mut j = i;
+        while j > 0 && out[j - 1].order > out[j].order {
+            out.swap(j - 1, j);
+            j -= 1;
+        }
+    }
     Ok(out)
 }

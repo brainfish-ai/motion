@@ -7997,6 +7997,11 @@
           "const": "sparks",
           "description": "Hot sparks: bright, fast, falling and shrinking.",
           "type": "string"
+        },
+        {
+          "const": "dust",
+          "description": "Sun-lit, shadowed volumetric dust / stone smoke: wispy multi-octave puffs\nthat billow, grow, rotate slowly, and catch directional sunlight and shadows.",
+          "type": "string"
         }
       ]
     },
@@ -8004,6 +8009,10 @@
       "additionalProperties": false,
       "description": "A deterministic (seeded) GPU particle system.",
       "properties": {
+        "burst": {
+          "description": "Emit once as a burst from `start` instead of cycling continuously.",
+          "type": "boolean"
+        },
         "colors": {
           "description": "Color over lifetime (evenly spaced gradient stops).",
           "items": {
@@ -8086,6 +8095,10 @@
           "format": "double",
           "type": "number"
         },
+        "lit": {
+          "description": "Shade particles with the scene's lights, sky/ambient bounce and\ndirectional shadow map (soft volumetric wrap lighting + forward\nscattering). Default `false` (unlit). Enabled automatically by `dust`.",
+          "type": "boolean"
+        },
         "preset": {
           "anyOf": [
             {
@@ -8126,6 +8139,11 @@
             "number",
             "null"
           ]
+        },
+        "start": {
+          "description": "Delay emission until this time in seconds (default 0).",
+          "format": "double",
+          "type": "number"
         },
         "stretch": {
           "description": "Motion streaks: draw each particle stretched along its velocity over\nthis many seconds of travel (0.05 to 0.1 for rain-like snow, sparks,\ntracer fire). Sparks streak by default; 0 turns that off.",

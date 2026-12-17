@@ -59,11 +59,10 @@ impl SceneGraph {
                 }
             }
         }
-        let index: BTreeMap<String, NodeIndex> = order
-            .iter()
-            .enumerate()
-            .map(|(i, id)| (id.to_string(), i as NodeIndex))
-            .collect();
+        let mut index = BTreeMap::new();
+        for (i, id) in order.iter().enumerate() {
+            index.insert(id.to_string(), i as NodeIndex);
+        }
         let parents = order
             .iter()
             .map(|id| {

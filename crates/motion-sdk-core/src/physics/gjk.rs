@@ -1222,6 +1222,7 @@ fn collide_vs_trimesh(
     let a_loc_pos = inv_b * (a.pos - b.pos);
     let a_loc_rot = inv_b * a.rot;
     let a_loc_mat = Mat3::from_quat(a_loc_rot);
+    let a_loc_vel = inv_b * a.vel;
 
     // Tight local AABB of dynamic body `a` inside static mesh `b`'s frame.
     let (qmin, qmax) = local_aabb_of_shape(a.shape, a_loc_pos, a_loc_rot, store);
@@ -1265,51 +1266,11 @@ fn collide_vs_trimesh(
                     ));
                 }
             }
-            Shape::Box(half) => {
-                let sa = SupportShape::Box {
-                    pos: a_loc_pos,
-                    rot: a_loc_mat,
-                    half,
-                };
-                let sb = SupportShape::Triangle { v };
-                if let Some(simplex) = gjk_intersect(&sa, &sb) {
-                    if let Some(hit) = epa(&sa, &sb, simplex, scratch) {
-                        let wn = b.rot * clamp_tri_normal(hit.normal, tri_n);
-                        let wp = b.pos + b.rot * ((hit.point_a + hit.point_b) * 0.5);
-                        scratch.tri_contacts.push(Contact::new(
-                            i,
-                            Some(j),
-                            wp,
-                            wn,
-                            hit.depth,
-                            (ti as u32) << 4,
-                        ));
-                    }
-                }
-            }
-            Shape::Hull { id, scale } => {
-                let hull = &store.hulls[id as usize];
-                let sa = SupportShape::Hull {
-                    pos: a_loc_pos,
-                    rot: a_loc_mat,
-                    scale,
-                    hull,
-                };
-                let sb = SupportShape::Triangle { v };
-                if let Some(simplex) = gjk_intersect(&sa, &sb) {
-                    if let Some(hit) = epa(&sa, &sb, simplex, scratch) {
-                        let wn = b.rot * clamp_tri_normal(hit.normal, tri_n);
-                        let wp = b.pos + b.rot * ((hit.point_a + hit.point_b) * 0.5);
-                        scratch.tri_contacts.push(Contact::new(
-                            i,
-                            Some(j),
-                            wp,
-                            wn,
-                            hit.depth,
-                            (ti as u32) << 4,
-                        ));
-                    }
-                }
+            Shape::Box(_) | Shape::Hull { .. } => {
+                collide_poly_vs_triangle(
+                    i, j, ti, a.shape, a_loc_pos, a_loc_rot, a_loc_mat, a_loc_vel, b, v, tri_n,
+                    store, scratch,
+                );
             }
             Shape::Mesh(_) => {}
         }
@@ -1328,6 +1289,134 @@ fn collide_vs_trimesh(
         let n_ref = avg_n.normalize_or(scratch.tri_contacts[0].normal);
         push_reduced_manifold(&scratch.tri_contacts, n_ref, out);
     }
+}
+
+/// Multi-point clipped face manifold for Box / Hull against a single static
+/// triangle, with a front-side anti-push-through guard so zero-thickness
+/// terrain triangles never eject deeply pressed bodies downward through the ground.
+#[allow(clippy::too_many_arguments)]
+fn collide_poly_vs_triangle(
+    i: usize,
+    j: usize,
+    ti: usize,
+    a_shape: Shape,
+    a_loc_pos: Vec3,
+    a_loc_rot: Quat,
+    a_loc_mat: Mat3,
+    a_loc_vel: Vec3,
+    b: &Rb,
+    v: [Vec3; 3],
+    tri_n: Vec3,
+    store: &ColliderStore,
+    scratch: &mut NarrowScratch,
+) {
+    let sa = match a_shape {
+        Shape::Box(half) => SupportShape::Box {
+            pos: a_loc_pos,
+            rot: a_loc_mat,
+            half,
+        },
+        Shape::Hull { id, scale } => SupportShape::Hull {
+            pos: a_loc_pos,
+            rot: a_loc_mat,
+            scale,
+            hull: &store.hulls[id as usize],
+        },
+        _ => return,
+    };
+    let sb = SupportShape::Triangle { v };
+    let Some(simplex) = gjk_intersect(&sa, &sb) else {
+        return;
+    };
+    let Some(hit) = epa(&sa, &sb, simplex, scratch) else {
+        return;
+    };
+
+    let tri_d = tri_n.dot(v[0]);
+    let sd_center = tri_n.dot(a_loc_pos) - tri_d;
+    let max_sd = tri_n.dot(sa.support(tri_n)) - tri_d;
+    let min_sd = tri_n.dot(sa.support(-tri_n)) - tri_d;
+    let thick = (max_sd - min_sd).max(1e-4);
+
+    let mut loc_n = clamp_tri_normal(hit.normal, tri_n);
+    let mut loc_depth = hit.depth;
+    if loc_n.dot(tri_n) < 0.0
+        && max_sd > 0.0
+        && (sd_center > -0.35 * thick || a_loc_vel.dot(tri_n) <= 0.0)
+    {
+        loc_n = tri_n;
+        loc_depth = (-min_sd).clamp(1e-4, thick);
+    }
+
+    if loc_n.dot(tri_n) > 0.7 {
+        let ref_tri = [
+            ClipVert {
+                p: v[0],
+                feature: 0,
+            },
+            ClipVert {
+                p: v[1],
+                feature: 1,
+            },
+            ClipVert {
+                p: v[2],
+                feature: 2,
+            },
+        ];
+        let mut inc_buf = std::mem::take(&mut scratch.inc_buf);
+        inc_buf.clear();
+        let fi = match a_shape {
+            Shape::Box(half) => {
+                let fi = box_best_face(&a_loc_mat, -tri_n);
+                let (_, _, poly) = box_face_polygon(a_loc_pos, &a_loc_mat, half, fi);
+                inc_buf.extend_from_slice(&poly);
+                fi
+            }
+            Shape::Hull { id, scale } => {
+                let hull = &store.hulls[id as usize];
+                let fi = hull.best_face(a_loc_rot.inverse() * (-tri_n));
+                let f = &hull.faces[fi];
+                for (k, &vi) in f.verts.iter().enumerate() {
+                    inc_buf.push(ClipVert {
+                        p: a_loc_pos + a_loc_rot * (hull.vertices[vi as usize] * scale),
+                        feature: k as u32 & 63,
+                    });
+                }
+                fi
+            }
+            _ => unreachable!(),
+        };
+        clip_polygon_to_face(&ref_tri, tri_n, &inc_buf, scratch);
+        scratch.inc_buf = inc_buf;
+
+        let wn = b.rot * tri_n;
+        let mut emitted = false;
+        for cv in &scratch.poly_a {
+            let depth = tri_d - cv.p.dot(tri_n);
+            if depth > 0.0 {
+                let wp = b.pos + b.rot * (cv.p + tri_n * (depth * 0.5));
+                let fid = ((ti as u32) << 12) | ((fi as u32 & 0xF) << 8) | (cv.feature & 0xFF);
+                scratch
+                    .tri_contacts
+                    .push(Contact::new(i, Some(j), wp, wn, depth, fid));
+                emitted = true;
+            }
+        }
+        if emitted {
+            return;
+        }
+    }
+
+    let wn = b.rot * loc_n;
+    let wp = b.pos + b.rot * ((hit.point_a + hit.point_b) * 0.5);
+    scratch.tri_contacts.push(Contact::new(
+        i,
+        Some(j),
+        wp,
+        wn,
+        loc_depth,
+        (ti as u32) << 12,
+    ));
 }
 
 /// Prefer the triangle's face normal when a grazing internal-edge contact

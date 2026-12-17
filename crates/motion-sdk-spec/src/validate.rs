@@ -1299,7 +1299,12 @@ fn check_post(cx: &mut Ctx) {
     }
     #[cfg(feature = "shader-graph")]
     if !p.passes.is_empty() {
-        let raw = serde_json::to_value(&p.passes).unwrap_or(serde_json::Value::Null);
+        // Through text, not `to_value`: avoids instantiating `serde_json::value::Serializer`
+        // in the authoring wasm bundle (see `prefab.rs` and `svg.rs`).
+        let raw = serde_json::to_string(&p.passes)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or(serde_json::Value::Null);
         match crate::custom_shader::read_post_passes(&raw) {
             Ok(_) => {}
             Err((path, msg)) => {
