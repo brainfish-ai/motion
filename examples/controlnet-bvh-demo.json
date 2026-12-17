@@ -2,7 +2,7 @@
   "version": "0.1",
   "meta": {
     "title": "ControlNet 4-pass & BVH mocap studio demo",
-    "description": "Two Quaternius CC0 rigged mannequins in neutral clay materials, driven by an original procedural BVH mocap clip (`studio-kata.bvh` and its mirrored variant) in a charcoal studio with two flats. Nine 1-second cinematic shots (establishing wide, low wide, medium two-shot, three-quarter, low-angle hero, over-the-shoulder, high-angle action, close-up and extreme close-up) feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
+    "description": "Two Quaternius CC0 rigged mannequins in neutral clay materials, driven by an original procedural BVH mocap clip (`studio-kata.bvh` and its mirrored variant) in a charcoal studio with two flats. Nine 1-second cinematic shots (establishing wide, low wide, full two-shot, three-quarter, low-angle hero, staged medium action, high-angle action, close-up and extreme close-up) feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
   },
   "seed": 7,
   "canvas": {
@@ -23,41 +23,41 @@
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [0.8, 2.3, 6.6],
-        "target": [0.1, 0.9, -0.15],
-        "focal_length": 28
+        "position": [0.6, 2.2, 5.6],
+        "target": [0.1, 0.9, -0.05],
+        "focal_length": 32
       },
       "to": {
-        "position": [0.35, 2.15, 6.1],
-        "target": [0.1, 0.9, -0.15]
+        "position": [0.3, 2.05, 5.2],
+        "target": [0.1, 0.9, -0.05]
       }
     },
     {
-      "name": "low_wide_dolly",
+      "name": "low_wide",
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [-3.6, 0.55, 3.9],
-        "target": [0.0, 1.05, -0.15],
+        "position": [2.3, 0.4, 2.8],
+        "target": [0.0, 1.05, -0.05],
         "focal_length": 24
       },
       "to": {
-        "position": [-3.0, 0.6, 4.3],
-        "target": [0.0, 1.05, -0.15]
+        "position": [2.0, 0.45, 3.1],
+        "target": [0.0, 1.05, -0.05]
       }
     },
     {
-      "name": "medium_two_shot",
+      "name": "full_two_shot",
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [0.25, 1.4, 3.6],
-        "target": [0.1, 1.15, -0.15],
-        "focal_length": 40
+        "position": [0.15, 1.2, 4.5],
+        "target": [0.1, 0.92, -0.05],
+        "focal_length": 35
       },
       "to": {
-        "position": [0.15, 1.42, 3.2],
-        "target": [0.1, 1.15, -0.15]
+        "position": [0.1, 1.2, 4.2],
+        "target": [0.1, 0.92, -0.05]
       }
     },
     {
@@ -65,13 +65,13 @@
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [-2.3, 1.55, 2.4],
-        "target": [-0.55, 1.25, 0.05],
+        "position": [-0.2, 1.5, 2.4],
+        "target": [-0.9, 1.25, 0.05],
         "focal_length": 50
       },
       "to": {
-        "position": [-2.0, 1.5, 2.1],
-        "target": [-0.55, 1.25, 0.05]
+        "position": [-0.35, 1.48, 2.2],
+        "target": [-0.9, 1.25, 0.05]
       }
     },
     {
@@ -79,27 +79,27 @@
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [1.75, 0.35, 1.55],
-        "target": [0.75, 1.3, -0.35],
-        "focal_length": 28
+        "position": [0.25, 0.3, 1.75],
+        "target": [1.1, 1.3, -0.15],
+        "focal_length": 32
       },
       "to": {
-        "position": [1.55, 0.3, 1.35],
-        "target": [0.75, 1.3, -0.35]
+        "position": [0.35, 0.28, 1.6],
+        "target": [1.1, 1.3, -0.15]
       }
     },
     {
-      "name": "over_the_shoulder",
+      "name": "staged_medium_action",
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [-1.6, 1.8, 2.6],
-        "target": [1.0, 1.3, -0.35],
-        "focal_length": 50
+        "position": [2.6, 1.35, 2.2],
+        "target": [0.1, 1.25, -0.05],
+        "focal_length": 40
       },
       "to": {
-        "position": [-1.5, 1.78, 2.45],
-        "target": [1.0, 1.3, -0.35]
+        "position": [2.4, 1.33, 2.35],
+        "target": [0.1, 1.25, -0.05]
       }
     },
     {
@@ -108,12 +108,12 @@
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [1.3, 3.0, 2.3],
-        "target": [0.1, 0.75, -0.15],
+        "target": [0.1, 0.75, -0.05],
         "focal_length": 35
       },
       "to": {
         "position": [0.8, 2.85, 2.5],
-        "target": [0.1, 0.75, -0.15]
+        "target": [0.1, 0.75, -0.05]
       }
     },
     {
@@ -121,13 +121,13 @@
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [-1.25, 1.78, 2.6],
-        "target": [-0.6, 1.62, 0.05],
-        "focal_length": 85
+        "position": [-1.6, 1.75, 2.3],
+        "target": [-0.88, 1.6, 0.05],
+        "focal_length": 70
       },
       "to": {
-        "position": [-1.15, 1.76, 2.35],
-        "target": [-0.6, 1.62, 0.05]
+        "position": [-1.5, 1.74, 2.15],
+        "target": [-0.88, 1.6, 0.05]
       }
     },
     {
@@ -135,13 +135,13 @@
       "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
-        "position": [1.0, 1.8, 1.8],
-        "target": [0.68, 1.68, -0.3],
-        "focal_length": 85
+        "position": [0.5, 1.74, 1.15],
+        "target": [1.08, 1.68, -0.12],
+        "focal_length": 120
       },
       "to": {
-        "position": [0.95, 1.79, 1.6],
-        "target": [0.68, 1.68, -0.3]
+        "position": [0.56, 1.73, 1.05],
+        "target": [1.08, 1.68, -0.12]
       }
     }
   ],
@@ -245,7 +245,8 @@
             "size": [40, 40]
           }
         },
-        "material": "stage_floor"
+        "material": "stage_floor",
+        "cast_shadows": false
       }
     },
     "back_flat": {
@@ -258,7 +259,8 @@
             "size": [40, 16, 0.2]
           }
         },
-        "material": "studio_flat"
+        "material": "studio_flat",
+        "cast_shadows": false
       }
     },
     "side_flat": {
@@ -272,13 +274,29 @@
             "size": [40, 16, 0.2]
           }
         },
-        "material": "studio_flat"
+        "material": "studio_flat",
+        "cast_shadows": false
+      }
+    },
+    "left_flat": {
+      "transform": {
+        "position": [-8, 8, 0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [40, 16, 0.2]
+          }
+        },
+        "material": "studio_flat",
+        "cast_shadows": false
       }
     },
     "performer_lead": {
       "transform": {
-        "position": [-0.55, 0.0, 0.05],
-        "rotation": [0, 12, 0]
+        "position": [-0.9, 0.0, 0.05],
+        "rotation": [0, 20, 0]
       },
       "mesh": {
         "geometry": {
@@ -295,8 +313,8 @@
     },
     "performer_partner": {
       "transform": {
-        "position": [0.75, 0.0, -0.35],
-        "rotation": [0, -18, 0]
+        "position": [1.1, 0.0, -0.15],
+        "rotation": [0, -25, 0]
       },
       "mesh": {
         "geometry": {
