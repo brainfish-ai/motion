@@ -203,8 +203,15 @@ fn apply_op(doc: &mut Value, op: &PatchOp) -> OpResult<()> {
             if json_eq(actual, value) {
                 Ok(())
             } else {
+                // Not `{actual}`: `Value`'s `Display` also links serde_json's
+                // pretty printer into every bundle.
+                let json = |v: &Value| serde_json::to_string(v).unwrap_or_default();
                 Err((
-                    format!("test failed: value is {actual}, expected {value}"),
+                    format!(
+                        "test failed: value is {}, expected {}",
+                        json(actual),
+                        json(value)
+                    ),
                     "re-read the current scene and rebase the patch on it".into(),
                 ))
             }
@@ -841,7 +848,7 @@ mod tests {
             &ops(json!([{"op": "test", "path": "/nodes/orb", "value": 1}])),
         )
         .unwrap_err();
-        assert!(e.message.contains("test failed"));
+        assert_eq!(e.message, "test failed: value is {}, expected 1");
         assert!(parse_pointer("nodes").is_err());
         let mut arr = json!([1]);
         assert!(apply_patch(
