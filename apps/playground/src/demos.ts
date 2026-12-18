@@ -38,9 +38,6 @@ import cityBlockCode from "../../../examples/ts/city-block.ts?raw";
 import worldTasteValleyScene from "../../../examples/ts/world-taste-valley";
 import worldTasteValleyCode from "../../../examples/ts/world-taste-valley.ts?raw";
 
-import worldTasteMeadowScene from "../../../examples/ts/world-taste-meadow";
-import worldTasteMeadowCode from "../../../examples/ts/world-taste-meadow.ts?raw";
-
 import orbitalBoosterScene from "../../../examples/ts/orbital-booster";
 import orbitalBoosterCode from "../../../examples/ts/orbital-booster.ts?raw";
 
@@ -210,17 +207,6 @@ export const DEMOS: readonly DemoEntry[] = [
       "examples/ts/world-taste-valley.ts",
       worldTasteValleyScene,
       worldTasteValleyCode,
-    ),
-    credit: WORLD_TASTE_CREDIT,
-  },
-  {
-    ...demo(
-      "world-taste-meadow",
-      "World taste: meadow lake",
-      "Characters & Worlds",
-      "examples/ts/world-taste-meadow.ts",
-      worldTasteMeadowScene,
-      worldTasteMeadowCode,
     ),
     credit: WORLD_TASTE_CREDIT,
   },

@@ -17,11 +17,6 @@ export const VALLEY = {
   detail: 0.08,
 };
 
-export const MEADOW = {
-  size: [220, 220] as [number, number],
-  lake: { center: [8, -12] as [number, number], radius: 38, level: -4.6 },
-};
-
 /** Exact world-taste valley heightAt(x, z). */
 export function valleyHeightAt(x: number, z: number): number {
   return heightAt(x, z);
@@ -152,41 +147,6 @@ export function valleyLake(segments = 96): Node {
       material: "water",
       cast_shadows: false,
       receive_shadows: false,
-    },
-  };
-}
-
-export function meadowGround(): Node {
-  return {
-    mesh: {
-      geometry: {
-        terrain: {
-          size: MEADOW.size,
-          resolution: 140,
-          height: 4.5,
-          scale: 22,
-          octaves: 5,
-          seed: 4,
-          bowl: {
-            center: MEADOW.lake.center,
-            radius: MEADOW.lake.radius * 0.7,
-            depth: 7.5,
-            falloff: 16,
-          },
-        },
-      },
-      material: "soil",
-    },
-  };
-}
-
-export function lake(level: number, size: [number, number], center: [number, number] = [0, 0]): Node {
-  return {
-    transform: { position: [center[0], level, center[1]], rotation: [-90, 0, 0] },
-    mesh: {
-      geometry: { plane: { size } },
-      material: "water",
-      cast_shadows: false,
     },
   };
 }

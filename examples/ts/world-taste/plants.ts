@@ -2,7 +2,6 @@
  * Based on world-taste by Prasenjit (@prasenx, https://x.com/prasenx) —
  * https://github.com/StarKnightt/world-taste (MIT License, Copyright (c) 2026 Prasenjit Nayak).
  */
-import { grassNodes, treeStand } from "@motion-sdk/scene/kits";
 import type { Instance, Material, Node } from "@motion-sdk/scene";
 import { glbDataUri, toGlb, type Mesh } from "@motion-sdk/scene/model";
 import { valleyLodCenters } from "./cameras.ts";
@@ -22,7 +21,6 @@ import {
   worldNoise,
   type ValleySpecies,
 } from "./core.ts";
-import { MEADOW } from "./land.ts";
 import { barkCustomMaterial, leafCardCustomMaterial, leafSolidCustomMaterial } from "./shaders.ts";
 
 // ------------------------------------------------------------------ geometry builder (exact world-taste trees.js)
@@ -462,50 +460,4 @@ export function valleyPlants(): { nodes: Record<string, Node>; materials: Record
   }
 
   return { nodes, materials };
-}
-
-const lakeKeepout = (center: [number, number], radius: number) => [{ center, radius }];
-
-export function meadowPlants(): { nodes: Record<string, Node>; materials: Record<string, Material> } {
-  const lake = MEADOW.lake;
-  const grass = grassNodes("grass", {
-    terrain: "ground",
-    count: 6000,
-    height: [0.28, 0.62],
-    width: 0.034,
-    minY: lake.level + 0.3,
-    maxSlope: 30,
-    clump: 0.35,
-    area: [70, 70],
-    exclude: lakeKeepout(lake.center, lake.radius * 1.08),
-    seed: 8,
-  });
-  const pine = treeStand("pine", {
-    terrain: "ground",
-    species: "pine",
-    count: 28,
-    detail: "layered",
-    minY: lake.level + 0.8,
-    maxSlope: 34,
-    clump: 0.65,
-    exclude: lakeKeepout(lake.center, lake.radius * 1.1),
-    seed: 31,
-    wind: true,
-  });
-  const birch = treeStand("birch", {
-    terrain: "ground",
-    species: "birch",
-    count: 18,
-    detail: "layered",
-    minY: lake.level + 0.55,
-    maxSlope: 26,
-    clump: 0.5,
-    area: [100, 100],
-    seed: 33,
-    wind: true,
-  });
-  return {
-    nodes: { ...grass, ...pine.nodes, ...birch.nodes },
-    materials: { ...pine.materials, ...birch.materials },
-  };
 }

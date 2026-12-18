@@ -58,7 +58,7 @@ No code is copied verbatim. three.js is under the MIT License:
 
 ## world-taste
 
-The world-taste valley and meadow demos (`examples/ts/world-taste-*.ts`,
+The world-taste valley demo (`examples/ts/world-taste-valley.ts`,
 `examples/ts/world-taste/`) and the outdoor kits in `@motion-sdk/scene/kits`
 (`ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots`,
 `grassMesh`, `grassField`, `treeStand`) are based on

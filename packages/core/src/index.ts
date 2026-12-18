@@ -60,7 +60,8 @@ export interface PlayerOptions {
    * lights, height fog, terrain valleys/bowls, grass transmission/rim,
    * spectral haze, dual-lobe water glitter). Separate download that includes
    * authoring; `"auto"` (default) picks it when the initial scene uses those
-   * fields. Priority: splats > outdoor > print > physics.
+   * fields. Priority: splats > outdoor > print > physics; height fog alone
+   * doesn't pick outdoor for a print scene, since the print bundle draws it.
    */
   outdoor?: boolean | "auto";
   /**
@@ -256,13 +257,14 @@ async function startEngine(
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
   const pick = (v: boolean | "auto" | undefined, fn: (s: string) => boolean) =>
     v === "auto" || v === undefined ? fn(json) : v;
+  const print = pick(options.print, needsPrint);
   const bundle = await loadBundle(
     backend,
     pick(options.authoring, needsAuthoring),
     pick(options.splats, needsSplats),
     pick(options.physics, needsPhysics),
-    pick(options.outdoor, needsOutdoor),
-    pick(options.print, needsPrint),
+    pick(options.outdoor, (s) => needsOutdoor(s, print)),
+    print,
   );
   return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }
