@@ -35,6 +35,24 @@
     "severity": "warning",
     "suggested_fix": "{\"op\":\"replace\",\"path\":\"/timeline/duration\",\"value\":5}"
   },
+  "body_collider_without_mesh": {
+    "description": "`body.collider` derives the collision shape from the node's mesh, so the node needs a `mesh`.",
+    "message": "`body.collider` requires a `mesh` on the same node",
+    "mode": "final",
+    "path": "/nodes/rock/body/collider",
+    "scene": "{\"nodes\": {\"rock\": {\"body\": {\"collider\": \"convex\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/rock/body/collider\"}"
+  },
+  "body_shape_and_collider": {
+    "description": "A body sets both `shape` and `collider`. Pick one.",
+    "message": "set either `body.shape` or `body.collider`, not both",
+    "mode": "final",
+    "path": "/nodes/rock/body/collider",
+    "scene": "{\"nodes\": {\"rock\": {\"mesh\": {\"geometry\": {\"icosahedron\": {\"radius\": 0.5}}}, \"body\": {\"shape\": {\"sphere\": {\"radius\": 0.5}}, \"collider\": \"convex\"}}}}",
+    "severity": "error",
+    "suggested_fix": "{\"op\":\"remove\",\"path\":\"/nodes/rock/body/shape\"}"
+  },
   "camera_move_ignored": {
     "description": "`camera.move` does nothing when there are shots.",
     "message": "with `shots`, the camera follows the shots and `camera.move` is ignored",
@@ -519,6 +537,15 @@
     "scene": "{\"textures\": {\"t\": {\"src\": \"t.png\"}}, \"materials\": {\"m\": {\"water\": {}, \"normal_map\": {\"texture\": \"t\"}}}}",
     "severity": "warning",
     "suggested_fix": "{\"op\":\"remove\",\"path\":\"/materials/m/normal_map\"}"
+  },
+  "mesh_collider_not_static": {
+    "description": "`collider: \"mesh\"` builds a static triangle-mesh BVH and only works on `static` bodies.",
+    "message": "`collider: \"mesh\"` is only supported on `static` bodies",
+    "mode": "final",
+    "path": "/nodes/ground/body/collider",
+    "scene": "{\"nodes\": {\"ground\": {\"mesh\": {\"geometry\": {\"plane\": {\"size\": [10, 10]}}}, \"body\": {\"collider\": \"mesh\"}}}}",
+    "severity": "error",
+    "suggested_fix": "make it static: {\"op\":\"add\",\"path\":\"/nodes/ground/body/type\",\"value\":\"static\"} or use {\"op\":\"replace\",\"path\":\"/nodes/ground/body/collider\",\"value\":\"convex\"}"
   },
   "missing_beats": {
     "description": "A track uses in_beats or pulse, but timeline.beats has no bpm or fewer than two ascending times.",

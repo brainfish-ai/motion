@@ -80,3 +80,14 @@ test("plain heights and wind-free meshes stay on the lean player", () => {
   assert.equal(needsOutdoor(JSON.stringify(scene)), false);
   assert.equal(needsAuthoring(JSON.stringify(scene, null, 2)), false);
 });
+
+test("lit and dust particles load the authoring bundle while unlit particles stay on the lean player", () => {
+  const dust = { nodes: { plume: { particles: { preset: "dust", count: 40 } } } };
+  const lit = { nodes: { plume: { particles: { preset: "smoke", lit: true, count: 40 } } } };
+  const unlit = { nodes: { sparks: { particles: { preset: "sparks", count: 40 } } } };
+  assert.equal(needsAuthoring(JSON.stringify(dust)), true);
+  assert.equal(needsAuthoring(JSON.stringify(dust, null, 2)), true);
+  assert.equal(needsAuthoring(JSON.stringify(lit)), true);
+  assert.equal(needsAuthoring(JSON.stringify(lit, null, 2)), true);
+  assert.equal(needsAuthoring(JSON.stringify(unlit)), false);
+});

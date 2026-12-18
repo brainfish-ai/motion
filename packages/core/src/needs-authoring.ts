@@ -10,7 +10,7 @@
  * load the separate opt-in outdoor bundle — see `needsOutdoor`.
  */
 export function needsAuthoring(json: string): boolean {
-  return /"(prefabs|use|repeat|model|body|shatter|flood|cloth|physics|shape|dynamic|layer|transition|svg|billboard|ik|constrain|plant|beats|pulse|in_beats|stylise|pixel_art|shader_graph|passes|rays|overlay|wiggle|collider)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"audio"\s*:\s*\[|"(overlap|contact)"\s*:\s*\{[^{}]*"a"\s*:/.test(
+  return /"(prefabs|use|repeat|model|body|shatter|flood|cloth|physics|shape|dynamic|layer|transition|svg|billboard|ik|constrain|plant|beats|pulse|in_beats|stylise|pixel_art|shader_graph|passes|rays|overlay|wiggle|collider)"\s*:|"(clip|stroke)"\s*:\s*\{|-gradient\(|"(paper|watercolor|bristle)\(|"depth"\s*:(?!\s*0(\.0*)?\s*[,}])|"(flip|drop|spin|tumble)_in"|"audio"\s*:\s*\[|"(overlap|contact)"\s*:\s*\{[^{}]*"a"\s*:|"lit"\s*:\s*true|"preset"\s*:\s*"dust"/.test(
     json,
   );
 }

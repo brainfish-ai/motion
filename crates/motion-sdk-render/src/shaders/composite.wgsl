@@ -45,6 +45,9 @@ struct Post {
 // #if print
 @group(0) @binding(8) var gbuf_norm: texture_2d<f32>;
 @group(0) @binding(9) var gbuf_local: texture_2d<f32>;
+// #if lit-particles
+@group(0) @binding(10) var lit_tex: texture_2d<f32>;
+// #endif
 // #endif
 
 fn luma(c: vec3<f32>) -> f32 {
@@ -934,7 +937,7 @@ fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
         hdr = mix(hdr, textureSampleLevel(dof_tex, samp, uv, 0.0), textureSampleLevel(dof_blend, samp, uv, 0.0).r);
     }
     /*#endif*/
-    let a = clamp(hdr.a, 0.0, 1.0);
+    var a = clamp(hdr.a, 0.0, 1.0);
     var scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
     // #if print
     if (a > 1e-4) {
@@ -943,6 +946,15 @@ fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
         let ao_tint = mix(vec3<f32>(ao_v * ao_v), vec3<f32>(ao_v), 0.75);
         scene = scene * ao_tint;
     }
+    // #if lit-particles
+    let lp = textureSampleLevel(lit_tex, samp, uv, 0.0);
+    let la = clamp(lp.a, 0.0, 1.0);
+    if (la > 1e-4) {
+        let na = a + la * (1.0 - a);
+        scene = (scene * a * (1.0 - la) + lp.rgb * post.extra.z) / max(na, 1e-4);
+        a = na;
+    }
+    // #endif
     // #endif
     let mapped = tonemap(scene);
     let transparent = i32(post.bg_params.x + 0.5) == 3;

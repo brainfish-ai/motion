@@ -1184,7 +1184,6 @@ mod tests {
             asleep: false,
             buoyancy: 0.0,
             water: f32::NAN,
-            poses: Vec::new(),
         }
     }
 

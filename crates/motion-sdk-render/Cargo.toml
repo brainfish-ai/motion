@@ -28,7 +28,11 @@ jpeg-decoder = { version = "0.3", default-features = false }
 image-webp = "0.2"
 
 [features]
-default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "controlnet"]
+default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet"]
+# Sun-lit, shadowed volumetric particles (`particles.lit`, `preset: "dust"`).
+# Native, authoring, WebGL2 and opt-in browser bundles keep it; the lean player
+# leaves it out and the loader sends lit-particle scenes to the authoring bundle.
+lit-particles = []
 # Compile the six OFL fonts into the binary (~345 KB). The browser build turns
 # this off and loads fonts on demand.
 embedded-fonts = []

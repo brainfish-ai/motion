@@ -604,6 +604,8 @@ impl CompositePass {
                 tex_entry(8),
                 #[cfg(feature = "print")]
                 tex_entry(9),
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                tex_entry(10),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -703,6 +705,7 @@ impl CompositePass {
         #[cfg(feature = "stylise")] overlay: Option<&wgpu::TextureView>,
         light: Option<&wgpu::TextureView>,
         #[cfg(feature = "print")] gbuf: Option<(&wgpu::TextureView, &wgpu::TextureView)>,
+        #[cfg(all(feature = "print", feature = "lit-particles"))] lit: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
         #[cfg(feature = "print")]
         let (gn, gl) = gbuf.unwrap_or((&self.black, &self.black));
@@ -756,6 +759,11 @@ impl CompositePass {
                 wgpu::BindGroupEntry {
                     binding: 9,
                     resource: wgpu::BindingResource::TextureView(gl),
+                },
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(lit.unwrap_or(&self.black)),
                 },
             ],
         })
@@ -881,6 +889,10 @@ impl Renderer {
             &gpu.device,
             &gpu.queue,
             &meshes.frame_buf,
+            meshes.shadow_view(),
+            meshes.shadow_sampler(),
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            &composite.black,
             gpu.sample_count(scene.post.msaa),
         );
         sprites.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
@@ -1199,7 +1211,39 @@ impl Renderer {
     /// Store an already parsed model for `src` (tests that tweak models).
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
+        #[cfg(feature = "physics")]
+        let collider_mesh = {
+            let expanded = scene.expanded();
+            let used = expanded.nodes.values().any(|n| {
+                n.body.as_ref().is_some_and(|b| b.collider.is_some())
+                    && matches!(
+                        n.mesh.as_ref().map(|m| &m.geometry),
+                        Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
+                    )
+            });
+            used.then(|| {
+                let md = model.select(None, None);
+                let vertices = md
+                    .vertices
+                    .iter()
+                    .map(|v| glam::Vec3::from(v.position))
+                    .collect::<Vec<_>>();
+                let triangles = md
+                    .indices
+                    .chunks_exact(3)
+                    .map(|c| [c[0], c[1], c[2]])
+                    .collect::<Vec<_>>();
+                motion_sdk_core::physics::ColliderMesh {
+                    vertices,
+                    triangles,
+                }
+            })
+        };
         self.meshes.insert_model(src, model);
+        #[cfg(feature = "physics")]
+        if let Some(cm) = collider_mesh {
+            self.evaluator.insert_collider_mesh(scene, src, cm);
+        }
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
@@ -1461,16 +1505,23 @@ impl Renderer {
         #[cfg(feature = "stylise")]
         let grid = pixel_grid(&self.settings.post, w, h);
         let light = self.meshes.has_light();
+        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        let has_lit = self.sprites.has_lit();
         let ok = self.sized.as_ref().is_some_and(|s| {
             #[cfg(feature = "stylise")]
             let same = s.targets.overlay.is_some() == overlay && s.grid == grid;
             #[cfg(not(feature = "stylise"))]
             let same = !overlay;
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            let same_lit = s.targets.lit.is_some() == (s.targets.gbuf.is_some() && has_lit);
+            #[cfg(not(all(feature = "print", feature = "lit-particles")))]
+            let same_lit = true;
             s.targets.width == w
                 && s.targets.height == h
                 && s.targets.samples == samples
                 && s.targets.light.is_some() == light
                 && same
+                && same_lit
         });
         if !ok {
             let (sw, sh) = self.scene_size(w, h);
@@ -1542,6 +1593,8 @@ impl Renderer {
                     art: grid.map(|(gx, gy, _)| ((gx, gy), self.composite.format)),
                     #[cfg(feature = "print")]
                     gbuf: gbuf_on,
+                    #[cfg(all(feature = "print", feature = "lit-particles"))]
+                    lit: gbuf_on && has_lit,
                     #[cfg(feature = "print")]
                     post_stage: post_stage_fmt,
                 },
@@ -1552,6 +1605,11 @@ impl Renderer {
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
             #[cfg(feature = "print")]
             let gbuf_views = targets.gbuf.as_ref().map(|(gn, gl, _)| (gn, gl));
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            self.sprites.set_depth_view(
+                &self.gpu.device,
+                gbuf_views.map_or(&self.composite.black, |(_, gl)| gl),
+            );
             #[cfg(feature = "shader-graph")]
             let custom_post = self.custom_post.targets(
                 &self.gpu.device,
@@ -1609,6 +1667,8 @@ impl Renderer {
                 targets.light.as_ref().map(|o| &o.1),
                 #[cfg(feature = "print")]
                 gbuf_views,
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                targets.lit.as_ref().map(|o| &o.1),
             );
             #[cfg(feature = "stylise")]
             let blit_group = match (&targets.art, &self.composite.blit) {
@@ -1938,7 +1998,7 @@ impl Renderer {
             )
         });
         self.meshes.set_mirror(inv_size, mirror);
-        let (text_nodes, particles) = self.sprites.build(&self.frame, t);
+        let (text_nodes, particles) = self.sprites.build(&self.frame, t, cam.position);
         self.stats = FrameStats {
             draw_calls: draw_calls + self.sprites.draw_calls() + self.splat_calls(),
             instances,
@@ -2401,6 +2461,10 @@ impl Renderer {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            let lit_separate = t.lit.is_some();
+            #[cfg(not(all(feature = "print", feature = "lit-particles")))]
+            let lit_separate = false;
             // Single HDR color target. Motion blur reconstructs velocity from
             // depth in its own pass (mesh MRT would need a matching second
             // pipeline target whenever the attachment is present).
@@ -2425,8 +2489,8 @@ impl Renderer {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
-                        // Depth of field and the light pass read it afterwards.
-                        store: if sized.dof.is_some() || t.light.is_some() {
+                        // Depth of field, light and separate lit-particle passes read it afterwards.
+                        store: if sized.dof.is_some() || t.light.is_some() || lit_separate {
                             wgpu::StoreOp::Store
                         } else {
                             wgpu::StoreOp::Discard
@@ -2457,6 +2521,51 @@ impl Renderer {
                 self.sprites.draw(&mut pass);
                 self.meshes.draw_transparent(&mut pass);
             }
+            #[cfg(feature = "lit-particles")]
+            if !lit_separate {
+                self.sprites.draw_lit(&mut pass);
+            }
+        }
+        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        if let Some((ms, one)) = &t.lit {
+            // Separate HDR pass for lit volumetric particles when G-buffer AO is
+            // active, depth-tested against opaque geometry and composited after AO.
+            let (view, resolve) = match ms {
+                Some(ms) => (ms, Some(one)),
+                None => (one, None),
+            };
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("lit-particles"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: resolve,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: if resolve.is_some() {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &t.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: if sized.dof.is_some() || t.light.is_some() {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.sprites.draw_lit(&mut pass);
         }
         if let Some((ms, one)) = &t.light {
             // Additive light again, alone, against the scene's depth: the
@@ -2696,6 +2805,12 @@ fn read_scene_post_passes(scene: &Scene) -> Vec<motion_sdk_spec::custom_shader::
             }
         })
         .collect();
-    passes.sort_by_key(|p| p.order);
+    for i in 1..passes.len() {
+        let mut j = i;
+        while j > 0 && passes[j - 1].order > passes[j].order {
+            passes.swap(j - 1, j);
+            j -= 1;
+        }
+    }
     passes
 }

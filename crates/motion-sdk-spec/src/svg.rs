@@ -547,7 +547,13 @@ mod expand {
                 });
             }
         }
-        rules.sort_by_key(|r| r.spec);
+        for i in 1..rules.len() {
+            let mut j = i;
+            while j > 0 && rules[j - 1].spec > rules[j].spec {
+                rules.swap(j - 1, j);
+                j -= 1;
+            }
+        }
         rules
     }
 
@@ -1645,11 +1651,10 @@ mod expand {
                 .fold(f32::MAX, f32::min)
                 .min(len(sub(prev.1, at)).max(1e-3))
                 / 6.0;
-            let parent_of: BTreeMap<String, Option<String>> = d
-                .nodes
-                .iter()
-                .map(|(n, x)| (n.clone(), x.parent.clone()))
-                .collect();
+            let mut parent_of = BTreeMap::new();
+            for (n, x) in &d.nodes {
+                parent_of.insert(n.clone(), x.parent.clone());
+            }
             for (n, node) in d.nodes.iter_mut() {
                 let Some(mesh) = node.mesh.as_mut() else {
                     continue;

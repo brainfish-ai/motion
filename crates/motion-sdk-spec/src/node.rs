@@ -915,6 +915,21 @@ pub struct Particles {
     /// spray, exhaust, snow around a moving camera) instead of carrying them along.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trail: bool,
+    /// Shade particles with the scene's lights, sky/ambient bounce and
+    /// directional shadow map (soft volumetric wrap lighting + forward
+    /// scattering). Default `false` (unlit). Enabled automatically by `dust`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lit: bool,
+    /// Emit once as a burst from `start` instead of cycling continuously.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub burst: bool,
+    /// Delay emission until this time in seconds (default 0).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub start: f64,
+}
+
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn particle_count() -> u32 {
@@ -941,6 +956,9 @@ pub enum ParticlePreset {
     Spray,
     /// Hot sparks: bright, fast, falling and shrinking.
     Sparks,
+    /// Sun-lit, shadowed volumetric dust / stone smoke: wispy multi-octave puffs
+    /// that billow, grow, rotate slowly, and catch directional sunlight and shadows.
+    Dust,
 }
 
 /// Where particles spawn.

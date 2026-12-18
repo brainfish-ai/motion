@@ -35,6 +35,7 @@ authoring = [
     "motion-sdk-render/rig",
     "motion-sdk-render/billboard",
     "motion-sdk-render/contact",
+    "motion-sdk-render/lit-particles",
 ]
 # Rigid bodies, shatter, cloth, flood water, joints and soft tissue. Not in
 # the authoring or WebGL2 bundles (see `authoring` above); only in the

@@ -520,10 +520,11 @@ export interface Blink {
 
 /**
  * Makes a node a rigid body. Its collision shape comes from its mesh (a
- * sphere for spheres and icosahedra, else the box around it) unless
- * `shape` says otherwise. Until `start` it follows its keyframes; then it
- * is released with the speed it had (plus `velocity` and `spin`). Put
- * bodies at the top level or under unmoving groups.
+ * sphere for spheres and icosahedra, a capsule for capsules, else the box
+ * around it) unless `shape` or `collider` says otherwise. Until `start` it
+ * follows its keyframes; then it is released with the speed it had (plus
+ * `velocity` and `spin`). Put bodies at the top level or under unmoving
+ * groups.
  */
 export interface Body {
   /**
@@ -537,6 +538,13 @@ export interface Body {
    * sinks like a rock (water still drags it).
    */
   buoyancy?: number;
+  /**
+   * Build the collision shape from the node's mesh: `"convex"` for an
+   * auto-generated convex hull (simplified to at most 64 vertices), or
+   * `"mesh"` for an exact static triangle mesh (requires `type: "static"`).
+   * Omit to use `shape`, or the automatic sphere/capsule/box fast path.
+   */
+  collider?: Collider | null;
   /**
    * @default 0.6
    */
@@ -1170,6 +1178,14 @@ export interface Clouds {
  * - `"dominance"`: Overlapping dominance functions (Cohen and Massaro), jaw and lips apart.
  */
 export type Coarticulation = "blend" | "dominance";
+
+/**
+ * How a [`Body`]'s collision shape is built from its node's mesh.
+ *
+ * - `"convex"`: Auto-generated convex hull fitted to the node's mesh (simplified to at most 64 vertices for fast, stable rigid-body contacts). Works on `dynamic`, `kinematic` and `static` bodies.
+ * - `"mesh"`: Exact static triangle-mesh collider built from the node's mesh with a bounding-volume hierarchy. Only allowed on `static` bodies.
+ */
+export type Collider = "convex" | "mesh";
 
 /**
  * sRGB hex color: #rgb, #rrggbb or #rrggbbaa.
@@ -5589,13 +5605,18 @@ export interface OutputConnections {
 /**
  * - `"spray"`: White water or wheel spray: bursts out fast, billows and fades.
  * - `"sparks"`: Hot sparks: bright, fast, falling and shrinking.
+ * - `"dust"`: Sun-lit, shadowed volumetric dust / stone smoke: wispy multi-octave puffs that billow, grow, rotate slowly, and catch directional sunlight and shadows.
  */
-export type ParticlePreset = "confetti" | "sparkles" | "embers" | "snow" | "starfield" | "bokeh" | "smoke" | "spray" | "sparks";
+export type ParticlePreset = "confetti" | "sparkles" | "embers" | "snow" | "starfield" | "bokeh" | "smoke" | "spray" | "sparks" | "dust";
 
 /**
  * A deterministic (seeded) GPU particle system.
  */
 export interface Particles {
+  /**
+   * Emit once as a burst from `start` instead of cycling continuously.
+   */
+  burst?: boolean;
   /**
    * Color over lifetime (evenly spaced gradient stops).
    */
@@ -5643,6 +5664,12 @@ export interface Particles {
    */
   lifetime?: number;
   /**
+   * Shade particles with the scene's lights, sky/ambient bounce and
+   * directional shadow map (soft volumetric wrap lighting + forward
+   * scattering). Default `false` (unlit). Enabled automatically by `dust`.
+   */
+  lit?: boolean;
+  /**
    * Tuned look; explicit fields override it.
    */
   preset?: ParticlePreset | null;
@@ -5667,6 +5694,10 @@ export interface Particles {
    * Range: min 0, max 180.
    */
   spread?: number | null;
+  /**
+   * Delay emission until this time in seconds (default 0).
+   */
+  start?: number;
   /**
    * Motion streaks: draw each particle stretched along its velocity over
    * this many seconds of travel (0.05 to 0.1 for rain-like snow, sparks,

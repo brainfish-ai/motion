@@ -1,0 +1,96 @@
+---
+title: Physics performance
+description: Architecture and measured 10k, 50k and 100k rigid-body bake benchmarks on native and headless Chrome WebAssembly.
+---
+
+Motion SDK bakes rigid-body physics at scene load using a fixed 120 Hz step, then scrubs baked poses in O(1) like keyframes. Every number below was measured directly on the engine without synthetic shortcuts, downsampling, or skipping contact resolution.
+
+## Architecture
+
+- **Real colliders with fast paths:** spheres, capsules and boxes keep analytical fast paths (exact 15-axis SAT with face clipping for box-vs-box). `collider: "convex"` builds a deterministic 3D convex hull (simplified to at most 64 vertices) with exact polyhedral inertia, tight OBB-intersected-sphere world AABBs, GJK/EPA and 4-point clipped contact manifolds. `collider: "mesh"` builds a flat array-backed SAH bounding-volume hierarchy for static concave terrain and props.
+- **Two-level CSR spatial-hash broadphase:** SoA `aabb_min`/`aabb_max` buffers feed a fine/coarse compressed-sparse-row hash grid with a static grid built once at bake start and a persistent sleep grid rebuilt only when newly settled bodies enter sleep. Neighbor queries emit each overlapping pair once in deterministic ascending body order.
+- **Islands, sleeping and warm-started split-impulse PGS:** generation-counted O(awake + contacts) Union-Find groups connected contacts into disjoint islands, propagates waking across chains, and sleeps settled islands together. The solver packs 24-byte hot body velocity slices and precomputes angular Jacobians once per step (`NormalConstraint` and `FrictionConstraint` split arrays) with a generation-counted flat contact cache for warm starting.
+- **Chunked pose storage:** recorded 60 Hz poses live in a shared pool of 32-frame chunks allocated only while a body is awake, so sleeping bodies consume zero pose memory after settling.
+- **Deterministic multithreading:** native builds parallelize narrowphase across awake bodies and PGS solving across disjoint islands via `std::thread::scope` with deterministic ordering (`multithreaded_bake_is_bit_identical_to_single_threaded` verifies bit-identical poses between 1 and 4 threads). Browser builds run single-threaded on `wasm32-unknown-unknown` so scenes work without requiring `SharedArrayBuffer` / COOP-COEP headers.
+
+## Test environment
+
+- **Hardware:** 4-core Intel Xeon x86_64 VM (4 threads, AVX-512, no discrete GPU), 15 GiB RAM, Linux 6.12.115+
+- **Native toolchain:** `rustc 1.100.1`, `--release` (`crates/motion-sdk-core/examples/physics_bench.rs`)
+- **Browser runtime:** headless Google Chrome `157.0.8103.50` via Playwright (`benchmarks/physics-wasm/bench.mjs`), production `webgpu-physics` bundle (`547.26 kB` brotli, single-threaded `wasm32`, WebGPU on SwiftShader)
+- **Simulation window:** `2.00 s` at `120 Hz` (`240` steps; `60 Hz` pose recording), fresh process / browser instance per scenario and count so peak memory is uncontaminated.
+
+## Scenarios
+
+- **`domino`:** parallel rows of 100 standing dominoes (`0.14 x 0.90 x 0.45 m`, box SAT); row leaders tip at `t = 0` while downstream tiles settle asleep until struck.
+- **`tower`:** grid of 5-story 2x2 box towers (`0.95 m` cubes, 20 boxes per tower) with a heavy striker sphere slamming into every fourth tower to trigger collapse.
+- **`rocks`:** dense falling columns of 42-vertex faceted convex-hull boulders (`icosahedron` `detail: 1`, `collider: "convex"`, varied uniform scales and rotations, GJK/EPA + clipped manifolds) colliding with the floor and each other.
+
+## Native benchmarks (1 and 4 threads)
+
+| Scenario | Bodies | Threads | Bake (ms) | ms / step | Broadphase (ms) | Narrowphase (ms) | Solver (ms) | Pose mem (MiB) | Peak RSS (MiB) | Contacts / step |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `domino` | 10,000 | 1 | 1,776.1 | 7.338 | 62.7 | 158.8 | 1,491.4 | 18.6 | 85.5 | 11,918 |
+| `domino` | 10,000 | 4 | 937.8 | 3.842 | 66.3 | 98.3 | 712.3 | 18.6 | 102.8 | 11,918 |
+| `domino` | 50,000 | 1 | 10,258.2 | 42.408 | 418.0 | 865.7 | 8,582.1 | 74.4 | 405.8 | 59,613 |
+| `domino` | 50,000 | 4 | 5,276.2 | 21.652 | 393.1 | 363.9 | 4,161.9 | 74.4 | 447.6 | 59,613 |
+| `domino` | 100,000 | 1 | 21,405.7 | 88.540 | 911.2 | 1,777.4 | 17,895.1 | 148.8 | 808.2 | 119,284 |
+| `domino` | 100,000 | 4 | 12,276.7 | 50.477 | 929.8 | 727.2 | 9,819.7 | 148.8 | 842.5 | 119,284 |
+| `tower` | 10,000 | 1 | 4,760.9 | 19.775 | 280.1 | 1,334.2 | 2,997.5 | 34.6 | 103.9 | 21,604 |
+| `tower` | 10,000 | 4 | 2,313.8 | 9.574 | 293.7 | 466.7 | 1,410.1 | 34.6 | 117.8 | 21,604 |
+| `tower` | 50,000 | 1 | 28,823.0 | 119.768 | 1,765.9 | 7,733.5 | 18,431.4 | 266.4 | 511.4 | 119,677 |
+| `tower` | 50,000 | 4 | 13,617.4 | 56.411 | 1,701.7 | 2,306.0 | 8,771.8 | 266.4 | 597.4 | 119,677 |
+| `tower` | 100,000 | 1 | 68,478.8 | 284.689 | 4,387.4 | 17,271.5 | 44,626.3 | 532.8 | 1,025.4 | 256,165 |
+| `tower` | 100,000 | 4 | 38,957.5 | 161.489 | 4,477.1 | 5,696.8 | 26,452.2 | 532.8 | 1,073.0 | 256,165 |
+| `rocks` | 10,000 | 1 | 11,515.3 | 47.907 | 318.5 | 8,509.1 | 2,479.7 | 66.6 | 100.9 | 16,129 |
+| `rocks` | 10,000 | 4 | 6,395.3 | 26.570 | 324.7 | 3,666.5 | 2,199.1 | 66.6 | 106.5 | 16,129 |
+| `rocks` | 50,000 | 1 | 63,303.7 | 263.344 | 1,745.7 | 45,031.8 | 15,351.5 | 266.4 | 514.6 | 84,335 |
+| `rocks` | 50,000 | 4 | 38,644.0 | 160.619 | 1,720.0 | 21,666.1 | 14,102.6 | 266.4 | 579.0 | 84,335 |
+| `rocks` | 100,000 | 1 | 135,519.2 | 563.874 | 3,947.5 | 95,052.0 | 33,908.5 | 532.8 | 1,020.4 | 170,578 |
+| `rocks` | 100,000 | 4 | 74,508.4 | 309.634 | 3,864.1 | 37,789.2 | 30,500.7 | 532.8 | 1,081.3 | 170,578 |
+
+`ms / step` excludes one-time setup (`setup_ms`: `15-200 ms`). On 4 threads, `domino` and `tower` scale 1.7x-2.1x overall because their many disjoint islands parallelize both narrowphase and PGS solving; `rocks` parallelizes narrowphase 2.1x-2.5x while its single merged pile solves as one island.
+
+## Headless Chrome WebAssembly benchmarks
+
+Measured via `engine.load(sceneJson)` on the unmodified `webgpu-physics` bundle, subtracting a matching no-body scene load (`Parse + Sync`) to isolate the physics bake. Every case verified scrubbing at `t = 0` and `t = 1.5` with zero GPU or JS errors.
+
+| Scenario | Bodies | Total load (ms) | Parse + Sync (ms) | Physics bake (ms) | ms / step | Wasm memory (MiB) | JS heap (MiB) | Scene JSON (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `domino` | 10,000 | 3,177.4 | 283.1 | 2,894.3 | 12.060 | 163.3 | 4.6 | 1.8 |
+| `domino` | 50,000 | 16,877.9 | 1,162.5 | 15,715.4 | 65.481 | 739.4 | 17.0 | 8.9 |
+| `domino` | 100,000 | 38,112.0 | 2,310.7 | 35,801.3 | 149.172 | 1,465.1 | 32.5 | 17.9 |
+| `tower` | 10,000 | 9,542.6 | 249.6 | 9,293.0 | 38.721 | 185.5 | 4.1 | 1.5 |
+| `tower` | 50,000 | 55,986.1 | 1,133.9 | 54,852.2 | 228.551 | 1,083.6 | 14.2 | 7.4 |
+| `tower` | 100,000 | 121,328.9 | 2,260.9 | 119,068.0 | 496.117 | 2,162.9 | 26.8 | 14.9 |
+| `rocks` | 10,000 | 18,644.6 | 280.8 | 18,363.8 | 76.516 | 230.7 | 7.7 | 3.5 |
+| `rocks` | 50,000 | 101,116.1 | 1,316.6 | 99,799.5 | 415.831 | 971.8 | 32.3 | 17.4 |
+| `rocks` | 100,000 | 207,914.4 | 2,563.5 | 205,350.9 | 855.629 | 1,937.9 | 63.1 | 34.7 |
+
+Single-threaded wasm32 runs 1.5x-1.95x slower than single-threaded native x86_64 across all three scenarios up to 100,000 bodies. Wasm memory at 100,000 bodies reaches `1.47-2.16 GiB`, which includes the parsed JSON `Scene`, `SceneGraph`, renderer instance buffers and baked pose chunks inside the 32-bit linear address space.
+
+## Determinism and native/wasm drift
+
+- **Within each runtime:** deterministic on every run and every scrub position. Native single-threaded and multi-threaded bakes produce bit-identical poses (`f32::to_bits`).
+- **Between native and wasm:** native builds compile `glam` with hardware SIMD (`SSE`/`AVX`/`NEON`) whereas `wasm32` uses scalar floating-point ops without fused multiply-add. Individual impacts match closely, but chaotic high-contact piles (such as a 10,000-rock avalanche) can diverge slightly after several seconds due to last-bit rounding differences.
+
+## Reproducing the numbers
+
+```bash
+# Native 10k / 50k / 100k benchmark (1 and 4 threads)
+cargo run --release -p motion-sdk-core --features physics --example physics_bench -- \
+  --scenarios domino,tower,rocks --counts 10000,50000,100000 --duration 2.0 --threads 1,4
+
+# Headless Chrome WebAssembly benchmark (builds webgpu-physics first if needed)
+bash scripts/build-wasm.sh webgpu-physics
+node benchmarks/physics-wasm/bench.mjs \
+  --scenarios domino,tower,rocks --counts 10000,50000,100000 --duration 2.0
+```
+
+## Known limitations
+
+- **Single mega-island scaling:** when tens of thousands of dynamic bodies merge into one touching pile (`rocks`), island-level parallelism cannot split that single island across threads; graph-colored constraint batching is needed to parallelize inside a single mega-island.
+- **No continuous collision detection (CCD):** very fast, thin projectiles at high speeds can tunnel through thin static geometry unless given adequate thickness or bounded initial speeds.
+- **Wasm threading:** browser builds run single-threaded today so apps do not need COOP/COEP headers for `SharedArrayBuffer`.
+- **Browser memory ceiling at 100k+ bodies:** a 100,000-body scene serialized as individual JSON nodes consumes `15-35 MiB` of JSON and `1.5-2.2 GiB` of wasm32 linear memory during load (near Chrome's per-module `wasm32` practical limit for long durations).
+- **Pre-baked fracture only:** `shatter` breaks boxes at a scripted `start` time; force-aware impact fracture is the next planned step.

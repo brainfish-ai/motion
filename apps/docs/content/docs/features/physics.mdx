@@ -9,7 +9,9 @@ description: Rigid bodies that fall, tumble and collide, joints that link them, 
 
 ## Bodies
 
-- The collision shape comes from the mesh: spheres stay spheres, everything else is its box. Or set `shape` to a `box`, `sphere` or `capsule`.
+- The collision shape comes from the mesh: spheres stay spheres, capsules stay capsules, everything else is its box. Set `shape` to an explicit `box`, `sphere` or `capsule`, or set `collider` to build a real collider from the node's mesh:
+  - `collider: "convex"`: auto-generated convex hull fitted to the mesh (simplified to at most 64 vertices) with polyhedral inertia and clipped contact manifolds. Works on `dynamic`, `kinematic` and `static` bodies.
+  - `collider: "mesh"`: exact static triangle-mesh collider with a bounding-volume hierarchy (for terrain, ramps and static props). Requires `type: "static"`.
 - `type`: `dynamic` (simulated), `static` (walls and ramps), or `kinematic` (keyframed pushers).
 - `mass`, `bounce` (0 to 1) and `friction`.
 - `start`: until then the body follows its keyframes, then it's released with the speed it had, plus `velocity` and `spin` (degrees per second). Throw something by keyframing it, then release it.
@@ -97,7 +99,7 @@ The browser runs the same simulation code as the CLI: a fixed 120 Hz step from t
 
 Without the physics bundle, for example with `physics: false`, physics nodes are drawn at their keyframed poses and don't move. A scene with both `splats` and physics gets the splat bundle, which has no physics.
 
-The [demos](/demos) run every physics scene live this way. [`examples/ts/browser/physics-browser.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/browser/physics-browser.ts) is the example above, type-checked in CI.
+The [demos](/demos) run every physics scene live this way. [`examples/ts/browser/physics-browser.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/browser/physics-browser.ts) is the example above, type-checked in CI. For 10k, 50k and 100k rigid-body bake benchmarks on native and headless Chrome WebAssembly, see [Physics performance](/docs/features/physics-performance).
 
 
 ## API Reference
@@ -106,6 +108,7 @@ The [demos](/demos) run every physics scene live this way. [`examples/ts/browser
 <SchemaTable def="Body" />
 <SchemaTable def="BodyType" />
 <SchemaTable def="BodyShape" />
+<SchemaTable def="Collider" />
 <SchemaTable def="Shatter" />
 <SchemaTable def="Joint" />
 <SchemaTable def="JointKind" />

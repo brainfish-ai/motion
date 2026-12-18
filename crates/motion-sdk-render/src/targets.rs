@@ -28,6 +28,10 @@ pub struct Targets {
     /// Single-sample G-buffer for `print` effects: `(world_normal+id, local_pos+depth, depth)`.
     #[cfg(feature = "print")]
     pub gbuf: Option<(wgpu::TextureView, wgpu::TextureView, wgpu::TextureView)>,
+    /// Lit volumetric particles rendered against scene depth when `gbuf` / AO is
+    /// active, so opaque-scene AO never stamps behind-dust crevices onto foreground plumes.
+    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    pub lit: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Intermediate target when `post.passes` includes `stage: "post"` passes
     /// that run after the main composite.
     #[cfg(feature = "print")]
@@ -85,6 +89,9 @@ pub struct TargetSpec {
     /// Allocate single-sample G-buffer (`gbuf_norm`, `gbuf_local`, `gbuf_depth`).
     #[cfg(feature = "print")]
     pub gbuf: bool,
+    /// Allocate separate HDR target for lit particles when `gbuf` / AO is active.
+    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    pub lit: bool,
     /// Allocate intermediate target for `stage: "post"` custom post passes.
     #[cfg(feature = "print")]
     pub post_stage: Option<wgpu::TextureFormat>,
@@ -105,6 +112,8 @@ impl Targets {
             art,
             #[cfg(feature = "print")]
             gbuf,
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            lit,
             #[cfg(feature = "print")]
             post_stage,
         } = spec;
@@ -171,6 +180,8 @@ impl Targets {
         let light = light.then(|| pair("light"));
         #[cfg(feature = "stylise")]
         let overlay = overlay.then(|| pair("overlay"));
+        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        let lit = lit.then(|| pair("lit-particles"));
         let output = headless.then(|| {
             let texture = tex(
                 device,
@@ -267,6 +278,8 @@ impl Targets {
             art,
             #[cfg(feature = "print")]
             gbuf,
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            lit,
             #[cfg(feature = "print")]
             post_stage,
         }

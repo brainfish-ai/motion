@@ -587,7 +587,8 @@ impl Engine {
 
     /// The current scene document (JSON), including every committed patch.
     pub fn document(&self) -> String {
-        self.stream.document().to_string()
+        // `Value`'s `Display` would also link serde_json's pretty printer.
+        serde_json::to_string(self.stream.document()).unwrap_or_default()
     }
 
     /// Committed patch count since the scene was loaded.
