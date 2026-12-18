@@ -20,3 +20,11 @@ test("terrain valley and bowl need the outdoor bundle", () => {
 test("plain fog without height stays off outdoor", () => {
   assert.equal(needsOutdoor(JSON.stringify({ environment: { fog: { density: 0.01, color: "#fff" } } })), false);
 });
+
+test("height fog alone stays off outdoor for a print scene, which draws it", () => {
+  const fog = JSON.stringify({ environment: { fog: { density: 0.01, height: 0, height_falloff: 4 } } });
+  assert.equal(needsOutdoor(fog), true);
+  assert.equal(needsOutdoor(fog, true), false);
+  const grass = JSON.stringify({ environment: { fog: { density: 0.01, height: 0 } }, nodes: { g: { mesh: { geometry: { blade: {} } } } } });
+  assert.equal(needsOutdoor(grass, true), true);
+});

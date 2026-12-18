@@ -15,6 +15,8 @@ test("print visual-language fields trigger the opt-in print bundle", () => {
     { post: { dof: { distance: 10, tilt: [0, 0.8] } } },
     { post: { passes: [{ name: "g", stage: "post", wgsl: "color=color;" }] } },
     { timeline: { duration: 4, hold_fps: 12 } },
+    { environment: { fog: { density: 0.02, color: "#22122c", height: 0, max_opacity: 0.8 } } },
+    { environment: { fog: { density: 0.02, shafts: 1, shaft_color: "#ffd9a0", anisotropy: 0.7 } } },
   ];
   for (const s of cases) {
     assert.equal(needsPrint(JSON.stringify(s)), true, JSON.stringify(s));
