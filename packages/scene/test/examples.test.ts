@@ -85,8 +85,6 @@ test("committed scenes type-check as Scene", () => {
   const files = new Map<string, string>();
   for (const [name, json] of scenes()) {
     if (name.endsWith("tasks.json") || name.endsWith(".phones.json")) continue;
-    // Generator side files: sound cue times and image prompts, not scenes.
-    if (name.endsWith("cues.json") || name.endsWith("prompts.json")) continue;
     // The verify benchmark's checks documents type-check as `Checks`, and
     // the custom-check traces as `TraceData`.
     const type = name.endsWith("checks.json") ? "Checks" : name.endsWith(".trace.json") ? "TraceData" : "Scene";
