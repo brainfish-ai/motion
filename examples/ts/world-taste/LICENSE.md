@@ -1,7 +1,6 @@
 # world-taste port
 
-These modules, and the demos `examples/ts/world-taste-valley.ts` and
-`examples/ts/world-taste-meadow.ts`, are based on
+These modules, and the demo `examples/ts/world-taste-valley.ts`, are based on
 [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit
 ([@prasenx](https://x.com/prasenx)) (MIT License, Copyright (c) 2026 Prasenjit Nayak).
 

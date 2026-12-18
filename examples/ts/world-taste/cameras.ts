@@ -100,30 +100,6 @@ export const valleyCamera: Camera = {
   far: 12000,
 };
 
-export const meadowShots: Shot[] = [
-  {
-    name: "shore",
-    duration: 4.5,
-    camera: { position: [28, 2.4, 18], target: [8, -1.2, -12], fov: 50 },
-    to: { position: [24, 2.5, 14] },
-    easing: "ease_in_out_cubic",
-  },
-  {
-    name: "low",
-    duration: 4.0,
-    camera: { position: [22, 0.4, 8], target: [8, -2.2, -12], fov: 48 },
-  },
-  {
-    name: "hill",
-    duration: 3.5,
-    camera: { position: [-40, 14, 48], target: [8, 0, -8], fov: 42 },
-    to: { position: [-32, 13, 40] },
-    easing: "ease_in_out_cubic",
-  },
-];
-
-export const meadowCamera: Camera = { position: [28, 2.4, 18], target: [8, -1.2, -12], fov: 50, far: 500 };
-
 /** Camera positions for world-taste tree LOD rings `[x, z, near=80, solid=250]`. */
 export const valleyLodCenters: [number, number, number, number][] = [
   [-28, -40, 80, 250],
