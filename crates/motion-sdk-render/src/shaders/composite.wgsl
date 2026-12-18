@@ -531,16 +531,17 @@ fn stylise(uv: vec2<f32>, px_in: vec2<f32>, c_in: vec3<f32>) -> vec3<f32> {
             // Object-space triplanar halftone dots anchored to moving 3D geometry.
             let gl = textureSampleLevel(gbuf_local, samp, uv, 0.0);
             let gn = textureSampleLevel(gbuf_norm, samp, uv, 0.0);
+            let nw = pow(abs(normalize(gn.xyz + vec3<f32>(1e-5))), vec3<f32>(4.0));
+            let wt = nw / max(nw.x + nw.y + nw.z, 1e-4);
+            let freq = max(24.0 / max(post.sty[2].z, 1.0), 0.5);
+            let p_xy = fract(gl.xy * freq) - 0.5;
+            let p_yz = fract(gl.yz * freq) - 0.5;
+            let p_xz = fract(gl.xz * freq) - 0.5;
+            let d_obj = length(p_xy) * wt.z + length(p_yz) * wt.x + length(p_xz) * wt.y;
+            // Before the coverage test: derivatives need uniform control flow.
+            let fw_obj = max(fwidth(d_obj) * 0.75, 0.04);
             if (gl.w > 0.0) {
-                let nw = pow(abs(normalize(gn.xyz + vec3<f32>(1e-5))), vec3<f32>(4.0));
-                let wt = nw / max(nw.x + nw.y + nw.z, 1e-4);
-                let freq = max(24.0 / max(post.sty[2].z, 1.0), 0.5);
-                let p_xy = fract(gl.xy * freq) - 0.5;
-                let p_yz = fract(gl.yz * freq) - 0.5;
-                let p_xz = fract(gl.xz * freq) - 0.5;
-                let d_obj = length(p_xy) * wt.z + length(p_yz) * wt.x + length(p_xz) * wt.y;
                 let r_obj = sqrt(clamp(1.0 - lp, 0.0, 1.0)) * 0.55 * smoothstep(0.92, 0.45, lp);
-                let fw_obj = max(fwidth(d_obj) * 0.75, 0.04);
                 let dot_obj = 1.0 - smoothstep(r_obj - fw_obj, r_obj + fw_obj, d_obj);
                 c = mix(ht_pap_col, ht_dot_col, dot_obj * ht);
             }

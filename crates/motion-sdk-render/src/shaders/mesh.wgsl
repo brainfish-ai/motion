@@ -97,6 +97,10 @@ struct PrintMaterials {
     m: array<PrintMat, MAX_MATERIALS>,
 };
 @group(0) @binding(15) var<uniform> print_mats: PrintMaterials;
+// dpdx(n) + dpdy(n) for the cel branch in matte(), set by fs_matte while
+// control flow is still uniform (Tint rejects derivatives inside branches
+// on per-material values).
+var<private> cel_dn: vec3<f32>;
 
 // Concentric animated raindrop ripples on a horizontal XZ wet surface.
 fn rain_ripple_grad(p: vec2<f32>, t: f32) -> vec2<f32> {
@@ -1047,7 +1051,7 @@ fn matte(in: VsOut, n_in: vec3<f32>, base: vec3<f32>, opacity: f32, emissive: ve
         let ns = clamp(select(pm.cel_c.w, pm.cel_c.w - 2.0, has_sh), 0.0, 1.0);
         var n_cel = n;
         if (ns > 0.001) {
-            let q_smooth = normalize(n - 0.35 * (dpdx(n) + dpdy(n)));
+            let q_smooth = normalize(n - 0.35 * cel_dn);
             let macro_n = normalize(mix(q_smooth, normalize(view_p * 0.55 + vec3<f32>(0.0, 0.45, 0.0)), ns * 0.35));
             n_cel = normalize(mix(n, macro_n, ns));
         }
@@ -1239,6 +1243,13 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         let fl = normalize(face);
         n = select(-fl, fl, dot(fl, v) >= 0.0);
     }
+    // #if print
+    // The cel and hidden-line branches below depend on per-material values,
+    // so their derivatives are taken here, in uniform control flow.
+    cel_dn = dpdx(n) + dpdy(n);
+    let fw_n = fwidth(n);
+    let fw_uv = fwidth(in.uv);
+    // #endif
     // #if outdoor
     // #if shader-graph
     var sg_t = mat.pbr.z;
@@ -1258,8 +1269,9 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         var edge = 0.0;
         if (mode == 1u) {
             // Meridian / parallel parametric wireframe grid + grazing silhouette rim.
-            let guv = in.uv * max(pm_hl.hl_b.xy, vec2<f32>(1.0));
-            let df = max(fwidth(guv), vec2<f32>(1e-4));
+            let g_div = max(pm_hl.hl_b.xy, vec2<f32>(1.0));
+            let guv = in.uv * g_div;
+            let df = max(fw_uv * g_div, vec2<f32>(1e-4));
             let d = abs(fract(guv + 0.5) - 0.5) / df;
             let grid_l = 1.0 - smoothstep(w * 0.35, w * 0.9, min(d.x, d.y));
             let sil_l = smoothstep(0.2 + w * 0.05, 0.04, nv_abs);
@@ -1267,11 +1279,11 @@ fn fs_matte(in: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<
         } else {
             // Feature silhouette + crease edges (edges / engineering blueprint).
             let sil_l = smoothstep(0.24 + w * 0.06, 0.05, nv_abs);
-            let crease_l = smoothstep(0.18, 0.55, length(fwidth(n)) * (0.85 + 0.45 * w));
+            let crease_l = smoothstep(0.18, 0.55, length(fw_n) * (0.85 + 0.45 * w));
             edge = clamp(max(sil_l, crease_l), 0.0, 1.0);
             if (pm_hl.hl_b.x > 0.5 && pm_hl.hl_b.y > 0.5) {
                 let guv = in.uv * pm_hl.hl_b.xy;
-                let df = max(fwidth(guv), vec2<f32>(1e-4));
+                let df = max(fw_uv * pm_hl.hl_b.xy, vec2<f32>(1e-4));
                 let d = abs(fract(guv + 0.5) - 0.5) / df;
                 let gl = 1.0 - smoothstep(w * 0.25, w * 0.65, min(d.x, d.y));
                 edge = max(edge, gl * 0.55);
