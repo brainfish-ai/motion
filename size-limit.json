@@ -16,5 +16,7 @@
   "@motion-sdk/core (wasm, webgpu print, brotli, opt-in)": 535000,
   "@motion-sdk/core (wasm, webgl2 print, brotli, opt-in)": 1040000,
   "@motion-sdk/core/fur (wasm, webgpu fur, brotli, opt-in)": 515000,
-  "@motion-sdk/core/fur (wasm, webgl2 fur, brotli, opt-in)": 1010000
+  "@motion-sdk/core/fur (wasm, webgl2 fur, brotli, opt-in)": 1010000,
+  "@motion-sdk/core/controlnet (wasm, webgpu controlnet, brotli, opt-in)": 505000,
+  "@motion-sdk/core/controlnet (wasm, webgl2 controlnet, brotli, opt-in)": 975000
 }

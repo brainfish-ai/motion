@@ -26,7 +26,7 @@ pub use material::{is_own_texture, material_name};
 pub struct Model {
     parts: Vec<Part>,
     pub(crate) nodes: Vec<Joint>,
-    skins: Vec<Skin>,
+    pub(crate) skins: Vec<Skin>,
     pub(crate) clips: Vec<Clip>,
     #[cfg(feature = "model-materials")]
     own: material::Materials,
@@ -162,9 +162,16 @@ pub struct PoseScratch {
     w: Vec<f32>,
 }
 
+#[cfg(feature = "controlnet")]
+impl PoseScratch {
+    pub(crate) fn world(&self) -> &[Mat4] {
+        &self.world
+    }
+}
+
 #[derive(Debug, Clone)]
-struct Skin {
-    joints: Vec<usize>,
+pub(crate) struct Skin {
+    pub(crate) joints: Vec<usize>,
     inverse_bind: Vec<Mat4>,
 }
 
@@ -493,7 +500,7 @@ impl Model {
     /// For every glTF node, the rest-pose centroid of the vertices it moves
     /// most (their largest skin weight is its, above one half): a bone's
     /// direction when it has no child joint to point at.
-    #[cfg(feature = "humanoid")]
+    #[cfg(any(feature = "humanoid", feature = "controlnet"))]
     pub(crate) fn joint_centroids(&self) -> Vec<Option<Vec3>> {
         let mut sum = vec![(Vec3::ZERO, 0u32); self.nodes.len()];
         self.joint_vertices(|n, p| {
@@ -509,7 +516,7 @@ impl Model {
 
     /// Calls `f(node, rest position)` (model space) for every skinned
     /// vertex whose largest weight, above one half, is node `node`'s.
-    #[cfg(feature = "humanoid")]
+    #[cfg(any(feature = "humanoid", feature = "controlnet"))]
     pub(crate) fn joint_vertices(&self, mut f: impl FnMut(usize, Vec3)) {
         let world = world_from(&self.nodes);
         for p in &self.parts {
@@ -535,7 +542,7 @@ impl Model {
 
     /// The lowest rest-pose vertex along `dir` (model space), if the model
     /// has any.
-    #[cfg(feature = "humanoid")]
+    #[cfg(any(feature = "humanoid", feature = "controlnet"))]
     pub(crate) fn rest_lowest(&self, dir: Vec3) -> Option<f32> {
         self.parts
             .iter()
@@ -742,7 +749,7 @@ impl Model {
     }
 
     /// [`Model::pose`] into `s.world`, allocation-free once `s` has grown.
-    fn pose_into(&self, play: &Playback<'_>, s: &mut PoseScratch) -> f32 {
+    pub(crate) fn pose_into(&self, play: &Playback<'_>, s: &mut PoseScratch) -> f32 {
         let nodes = &mut s.trs;
         nodes.clear();
         nodes.extend(self.nodes.iter().map(Trs::of));

@@ -844,6 +844,21 @@ pub struct Renderer {
     /// Per-shot post, dissolves and texture residency.
     #[cfg(feature = "film")]
     film: Option<Box<film::Film>>,
+    /// Synchronized ControlNet 4-pass renderer (lazily initialized on first use).
+    #[cfg(feature = "controlnet")]
+    controlnet: Option<crate::controlnet::pass::ControlNetPass>,
+    #[cfg(feature = "controlnet")]
+    cn_view: crate::controlnet::ControlNetView,
+    #[cfg(feature = "controlnet")]
+    cn_opts: crate::controlnet::ControlNetOptions,
+    #[cfg(feature = "controlnet")]
+    last_view: Mat4,
+    #[cfg(feature = "controlnet")]
+    last_proj: Mat4,
+    #[cfg(feature = "controlnet")]
+    last_cam_pos: glam::Vec3,
+    #[cfg(feature = "controlnet")]
+    last_cam_target: glam::Vec3,
 }
 
 impl Renderer {
@@ -935,6 +950,20 @@ impl Renderer {
             xr_view: None,
             #[cfg(feature = "film")]
             film: None,
+            #[cfg(feature = "controlnet")]
+            controlnet: None,
+            #[cfg(feature = "controlnet")]
+            cn_view: crate::controlnet::ControlNetView::Off,
+            #[cfg(feature = "controlnet")]
+            cn_opts: crate::controlnet::ControlNetOptions::default(),
+            #[cfg(feature = "controlnet")]
+            last_view: Mat4::IDENTITY,
+            #[cfg(feature = "controlnet")]
+            last_proj: Mat4::IDENTITY,
+            #[cfg(feature = "controlnet")]
+            last_cam_pos: glam::Vec3::ZERO,
+            #[cfg(feature = "controlnet")]
+            last_cam_target: glam::Vec3::ZERO,
             gpu,
         }
         .with_focus(scene)
@@ -1254,7 +1283,57 @@ impl Renderer {
                 Err(m) => errors.push(err(m)),
             }
         }
+        #[cfg(feature = "controlnet")]
+        for src in self.missing_bvhs().to_vec() {
+            let err = |m: String| RenderError::Model(format!("`{src}`: {m}"));
+            let path = base.join(src.trim());
+            let text = match src.trim().strip_prefix("data:") {
+                Some(rest) => rest
+                    .split_once(";base64,")
+                    .and_then(|(_, d)| crate::texture::base64(d))
+                    .and_then(|b| String::from_utf8(b).ok())
+                    .ok_or_else(|| "data URI is not valid UTF-8 base64".to_string()),
+                None if src.starts_with("http://") || src.starts_with("https://") => {
+                    Err("URLs load in the browser only; download the BVH and use a path".into())
+                }
+                None => {
+                    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+                }
+            };
+            match text {
+                Ok(t) => {
+                    if let Err(e) = self.load_bvh(scene, &src, &t) {
+                        errors.push(e);
+                    }
+                }
+                Err(m) => errors.push(err(m)),
+            }
+        }
         errors
+    }
+
+    /// BVH mocap files the scene's `bvh:` clips name that are not loaded yet.
+    #[cfg(feature = "controlnet")]
+    pub fn missing_bvhs(&self) -> &[String] {
+        self.meshes.missing_bvhs()
+    }
+
+    /// Parse and register a `.bvh` mocap clip for `src` (see
+    /// [`Renderer::missing_bvhs`]) and rebuild retargeted model clips.
+    #[cfg(feature = "controlnet")]
+    pub fn load_bvh(&mut self, scene: &Scene, src: &str, text: &str) -> Result<(), RenderError> {
+        let clip = crate::mocap::parse_bvh(text)
+            .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
+        self.meshes.insert_bvh(src, clip);
+        self.meshes.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            &scene.expanded(),
+            self.evaluator.graph(),
+        );
+        #[cfg(feature = "film")]
+        self.film_refresh();
+        Ok(())
     }
 
     /// `.ply` / `.splat` files the scene's `splats` name that are not loaded
@@ -1736,6 +1815,20 @@ impl Renderer {
             None => cam.projection(aspect) * cam.view(),
         };
         self.view_proj = view_proj;
+        #[cfg(feature = "controlnet")]
+        {
+            #[cfg(feature = "xr")]
+            let (cv, cp) = match self.xr_view {
+                Some((v, p)) => (v, p),
+                None => (cam.view(), cam.projection(aspect)),
+            };
+            #[cfg(not(feature = "xr"))]
+            let (cv, cp) = (cam.view(), cam.projection(aspect));
+            self.last_view = cv;
+            self.last_proj = cp;
+            self.last_cam_pos = cam.position;
+            self.last_cam_target = cam.target;
+        }
         #[cfg(feature = "splat")]
         {
             #[cfg(feature = "xr")]
@@ -2130,8 +2223,193 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
+        #[cfg(feature = "controlnet")]
+        if self.cn_view != crate::controlnet::ControlNetView::Off {
+            self.record_controlnet_to_view(&mut enc, view);
+            return enc.finish();
+        }
         self.record(&mut enc, view);
         enc.finish()
+    }
+
+    /// Select which ControlNet view is presented onto an interactive surface
+    /// (`Off` restores normal PBR/stylised output).
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_view(&mut self, view: crate::controlnet::ControlNetView) {
+        self.cn_view = view;
+    }
+
+    /// Current ControlNet surface presentation view.
+    #[cfg(feature = "controlnet")]
+    pub fn controlnet_view(&self) -> crate::controlnet::ControlNetView {
+        self.cn_view
+    }
+
+    /// Set the studio clay cyclorama lighting mood for ControlNet passes.
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_mood(&mut self, mood: crate::controlnet::ClayMood) {
+        self.cn_opts.mood = mood;
+    }
+
+    /// Set all ControlNet rendering options (mood, gutter, optional manual depth bounds).
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_options(&mut self, opts: crate::controlnet::ControlNetOptions) {
+        self.cn_opts = opts;
+    }
+
+    /// Render all four synchronized ControlNet passes (clay, adaptive depth,
+    /// camera-space normal, and OpenPose skeleton) at time `t` headlessly.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "controlnet"))]
+    pub fn render_controlnet(
+        &mut self,
+        t: f64,
+        opts: RenderOptions,
+        cn_opts: &crate::controlnet::ControlNetOptions,
+    ) -> Result<crate::controlnet::ControlNetFrame, RenderError> {
+        let width = opts.width.max(1);
+        let height = opts.height.max(1);
+        self.prepare(t, opts);
+
+        let (actors, bounds) = self.controlnet_scene(cn_opts);
+        let pose = crate::controlnet::render_pose_frame(
+            &actors,
+            self.last_view,
+            self.last_proj,
+            width,
+            height,
+        );
+        let keypoints = crate::controlnet::project_keypoints(
+            &actors,
+            self.last_view,
+            self.last_proj,
+            width,
+            height,
+        );
+
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("controlnet frame"),
+            });
+        self.meshes.encode_skin(&mut enc);
+        self.meshes.encode_shadow(&mut enc);
+
+        let cn_pass = self
+            .controlnet
+            .get_or_insert_with(|| crate::controlnet::pass::ControlNetPass::new(&self.gpu));
+        cn_pass.encode_mrt(
+            &self.gpu,
+            &mut enc,
+            width,
+            height,
+            self.last_view,
+            self.last_proj,
+            self.last_cam_pos,
+            &bounds,
+            &actors,
+            &self.meshes,
+            cn_opts,
+        );
+        self.gpu.queue.submit([enc.finish()]);
+        let (clay, depth, normal) = cn_pass.readback_mrt(&self.gpu);
+        Ok(crate::controlnet::ControlNetFrame {
+            clay,
+            depth,
+            normal,
+            pose,
+            keypoints,
+        })
+    }
+
+    /// This frame's humanoid actors and the depth ranges fitted to them,
+    /// with `cn_opts`' manual near/span applied to the band they control.
+    #[cfg(feature = "controlnet")]
+    fn controlnet_scene(
+        &mut self,
+        cn_opts: &crate::controlnet::ControlNetOptions,
+    ) -> (
+        Vec<crate::controlnet::ActorPose>,
+        crate::controlnet::DepthBounds,
+    ) {
+        use crate::controlnet::DepthMode;
+        let actors = self
+            .meshes
+            .collect_humanoid_actors(self.evaluator.graph(), &self.frame);
+        let set = self.meshes.opaque_set_bounds();
+        let mut b = crate::controlnet::auto_depth_bounds(
+            self.last_view,
+            self.last_proj,
+            &set,
+            &actors,
+            self.last_cam_pos,
+            self.last_cam_target,
+        );
+        let (near, span) = match cn_opts.depth_mode {
+            DepthMode::Matte => (&mut b.actor_near, &mut b.actor_span),
+            DepthMode::Raw => (&mut b.scene_near, &mut b.scene_span),
+        };
+        if let Some(n) = cn_opts.depth_near {
+            *near = n.max(0.01);
+        }
+        if let Some(s) = cn_opts.depth_span {
+            *span = s.max(0.1);
+        }
+        (actors, b)
+    }
+
+    #[cfg(feature = "controlnet")]
+    fn record_controlnet_to_view(
+        &mut self,
+        enc: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+    ) {
+        let sized = self.sized.as_ref().expect("prepare() first");
+        let width = sized.targets.width.max(1);
+        let height = sized.targets.height.max(1);
+        let format = match self.output {
+            Output::Headless => crate::OUTPUT_FORMAT,
+            Output::View(f) => f,
+        };
+
+        let cn_opts = self.cn_opts;
+        let (actors, bounds) = self.controlnet_scene(&cn_opts);
+
+        self.meshes.encode_skin(enc);
+        self.meshes.encode_shadow(enc);
+
+        let cn_pass = self
+            .controlnet
+            .get_or_insert_with(|| crate::controlnet::pass::ControlNetPass::new(&self.gpu));
+        cn_pass.encode_mrt(
+            &self.gpu,
+            enc,
+            width,
+            height,
+            self.last_view,
+            self.last_proj,
+            self.last_cam_pos,
+            &bounds,
+            &actors,
+            &self.meshes,
+            &cn_opts,
+        );
+
+        if matches!(
+            self.cn_view,
+            crate::controlnet::ControlNetView::Quad | crate::controlnet::ControlNetView::Pose
+        ) {
+            let pose = crate::controlnet::render_pose_frame(
+                &actors,
+                self.last_view,
+                self.last_proj,
+                width,
+                height,
+            );
+            cn_pass.upload_pose(&self.gpu.queue, &pose);
+        }
+
+        cn_pass.encode_present(&self.gpu, enc, target, format, self.cn_view);
     }
 
     fn record(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {

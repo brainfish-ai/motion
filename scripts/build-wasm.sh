@@ -23,7 +23,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 tools="${MOTION_TOOLS:-$target_dir/web-tools}"
 profile="${PROFILE:-wasm-release}"
 out="$root/packages/core/wasm"
-bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-motion-blur webgl-motion-blur webgpu-print webgl-print webgpu-fur webgl-fur}")
+bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-motion-blur webgl-motion-blur webgpu-print webgl-print webgpu-fur webgl-fur webgpu-controlnet webgl-controlnet}")
 read -r -a bundles <<<"${bundles[*]}"
 
 mkdir -p "$tools"
@@ -109,7 +109,13 @@ for bundle in "${bundles[@]}"; do
     # (+ GPU compute skinning on WebGPU). Default bundles add 0 bytes.
     webgpu-fur) features=webgpu,authoring,svg,stylise,fur,gpu-skin ;;
     webgl-fur) features=webgl,authoring,svg,stylise,fur ;;
-    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur)" >&2; exit 1 ;;
+    # ControlNet 4-pass previz + BVH mocap retargeting (opt-in, loaded only by
+    # @motion-sdk/core/controlnet): synchronized clay/depth/normal/OpenPose
+    # (4x MSAA nearest-depth resolve on WebGPU; single-sample MRT on WebGL2) +
+    # runtime `.bvh` retargeting. Default bundles add 0 bytes.
+    webgpu-controlnet) features=webgpu,authoring,svg,stylise,controlnet ;;
+    webgl-controlnet) features=webgl,authoring,svg,stylise,controlnet ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
   cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
