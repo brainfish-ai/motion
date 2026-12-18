@@ -64,21 +64,6 @@ const CPP_STYLES_CREDIT = {
 /** @type {Demo[]} */
 export const demos = [
   {
-    id: "gpt-63-astra", title: "GPT-6.3 Astra × Seven Wonders", category: "Showcase",
-    description: "A 20-second launch film written end to end by GPT-6.3 Astra: an OpenAI emblem opens it, a little robot collects four rival coins (Gemini, Anthropic, DeepSeek, Mistral) across the Seven Wonders of the World, and it closes on an OpenAI × Motion SDK end card. Every frame is rendered natively by Motion SDK, with no post-process overlays.",
-    href: "/docs/agents/build-with-an-agent", poster: "/renders/demos/gpt-63-astra.webp",
-    video: { src: "/renders/demos/gpt-63-astra.mp4", poster: "/renders/demos/gpt-63-astra.jpg", width: 1920, height: 1080 },
-    source: "https://github.com/brainfish-ai/motion/tree/main/examples/gpt-63-astra",
-    facts: [
-      ["Authored by", "`openai/gpt-6.3-astra` via Vercel AI Gateway, across 5 self-critique passes over one Python scene generator"],
-      ["Scene", "609 nodes, 466 animation tracks, 14 shots"],
-      ["Validation", "`motion-sdk validate --final`: 0 errors, 0 warnings"],
-      ["Backdrops", "The Seven Wonders of the World (Great Wall, Petra, Colosseum, Chichén Itzá, Machu Picchu, Taj Mahal, Christ the Redeemer), generated with Nano Banana 3"],
-      ["Post-process", "None: zero overlays. The emblem, coins, logos and end card are native scene nodes"],
-      ["Output", "1920×1080, 30 fps, 20.2 s, rendered headless by the Motion SDK CLI"],
-    ],
-  },
-  {
     id: "polar-explorer",
     title: "Polar explorer",
     category: "Showcase",
