@@ -1,6 +1,10 @@
 // Which wasm bundle a scene needs. Pure, so tests run it without a browser.
 
-const OUTDOOR = /"(blade|hemisphere|min_y|max_y|custom_shader)"\s*:|"(valley|bowl)"\s*:\s*\{|"wind"\s*:\s*(true|\{)/;
+// `wind` matches `mesh.wind: true` and `environment.wind` ({ amount, speed }),
+// not a cloth's own wind ({ direction, strength, turbulence }), which the
+// physics bundle simulates and the outdoor bundle can't.
+const OUTDOOR =
+  /"(blade|hemisphere|min_y|max_y|custom_shader)"\s*:|"(valley|bowl)"\s*:\s*\{|"wind"\s*:\s*true|"wind"\s*:\s*\{[^{}]*"(amount|speed)"\s*:/;
 const HEIGHT_FOG = /"height_falloff"\s*:|"fog"\s*:\s*\{[^{}]*"height"\s*:/;
 
 /**
