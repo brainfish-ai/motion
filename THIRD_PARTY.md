@@ -258,12 +258,12 @@ retargeting (`crates/motion-sdk-render/src/controlnet/`,
 [feifeifeimoon/misen](https://github.com/feifeifeimoon/misen) (dual-licensed
 MIT OR Apache-2.0) and re-implemented on Motion SDK's wgpu 30 / glam 0.34
 renderer and export pipeline. Neither the `.misen` DSL, FFmpeg wrapper, NeDO
-cloth, brand SVGs, nor the CMU `135_04.bvh` file are included. The demo clips
-`examples/assets/mocap/studio-kata.bvh`, `bharatanatyam.bvh` and
-`kalaripayattu.bvh` are original procedural BVH sequences authored for Motion
-SDK (MIT OR Apache-2.0), paired with the shipped
-[Quaternius](https://quaternius.com) CC0 1.0 mannequins
-(`examples/assets/characters/mannequin.glb` and `mannequin-f.glb`).
+cloth, brand SVGs, nor the CMU `135_04.bvh` file are included. The demo clip `examples/assets/mocap/studio-kata.bvh` is an original procedural
+BVH sequence, and `bharatanatyam.bvh` and `kalaripayattu.bvh` are pose-locked
+19-bone BVH clips extracted from human dance video for Motion SDK (MIT OR
+Apache-2.0), paired with the shipped [Quaternius](https://quaternius.com) CC0
+1.0 mannequins (`examples/assets/characters/mannequin.glb` and
+`mannequin-f.glb`).
 
 > MIT License
 >

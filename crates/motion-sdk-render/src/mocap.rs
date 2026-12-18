@@ -1833,7 +1833,8 @@ Frame Time: 0.0333333
             ("mocap/kalaripayattu.bvh", "characters/mannequin.glb"),
         ] {
             let bvh = load_bvh_file(&root.join(clip_file)).expect("load bvh");
-            assert_eq!(bvh.num_frames, 217, "{clip_file}: 7.2 s @ 30 fps");
+            assert_eq!(bvh.num_frames, 193, "{clip_file}: 8.0 s @ 24 fps");
+            assert!((bvh.duration() - 8.0).abs() < 0.05, "{clip_file}: 8.0 s");
             assert!((bvh.unit_scale - 1.0).abs() < 0.05, "{clip_file}: meters");
             assert_eq!(bvh.bone_map().iter().flatten().count(), HumanoidBone::COUNT);
 
