@@ -239,11 +239,20 @@ export interface TriptychPanel {
 
 export interface TriptychConfig {
   panels: TriptychPanel[];
+  /** The scene the `human` panel plays. */
+  human: Scene;
   /** The studio scene the `bot` and `line` panels play. */
   studio: Scene;
 }
 
+/**
+ * The three panels and their scenes. Each panel is a third of a 16:9 frame,
+ * so the scenes default to a 640x1080 canvas: the engine keeps a scene's
+ * framing for its canvas aspect, and a 16:9 scene in a portrait panel would
+ * shrink the dancer to a third.
+ */
 export function triptychFor(style: DanceStyle, options: DanceSceneOptions = {}): TriptychConfig {
+  const panel = { ...options, canvas: options.canvas ?? { width: 640, height: 1080 } };
   return {
     panels: [
       { id: "human", label: style === "bharatanatyam" ? "Human · Bharatanatyam" : "Human · Kalaripayattu", scene: "human", view: "off" },
@@ -258,6 +267,7 @@ export function triptychFor(style: DanceStyle, options: DanceSceneOptions = {}):
       },
       { id: "line", label: "OpenPose · COCO-18", scene: "studio", view: "pose" },
     ],
-    studio: buildIndianDanceScene(style, "studio", options),
+    human: buildIndianDanceScene(style, "human", panel),
+    studio: buildIndianDanceScene(style, "studio", panel),
   };
 }

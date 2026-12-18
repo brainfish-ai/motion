@@ -424,7 +424,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         ? await import("@/lib/triptych").then(({ TriptychPlayer }) => {
             const canvases = panelCanvases.current.slice(0, cfg.panels.length)
             if (current !== generation.current || canvases.some((c) => !c)) return null as unknown as Player
-            return TriptychPlayer.create(canvases as HTMLCanvasElement[], { human: json, studio: JSON.stringify(cfg.studio) }, cfg.panels, { ...playerOpts, maxPixelRatio: 1.5 }) as unknown as Promise<Player>
+            return TriptychPlayer.create(canvases as HTMLCanvasElement[], { human: JSON.stringify(cfg.human), studio: JSON.stringify(cfg.studio) }, cfg.panels, { ...playerOpts, maxPixelRatio: 1.5 }) as unknown as Promise<Player>
           })
         : demo.fur
         ? await import("@motion-sdk/core/fur").then(({ createFurPlayer }) => {

@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync }
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { parseArgs } from "node:util"
-import { buildIndianDanceScene, triptychFor } from "../lib/indian-dance-scene.ts"
+import { triptychFor } from "../lib/indian-dance-scene.ts"
 import { docsRoot, repoRoot } from "../lib/schema.mjs"
 
 const { values, positionals } = parseArgs({
@@ -51,11 +51,10 @@ function labelFilter(label, input, output) {
 }
 
 for (const style of styles) {
-  const opts = { assetBase: ".", canvas: { width: W, height: H } }
-  const tri = triptychFor(style, opts)
+  const tri = triptychFor(style, { assetBase: ".", canvas: { width: W, height: H } })
   const human = path.join(dir, `.render-${style}-human.json`)
   const studio = path.join(dir, `.render-${style}-studio.json`)
-  writeFileSync(human, JSON.stringify(buildIndianDanceScene(style, "human", opts)))
+  writeFileSync(human, JSON.stringify(tri.human))
   writeFileSync(studio, JSON.stringify(tri.studio))
   const tmp = mkdtempSync(path.join(tmpdir(), `triptych-${style}-`))
   const bot = values.bot === "clay" ? "clay" : values.bot
