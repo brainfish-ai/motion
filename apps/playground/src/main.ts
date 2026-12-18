@@ -200,7 +200,7 @@ async function main() {
     toggleCode.setAttribute("aria-expanded", String(open));
   };
 
-  toggleCode.onclick = () => setCodeOpen(codePanel.hidden);
+  toggleCode.onclick = () => setCodeOpen(codePanel.hidden !== false);
   closeCode.onclick = () => setCodeOpen(false);
   copyCode.onclick = async () => {
     const demo = getDemo(current);

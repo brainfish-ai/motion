@@ -5,13 +5,16 @@
 // `TraceData`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const index = join(root, "packages/scene/src/index.ts");
+const tsPkg = createRequire(import.meta.url).resolve("typescript/package.json");
+const tsc = join(dirname(tsPkg), JSON.parse(readFileSync(tsPkg, "utf8")).bin.tsc);
 
 function walk(dir: string, ext: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -54,32 +57,35 @@ function scenes(): Map<string, string> {
   return out;
 }
 
+// TypeScript 7 has no compiler API, so the files go to a throwaway project
+// checked by the repository's `tsc`. It sits inside the repository so
+// `@motion-sdk/*` and `@types/node` resolve from its node_modules.
 function typecheck(files: Map<string, string>): string[] {
-  const options: ts.CompilerOptions = {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    strict: true,
-    noEmit: true,
-    skipLibCheck: true,
-    allowImportingTsExtensions: true,
-    types: ["node"],
-  };
-  const host = ts.createCompilerHost(options);
-  const read = host.readFile;
-  host.readFile = (f) => files.get(f) ?? read(f);
-  host.fileExists = ((exists) => (f: string) => files.has(f) || exists(f))(host.fileExists);
-  const getSource = host.getSourceFile;
-  host.getSourceFile = (f, lang, ...rest) =>
-    files.has(f) ? ts.createSourceFile(f, files.get(f)!, lang) : getSource(f, lang, ...rest);
-  const program = ts.createProgram([...files.keys()], options, host);
-  return ts.getPreEmitDiagnostics(program).map((d) => {
-    const where = d.file ? `${relative(root, d.file.fileName)}:${d.file.getLineAndCharacterOfPosition(d.start ?? 0).line + 1}` : "";
-    return `${where} ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`;
-  });
+  const dir = mkdtempSync(join(root, ".scene-types-"));
+  try {
+    for (const [name, text] of files) writeFileSync(join(dir, name), text);
+    const compilerOptions = {
+      target: "ES2022",
+      module: "ESNext",
+      moduleResolution: "Bundler",
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      allowImportingTsExtensions: true,
+      types: ["node"],
+    };
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions, files: [...files.keys()] }));
+    const r = spawnSync(process.execPath, [tsc, "-p", dir, "--pretty", "false"], { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 });
+    if (r.error) throw r.error;
+    const out = `${r.stdout}${r.stderr}`.trim();
+    if (r.status !== 0 && !out) return [`tsc exited with status ${r.status}`];
+    return out ? out.split(/\n(?=\S)/).map((d) => d.replaceAll(relative(root, dir), ".scene-types")) : [];
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
-const virtual = (name: string) => join(root, ".scene-types", name.replace(/[^\w]/g, "_") + ".ts");
+const virtual = (name: string) => name.replace(/[^\w]/g, "_") + ".ts";
 
 test("committed scenes type-check as Scene", () => {
   const files = new Map<string, string>();
