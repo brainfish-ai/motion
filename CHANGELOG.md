@@ -2,6 +2,16 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.5.1 (2026-12-18)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.5.1 on npm (plus `@motion-sdk/shader` 0.5.1 and the private `@motion-sdk/mesh-gen` 0.5.1 in the workspace). A patch release for the `/demos` page only: no engine, spec or bundle changes, and no `size-limit.json` cap was raised.
+
+### Changed: `/demos` showcase (#242)
+
+- **Removed the Astra 6.3 demo:** its registry entry, film, poster, card still, social card and the `examples/gpt-63-astra/` source are gone. The rendered-film path in the demo stage stays for future film demos.
+- **World taste: the valley:** the card poster is re-rendered from the current scene (the lake shot at 24.5 s), and the page gets its missing sharing image.
+- **Tower Strike leads the Showcase:** `examples/ts/physics-tower-strike.ts` is first in Showcase on `/demos` and the default stage. Its 2,182 dynamic blocks exceed the live stage's budget, so it plays as a short H.264 film with a card still, poster and sharing image, linking the typed source and `/docs/features/physics`.
+
 ## 0.5.0 (2026-12-18)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.5.0 on npm (plus `@motion-sdk/shader` 0.5.0 and the private `@motion-sdk/mesh-gen` 0.5.0 in the workspace). A minor release that turns the rigid-body engine into a scalable physics engine: convex-hull and static triangle-mesh colliders, a spatial-hash broadphase with an island solver and sleeping, clipped multi-point contact manifolds, sun-lit dust particles, the Tower Strike showcase, and 10k to 100k body benchmarks with new docs pages. Physics stays in the existing opt-in physics bundles, and no `size-limit.json` cap was raised.
