@@ -203,7 +203,7 @@
 .demo-panel-label { position:absolute; left:50%; bottom:clamp(8px, 3.2%, 22px); transform:translateX(-50%); z-index:2; white-space:nowrap; pointer-events:none;
   padding:3px 10px; border-radius:999px; background:rgb(0 0 0 / .42); color:rgb(255 255 255 / .92); font:500 clamp(9px, 1.05cqi, 13px)/1.4 var(--font-sans, system-ui, sans-serif); letter-spacing:.06em; text-transform:uppercase; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
 .demo-panel-view { color:rgb(255 255 255 / .6); }
-.demo-panel-views { position:absolute; top:clamp(48px, 12%, 64px); left:50%; transform:translateX(-50%); z-index:2; display:flex; gap:2px; padding:2px; border-radius:999px; background:rgb(0 0 0 / .45); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.demos-stage .demo-stage > .demo-panel-views { position:absolute; top:clamp(48px, 12%, 64px); left:50%; transform:translateX(-50%); z-index:2; display:flex; gap:2px; padding:2px; border-radius:999px; background:rgb(0 0 0 / .45); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
 .demo-panel-views button { border:0; border-radius:999px; padding:3px 9px; background:transparent; color:rgb(255 255 255 / .75); font-size:11px; cursor:pointer; }
 .demo-panel-views button[aria-pressed=true] { background:rgb(255 255 255 / .9); color:#111; }
 .demo-panel-views button:disabled { opacity:.5; cursor:default; }

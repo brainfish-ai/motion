@@ -633,10 +633,11 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
             {triptych.panels.map((panel, i) => <figure key={panel.id} className="demo-panel" data-panel={panel.id}>
               <canvas ref={(el) => { panelCanvases.current[i] = el }} aria-label={`${panel.label}, rendered live by Motion SDK`} />
               {labelsOn && <figcaption className="demo-panel-label">{panel.label}{panel.views && <span className="demo-panel-view"> · {panel.views.find((v) => v.view === botView)?.label ?? botView}</span>}</figcaption>}
-              {panel.views && !recording && <div className="demo-panel-views demo-hud" role="group" aria-label="Mannequin pass">
-                {panel.views.map((v) => <button key={v.view} type="button" aria-pressed={botView === v.view} disabled={!ready} onClick={() => pickBotView(v.view)}>{v.label}</button>)}
-              </div>}
             </figure>)}
+          </div>}
+          {/* Outside the panel row: orbit listens there and would capture these clicks. */}
+          {shown?.triptych && triptych && !recording && triptych.panels[1]?.views && <div className="demo-panel-views demo-hud" role="group" aria-label="Mannequin pass" style={{ visibility: ready ? "visible" : "hidden" }}>
+            {triptych.panels[1].views.map((v) => <button key={v.view} type="button" aria-pressed={botView === v.view} disabled={!ready} onClick={() => pickBotView(v.view)}>{v.label}</button>)}
           </div>}
           {shown?.video && <video key={shown.id} ref={video} src={shown.video.src} poster={shown.video.poster} width={shown.video.width} height={shown.video.height} controls playsInline preload="metadata" aria-label={`${shown.title}, a film rendered by Motion SDK`} onPlay={() => track("demo_played", { demo: shown.id, from: "video" })} />}
           {!ready && loading && <div className="demo-placeholder demo-loading"><p>Loading the renderer…</p></div>}
