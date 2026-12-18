@@ -4,7 +4,7 @@
 // them next to the HTML using https://motionsdk.dev as the canonical origin.
 
 import { execFileSync } from "node:child_process"
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { build } from "esbuild"
@@ -96,6 +96,8 @@ const xml = (value) => value.replace(/[&<>"']/g, (char) => ({
 // types) to public/demos/<id>.json, next to its source as <id>.ts.txt. The
 // /demos page fetches only the demo a reader opens. Film demos (`video`) play
 // a committed MP4 instead: their scenes are over the live stage's budget.
+// Cleared first so a removed demo's files are not served from a stale build.
+rmSync(path.join(pub, "demos"), { recursive: true, force: true })
 for (const demo of demos) {
   if (demo.video) continue
   const rel = demo.file ?? demo.id
