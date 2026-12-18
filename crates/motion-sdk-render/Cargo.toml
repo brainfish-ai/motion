@@ -70,6 +70,10 @@ stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
 # depth contours, tilt-shift DOF, hidden-line wireframe, wet-street reflections,
 # and rich custom post passes. Native tools and opt-in `webgpu-print`/`webgl-print`.
 print = ["stylise", "motion-sdk-spec/print", "motion-sdk-core/print"]
+# Shaders for the WebGL2 bundles (set by motion-sdk-wasm's `webgl`): leaves
+# out WGSL that naga can't translate to GLSL (the print PCSS blocker search
+# reads the shadow depth map with `textureLoad`), falling back to plain PCF.
+webgl = []
 # Meshes that turn to face the camera (`mesh.billboard`): in the authoring
 # and WebGL2 browser bundles, not the lean player.
 billboard = ["motion-sdk-spec/authoring"]

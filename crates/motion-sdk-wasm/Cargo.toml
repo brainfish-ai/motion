@@ -18,7 +18,7 @@ default = ["webgpu", "authoring", "svg", "html", "stylise"]
 # authoring bundle, and a WebGL2 fallback bundle (wgpu-core + naga, with
 # authoring); the loader fetches only the one it needs.
 webgpu = ["wgpu/webgpu"]
-webgl = ["wgpu/webgl"]
+webgl = ["wgpu/webgl", "motion-sdk-render/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
 # authoring bundle). Physics, outdoor and HTML are separate features: they
 # do not fit in the authoring (475 kB) or WebGL2 (950 kB) caps. They stay

@@ -352,8 +352,9 @@ fn pcss_soft_shadows_and_volumetric_height_fog_render() {
             .count()
     };
     let diff = count_diff(&pcf, &pcss);
+    // WebGL2 shaders draw PCSS lights with plain PCF.
     assert!(
-        diff >= 10,
+        cfg!(feature = "webgl") || diff >= 10,
         "expected PCSS penumbra to soften shadow boundary vs PCF (diff={diff})"
     );
     let no_fog = render_json(

@@ -612,6 +612,8 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
     var sum = 0.0;
     var taps = 0.0;
     // #if print
+    // #if webgl
+    // #else
     let light_sz = frame.pfx[0].x;
     if (light_sz > 0.001) {
         // 2-stage PCSS: Vogel-disk blocker search + distance-scaled penumbra PCF.
@@ -647,6 +649,7 @@ fn shadow_factor(world_pos: vec3<f32>, n: vec3<f32>) -> f32 {
         }
         taps = 24.0;
     } else
+    // #endif
     // #endif
     if (soft <= 2.5) {
         // 3x3 bilinear PCF, spread with softness (the default look at 1).
