@@ -51,12 +51,12 @@ const POLAR_CREDIT = {
   licenseHref: "https://huggingface.co/microsoft/TRELLIS.2-4B",
   note: "Concept image via Tongyi-MAI/Z-Image-Turbo (Apache-2.0); base 3D mesh via microsoft/TRELLIS.2-4B (MIT); retopology, shell/fin fur, 27-bone rig & clips in Blender 5.0; compressed with meshoptimizer (MIT). Full credits in apps/docs/public/showcase/polar-explorer/CREDITS.md.",
 }
-const DANCE_ORBIT = { position: [1.4, 1.15, 5.2], target: [0, 0.92, 0], fov: 31, minDistance: 2, maxDistance: 9, maxPolar: 95 }
+const DANCE_ORBIT = { position: [1.5, 1.1, 6.2], target: [0, 0.88, 0], fov: 33, minDistance: 2, maxDistance: 11, maxPolar: 95 }
 const DANCE_VIEWS = [
-  { label: "Front", position: [0, 1.0, 5.5], target: [0, 0.92, 0], fov: 31 },
-  { label: "Three-quarter", position: [3.6, 1.2, 4.1], target: [0, 0.92, 0], fov: 31 },
-  { label: "Profile", position: [5.4, 1.0, 0.2], target: [0, 0.92, 0], fov: 31 },
-  { label: "Low hero", position: [-1.6, 0.45, 5.2], target: [0, 1.0, 0], fov: 33 },
+  { label: "Front", position: [0, 0.95, 6.4], target: [0, 0.88, 0], fov: 33 },
+  { label: "Three-quarter", position: [4.2, 1.15, 4.8], target: [0, 0.88, 0], fov: 33 },
+  { label: "Profile", position: [6.2, 0.95, 0.2], target: [0, 0.88, 0], fov: 33 },
+  { label: "Low hero", position: [-1.8, 0.55, 6.1], target: [0, 0.9, 0], fov: 34 },
 ]
 const DANCE_CREDIT = {
   label: "Dancers",
@@ -119,10 +119,10 @@ export const demos = [
     id: "bharatanatyam",
     title: "Bharatanatyam triptych",
     category: "Showcase",
-    description: "One procedural Bharatanatyam BVH clip driving three panels in frame-exact lockstep: a dancer in a crimson-and-gold Kanjeevaram costume in a lamp-lit Chola temple, the clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, or turn on Record mode for a clean 16:9 capture.",
+    description: "One pose-locked 19-bone Bharatanatyam BVH clip extracted from human dance video driving three panels in frame-exact lockstep: a dancer in a crimson-and-gold Kanjeevaram costume in a lamp-lit Chola temple, the clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, or turn on Record mode for a clean 16:9 capture.",
     href: "/docs/features/models",
     poster: "/renders/demos/bharatanatyam.webp",
-    still: 2,
+    still: 3.21,
     triptych: true,
     orbit: DANCE_ORBIT,
     views: DANCE_VIEWS,
@@ -130,7 +130,7 @@ export const demos = [
     hint: "Drag any panel to orbit all three · R for Record mode · L hides labels",
     credit: DANCE_CREDIT,
     facts: [
-      ["Motion", "Original 7.2 s Bharatanatyam BVH (Namaskaram, Tatta and Natta Adavu, Mandi, Teermanam) retargeted live onto the mannequin's skeleton"],
+      ["Motion", "Pose-locked 8.0 s (193 frames @ 24 fps) 19-bone Bharatanatyam BVH extracted from human dance video and retargeted live onto the mannequin's skeleton"],
       ["Lockstep", "Three engines on one wasm instance, each seeked to one shared clock right before it renders: same `t`, same clip, same camera"],
       ["Human dancer", "Quaternius CC0 mannequin with costume materials per triangle (`scripts/dress-dancers.mjs`): warm skin, zari borders, oddiyanam, salangai, alta"],
       ["Opt-in bundle", "`@motion-sdk/core/controlnet` (`webgpu-controlnet` / `webgl-controlnet`): 0 bytes added to default bundles"],
@@ -140,10 +140,10 @@ export const demos = [
     id: "kalaripayattu",
     title: "Kalaripayattu triptych",
     category: "Showcase",
-    description: "One procedural Kalaripayattu BVH clip driving three panels in frame-exact lockstep: a practitioner in a white-and-ochre kachai in a red-earth kuzhi kalari beside the seven-tier puttara, the clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, or turn on Record mode for a clean 16:9 capture.",
+    description: "One pose-locked 19-bone Kalaripayattu BVH clip extracted from human dance video driving three panels in frame-exact lockstep: a practitioner in a white-and-ochre kachai in a red-earth kuzhi kalari beside the seven-tier puttara, the clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, or turn on Record mode for a clean 16:9 capture.",
     href: "/docs/features/models",
     poster: "/renders/demos/kalaripayattu.webp",
-    still: 5,
+    still: 3.29,
     triptych: true,
     orbit: DANCE_ORBIT,
     views: DANCE_VIEWS,
@@ -151,7 +151,7 @@ export const demos = [
     hint: "Drag any panel to orbit all three · R for Record mode · L hides labels",
     credit: DANCE_CREDIT,
     facts: [
-      ["Motion", "Original 7.2 s Kalaripayattu BVH (salutation, Gaja, Simha, Kaal Eduppu kick, Marjara crouch and spin, Ashwa) retargeted live onto the mannequin's skeleton"],
+      ["Motion", "Pose-locked 8.0 s (193 frames @ 24 fps) 19-bone Kalaripayattu BVH extracted from human dance video and retargeted live onto the mannequin's skeleton"],
       ["Lockstep", "Three engines on one wasm instance, each seeked to one shared clock right before it renders: same `t`, same clip, same camera"],
       ["Human dancer", "Quaternius CC0 mannequin with costume materials per triangle (`scripts/dress-dancers.mjs`): oiled skin, white kachai, ochre bands, red thread"],
       ["Opt-in bundle", "`@motion-sdk/core/controlnet` (`webgpu-controlnet` / `webgl-controlnet`): 0 bytes added to default bundles"],

@@ -12,22 +12,22 @@ export type ControlNetView = "off" | "clay" | "depth" | "normal" | "pose";
  */
 export const ASSET_BASE = "showcase/indian-dance";
 
-const DURATION = 7.2;
+const DURATION = 8.0;
 
 interface Shot { name: string; position: Vec3; target: Vec3; to: Vec3; toTarget: Vec3; fov: number; duration: number }
 
 // Framed for a 16:27 portrait panel (a third of 1920x1080): full body,
-// arms and kicks in frame. Shots run back to back over the 7.2 s clip.
+// arms and kicks in frame. Shots run back to back over the 8.0 s clip.
 const SHOTS: Record<DanceStyle, Shot[]> = {
   bharatanatyam: [
-    { name: "namaskaram_three_quarter", position: [1.9, 1.2, 5.1], target: [0, 0.92, 0], to: [1.1, 1.15, 5.35], toTarget: [0, 0.92, 0], fov: 31, duration: 2.4 },
-    { name: "adavu_front", position: [0.4, 1.0, 5.5], target: [0, 0.9, 0], to: [-0.4, 0.98, 5.4], toTarget: [0, 0.9, 0], fov: 31, duration: 2.4 },
-    { name: "teermanam_low_hero", position: [-1.7, 0.6, 5.0], target: [0, 0.95, 0], to: [-0.8, 0.65, 5.25], toTarget: [0, 0.95, 0], fov: 32, duration: 2.4 },
+    { name: "namaskaram_three_quarter", position: [2.2, 1.2, 6.0], target: [0, 0.88, 0], to: [1.2, 1.15, 6.2], toTarget: [0, 0.88, 0], fov: 33, duration: 2.5 },
+    { name: "adavu_front", position: [0.4, 1.0, 6.2], target: [0, 0.88, 0], to: [-0.4, 0.98, 6.1], toTarget: [0, 0.88, 0], fov: 33, duration: 3.0 },
+    { name: "teermanam_low_hero", position: [-1.85, 0.65, 5.9], target: [0, 0.9, 0], to: [-0.9, 0.7, 6.1], toTarget: [0, 0.9, 0], fov: 34, duration: 2.5 },
   ],
   kalaripayattu: [
-    { name: "vanakkam_three_quarter", position: [1.9, 1.2, 5.2], target: [0, 0.92, 0], to: [1.2, 1.15, 5.4], toTarget: [0, 0.92, 0], fov: 32, duration: 2.4 },
-    { name: "meippayattu_front", position: [0.35, 0.95, 5.6], target: [0, 0.9, 0], to: [-0.45, 0.95, 5.5], toTarget: [0, 0.9, 0], fov: 32, duration: 2.4 },
-    { name: "kick_low_hero", position: [-1.9, 0.6, 5.8], target: [0, 0.98, 0], to: [-1.1, 0.62, 6.0], toTarget: [0, 0.98, 0], fov: 33, duration: 2.4 },
+    { name: "vanakkam_three_quarter", position: [2.1, 1.15, 6.4], target: [-0.08, 0.85, 0], to: [1.2, 1.1, 6.6], toTarget: [-0.15, 0.85, 0], fov: 34, duration: 2.5 },
+    { name: "meippayattu_front", position: [0.35, 0.95, 6.8], target: [-0.15, 0.84, 0], to: [-0.45, 0.95, 6.7], toTarget: [0.05, 0.86, 0], fov: 34, duration: 3.0 },
+    { name: "kick_low_hero", position: [-2.0, 0.65, 6.5], target: [0.05, 0.88, 0], to: [-1.1, 0.68, 6.6], toTarget: [0.12, 0.86, 0], fov: 34, duration: 2.5 },
   ],
 };
 
@@ -190,12 +190,12 @@ export function buildIndianDanceScene(style: DanceStyle, panel: DancePanel, opti
       title: `${title} (${panel === "human" ? "human dancer" : "ControlNet studio"})`,
       description: panel === "human"
         ? style === "bharatanatyam"
-          ? "A dancer in a crimson-and-gold Kanjeevaram costume (zari borders, oddiyanam belt, salangai anklets, alta-painted hands and feet) performs the original procedural Bharatanatyam BVH clip in a lamp-lit Chola temple mandapa."
-          : "A practitioner in a white-and-ochre kachai, skin oiled for practice, performs the original procedural Kalaripayattu BVH clip in a red-earth kuzhi kalari beside the seven-tier puttara."
+          ? "A dancer in a crimson-and-gold Kanjeevaram costume (zari borders, oddiyanam belt, salangai anklets, alta-painted hands and feet) performs the pose-locked 19-bone Bharatanatyam BVH clip extracted from human dance video in a lamp-lit Chola temple mandapa."
+          : "A practitioner in a white-and-ochre kachai, skin oiled for practice, performs the pose-locked 19-bone Kalaripayattu BVH clip extracted from human dance video in a red-earth kuzhi kalari beside the seven-tier puttara."
         : `The same ${title} BVH clip and camera on the neutral studio stage, for the ControlNet clay, depth, normal and OpenPose passes.`,
     },
     seed: 11,
-    canvas: { width: options.canvas?.width ?? 1280, height: options.canvas?.height ?? 720, fps: 30 },
+    canvas: { width: options.canvas?.width ?? 1280, height: options.canvas?.height ?? 720, fps: 24 },
     camera: { position: shots[0].position, target: shots[0].target, fov: shots[0].fov, near: 0.1, far: 60 },
     shots: shots.map((s) => ({
       name: s.name,

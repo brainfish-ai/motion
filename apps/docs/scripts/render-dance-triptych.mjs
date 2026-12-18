@@ -5,7 +5,7 @@
 //
 //   MOTION_SDK=target/release/motion-sdk node --experimental-strip-types apps/docs/scripts/render-dance-triptych.mjs bharatanatyam
 //     --poster         write the /demos card poster (renders/demos/<id>.webp, 768x432) at --t (default 3.4)
-//     --mp4 out.mp4    write the 16:9 launch video (--fps 30, --duration 7.2, --start 0)
+//     --mp4 out.mp4    write the 16:9 launch video (--fps 24, --duration 8.0, --start 0)
 //     --png out.png    write one full-size 1920x1080 frame at --t
 //     --labels         burn the panel labels in (drawtext; off by default)
 //     --bot depth      mannequin pass: clay (default), depth or normal
@@ -31,9 +31,9 @@ const { values, positionals } = parseArgs({
     labels: { type: "boolean" },
     bot: { type: "string", default: "clay" },
     t: { type: "string", default: "3.4" },
-    fps: { type: "string", default: "30" },
+    fps: { type: "string", default: "24" },
     start: { type: "string", default: "0" },
-    duration: { type: "string", default: "7.2" },
+    duration: { type: "string", default: "8.0" },
   },
 })
 const styles = positionals.length ? positionals : ["bharatanatyam", "kalaripayattu"]

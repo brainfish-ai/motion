@@ -2,13 +2,13 @@
   "version": "0.1",
   "meta": {
     "title": "Bharatanatyam BVH ControlNet studio demo",
-    "description": "The Quaternius CC0 female mannequin in a neutral clay material, driven by an original procedural Bharatanatyam BVH clip (`bharatanatyam.bvh`: Namaskaram, Araimandi Tatta Adavu stamps with Natyarambhe arms, Natta Adavu heel stretches with Tribhanga accents, a low Mandi knee drop and a sculptural Teermanam finish) on a neutral studio stage. Nine 0.8-second cinematic shots (establishing wide, low wide, full front, three-quarter, low-angle hero, profile, high angle, medium and hero finish) each land on a key pose and feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
+    "description": "The Quaternius CC0 female mannequin in a neutral clay material, driven by a pose-locked 19-bone Bharatanatyam BVH clip (`bharatanatyam.bvh`: 193 frames @ 24 fps, 8.0 s, extracted from human dance video) on a neutral studio stage. Nine cinematic shots across the 8.0-second clip feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
   },
   "seed": 11,
   "canvas": {
     "width": 1280,
     "height": 720,
-    "fps": 30
+    "fps": 24
   },
   "camera": {
     "position": [0.4, 1.4, 4.2],
@@ -20,7 +20,7 @@
   "shots": [
     {
       "name": "establishing_wide_namaskaram",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [1.0, 1.2, 4.6],
@@ -34,7 +34,7 @@
     },
     {
       "name": "low_wide_araimandi",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [1.6, 0.4, 2.4],
@@ -48,7 +48,7 @@
     },
     {
       "name": "full_front_tatta_adavu",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [0.0, 1.15, 4.0],
@@ -62,7 +62,7 @@
     },
     {
       "name": "three_quarter_tatta_adavu",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-2.4, 1.3, 2.9],
@@ -76,7 +76,7 @@
     },
     {
       "name": "low_angle_hero_natta_right",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [1.1, 0.35, 2.6],
@@ -90,7 +90,7 @@
     },
     {
       "name": "three_quarter_natta_left",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [1.2, 1.0, 3.4],
@@ -104,7 +104,7 @@
     },
     {
       "name": "high_angle_mandi",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [0.6, 1.9, 2.4],
@@ -118,7 +118,7 @@
     },
     {
       "name": "medium_wide_teermanam_stamps",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-1.2, 0.95, 3.0],
@@ -132,7 +132,7 @@
     },
     {
       "name": "hero_teermanam_finish",
-      "duration": 0.8,
+      "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [0.8, 1.05, 3.4],
@@ -211,7 +211,7 @@
     }
   },
   "timeline": {
-    "duration": 7.2,
+    "duration": 8.0,
     "loop": "loop"
   },
   "exports": {
@@ -219,8 +219,8 @@
       "format": "mp4",
       "width": 1280,
       "height": 720,
-      "fps": 30,
-      "duration": 7.2
+      "fps": 24,
+      "duration": 8.0
     }
   },
   "nodes": {

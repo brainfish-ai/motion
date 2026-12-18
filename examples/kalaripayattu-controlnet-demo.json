@@ -2,13 +2,13 @@
   "version": "0.1",
   "meta": {
     "title": "Kalaripayattu BVH ControlNet studio demo",
-    "description": "The Quaternius CC0 mannequin in a neutral clay material, driven by an original procedural Kalaripayattu BVH clip (`kalaripayattu.bvh`: Vandanam salutation, Gaja Vadivu elephant stance with trunk swing, Simha Vadivu lion lunge and pounce, a straight-leg Kaal Eduppu high kick with opposite-hand reach, a low Marjara/Sarpa evasive crouch and sweep with a rising spin, and a grounded Ashwa Vadivu horse-stance finish) on a neutral studio stage. Nine 0.8-second cinematic shots each land on a key pose and feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
+    "description": "The Quaternius CC0 mannequin in a neutral clay material, driven by a pose-locked 19-bone Kalaripayattu BVH clip (`kalaripayattu.bvh`: 193 frames @ 24 fps, 8.0 s, extracted from human dance video) on a neutral studio stage. Nine cinematic shots across the 8.0-second clip feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
   },
   "seed": 13,
   "canvas": {
     "width": 1280,
     "height": 720,
-    "fps": 30
+    "fps": 24
   },
   "camera": {
     "position": [0.4, 1.4, 4.2],
@@ -20,7 +20,7 @@
   "shots": [
     {
       "name": "establishing_wide_vandanam",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-0.8, 1.05, 4.4],
@@ -34,7 +34,7 @@
     },
     {
       "name": "low_wide_gaja_vadivu",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-2.2, 0.7, 0.9],
@@ -48,7 +48,7 @@
     },
     {
       "name": "three_quarter_simha_vadivu",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-2.6, 1.0, 1.8],
@@ -62,7 +62,7 @@
     },
     {
       "name": "profile_simha_pounce",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [3.6, 0.9, 0.4],
@@ -76,7 +76,7 @@
     },
     {
       "name": "low_angle_hero_kaal_eduppu",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [2.6, 0.6, 0.7],
@@ -90,7 +90,7 @@
     },
     {
       "name": "medium_action_marjara_crouch",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [1.7, 0.9, 2.7],
@@ -104,7 +104,7 @@
     },
     {
       "name": "high_angle_three_quarter_spin",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [2.5, 2.8, -0.3],
@@ -118,7 +118,7 @@
     },
     {
       "name": "medium_ashwa_vadivu",
-      "duration": 0.8,
+      "duration": 0.875,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-1.3, 1.0, 2.8],
@@ -132,7 +132,7 @@
     },
     {
       "name": "hero_ashwa_finish",
-      "duration": 0.8,
+      "duration": 1.0,
       "easing": "ease_in_out_sine",
       "camera": {
         "position": [-0.55, 0.75, 2.9],
@@ -211,7 +211,7 @@
     }
   },
   "timeline": {
-    "duration": 7.2,
+    "duration": 8.0,
     "loop": "loop"
   },
   "exports": {
@@ -219,8 +219,8 @@
       "format": "mp4",
       "width": 1280,
       "height": 720,
-      "fps": 30,
-      "duration": 7.2
+      "fps": 24,
+      "duration": 8.0
     }
   },
   "nodes": {
