@@ -60,6 +60,12 @@ import vrPanoramasCode from "../../../examples/ts/vr-panoramas.ts?raw";
 import polarExplorerScene from "../../../examples/ts/polar-explorer";
 import polarExplorerCode from "../../../examples/ts/polar-explorer.ts?raw";
 
+import bharatanatyamScene from "../../../examples/ts/bharatanatyam";
+import bharatanatyamCode from "../../../examples/ts/bharatanatyam.ts?raw";
+
+import kalaripayattuScene from "../../../examples/ts/kalaripayattu";
+import kalaripayattuCode from "../../../examples/ts/kalaripayattu.ts?raw";
+
 export type DemoCategory = "Showcase" | "Motion & UI" | "Interactive" | "Physics" | "Characters & Worlds";
 
 export interface DemoCredit {
@@ -84,6 +90,8 @@ export interface DemoEntry {
   duration: number;
   /** Uses the opt-in @motion-sdk/core/fur bundle (shell/fin fur, meshopt, wireframe). */
   fur?: boolean;
+  /** Uses the opt-in @motion-sdk/core/controlnet bundle (runtime BVH, clay/depth/normal/pose passes; `&view=quad`). */
+  controlnet?: boolean;
   /** Eyes (and a frame) that follow the pointer, driven by @motion-sdk/core/gaze. */
   gaze?: PointerGaze;
   /** Visible attribution for ported demos or external assets. */
@@ -97,6 +105,16 @@ const POLAR_EXPLORER_CREDIT: DemoCredit = {
   license: "TRELLIS.2 (MIT)",
   licenseHref: "https://huggingface.co/microsoft/TRELLIS.2-4B",
   note: "Blender 5.0 retopology & 27-bone rig · meshoptimizer (MIT)",
+};
+
+const INDIAN_DANCE_CREDIT: DemoCredit = {
+  label: "Dancer",
+  project: "Quaternius mannequins",
+  projectHref: "https://quaternius.com",
+  author: "Quaternius",
+  license: "CC0 1.0",
+  licenseHref: "https://creativecommons.org/publicdomain/zero/1.0/",
+  note: "Costume (scripts/dress-dancers.mjs) and BVH clips: MIT OR Apache-2.0",
 };
 
 const WORLD_TASTE_CREDIT: DemoCredit = {
@@ -145,6 +163,16 @@ export const DEMOS: readonly DemoEntry[] = [
     ...demo("polar-explorer", "Polar explorer", "Showcase", "examples/ts/polar-explorer.ts", polarExplorerScene, polarExplorerCode),
     fur: true,
     credit: POLAR_EXPLORER_CREDIT,
+  },
+  {
+    ...demo("bharatanatyam", "Bharatanatyam", "Showcase", "examples/ts/bharatanatyam.ts", bharatanatyamScene, bharatanatyamCode),
+    controlnet: true,
+    credit: INDIAN_DANCE_CREDIT,
+  },
+  {
+    ...demo("kalaripayattu", "Kalaripayattu", "Showcase", "examples/ts/kalaripayattu.ts", kalaripayattuScene, kalaripayattuCode),
+    controlnet: true,
+    credit: INDIAN_DANCE_CREDIT,
   },
   { ...demo("mona-lisa-eyes", "Mona Lisa", "Showcase", "examples/ts/mona-lisa-eyes.ts", monaLisaScene, monaLisaCode), gaze: monaLisaGaze },
   demo("launch-promo", "Launch promo: Off Register", "Motion & UI", "examples/ts/launch-promo.ts", launchPromoScene, launchPromoCode),

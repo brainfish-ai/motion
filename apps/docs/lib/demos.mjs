@@ -20,7 +20,7 @@
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, file?: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
- *   views?: (View & { label: string })[], director?: boolean, film?: boolean, fur?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, author?: { name: string, handle: string, href: string }, license: string, licenseHref: string, note?: string, label?: string },
+ *   views?: (View & { label: string })[], director?: boolean, film?: boolean, fur?: boolean, triptych?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, author?: { name: string, handle: string, href: string }, license: string, licenseHref: string, note?: string, label?: string },
  *   video?: { src: string, poster: string, width: number, height: number }, source?: string, facts?: [string, string][] }} Demo
  */
 
@@ -50,6 +50,21 @@ const POLAR_CREDIT = {
   license: "TRELLIS.2 (MIT)",
   licenseHref: "https://huggingface.co/microsoft/TRELLIS.2-4B",
   note: "Concept image via Tongyi-MAI/Z-Image-Turbo (Apache-2.0); base 3D mesh via microsoft/TRELLIS.2-4B (MIT); retopology, shell/fin fur, 27-bone rig & clips in Blender 5.0; compressed with meshoptimizer (MIT). Full credits in apps/docs/public/showcase/polar-explorer/CREDITS.md.",
+}
+const DANCE_ORBIT = { position: [1.4, 1.15, 5.2], target: [0, 0.92, 0], fov: 31, minDistance: 2, maxDistance: 9, maxPolar: 95 }
+const DANCE_VIEWS = [
+  { label: "Front", position: [0, 1.0, 5.5], target: [0, 0.92, 0], fov: 31 },
+  { label: "Three-quarter", position: [3.6, 1.2, 4.1], target: [0, 0.92, 0], fov: 31 },
+  { label: "Profile", position: [5.4, 1.0, 0.2], target: [0, 0.92, 0], fov: 31 },
+  { label: "Low hero", position: [-1.6, 0.45, 5.2], target: [0, 1.0, 0], fov: 33 },
+]
+const DANCE_CREDIT = {
+  label: "Dancers",
+  text: "Quaternius mannequins",
+  href: "https://quaternius.com",
+  license: "CC0 1.0",
+  licenseHref: "https://creativecommons.org/publicdomain/zero/1.0/",
+  note: "Costume materials, BVH clips (MIT OR Apache-2.0), sets and lighting by Motion SDK. ControlNet passes adapted from misen (MIT).",
 }
 const CPP_STYLES_CREDIT = {
   label: "Based on",
@@ -98,6 +113,48 @@ export const demos = [
       ["Asset size", "2.53 MB `EXT_meshopt_compression` + `KHR_mesh_quantization` GLB + 7 WebP PBR maps (1.65 MB)"],
       ["Opt-in bundle", "`@motion-sdk/core/fur` (`webgpu-fur` / `webgl-fur`) — 0 bytes added to default bundles"],
       ["Asset credits", "Concept: Tongyi-MAI/Z-Image-Turbo (Apache-2.0) · Base 3D: microsoft/TRELLIS.2-4B (MIT) · Retopo/rig: Blender 5.0 · Compression: meshoptimizer (MIT)"],
+    ],
+  },
+  {
+    id: "bharatanatyam",
+    title: "Bharatanatyam triptych",
+    category: "Showcase",
+    description: "One procedural Bharatanatyam BVH clip driving three panels in frame-exact lockstep: a dancer in a crimson-and-gold Kanjeevaram costume in a lamp-lit Chola temple, the clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, or turn on Record mode for a clean 16:9 capture.",
+    href: "/docs/features/models",
+    poster: "/renders/demos/bharatanatyam.webp",
+    still: 2,
+    triptych: true,
+    orbit: DANCE_ORBIT,
+    views: DANCE_VIEWS,
+    director: true,
+    hint: "Drag any panel to orbit all three · R for Record mode · L hides labels",
+    credit: DANCE_CREDIT,
+    facts: [
+      ["Motion", "Original 7.2 s Bharatanatyam BVH (Namaskaram, Tatta and Natta Adavu, Mandi, Teermanam) retargeted live onto the mannequin's skeleton"],
+      ["Lockstep", "Three engines on one wasm instance, each seeked to one shared clock right before it renders: same `t`, same clip, same camera"],
+      ["Human dancer", "Quaternius CC0 mannequin with costume materials per triangle (`scripts/dress-dancers.mjs`): warm skin, zari borders, oddiyanam, salangai, alta"],
+      ["Opt-in bundle", "`@motion-sdk/core/controlnet` (`webgpu-controlnet` / `webgl-controlnet`): 0 bytes added to default bundles"],
+    ],
+  },
+  {
+    id: "kalaripayattu",
+    title: "Kalaripayattu triptych",
+    category: "Showcase",
+    description: "One procedural Kalaripayattu BVH clip driving three panels in frame-exact lockstep: a practitioner in a white-and-ochre kachai in a red-earth kuzhi kalari beside the seven-tier puttara, the clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, or turn on Record mode for a clean 16:9 capture.",
+    href: "/docs/features/models",
+    poster: "/renders/demos/kalaripayattu.webp",
+    still: 5,
+    triptych: true,
+    orbit: DANCE_ORBIT,
+    views: DANCE_VIEWS,
+    director: true,
+    hint: "Drag any panel to orbit all three · R for Record mode · L hides labels",
+    credit: DANCE_CREDIT,
+    facts: [
+      ["Motion", "Original 7.2 s Kalaripayattu BVH (salutation, Gaja, Simha, Kaal Eduppu kick, Marjara crouch and spin, Ashwa) retargeted live onto the mannequin's skeleton"],
+      ["Lockstep", "Three engines on one wasm instance, each seeked to one shared clock right before it renders: same `t`, same clip, same camera"],
+      ["Human dancer", "Quaternius CC0 mannequin with costume materials per triangle (`scripts/dress-dancers.mjs`): oiled skin, white kachai, ochre bands, red thread"],
+      ["Opt-in bundle", "`@motion-sdk/core/controlnet` (`webgpu-controlnet` / `webgl-controlnet`): 0 bytes added to default bundles"],
     ],
   },
   { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },

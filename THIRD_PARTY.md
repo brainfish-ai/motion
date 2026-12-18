@@ -159,6 +159,10 @@ natively in Motion SDK's WGSL renderer and TypeScript packages.
   character examples (`examples/assets/characters/`). Skeleton-only, renamed
   and key-reduced clips; characters without their animations. See the
   LICENSE.md next to the files and `scripts/fetch-animation-sources.sh`.
+  The Bharatanatyam and Kalaripayattu dancers of the `/demos` triptych
+  (`apps/docs/public/showcase/indian-dance/`) are the same two mannequins with
+  costume materials assigned by `scripts/dress-dancers.mjs`; mesh and skeleton
+  unchanged.
 - **Original showcase assets** (Pip, the Pip fox, the launch sticker scene and the
   img2scene mug and desk-lamp demos) are made in code or rendered by Motion SDK
   itself, with no scanned, traced or third-party source, and are MIT OR
@@ -254,9 +258,10 @@ retargeting (`crates/motion-sdk-render/src/controlnet/`,
 [feifeifeimoon/misen](https://github.com/feifeifeimoon/misen) (dual-licensed
 MIT OR Apache-2.0) and re-implemented on Motion SDK's wgpu 30 / glam 0.34
 renderer and export pipeline. Neither the `.misen` DSL, FFmpeg wrapper, NeDO
-cloth, brand SVGs, nor the CMU `135_04.bvh` file are included. The demo clip
-`examples/assets/mocap/studio-kata.bvh` is an original procedural BVH sequence
-authored for Motion SDK (MIT OR Apache-2.0), paired with the shipped
+cloth, brand SVGs, nor the CMU `135_04.bvh` file are included. The demo clips
+`examples/assets/mocap/studio-kata.bvh`, `bharatanatyam.bvh` and
+`kalaripayattu.bvh` are original procedural BVH sequences authored for Motion
+SDK (MIT OR Apache-2.0), paired with the shipped
 [Quaternius](https://quaternius.com) CC0 1.0 mannequins
 (`examples/assets/characters/mannequin.glb` and `mannequin-f.glb`).
 

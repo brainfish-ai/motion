@@ -1,0 +1,305 @@
+{
+  "version": "0.1",
+  "meta": {
+    "title": "Bharatanatyam BVH ControlNet studio demo",
+    "description": "The Quaternius CC0 female mannequin in a neutral clay material, driven by an original procedural Bharatanatyam BVH clip (`bharatanatyam.bvh`: Namaskaram, Araimandi Tatta Adavu stamps with Natyarambhe arms, Natta Adavu heel stretches with Tribhanga accents, a low Mandi knee drop and a sculptural Teermanam finish) on a neutral studio stage. Nine 0.8-second cinematic shots (establishing wide, low wide, full front, three-quarter, low-angle hero, profile, high angle, medium and hero finish) each land on a key pose and feed synchronized 2x2 ControlNet 4-pass output (clay, depth, normal, OpenPose) and a 3x3 storyboard contact sheet."
+  },
+  "seed": 11,
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "camera": {
+    "position": [0.4, 1.4, 4.2],
+    "target": [0.0, 0.9, 0.0],
+    "fov": 38,
+    "near": 0.1,
+    "far": 60
+  },
+  "shots": [
+    {
+      "name": "establishing_wide_namaskaram",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [1.0, 1.2, 4.6],
+        "target": [0.0, 0.88, 0.0],
+        "focal_length": 35
+      },
+      "to": {
+        "position": [0.85, 1.18, 4.3],
+        "target": [0.0, 0.88, 0.0]
+      }
+    },
+    {
+      "name": "low_wide_araimandi",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [1.6, 0.4, 2.4],
+        "target": [0.0, 0.72, 0.0],
+        "focal_length": 26
+      },
+      "to": {
+        "position": [1.4, 0.42, 2.55],
+        "target": [0.0, 0.72, 0.0]
+      }
+    },
+    {
+      "name": "full_front_tatta_adavu",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [0.0, 1.15, 4.0],
+        "target": [0.0, 0.85, 0.0],
+        "focal_length": 35
+      },
+      "to": {
+        "position": [0.0, 1.12, 3.7],
+        "target": [0.0, 0.85, 0.0]
+      }
+    },
+    {
+      "name": "three_quarter_tatta_adavu",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [-2.4, 1.3, 2.9],
+        "target": [0.0, 0.85, 0.0],
+        "focal_length": 38
+      },
+      "to": {
+        "position": [-2.2, 1.28, 3.1],
+        "target": [0.0, 0.85, 0.0]
+      }
+    },
+    {
+      "name": "low_angle_hero_natta_right",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [1.1, 0.35, 2.6],
+        "target": [-0.15, 0.98, 0.0],
+        "focal_length": 26
+      },
+      "to": {
+        "position": [1.0, 0.33, 2.45],
+        "target": [-0.15, 0.98, 0.0]
+      }
+    },
+    {
+      "name": "three_quarter_natta_left",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [1.2, 1.0, 3.4],
+        "target": [0.12, 0.8, 0.0],
+        "focal_length": 32
+      },
+      "to": {
+        "position": [1.0, 1.0, 3.3],
+        "target": [0.12, 0.8, 0.0]
+      }
+    },
+    {
+      "name": "high_angle_mandi",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [0.6, 1.9, 2.4],
+        "target": [0.0, 0.45, 0.0],
+        "focal_length": 32
+      },
+      "to": {
+        "position": [0.4, 1.85, 2.5],
+        "target": [0.0, 0.45, 0.0]
+      }
+    },
+    {
+      "name": "medium_wide_teermanam_stamps",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [-1.2, 0.95, 3.0],
+        "target": [0.0, 0.78, 0.0],
+        "focal_length": 33
+      },
+      "to": {
+        "position": [-1.05, 0.95, 2.85],
+        "target": [0.0, 0.78, 0.0]
+      }
+    },
+    {
+      "name": "hero_teermanam_finish",
+      "duration": 0.8,
+      "easing": "ease_in_out_sine",
+      "camera": {
+        "position": [0.8, 1.05, 3.4],
+        "target": [-0.05, 0.98, 0.0],
+        "focal_length": 32
+      },
+      "to": {
+        "position": [0.7, 1.05, 3.25],
+        "target": [-0.05, 0.98, 0.0]
+      }
+    }
+  ],
+  "environment": {
+    "background": {
+      "linear_gradient": {
+        "from": "#16171a",
+        "to": "#2a2c30"
+      }
+    },
+    "reflections": "studio",
+    "fog": {
+      "density": 0.02,
+      "color": "#303338"
+    }
+  },
+  "lighting": {
+    "rig": null,
+    "shadows": {
+      "softness": 1.8,
+      "strength": 0.8
+    },
+    "lights": {
+      "key": {
+        "directional": {
+          "direction": [-0.45, -0.82, -0.35],
+          "intensity": 3.0,
+          "color": "#fff4ea",
+          "cast_shadows": true
+        }
+      },
+      "fill": {
+        "directional": {
+          "direction": [0.75, -0.25, -0.6],
+          "intensity": 0.8,
+          "color": "#dbe4f0"
+        }
+      },
+      "rim": {
+        "directional": {
+          "direction": [0.45, -0.35, 0.82],
+          "intensity": 1.6,
+          "color": "#eef3fa"
+        }
+      },
+      "ambient": {
+        "ambient": {
+          "intensity": 0.5,
+          "color": "#e6ebf2"
+        }
+      }
+    }
+  },
+  "materials": {
+    "stage_floor": {
+      "color": "#55585d",
+      "roughness": 0.92
+    },
+    "clay_dancer": {
+      "color": "#c4bdb3",
+      "roughness": 0.6
+    },
+    "studio_flat": {
+      "color": "#5e6167",
+      "roughness": 0.95,
+      "unlit": true
+    }
+  },
+  "timeline": {
+    "duration": 7.2,
+    "loop": "loop"
+  },
+  "exports": {
+    "controlnet_video": {
+      "format": "mp4",
+      "width": 1280,
+      "height": 720,
+      "fps": 30,
+      "duration": 7.2
+    }
+  },
+  "nodes": {
+    "floor": {
+      "transform": {
+        "position": [0, 0, 0],
+        "rotation": [-90, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "plane": {
+            "size": [40, 40]
+          }
+        },
+        "material": "stage_floor",
+        "cast_shadows": false
+      }
+    },
+    "back_flat": {
+      "transform": {
+        "position": [0, 15, -8]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [40, 30, 0.2]
+          }
+        },
+        "material": "studio_flat",
+        "cast_shadows": false
+      }
+    },
+    "side_flat": {
+      "transform": {
+        "position": [8, 15, 0],
+        "rotation": [0, -90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [40, 30, 0.2]
+          }
+        },
+        "material": "studio_flat",
+        "cast_shadows": false
+      }
+    },
+    "left_flat": {
+      "transform": {
+        "position": [-8, 15, 0],
+        "rotation": [0, 90, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "box": {
+            "size": [40, 30, 0.2]
+          }
+        },
+        "material": "studio_flat",
+        "cast_shadows": false
+      }
+    },
+    "dancer": {
+      "transform": {
+        "position": [0.0, 0.0, 0.0],
+        "rotation": [0, 0, 0]
+      },
+      "mesh": {
+        "geometry": {
+          "model": {
+            "src": "assets/characters/mannequin-f.glb",
+            "animation": {
+              "clip": "bvh:assets/mocap/bharatanatyam.bvh",
+              "plant_feet": true
+            }
+          }
+        },
+        "material": "clay_dancer"
+      }
+    }
+  }
+}

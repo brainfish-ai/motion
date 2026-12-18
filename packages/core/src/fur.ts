@@ -260,7 +260,14 @@ export class FurPlayer {
   }
 
   machineStates(): Record<string, string> {
-    return this.recovering ? {} : (JSON.parse(this.engine.machine_states()) as Record<string, string>);
+    const out: Record<string, string> = {};
+    if (this.recovering) return out;
+    // "machine:state,machine:state", empty without state machines (not JSON).
+    for (const pair of this.engine.machine_states().split(",")) {
+      const i = pair.indexOf(":");
+      if (i > 0) out[pair.slice(0, i)] = pair.slice(i + 1);
+    }
+    return out;
   }
 
   lastError(): string {

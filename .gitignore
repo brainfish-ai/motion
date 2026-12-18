@@ -15,3 +15,6 @@ packages/plugin-img2scene/demos/*/reference.json
 /examples/face/ict/head.glb
 /examples/face-realistic-*-rhubarb.json
 /examples/face-speech-*.json
+
+# Temporary scenes from apps/docs/scripts/render-dance-triptych.mjs
+apps/docs/public/showcase/indian-dance/.render-*
