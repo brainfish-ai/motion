@@ -2,6 +2,37 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.6.0 (2026-12-18)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.6.0 on npm (plus `@motion-sdk/shader` 0.6.0 and the private `@motion-sdk/mesh-gen` 0.6.0 in the workspace). A minor release adding synchronized ControlNet 4-pass previz, 3×3 storyboard contact sheets, BVH mocap import with humanoid retargeting, and the Bharatanatyam and Kalaripayattu triptych showcases. Everything new ships in the opt-in `@motion-sdk/core/controlnet` bundles (`webgpu-controlnet` / `webgl-controlnet`) or in native builds: the default bundles are unchanged (+0 B), and no `size-limit.json` cap was raised.
+
+### Added: ControlNet 4-pass previz, storyboard contact sheets and BVH mocap retargeting (#237)
+
+- **ControlNet 4-pass previz (`controlnet` feature):** synchronized studio clay, adaptive inverse linear depth, camera-space normal and OpenPose COCO-18 skeleton passes rendered from one evaluation of the scene, with 4x MSAA MRT and a nearest-depth foreground resolve on native and WebGPU and a single-sample path on WebGL2. CLI: `--controlnet quad|all|clay|depth|normal|pose` (a 2x2 quad, all four as separate files, or one pass) and `--controlnet-mood studio|void|rembrandt|noir|overhead`, through the existing MP4, GIF and PNG-sequence export.
+- **3×3 storyboard contact sheets (`--contact-sheet`, `--sheet-cols`, `--sheet-rows`, `--tile-width`):** shot-aware sampling across `scene.shots` (uniform timeline midpoints otherwise), low-res tiles with a `#181818` gutter, for both PBR and `--controlnet` renders.
+- **BVH mocap import and 19-bone humanoid retargeting:** a BVH parser (any channel order, units normalised to metres, left/right mirroring) and a canonical 19-bone alias map covering Mixamo, Rigify, VRM, Unreal Engine, CMU and Quaternius skeletons. Any rigged glTF model plays a clip with `"clip": "bvh:<path>"` or `"bvh-mirror:<path>"`; no spec or schema changes.
+- **Opt-in `@motion-sdk/core/controlnet`:** a browser entry backed by the new `webgpu-controlnet` and `webgl-controlnet` bundles, with their own `size-limit.json` caps.
+- **Demo scene:** `examples/controlnet-bvh-demo.json` with the CC0 Quaternius mannequins and an original procedural `examples/assets/mocap/studio-kata.bvh` clip (MIT OR Apache-2.0).
+
+### Added: Bharatanatyam and Kalaripayattu triptych showcases (#247)
+
+- **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** a lockstepped three-panel triptych (dressed human dancer in PBR, clay mannequin with Clay, Depth, Normal or PBR chips, and OpenPose on black). Three `ControlNetPlayer`s seek to one shared clock every frame, so all panels render the same `t`; one orbit drag, Director's cut, Scrub and the view buttons drive all three.
+- **Record mode:** the **R** key or the Record mode button goes full screen with only the three panels at 16:9, **L** toggles the labels and Esc leaves; deep link `?record=1&labels=0`.
+- **Dressed CC0 dancers:** `scripts/dress-dancers.mjs` dresses the Quaternius CC0 mannequins with per-part PBR costumes (a crimson Kanjeevaram silk costume with zari-gold borders for Bharatanatyam, a white kachai with ochre bands for Kalaripayattu) on an unchanged skeleton, deterministically (`--check` verifies the committed GLBs byte for byte). Sets: a Chola temple mandapa and a red-earth kuzhi kalari.
+- **Original BVH clips:** procedural Bharatanatyam and Kalaripayattu clips from `scripts/gen-indian-mocap.py` (MIT OR Apache-2.0), with `examples/bharatanatyam-controlnet-demo.json` and `examples/kalaripayattu-controlnet-demo.json`.
+- **Playground examples:** `?example=bharatanatyam` and `?example=kalaripayattu` on the ControlNet bundle, with `&view=quad|clay|depth|normal|pose` to switch pass.
+- **Native 16:9 triptych renderer:** `apps/docs/scripts/render-dance-triptych.mjs` renders the posters and a 1920x1080 MP4 (`--mp4 out.mp4 [--labels] [--bot depth]`).
+
+### Fixed
+
+- **ControlNet bundles keep glTF PBR materials:** the browser `controlnet` feature now includes `model-materials`, so models keep their glTF PBR factors in the browser as they already did natively (the dancer no longer renders white). Only `webgpu-controlnet` and `webgl-controlnet` change (#247).
+- **Retargeted feet keep the source foot clearance when planted** (#247).
+- **`machineStates()` in the ControlNet and Fur players** parsed the engine's `a:b,c:d` text as JSON and threw on every call, which also broke the playground HUD on Polar Explorer (#247).
+
+### Docs and CI
+
+- motionsdk.dev deploys automatically on merges to `main` (#244); the Tower Strike card is on `/demos` and the astra demo is gone (#242); `/demos` audit, meadow-lake removed and broken demos fixed (#246).
+
 ## 0.5.0 (2026-12-18)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.5.0 on npm (plus `@motion-sdk/shader` 0.5.0 and the private `@motion-sdk/mesh-gen` 0.5.0 in the workspace). A minor release that turns the rigid-body engine into a scalable physics engine: convex-hull and static triangle-mesh colliders, a spatial-hash broadphase with an island solver and sleeping, clipped multi-point contact manifolds, sun-lit dust particles, the Tower Strike showcase, and 10k to 100k body benchmarks with new docs pages. Physics stays in the existing opt-in physics bundles, and no `size-limit.json` cap was raised.
