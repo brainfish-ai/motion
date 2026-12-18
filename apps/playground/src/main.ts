@@ -17,6 +17,7 @@ const getDemo = (id: string): DemoEntry => DEMO_BY_ID.get(id) ?? DEMOS[0];
  */
 const bundleKind = (demo: DemoEntry) => {
   if (demo.fur) return "fur";
+  if (demo.controlnet) return "controlnet";
   const json = JSON.stringify(demo.scene);
   return needsSplats(json)
     ? "splat"
@@ -130,6 +131,14 @@ async function main() {
       const { createFurPlayer } = await import("@motion-sdk/core/fur");
       player = (await createFurPlayer($("view"), initialDemo.scene, {
         backend,
+        onError,
+      })) as unknown as Player;
+    } else if (startedWith === "controlnet") {
+      const { createControlNetPlayer } = await import("@motion-sdk/core/controlnet");
+      const view = (params.get("view") ?? "off") as "off" | "quad" | "clay" | "depth" | "normal" | "pose";
+      player = (await createControlNetPlayer($("view"), initialDemo.scene, {
+        backend,
+        view,
         onError,
       })) as unknown as Player;
     } else {
