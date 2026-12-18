@@ -1,0 +1,961 @@
+{
+  "$defs": {
+    "Angle": {
+      "description": "A standard turnaround angle.",
+      "oneOf": [
+        {
+          "const": "front",
+          "description": "Yaw 0, pitch 0.",
+          "type": "string"
+        },
+        {
+          "const": "three_quarter_left",
+          "description": "Yaw 45: the subject's left cheek toward the camera.",
+          "type": "string"
+        },
+        {
+          "const": "three_quarter_right",
+          "description": "Yaw -45.",
+          "type": "string"
+        },
+        {
+          "const": "profile_left",
+          "description": "Yaw 90: the subject's left side.",
+          "type": "string"
+        },
+        {
+          "const": "profile_right",
+          "description": "Yaw -90.",
+          "type": "string"
+        },
+        {
+          "const": "chin_up",
+          "description": "Camera below, looking up under the chin (pitch -20).",
+          "type": "string"
+        },
+        {
+          "const": "chin_down",
+          "description": "Camera above, looking down (pitch 20).",
+          "type": "string"
+        }
+      ]
+    },
+    "BakeParams": {
+      "additionalProperties": false,
+      "description": "How views are weighted and stitched into the albedo.",
+      "properties": {
+        "blend": {
+          "$ref": "#/$defs/BlendMode",
+          "default": "poisson",
+          "description": "`poisson` (default) keeps the sharpest view's detail and stitches\nseams in the gradient domain; `feather` is the plain weighted blend."
+        },
+        "depth_bias": {
+          "default": 0.05,
+          "description": "Depth test tolerance in inter-ocular distances. Default 0.05.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "exposure_match": {
+          "default": true,
+          "description": "Match every view's exposure to the reference view. Default true.",
+          "type": "boolean"
+        },
+        "falloff_power": {
+          "default": 3.0,
+          "description": "`p` in the view weight `max(dot(N, V), 0)^p`: higher trusts\nhead-on views more. Default 3.",
+          "format": "double",
+          "maximum": 32.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "feather": {
+          "default": 0.03,
+          "description": "Feather width near silhouettes, occlusion edges and image borders,\nas a fraction of the image height. Default 0.03.",
+          "format": "double",
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "poisson_iterations": {
+          "default": 64,
+          "description": "Gauss-Seidel iterations for `poisson`. Default 64.",
+          "format": "uint32",
+          "maximum": 2000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "poisson_screen": {
+          "default": 0.05000000074505806,
+          "description": "Pull toward the feathered blend in the Poisson solve. Default 0.05.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0001,
+          "type": "number"
+        },
+        "reference": {
+          "description": "The view others are exposure matched to (default `front`, else the\nfirst view).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "BlendMode": {
+      "enum": [
+        "poisson",
+        "feather"
+      ],
+      "type": "string"
+    },
+    "EvalParams": {
+      "additionalProperties": false,
+      "description": "Quality check thresholds. Each check in `eval/report.json` names the\nvalue it measured and the threshold below.",
+      "properties": {
+        "matched_tolerance": {
+          "default": 4.0,
+          "description": "How much exposure matching relaxes the two limits above. Default 4.",
+          "format": "double",
+          "maximum": 16.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "max_clipped": {
+          "default": 0.02,
+          "description": "Most of a view's visible skin that may be clipped white or crushed\nblack. Default 0.02.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_exposure_stops": {
+          "default": 0.25,
+          "description": "Largest exposure difference from the reference view, in stops.\nDefault 0.25 (times `matched_tolerance` while `bake.exposure_match`\nis on).",
+          "format": "double",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_holes": {
+          "default": 0,
+          "description": "Most black texels inside the UV layout (plus non-finite bake\nstatistics). Default 0.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_seam_ratio": {
+          "default": 1.6,
+          "description": "Largest ratio of the albedo's mean luminance step across a view\nboundary to its step inside one view. Default 1.6.",
+          "format": "double",
+          "maximum": 100.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "max_shading_stops": {
+          "default": 0.5,
+          "description": "Largest directional shading on the skin: stops of brightness per\nunit of surface normal, from a least-squares fit. Delit views are\nnear 0. Default 0.5.",
+          "format": "double",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_shadowed": {
+          "default": 0.05,
+          "description": "Most of a view's skin that may sit a stop or more below the\nshading fit (cast shadows). Default 0.05.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "max_white_balance_stops": {
+          "default": 0.12,
+          "description": "Largest red/green or blue/green difference from the reference\nview, in stops. Default 0.12 (times `matched_tolerance` while\n`bake.exposure_match` is on).",
+          "format": "double",
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_coverage": {
+          "default": 0.5,
+          "description": "Least share of the whole UV layout some view sees. Default 0.5.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_expression_delta": {
+          "default": 0.01,
+          "description": "Least mean change of luminance (relative) between an expression\nimage and its neutral view inside the expression's regions.\nDefault 0.01.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_face_coverage": {
+          "default": 0.99,
+          "description": "Least share of the front of the face some view sees. Default 0.99.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_lip_overlap": {
+          "default": 0.3,
+          "description": "Least overlap (intersection over union) of the lip mask with the\nlandmark lip prior. Default 0.3.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_pixels_per_texel": {
+          "default": 0.2,
+          "description": "Least image pixels per map texel across the face. Default 0.2.",
+          "format": "double",
+          "maximum": 16.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_pore_energy": {
+          "default": 0.004,
+          "description": "Least high-frequency energy (RMS of the high-passed normal tilt) in\nthe detail normal over cheeks, forehead, nose and chin.\nDefault 0.004.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_relative_sharpness": {
+          "default": 0.5,
+          "description": "Least sharpness (mean Laplacian over mean luminance) relative to the\nmedian neutral view; an expression image is compared to its neutral\nview. Default 0.5.",
+          "format": "double",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "min_wrinkle_snr": {
+          "default": 1.5,
+          "description": "Least ratio of the raw relief change inside an expression's regions\nto the change outside them. Default 1.5.",
+          "format": "double",
+          "maximum": 1000.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "ExpressionSpec": {
+      "additionalProperties": false,
+      "description": "A peak expression.",
+      "properties": {
+        "image": {
+          "description": "Shorthand for one view: the image, shot from `view`'s camera.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "landmarks": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "description": "2D landmarks in `image`, to refit its camera. Name only points the\nexpression doesn't move (eyes, nose tip, ears).",
+          "type": "object"
+        },
+        "name": {
+          "description": "Name: `smile`, `brow_raise`, `frown`, ... (lowercase, `_`, `-`).",
+          "type": "string"
+        },
+        "regions": {
+          "description": "Regions to keep, overriding the ones the weights imply.",
+          "items": {
+            "$ref": "#/$defs/Region"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "view": {
+          "description": "The neutral view whose camera `image` was shot from (default\n`front`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "views": {
+          "description": "More views of the same expression.",
+          "items": {
+            "$ref": "#/$defs/ExpressionView"
+          },
+          "type": "array"
+        },
+        "weights": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "description": "The ARKit blendshape weights (0 to 1) this expression shows. They\npose the mesh when it has those morph targets, pick the regions the\nwrinkle map keeps, and drive the map at runtime.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "weights"
+      ],
+      "type": "object"
+    },
+    "ExpressionView": {
+      "additionalProperties": false,
+      "description": "One image of an expression and the neutral view it matches.",
+      "properties": {
+        "image": {
+          "description": "Relative to the provider's `dir`; generated when left out with a\n`command` provider.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "landmarks": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "description": "2D landmarks in `image`, to refit its camera.",
+          "type": "object"
+        },
+        "view": {
+          "description": "The neutral view whose camera this was shot from.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "view"
+      ],
+      "type": "object"
+    },
+    "LandmarkRef": {
+      "anyOf": [
+        {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      ],
+      "description": "A landmark: a vertex index or a model-space point."
+    },
+    "MapParams": {
+      "additionalProperties": false,
+      "description": "Detail, roughness and thickness maps.",
+      "properties": {
+        "detail_strength": {
+          "default": 1.0,
+          "description": "Scales the relief taken from the albedo's luminance. Default 1.",
+          "format": "float",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "lip_creases": {
+          "default": 0.5,
+          "description": "Depth of the vertical lip creases (0 turns them off). Default 0.5.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "micro_roughness": {
+          "default": 0.5,
+          "description": "How much pores and creases roughen the surface. Default 0.5.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "normal_strength": {
+          "default": 6.0,
+          "description": "Normal map tilt per unit of relief gradient. Default 6.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "pore_size": {
+          "default": 1.0,
+          "description": "Pore size multiplier. Default 1.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.25,
+          "type": "number"
+        },
+        "pore_strength": {
+          "default": 0.6000000238418579,
+          "description": "Depth of the procedural pores (0 turns them off). Default 0.6.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "roughness": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "description": "Roughness per region, over the defaults (`t_zone` 0.36, `nose`\n0.33, `forehead` 0.4, cheeks 0.56, `chin` 0.45, `lips` 0.28, ...).",
+          "type": "object"
+        },
+        "thickness_depth": {
+          "default": 0.6,
+          "description": "Ray length for the thickness map, in inter-ocular distances:\nanything thicker reads as fully thick. Default 0.6.",
+          "format": "double",
+          "maximum": 4.0,
+          "minimum": 0.05,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "MeshSource": {
+      "additionalProperties": false,
+      "description": "The base head mesh.",
+      "properties": {
+        "landmarks": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LandmarkRef"
+          },
+          "description": "Facial landmarks on the mesh, as a vertex index or a model-space\npoint: `eye_left`, `eye_right` (pupil centres), `nose_tip`,\n`mouth_left`, `mouth_right` (corners), `chin`, and optionally\n`ear_left`, `ear_right`. \"Left\" is the subject's left (+X). Missing\nones are estimated from the mesh bounds, which only suits a\nhead-only mesh; name them for a production head.",
+          "type": "object"
+        },
+        "mesh": {
+          "description": "Mesh or node to bake (default: every mesh, merged).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "glTF or GLB head with UVs (`TEXCOORD_0`), relative to the recipe.\nModel space: +Y up, the face looking along +Z. ARKit-named morph\ntargets, when present, pose the mesh for each expression.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "src"
+      ],
+      "type": "object"
+    },
+    "OutputSpec": {
+      "additionalProperties": false,
+      "description": "Where and what to write.",
+      "properties": {
+        "dir": {
+          "default": "out",
+          "description": "Output directory, relative to the recipe (`-o` overrides). Default\n`out`.",
+          "type": "string"
+        },
+        "preview": {
+          "default": true,
+          "description": "Also write each expression's albedo and normal with its wrinkles\napplied at full weight, and a preview scene showing them. Default\ntrue.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "ProjectionKind": {
+      "description": "Camera projection.",
+      "enum": [
+        "perspective",
+        "orthographic"
+      ],
+      "type": "string"
+    },
+    "Provider": {
+      "description": "Where view images come from.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Pre-generated images in a local directory: each view's `image` is\nrelative to `dir`, which is relative to the recipe.",
+          "properties": {
+            "local": {
+              "additionalProperties": false,
+              "properties": {
+                "dir": {
+                  "default": ".",
+                  "description": "Directory of the images, relative to the recipe.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "local"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An external generator (an image model's CLI, a capture rig's\nexporter) run once for each view or expression without an `image`.\nArguments may use `{id}`, `{angle}`, `{yaw}`, `{pitch}`, `{roll}`,\n`{expression}`, `{weights}` (JSON), `{prompt}`, `{seed}`, `{out}`\n(the PNG to write) and `{reference}` (the front view's image, for\nidentity). The pipeline passes no keys and needs no network; the\nprogram reads its own credentials. Outputs are cached in the\nmanifest and reused until the command, prompt or view changes.",
+          "properties": {
+            "command": {
+              "additionalProperties": false,
+              "properties": {
+                "args": {
+                  "description": "Arguments, with the placeholders above substituted.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "dir": {
+                  "default": "views",
+                  "description": "Where generated images go, relative to the output directory.",
+                  "type": "string"
+                },
+                "program": {
+                  "description": "The executable: a name on `PATH` or a path.",
+                  "type": "string"
+                },
+                "prompt": {
+                  "description": "Description of the subject passed as `{prompt}`.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "program"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "command"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RefineParams": {
+      "additionalProperties": false,
+      "description": "The bounded refine loop.",
+      "properties": {
+        "max_iterations": {
+          "default": 4,
+          "description": "Most evaluate, decide, correct iterations before the loop stops\nunaccepted. Default 4.",
+          "format": "uint32",
+          "maximum": 32,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Region": {
+      "description": "A named face region.",
+      "oneOf": [
+        {
+          "enum": [
+            "lips",
+            "nose",
+            "forehead",
+            "crows_feet_left",
+            "crows_feet_right",
+            "under_eye_left",
+            "under_eye_right",
+            "cheek_left",
+            "cheek_right",
+            "nasolabial_left",
+            "nasolabial_right",
+            "marionette_left",
+            "marionette_right",
+            "chin",
+            "ear_left",
+            "ear_right",
+            "scalp",
+            "neck"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "perioral",
+          "description": "Skin around the lips (pucker lines).",
+          "type": "string"
+        },
+        {
+          "const": "t_zone",
+          "description": "Forehead centre, glabella and nose: the oily zone.",
+          "type": "string"
+        },
+        {
+          "const": "glabella",
+          "description": "Between the brows (frown lines).",
+          "type": "string"
+        },
+        {
+          "const": "bunny_lines",
+          "description": "Sides of the nose bridge (sneer lines).",
+          "type": "string"
+        }
+      ]
+    },
+    "Resolution": {
+      "default": 2048,
+      "description": "Map edge in texels: a power of two from 64 to 8192, or a name.",
+      "oneOf": [
+        {
+          "maximum": 8192,
+          "minimum": 64,
+          "type": "integer"
+        },
+        {
+          "enum": [
+            "1k",
+            "2k",
+            "4k",
+            "8k"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "ViewSpec": {
+      "additionalProperties": false,
+      "description": "One neutral view and its camera. The camera orbits `target` at `yaw`\nand `pitch` (from `angle`, or given), `distance` away.",
+      "properties": {
+        "angle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Angle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A standard angle; `yaw` and `pitch` override it."
+        },
+        "distance": {
+          "description": "Camera distance from `target` in model units (default: frames the\nmesh's height times `frame`).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "focal_mm": {
+          "description": "Focal length in millimetres, with `sensor_mm`, instead of `fov`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fov": {
+          "description": "Vertical field of view in degrees (default 20, a portrait lens).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "frame": {
+          "description": "How much taller than the mesh the frame is, for the default\ndistance (default 1.3).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Unique id (default: the angle's name).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "image": {
+          "description": "The image (PNG, JPEG or WebP), relative to the provider's `dir`.\nLeave it out with a `command` provider to generate it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "landmarks": {
+          "additionalProperties": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "description": "2D landmarks in this image (pixels, origin top-left), named like\nthe mesh's. Four or more refine the camera pose.",
+          "type": "object"
+        },
+        "ortho_height": {
+          "description": "Visible height in model units for `orthographic`.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pitch": {
+          "description": "Degrees; positive raises the camera.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "projection": {
+          "$ref": "#/$defs/ProjectionKind",
+          "default": "perspective",
+          "description": "`perspective` (default) or `orthographic`."
+        },
+        "roll": {
+          "description": "Degrees of image rotation (default 0).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sensor_mm": {
+          "description": "Sensor height in millimetres (default 24, full frame).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "target": {
+          "description": "Point the camera orbits and looks at (default: between the eyes and\nthe mouth).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "weight": {
+          "description": "Weight multiplier for this view (default 1).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "yaw": {
+          "description": "Degrees; positive turns the camera toward the subject's left.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "WrinkleParams": {
+      "additionalProperties": false,
+      "description": "Wrinkle delta extraction.",
+      "properties": {
+        "albedo_floor": {
+          "default": 0.004000000189989805,
+          "description": "Albedo changes below this are dropped. Default 0.004.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "albedo_range": {
+          "default": 0.25,
+          "description": "Linear albedo change that maps to full scale in the albedo delta\n(`128 +- 127`). Default 0.25.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "mask_gain": {
+          "default": 1.0,
+          "description": "Scales the region masks the deltas are kept in (clamped to 1), so\nvalues above 1 keep more of each region's soft edge. Default 1.",
+          "format": "float",
+          "maximum": 4.0,
+          "minimum": 0.25,
+          "type": "number"
+        },
+        "noise_floor": {
+          "default": 0.004000000189989805,
+          "description": "Relief changes below this are noise and dropped. Default 0.004.",
+          "format": "float",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "normal_strength": {
+          "default": 8.0,
+          "description": "Normal tilt per unit of relief change. Default 8.",
+          "format": "float",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-recipe.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Head mesh, calibrated portrait views and expression views for `motion-sdk photogrammetry run`",
+  "properties": {
+    "bake": {
+      "$ref": "#/$defs/BakeParams",
+      "default": {
+        "blend": "poisson",
+        "depth_bias": 0.05,
+        "exposure_match": true,
+        "falloff_power": 3.0,
+        "feather": 0.03,
+        "poisson_iterations": 64,
+        "poisson_screen": 0.05000000074505806
+      },
+      "description": "Multi-view projection and blending."
+    },
+    "eval": {
+      "$ref": "#/$defs/EvalParams",
+      "default": {
+        "matched_tolerance": 4.0,
+        "max_clipped": 0.02,
+        "max_exposure_stops": 0.25,
+        "max_holes": 0,
+        "max_seam_ratio": 1.6,
+        "max_shading_stops": 0.5,
+        "max_shadowed": 0.05,
+        "max_white_balance_stops": 0.12,
+        "min_coverage": 0.5,
+        "min_expression_delta": 0.01,
+        "min_face_coverage": 0.99,
+        "min_lip_overlap": 0.3,
+        "min_pixels_per_texel": 0.2,
+        "min_pore_energy": 0.004,
+        "min_relative_sharpness": 0.5,
+        "min_wrinkle_snr": 1.5
+      },
+      "description": "Thresholds of the quality checks every run writes to\n`eval/report.json`."
+    },
+    "expressions": {
+      "description": "Peak expressions, each photographed from one or more of the views'\ncameras, turned into wrinkle maps driven by ARKit blendshapes.",
+      "items": {
+        "$ref": "#/$defs/ExpressionSpec"
+      },
+      "type": "array"
+    },
+    "maps": {
+      "$ref": "#/$defs/MapParams",
+      "default": {
+        "detail_strength": 1.0,
+        "lip_creases": 0.5,
+        "micro_roughness": 0.5,
+        "normal_strength": 6.0,
+        "pore_size": 1.0,
+        "pore_strength": 0.6000000238418579,
+        "thickness_depth": 0.6
+      },
+      "description": "Detail normal, roughness, thickness and lip maps."
+    },
+    "mesh": {
+      "$ref": "#/$defs/MeshSource",
+      "description": "The base head mesh the views are projected onto."
+    },
+    "name": {
+      "default": "head",
+      "description": "Pack name: the outputs are `<name>.pack.json`, `<name>.scene.json`,\n`<name>.glb` and so on. Lowercase letters, digits, `-` and `_`.",
+      "type": "string"
+    },
+    "output": {
+      "$ref": "#/$defs/OutputSpec",
+      "default": {
+        "dir": "out",
+        "preview": true
+      },
+      "description": "Where and what to write."
+    },
+    "provider": {
+      "$ref": "#/$defs/Provider",
+      "default": {
+        "local": {
+          "dir": "."
+        }
+      },
+      "description": "Where the view images come from. Default: files next to the recipe."
+    },
+    "refine": {
+      "$ref": "#/$defs/RefineParams",
+      "default": {
+        "max_iterations": 4
+      },
+      "description": "The evaluate, decide, correct loop of `motion-sdk photogrammetry\nrefine`."
+    },
+    "resolution": {
+      "$ref": "#/$defs/Resolution",
+      "default": 2048,
+      "description": "Edge of every baked map in texels: a power of two from 64 to 8192,\nor `\"1k\"`, `\"2k\"`, `\"4k\"`, `\"8k\"`. Default 2048."
+    },
+    "seed": {
+      "default": 0,
+      "description": "Seed for the procedural pore detail. Same recipe, same seed, same\nbytes.",
+      "format": "uint64",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "views": {
+      "description": "The neutral, delighted turnaround. At least one view; a front view\nplus three-quarters and profiles covers the face.",
+      "items": {
+        "$ref": "#/$defs/ViewSpec"
+      },
+      "type": "array"
+    },
+    "wrinkles": {
+      "$ref": "#/$defs/WrinkleParams",
+      "default": {
+        "albedo_floor": 0.004000000189989805,
+        "albedo_range": 0.25,
+        "mask_gain": 1.0,
+        "noise_floor": 0.004000000189989805,
+        "normal_strength": 8.0
+      },
+      "description": "Expression wrinkle deltas."
+    }
+  },
+  "required": [
+    "mesh",
+    "views"
+  ],
+  "title": "Motion SDK Photogrammetry Recipe",
+  "type": "object"
+}

@@ -1,0 +1,474 @@
+{
+  "$defs": {
+    "Bound": {
+      "description": "Which side of the threshold passes.",
+      "enum": [
+        "at_least",
+        "at_most"
+      ],
+      "type": "string"
+    },
+    "Check": {
+      "description": "One measured number against its threshold.",
+      "properties": {
+        "bound": {
+          "$ref": "#/$defs/Bound"
+        },
+        "check": {
+          "$ref": "#/$defs/CheckKind"
+        },
+        "expression": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "`<check>:<subject>`, unique within a report (`clipping:front`,\n`seam_energy:albedo`, `wrinkle_snr:smile`).",
+          "type": "string"
+        },
+        "image": {
+          "description": "The image's provider id: the view id, or `<expression>_<view>` for\nan expression image. `regenerate_views` takes these.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "params": {
+          "description": "Recipe parameters (`section.field`) a `tune_stage` can change to\nmove this check; empty when only new images or landmarks help.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "skipped": {
+          "description": "Not measured (the message says why); counts as passed.",
+          "type": "boolean"
+        },
+        "stage": {
+          "description": "`views` for checks on input images, else the stage whose output was\nmeasured (`albedo`, `maps`, `wrinkle:<expression>`).",
+          "type": "string"
+        },
+        "threshold": {
+          "format": "double",
+          "type": "number"
+        },
+        "value": {
+          "format": "double",
+          "type": "number"
+        },
+        "view_id": {
+          "description": "The neutral view the image belongs to.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "check",
+        "stage",
+        "value",
+        "threshold",
+        "bound",
+        "passed",
+        "message"
+      ],
+      "type": "object"
+    },
+    "CheckKind": {
+      "description": "What a check measures.",
+      "oneOf": [
+        {
+          "const": "clipping",
+          "description": "Share of the visible skin clipped white or crushed black.",
+          "type": "string"
+        },
+        {
+          "const": "exposure",
+          "description": "Exposure difference from the reference view, in stops.",
+          "type": "string"
+        },
+        {
+          "const": "white_balance",
+          "description": "Red/green or blue/green difference from the reference view, in\nstops.",
+          "type": "string"
+        },
+        {
+          "const": "shading",
+          "description": "Directional shading on the skin (lighting flatness), in stops per\nunit normal.",
+          "type": "string"
+        },
+        {
+          "const": "shadows",
+          "description": "Share of the skin a stop or more darker than the shading fit (cast\nshadows).",
+          "type": "string"
+        },
+        {
+          "const": "sharpness",
+          "description": "Sharpness relative to the median neutral view.",
+          "type": "string"
+        },
+        {
+          "const": "resolution",
+          "description": "Image pixels per map texel across the face.",
+          "type": "string"
+        },
+        {
+          "const": "expression_delta",
+          "description": "How much an expression image differs from its neutral view inside\nthe expression's regions.",
+          "type": "string"
+        },
+        {
+          "const": "face_coverage",
+          "description": "Share of the front of the face some view sees.",
+          "type": "string"
+        },
+        {
+          "const": "coverage",
+          "description": "Share of the whole UV layout some view sees.",
+          "type": "string"
+        },
+        {
+          "const": "holes",
+          "description": "Black texels inside the UV layout plus non-finite bake statistics.",
+          "type": "string"
+        },
+        {
+          "const": "seam_energy",
+          "description": "Luminance step across view boundaries over the step inside views.",
+          "type": "string"
+        },
+        {
+          "const": "pore_energy",
+          "description": "High-frequency energy of the detail normal over the skin.",
+          "type": "string"
+        },
+        {
+          "const": "lip_mask",
+          "description": "Overlap of the lip mask with the landmark lip prior.",
+          "type": "string"
+        },
+        {
+          "const": "wrinkle_snr",
+          "description": "Relief change inside an expression's regions over the change\noutside them.",
+          "type": "string"
+        }
+      ]
+    },
+    "ContactSheet": {
+      "description": "Every view, expression image and key map side by side in one PNG.",
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "tiles": {
+          "items": {
+            "$ref": "#/$defs/Tile"
+          },
+          "type": "array"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "width",
+        "height",
+        "tiles"
+      ],
+      "type": "object"
+    },
+    "DecisionAction": {
+      "description": "What to do next. Single-key objects: `{\"accept\": {}}`,\n`{\"regenerate_views\": {...}}`, `{\"tune_stage\": {...}}`,\n`{\"abort\": {...}}` (CamelCase keys are accepted too).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Keep this run's outputs and stop.",
+          "properties": {
+            "accept": {
+              "additionalProperties": false,
+              "type": "object"
+            }
+          },
+          "required": [
+            "accept"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Ask the provider for these images again (view ids, or\n`<expression>_<view>` for expression images); every other image is\nreused. Needs a `command` provider.",
+          "properties": {
+            "regenerate_views": {
+              "additionalProperties": false,
+              "properties": {
+                "prompt_adjustments": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Per image id: text added to the recipe's prompt.",
+                  "type": "object"
+                },
+                "view_ids": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "view_ids"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "regenerate_views"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Change parameters of one stage and rerun it and what depends on it:\n`albedo` takes `bake` fields, `maps` takes `maps` fields, `wrinkles`\ntakes `wrinkles` fields (`feather` or `bake.feather`).",
+          "properties": {
+            "tune_stage": {
+              "additionalProperties": false,
+              "properties": {
+                "param_overrides": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "stage": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "stage",
+                "param_overrides"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tune_stage"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stop without accepting.",
+          "properties": {
+            "abort": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "abort"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EvalReport": {
+      "description": "`eval/report.json`.",
+      "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "type": "array"
+        },
+        "contact_sheet": {
+          "$ref": "#/$defs/ContactSheet"
+        },
+        "failed": {
+          "description": "Ids of the failed checks, in report order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "passed": {
+          "description": "Every check passed.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "format",
+        "name",
+        "passed",
+        "failed",
+        "checks",
+        "contact_sheet"
+      ],
+      "type": "object"
+    },
+    "HistoryEntry": {
+      "description": "An earlier iteration of the same loop.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/DecisionAction"
+        },
+        "failed": {
+          "description": "Ids of the checks that failed.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "iteration": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "iteration",
+        "failed",
+        "action"
+      ],
+      "type": "object"
+    },
+    "Tile": {
+      "description": "A tile of the contact sheet.",
+      "properties": {
+        "failed": {
+          "description": "A check on this image failed (drawn with a red border).",
+          "type": "boolean"
+        },
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "source": {
+          "description": "The file shown, relative to the output directory (or `{out}/...`\nfor generated images, like the manifest).",
+          "type": "string"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "x": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "y": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "source",
+        "x",
+        "y",
+        "width",
+        "height",
+        "failed"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-judge-input.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What `motion-sdk photogrammetry refine --agent` writes to the judge's stdin after each iteration",
+  "properties": {
+    "files": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Absolute paths: `report`, `contact_sheet`, `manifest`, `pack`,\n`albedo`, `coverage`, `normal_detail`, `roughness`, `thickness`,\n`lip_mask`, `wrinkle_<expression>_normal` and `_albedo`.",
+      "type": "object"
+    },
+    "format": {
+      "type": "string"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/HistoryEntry"
+      },
+      "type": "array"
+    },
+    "iteration": {
+      "description": "1-based.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "max_iterations": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "out_dir": {
+      "description": "Absolute output directory.",
+      "type": "string"
+    },
+    "regenerable": {
+      "description": "Image ids `regenerate_views` may name (images the provider\ngenerates); empty with a `local` provider.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "report": {
+      "$ref": "#/$defs/EvalReport"
+    },
+    "tunable": {
+      "additionalProperties": true,
+      "description": "Current parameters of each stage `tune_stage` may name.",
+      "type": "object"
+    }
+  },
+  "required": [
+    "format",
+    "iteration",
+    "max_iterations",
+    "out_dir",
+    "report",
+    "files",
+    "regenerable",
+    "tunable",
+    "history"
+  ],
+  "title": "Motion SDK Photogrammetry Judge Input",
+  "type": "object"
+}

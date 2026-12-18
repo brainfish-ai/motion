@@ -1,0 +1,28 @@
+[package]
+name = "motion-sdk-photogrammetry"
+description = "Motion SDK virtual photogrammetry: bake a multi-view portrait turnaround onto a head mesh's UVs as a deterministic, content-addressed head asset pack (albedo, detail normal, roughness, thickness, lip mask and expression wrinkle deltas). Native only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec = { workspace = true, features = ["authoring"] }
+# glTF import (meshes, UVs, ARKit-named morph targets) and image decoding.
+motion-sdk-render = { workspace = true, features = ["models"] }
+# Streaming SHA-256 for the content-addressed manifest.
+motion-sdk-assets.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+schemars.workspace = true
+png.workspace = true
+glam.workspace = true
+# Pure-Rust trig and powers: maps hash the same on every platform.
+libm = "0.2"
+
+[lints]
+workspace = true

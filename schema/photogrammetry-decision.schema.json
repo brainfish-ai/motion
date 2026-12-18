@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "DecisionAction": {
+      "description": "What to do next. Single-key objects: `{\"accept\": {}}`,\n`{\"regenerate_views\": {...}}`, `{\"tune_stage\": {...}}`,\n`{\"abort\": {...}}` (CamelCase keys are accepted too).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Keep this run's outputs and stop.",
+          "properties": {
+            "accept": {
+              "additionalProperties": false,
+              "type": "object"
+            }
+          },
+          "required": [
+            "accept"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Ask the provider for these images again (view ids, or\n`<expression>_<view>` for expression images); every other image is\nreused. Needs a `command` provider.",
+          "properties": {
+            "regenerate_views": {
+              "additionalProperties": false,
+              "properties": {
+                "prompt_adjustments": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Per image id: text added to the recipe's prompt.",
+                  "type": "object"
+                },
+                "view_ids": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "view_ids"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "regenerate_views"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Change parameters of one stage and rerun it and what depends on it:\n`albedo` takes `bake` fields, `maps` takes `maps` fields, `wrinkles`\ntakes `wrinkles` fields (`feather` or `bake.feather`).",
+          "properties": {
+            "tune_stage": {
+              "additionalProperties": false,
+              "properties": {
+                "param_overrides": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "stage": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "stage",
+                "param_overrides"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "tune_stage"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Stop without accepting.",
+          "properties": {
+            "abort": {
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "abort"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/photogrammetry-decision.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A judge's answer on stdout: accept, regenerate views, tune a stage or abort, with a rationale",
+  "properties": {
+    "action": {
+      "$ref": "#/$defs/DecisionAction"
+    },
+    "rationale": {
+      "default": "",
+      "description": "Why, for the decision log.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "action"
+  ],
+  "title": "Motion SDK Photogrammetry Decision",
+  "type": "object"
+}

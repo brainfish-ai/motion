@@ -1,0 +1,556 @@
+{
+  "$defs": {
+    "CameraPose": {
+      "additionalProperties": false,
+      "description": "A solved camera, as written to `cameras.json`.",
+      "properties": {
+        "fov": {
+          "description": "Vertical field of view in degrees (perspective).",
+          "format": "double",
+          "type": "number"
+        },
+        "height": {
+          "description": "Image height in pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ortho_height": {
+          "description": "Visible height in model units (orthographic).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "orthographic": {
+          "description": "`true` for orthographic.",
+          "type": "boolean"
+        },
+        "position": {
+          "description": "Eye position in model space.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "target": {
+          "description": "Point the camera looks at.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "up": {
+          "description": "Up vector (roll).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "width": {
+          "description": "Image width in pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "position",
+        "target",
+        "up",
+        "fov",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "ColorSpace": {
+      "description": "How a map's values are encoded.",
+      "oneOf": [
+        {
+          "const": "srgb",
+          "description": "Colour, sRGB encoded.",
+          "type": "string"
+        },
+        {
+          "const": "linear",
+          "description": "Data: normals, masks, roughness.",
+          "type": "string"
+        }
+      ]
+    },
+    "Driver": {
+      "additionalProperties": false,
+      "description": "An ARKit blendshape driving a wrinkle map.",
+      "properties": {
+        "blendshape": {
+          "description": "ARKit blendshape name.",
+          "type": "string"
+        },
+        "peak": {
+          "description": "The blendshape's weight in the photographed expression: the map\nshows at full strength when the live weight reaches it.",
+          "format": "float",
+          "type": "number"
+        },
+        "side": {
+          "$ref": "#/$defs/Side",
+          "description": "`left`: only where `wrinkle_sides` is white; `right`: where it is\nblack; `both`: everywhere."
+        }
+      },
+      "required": [
+        "blendshape",
+        "peak",
+        "side"
+      ],
+      "type": "object"
+    },
+    "FitStats": {
+      "additionalProperties": false,
+      "description": "Landmark fit of a camera.",
+      "properties": {
+        "landmarks": {
+          "description": "Landmarks the fit used.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rms_after_px": {
+          "description": "RMS reprojection error after the fit, in pixels.",
+          "format": "double",
+          "type": "number"
+        },
+        "rms_before_px": {
+          "description": "RMS reprojection error of the nominal pose, in pixels.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "landmarks",
+        "rms_before_px",
+        "rms_after_px"
+      ],
+      "type": "object"
+    },
+    "PackFile": {
+      "additionalProperties": false,
+      "description": "A file in the output directory and its hash.",
+      "properties": {
+        "path": {
+          "description": "Relative to the pack file.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the file.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "PackLandmark": {
+      "additionalProperties": false,
+      "description": "A landmark in model space.",
+      "properties": {
+        "estimated": {
+          "description": "Estimated from the mesh bounds rather than given in the recipe.",
+          "type": "boolean"
+        },
+        "position": {
+          "description": "Model-space position.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "position"
+      ],
+      "type": "object"
+    },
+    "PackMap": {
+      "additionalProperties": false,
+      "description": "A baked map.",
+      "properties": {
+        "channels": {
+          "description": "What the channels hold.",
+          "type": "string"
+        },
+        "color_space": {
+          "$ref": "#/$defs/ColorSpace",
+          "description": "How to sample it."
+        },
+        "path": {
+          "description": "Relative to the pack file.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "SHA-256 of the PNG.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "color_space",
+        "channels"
+      ],
+      "type": "object"
+    },
+    "PackMaps": {
+      "additionalProperties": false,
+      "description": "Every map of the pack.",
+      "properties": {
+        "albedo": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Delit base colour, blended from every view."
+        },
+        "coverage": {
+          "$ref": "#/$defs/PackMap",
+          "description": "How well the views saw each texel (green), its best view (blue)."
+        },
+        "lip_mask": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Grey mask of the lips' red."
+        },
+        "metallic_roughness": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Roughness in green, ready for a material's `metallic_roughness_map`."
+        },
+        "normal_detail": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Tangent-space detail normal (+Y green up)."
+        },
+        "roughness": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Grey roughness."
+        },
+        "thickness": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Grey thickness for subsurface: white is thin (ears, nostrils)."
+        },
+        "wrinkle_sides": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PackMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Left/right split for one-sided wrinkle drivers (present with\nexpressions)."
+        }
+      },
+      "required": [
+        "albedo",
+        "normal_detail",
+        "roughness",
+        "metallic_roughness",
+        "thickness",
+        "lip_mask",
+        "coverage"
+      ],
+      "type": "object"
+    },
+    "PackWrinkle": {
+      "additionalProperties": false,
+      "description": "Wrinkle maps for one expression. At runtime, per texel:\n`w = clamp(max over drivers of (weight / peak) * side, 0, 1)`, then\n`normal = blend(normal_detail, slerp(flat, wrinkle normal, w))` and\n`albedo += w * albedo_range * (wrinkle albedo * 2 - 1)` in linear light.",
+      "properties": {
+        "albedo": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Linear albedo delta, `128` = no change."
+        },
+        "albedo_range": {
+          "description": "Linear albedo change at `0` or `255` in `albedo`.",
+          "format": "float",
+          "type": "number"
+        },
+        "drivers": {
+          "description": "Blendshapes that fade the maps in: the strongest wins.",
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Expression name from the recipe.",
+          "type": "string"
+        },
+        "normal": {
+          "$ref": "#/$defs/PackMap",
+          "description": "Tangent-space normal delta (flat `128, 128, 255` where nothing\nchanges)."
+        },
+        "preview_albedo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PackMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The albedo and normal with this expression applied at full weight."
+        },
+        "preview_normal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PackMap"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The detail normal with this expression applied at full weight."
+        },
+        "regions": {
+          "description": "Regions the maps were kept to.",
+          "items": {
+            "$ref": "#/$defs/Region"
+          },
+          "type": "array"
+        },
+        "weights": {
+          "additionalProperties": {
+            "format": "float",
+            "type": "number"
+          },
+          "description": "The ARKit weights of the photographed expression.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "weights",
+        "regions",
+        "drivers",
+        "normal",
+        "albedo",
+        "albedo_range"
+      ],
+      "type": "object"
+    },
+    "Region": {
+      "description": "A named face region.",
+      "oneOf": [
+        {
+          "enum": [
+            "lips",
+            "nose",
+            "forehead",
+            "crows_feet_left",
+            "crows_feet_right",
+            "under_eye_left",
+            "under_eye_right",
+            "cheek_left",
+            "cheek_right",
+            "nasolabial_left",
+            "nasolabial_right",
+            "marionette_left",
+            "marionette_right",
+            "chin",
+            "ear_left",
+            "ear_right",
+            "scalp",
+            "neck"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "perioral",
+          "description": "Skin around the lips (pucker lines).",
+          "type": "string"
+        },
+        {
+          "const": "t_zone",
+          "description": "Forehead centre, glabella and nose: the oily zone.",
+          "type": "string"
+        },
+        {
+          "const": "glabella",
+          "description": "Between the brows (frown lines).",
+          "type": "string"
+        },
+        {
+          "const": "bunny_lines",
+          "description": "Sides of the nose bridge (sneer lines).",
+          "type": "string"
+        }
+      ]
+    },
+    "Side": {
+      "description": "Which side of the face a blendshape moves.",
+      "enum": [
+        "left",
+        "right",
+        "both"
+      ],
+      "type": "string"
+    },
+    "ViewCamera": {
+      "additionalProperties": false,
+      "description": "A solved neutral view camera.",
+      "properties": {
+        "distance": {
+          "description": "Camera distance from the orbit target in model units.",
+          "format": "double",
+          "type": "number"
+        },
+        "fit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FitStats"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Landmark fit, when the view had landmarks."
+        },
+        "id": {
+          "description": "View id from the recipe.",
+          "type": "string"
+        },
+        "image": {
+          "description": "The image, as listed in the manifest's inputs.",
+          "type": "string"
+        },
+        "pitch": {
+          "description": "Degrees; positive looks down on the head.",
+          "format": "double",
+          "type": "number"
+        },
+        "pose": {
+          "$ref": "#/$defs/CameraPose",
+          "description": "The camera the view was projected from."
+        },
+        "roll": {
+          "description": "Degrees around the view axis.",
+          "format": "double",
+          "type": "number"
+        },
+        "yaw": {
+          "description": "Orbit angles in degrees, after the landmark fit.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "image",
+        "yaw",
+        "pitch",
+        "roll",
+        "distance",
+        "pose"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/head-pack.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A baked head asset: mesh, PBR and skin maps, and wrinkle maps bound to ARKit blendshapes",
+  "properties": {
+    "format": {
+      "description": "`motion-sdk-head-pack/1`.",
+      "type": "string"
+    },
+    "iod": {
+      "description": "Inter-ocular distance in model units.",
+      "format": "double",
+      "type": "number"
+    },
+    "landmarks": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PackLandmark"
+      },
+      "description": "3D landmarks on the mesh.",
+      "type": "object"
+    },
+    "maps": {
+      "$ref": "#/$defs/PackMaps",
+      "description": "Texture maps, all `resolution` square."
+    },
+    "material": {
+      "description": "The textures and material alone, to merge into another scene.",
+      "type": "string"
+    },
+    "mesh": {
+      "$ref": "#/$defs/PackFile",
+      "description": "The head as GLB, with its morph targets."
+    },
+    "morph_targets": {
+      "description": "The mesh's morph target names (ARKit names drive `model.morph`).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "name": {
+      "description": "Pack name from the recipe.",
+      "type": "string"
+    },
+    "preview": {
+      "description": "The neutral head next to every expression at full weight.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "resolution": {
+      "description": "Edge of every map in texels.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "scene": {
+      "description": "Ready-to-render scene with the head and its maps.",
+      "type": "string"
+    },
+    "views": {
+      "description": "The solved camera of every view.",
+      "items": {
+        "$ref": "#/$defs/ViewCamera"
+      },
+      "type": "array"
+    },
+    "wrinkles": {
+      "description": "Expression wrinkle deltas and the blendshapes that drive them.",
+      "items": {
+        "$ref": "#/$defs/PackWrinkle"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "name",
+    "resolution",
+    "mesh",
+    "maps",
+    "landmarks",
+    "iod",
+    "views",
+    "scene",
+    "material"
+  ],
+  "title": "Motion SDK Head Pack",
+  "type": "object"
+}
