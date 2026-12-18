@@ -12,10 +12,10 @@
 // shots), `music` (a soundtrack the stage plays in step, behind a sound button) and `credit` (asset attribution shown under the stage). `pointer`
 // and `actions` read the example's exports of those names (lib/live.ts):
 // empties that follow the pointer, and buttons that patch the scene.
-// Film demos set `video` instead of having a typed example: an MP4 rendered by
-// the CLI, played in a native <video> (the engine never loads). Their source
-// lives in examples/<id>/ (linked by `source`), `facts` list how it was made,
-// and the card `poster` is a WebP of the film's first frame.
+// Film demos set `video`: a committed MP4 of a scene too heavy for the live
+// stage (over the scene budget in lib/scene-budget.mjs), played in a native
+// <video> (the engine never loads). `source` links the scene on GitHub, `facts`
+// list how it was made, and the card `poster` is a WebP still from the film.
 /**
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, file?: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
@@ -63,6 +63,21 @@ const CPP_STYLES_CREDIT = {
 
 /** @type {Demo[]} */
 export const demos = [
+  {
+    id: "physics-tower-strike", title: "Tower Strike", category: "Showcase",
+    description: "A 10 m medieval keep of 2,182 individual stone blocks on a highland knoll, breached by a 220-tonne granite boulder: the v0.5.0 rigid-body engine with convex-hull and triangle-mesh colliders, islands and sleeping, and sun-lit dust. Every block is a dynamic body, which is more than the live stage holds, so this is the native render of the typed scene.",
+    href: "/docs/features/physics", poster: "/renders/demos/physics-tower-strike.webp",
+    video: { src: "/renders/demos/physics-tower-strike.mp4", poster: "/renders/demos/physics-tower-strike.jpg", width: 840, height: 472 },
+    source: "https://github.com/brainfish-ai/motion/blob/main/examples/ts/physics-tower-strike.ts",
+    facts: [
+      ["Bodies", "2,182 dynamic box-collider stone blocks at 2,400 kg/m³ and one 220 t granite boulder (`collider: \"convex\"`)"],
+      ["Ground", "11 static triangle-mesh colliders (`collider: \"mesh\"`) for the hillside, the knoll and the bedrock outcrops"],
+      ["Solver", "Deterministic fixed 120 Hz step with a spatial-hash broadphase, island solver and sleeping: same scene, same rubble"],
+      ["Dust", "Five bursts of sun-lit, shadow-receiving dust (`preset: \"dust\"`, `lit: true`) timed to the breach and collapse"],
+      ["Textures", "Original tileable PBR sets and a golden-hour sky generated with Nano Banana 3"],
+      ["Film", "7.2 s excerpt at 30 fps, rendered on a Mac GPU"],
+    ],
+  },
   {
     id: "polar-explorer",
     title: "Polar explorer",

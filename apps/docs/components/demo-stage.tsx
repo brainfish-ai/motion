@@ -365,7 +365,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     setFilmData(null)
     if (demo.video) {
       setSceneBg("#000")
-      setStatus(`${demo.title} · a film rendered by Motion SDK. Press play for sound.`)
+      setStatus(`${demo.title} · a film rendered by Motion SDK.`)
       return
     }
     setLoading(true)
@@ -579,7 +579,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         {shown?.walk && touchUi && ready && <WalkPad onPress={(key, on) => walk.current?.press(key, on)} />}
       </div>
       <div className="demo-bar demo-hud">
-        {shown?.video ? <><div className="demo-controls">{shown.source && <a className="button button-primary" href={shown.source} target="_blank" rel="noreferrer">Source on GitHub ↗</a>}</div><span className="muted demo-hint demo-views">Rendered headless by the Motion SDK CLI · no post-process overlays</span></>
+        {shown?.video ? <><div className="demo-controls">{shown.source && <a className="button button-primary" href={shown.source} target="_blank" rel="noreferrer">Source on GitHub ↗</a>}</div><span className="muted demo-hint demo-views">Rendered natively by Motion SDK · too heavy for the live stage, so it plays as a film</span></>
         : <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>}
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
