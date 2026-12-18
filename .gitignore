@@ -15,6 +15,3 @@ packages/plugin-img2scene/demos/*/reference.json
 /examples/face/ict/head.glb
 /examples/face-realistic-*-rhubarb.json
 /examples/face-speech-*.json
-/examples/gpt-63-astra/scene.json
-/examples/gpt-63-astra/*.png
-/examples/gpt-63-astra/*.mp4

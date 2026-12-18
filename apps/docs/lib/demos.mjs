@@ -12,10 +12,10 @@
 // shots), `music` (a soundtrack the stage plays in step, behind a sound button) and `credit` (asset attribution shown under the stage). `pointer`
 // and `actions` read the example's exports of those names (lib/live.ts):
 // empties that follow the pointer, and buttons that patch the scene.
-// Film demos set `video` instead of having a typed example: an MP4 rendered by
-// the CLI, played in a native <video> (the engine never loads). Their source
-// lives in examples/<id>/ (linked by `source`), `facts` list how it was made,
-// and the card `poster` is a WebP of the film's first frame.
+// Film demos set `video`: a committed MP4 of a scene too heavy for the live
+// stage (over the scene budget in lib/scene-budget.mjs), played in a native
+// <video> (the engine never loads). `source` links the scene on GitHub, `facts`
+// list how it was made, and the card `poster` is a WebP still from the film.
 /**
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
  * @typedef {{ id: string, file?: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
@@ -64,18 +64,18 @@ const CPP_STYLES_CREDIT = {
 /** @type {Demo[]} */
 export const demos = [
   {
-    id: "gpt-63-astra", title: "GPT-6.3 Astra × Seven Wonders", category: "Showcase",
-    description: "A 20-second launch film written end to end by GPT-6.3 Astra: an OpenAI emblem opens it, a little robot collects four rival coins (Gemini, Anthropic, DeepSeek, Mistral) across the Seven Wonders of the World, and it closes on an OpenAI × Motion SDK end card. Every frame is rendered natively by Motion SDK, with no post-process overlays.",
-    href: "/docs/agents/build-with-an-agent", poster: "/renders/demos/gpt-63-astra.webp",
-    video: { src: "/renders/demos/gpt-63-astra.mp4", poster: "/renders/demos/gpt-63-astra.jpg", width: 1920, height: 1080 },
-    source: "https://github.com/brainfish-ai/motion/tree/main/examples/gpt-63-astra",
+    id: "physics-tower-strike", title: "Tower Strike", category: "Showcase",
+    description: "A 10 m medieval keep of 2,182 individual stone blocks on a highland knoll, breached by a 220-tonne granite boulder: the v0.5.0 rigid-body engine with convex-hull and triangle-mesh colliders, islands and sleeping, and sun-lit dust. Every block is a dynamic body, which is more than the live stage holds, so this is the native render of the typed scene.",
+    href: "/docs/features/physics", poster: "/renders/demos/physics-tower-strike.webp",
+    video: { src: "/renders/demos/physics-tower-strike.mp4", poster: "/renders/demos/physics-tower-strike.jpg", width: 840, height: 472 },
+    source: "https://github.com/brainfish-ai/motion/blob/main/examples/ts/physics-tower-strike.ts",
     facts: [
-      ["Authored by", "`openai/gpt-6.3-astra` via Vercel AI Gateway, across 5 self-critique passes over one Python scene generator"],
-      ["Scene", "609 nodes, 466 animation tracks, 14 shots"],
-      ["Validation", "`motion-sdk validate --final`: 0 errors, 0 warnings"],
-      ["Backdrops", "The Seven Wonders of the World (Great Wall, Petra, Colosseum, Chichén Itzá, Machu Picchu, Taj Mahal, Christ the Redeemer), generated with Nano Banana 3"],
-      ["Post-process", "None: zero overlays. The emblem, coins, logos and end card are native scene nodes"],
-      ["Output", "1920×1080, 30 fps, 20.2 s, rendered headless by the Motion SDK CLI"],
+      ["Bodies", "2,182 dynamic box-collider stone blocks at 2,400 kg/m³ and one 220 t granite boulder (`collider: \"convex\"`)"],
+      ["Ground", "11 static triangle-mesh colliders (`collider: \"mesh\"`) for the hillside, the knoll and the bedrock outcrops"],
+      ["Solver", "Deterministic fixed 120 Hz step with a spatial-hash broadphase, island solver and sleeping: same scene, same rubble"],
+      ["Dust", "Five bursts of sun-lit, shadow-receiving dust (`preset: \"dust\"`, `lit: true`) timed to the breach and collapse"],
+      ["Textures", "Original tileable PBR sets and a golden-hour sky generated with Nano Banana 3"],
+      ["Film", "7.2 s excerpt at 30 fps, rendered on a Mac GPU"],
     ],
   },
   {
@@ -123,7 +123,7 @@ export const demos = [
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },
   { id: "rig-octopus", title: "Rigged octopus", category: "Characters & Worlds", description: "IK chains and constraints animate eight tentacles from a few goals.", href: "/docs/guides/walk-cycle", poster: "/renders/demos/rig-octopus.gif" },
   { id: "city-block", title: "City block", category: "Characters & Worlds", description: "Prefabs, paths and a shot list make a small living world.", href: "/docs/features/prefabs", poster: "/renders/demos/city-block.gif" },
-  { id: "world-taste-valley", title: "World taste: the valley", category: "Characters & Worlds", description: "A golden-hour mountain valley with a lake, wind in the grass and pines on the slopes. Based on world-taste by Prasenjit (@prasenx), MIT licensed.", href: "/docs/features/terrain", poster: "/renders/demos/world-taste-valley.webp", still: 5.2, director: true, credit: { label: "Based on", text: "world-taste", href: "https://github.com/StarKnightt/world-taste", author: { name: "Prasenjit", handle: "@prasenx", href: "https://x.com/prasenx" }, license: "MIT", licenseHref: "https://github.com/StarKnightt/world-taste/blob/main/LICENSE", note: "Port of the valley template. Procedural geometry only; no upstream assets were copied." } },
+  { id: "world-taste-valley", title: "World taste: the valley", category: "Characters & Worlds", description: "A golden-hour mountain valley with a lake, wind in the grass and pines on the slopes. Based on world-taste by Prasenjit (@prasenx), MIT licensed.", href: "/docs/features/terrain", poster: "/renders/demos/world-taste-valley.webp", still: 24.5, director: true, credit: { label: "Based on", text: "world-taste", href: "https://github.com/StarKnightt/world-taste", author: { name: "Prasenjit", handle: "@prasenx", href: "https://x.com/prasenx" }, license: "MIT", licenseHref: "https://github.com/StarKnightt/world-taste/blob/main/LICENSE", note: "Port of the valley template. Procedural geometry only; no upstream assets were copied." } },
   { id: "world-taste-meadow", title: "World taste: meadow lake", category: "Characters & Worlds", description: "A spring meadow around a bowl lake, with wind in the grass and trees on the shore. Based on world-taste by Prasenjit (@prasenx), MIT licensed.", href: "/docs/features/scatter", poster: "/renders/demos/world-taste-meadow.webp", still: 1.2, director: true, credit: { label: "Based on", text: "world-taste", href: "https://github.com/StarKnightt/world-taste", author: { name: "Prasenjit", handle: "@prasenx", href: "https://x.com/prasenx" }, license: "MIT", licenseHref: "https://github.com/StarKnightt/world-taste/blob/main/LICENSE", note: "Port of the meadow-lake example. Procedural geometry only; no upstream assets were copied." } },
   { id: "physics-cloth", title: "Cloth", category: "Physics", description: "A cloth sheet drapes and settles, simulated deterministically.", href: "/docs/features/physics", poster: "/renders/demos/physics-cloth.gif" },
   { id: "physics-flag", title: "Flag in the wind", category: "Physics", description: "Wind forces ripple a pinned flag.", href: "/docs/features/physics", poster: "/renders/demos/physics-flag.gif" },
