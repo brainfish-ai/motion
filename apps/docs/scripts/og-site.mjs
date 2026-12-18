@@ -2,8 +2,9 @@
 // page, in the same style as og-learn.mjs: near-black, Geist, the demo's own
 // render (its poster in public/renders/demos/) on the right. Output goes to
 // public/og/default.jpg and public/og/demos/<id>.jpg. Run with
-// `node scripts/og-site.mjs` after changing lib/demos.mjs. Set OG_CHROME to a
-// Chrome binary if Playwright's browser is not installed.
+// `node scripts/og-site.mjs` after changing lib/demos.mjs, or
+// `node scripts/og-site.mjs <id>...` to write only those demos' cards. Set
+// OG_CHROME to a Chrome binary if Playwright's browser is not installed.
 import { mkdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { chromium } from "@playwright/test"
@@ -16,8 +17,11 @@ const font = (file) => `data:font/ttf;base64,${readFileSync(path.join(fontDir, f
 const mono = `data:font/ttf;base64,${readFileSync(path.join(docsRoot, "../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Regular.ttf")).toString("base64")}`
 const mimes = { ".webp": "image/webp", ".gif": "image/gif", ".png": "image/png", ".jpg": "image/jpeg" }
 
-const cards = [{ file: "default.jpg", eyebrow: "Agent-first motion graphics", title: "A library of motion for agents.", poster: "/renders/demos/tokyo-after-dark.webp" }]
-for (const d of demos) cards.push({ file: `demos/${d.id}.jpg`, eyebrow: `${d.video ? "Film" : "Live demo"} · ${d.category}`, title: d.title, poster: d.poster })
+const only = process.argv.slice(2)
+const unknown = only.filter((id) => !demos.some((d) => d.id === id))
+if (unknown.length) throw new Error(`no demo with id ${unknown.join(", ")}`)
+const cards = only.length ? [] : [{ file: "default.jpg", eyebrow: "Agent-first motion graphics", title: "A library of motion for agents.", poster: "/renders/demos/tokyo-after-dark.webp" }]
+for (const d of demos) if (!only.length || only.includes(d.id)) cards.push({ file: `demos/${d.id}.jpg`, eyebrow: `${d.video ? "Film" : "Live demo"} · ${d.category}`, title: d.title, poster: d.poster })
 
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 const html = ({ eyebrow, title, stillUri }) => `<!doctype html><html><head><style>
