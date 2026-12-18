@@ -1180,7 +1180,10 @@ impl BvhClip {
                 }
             }
 
-            // Optional floor clamp: prevent feet from sinking below the rest floor plane.
+            // Optional ground contact: keep the lower foot exactly as high above the
+            // rest floor as the source's lower foot (scaled), so differing pelvis
+            // pivots and leg proportions neither sink nor float a planted foot, and
+            // never let a foot sink below the floor.
             if plant_feet && pelvis_trans.len() >= 3 {
                 if let Some(dp) = pelvis_dst {
                     let mut foot_min_up = f32::INFINITY;
@@ -1193,8 +1196,22 @@ impl BvhClip {
                             foot_min_up = foot_min_up.min(posed_foot_up - sole_offset);
                         }
                     }
-                    if foot_min_up.is_finite() && foot_min_up < dst_lowest_up {
-                        let lift = (dst_lowest_up - foot_min_up) * dst_up;
+                    let src_inv = src_frame.inverse();
+                    let src_clearance = [HumanoidBone::LFoot, HumanoidBone::RFoot]
+                        .into_iter()
+                        .filter_map(|b| src_bones[b as usize])
+                        .map(|sj| {
+                            (src_inv * (src_pos_raw[sj] * self.unit_scale)).y
+                                - (src_inv * src_rest[sj]).y
+                        })
+                        .fold(f32::INFINITY, f32::min);
+                    let ground = if src_clearance.is_finite() {
+                        dst_lowest_up + src_clearance.max(0.0) * hip_scale
+                    } else {
+                        dst_lowest_up.max(foot_min_up)
+                    };
+                    if foot_min_up.is_finite() && (foot_min_up - ground).abs() > 1e-5 {
+                        let lift = (ground - foot_min_up) * dst_up;
                         let parent_world = target.nodes[dp]
                             .parent
                             .map_or(Mat4::IDENTITY, |p| posed_world[p]);
@@ -1309,10 +1326,16 @@ fn character_frame_from_positions(
         .or(bones[HumanoidBone::Chest as usize])
         .or(bones[HumanoidBone::Spine as usize])
         .map(|i| pos[i]);
-    let up = match (pelvis_p, upper_p) {
+    let mut up = match (pelvis_p, upper_p) {
         (Some(p), Some(u)) if (u - p).length_squared() > 1e-4 => (u - p).normalize(),
         _ => Vec3::Y,
     };
+    // glTF and BVH are Y-up. A stooped rest posture (head a few degrees forward of
+    // the pelvis) must not tilt the whole retargeted pose, or feet placed away from
+    // the pelvis sink into / float off the floor. Per-bone alignment absorbs the stoop.
+    if up.dot(Vec3::Y) > 0.906 {
+        up = Vec3::Y;
+    }
 
     // Lateral axis: right -> left (shoulders or thighs), fallback +X.
     let left_p = bones[HumanoidBone::LUpperArm as usize]
@@ -1753,6 +1776,93 @@ Frame Time: 0.0333333
             assert!(
                 disp.is_finite() && disp > 0.2,
                 "{file}: expected dramatic hand displacement across kata poses, disp={disp}"
+            );
+        }
+    }
+
+    /// Sole height (meters above the rest floor) of the lower foot joint on every
+    /// frame, for the source BVH and for the retargeted mannequin.
+    fn foot_clearance(
+        bvh: &BvhClip,
+        model: &Model,
+        idx: usize,
+        bones: &HumanoidBones,
+    ) -> Vec<(f32, f32)> {
+        let src = bvh.bone_map();
+        let rest_world = world_from(&model.nodes);
+        let floor = model.rest_lowest(Vec3::Y).expect("mannequin has vertices");
+        let feet = [HumanoidBone::LFoot, HumanoidBone::RFoot];
+        let sole = |i: usize| (rest_world[i].w_axis.y - floor).max(0.0);
+        let src_rest = bvh.rest_positions();
+        let src_sole = |i: usize| src_rest[i].y * bvh.unit_scale;
+        let hip_scale = {
+            let dp = bones.get(HumanoidBone::Pelvis).expect("pelvis");
+            let sp = src[HumanoidBone::Pelvis as usize].expect("bvh pelvis");
+            (rest_world[dp].w_axis.y - floor) / (src_rest[sp].y * bvh.unit_scale)
+        };
+        let mut pose = Vec::new();
+        (0..bvh.num_frames)
+            .map(|f| {
+                let (pos, _) = bvh.frame_world(f);
+                let want = feet
+                    .iter()
+                    .map(|&b| {
+                        let j = src[b as usize].expect("bvh foot");
+                        (pos[j].y * bvh.unit_scale - src_sole(j)) * hip_scale
+                    })
+                    .fold(f32::INFINITY, f32::min);
+                model.local_pose(idx, f as f32 * bvh.frame_time, &mut pose);
+                let world = world_from(&pose);
+                let got = feet
+                    .iter()
+                    .map(|&b| {
+                        let n = bones.get(b).expect("mannequin foot");
+                        world[n].w_axis.y - floor - sole(n)
+                    })
+                    .fold(f32::INFINITY, f32::min);
+                (want, got)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn indian_classical_bvh_clips_stay_grounded_on_demo_mannequins() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/assets");
+        for (clip_file, glb) in [
+            ("mocap/bharatanatyam.bvh", "characters/mannequin-f.glb"),
+            ("mocap/kalaripayattu.bvh", "characters/mannequin.glb"),
+        ] {
+            let bvh = load_bvh_file(&root.join(clip_file)).expect("load bvh");
+            assert_eq!(bvh.num_frames, 217, "{clip_file}: 7.2 s @ 30 fps");
+            assert!((bvh.unit_scale - 1.0).abs() < 0.05, "{clip_file}: meters");
+            assert_eq!(bvh.bone_map().iter().flatten().count(), HumanoidBone::COUNT);
+
+            let bytes = std::fs::read(root.join(glb)).expect("read mannequin");
+            let mut model =
+                Model::parse(&bytes, &mut |_| Err("external".into())).expect("parse glb");
+            let idx = bvh
+                .retarget_onto(&mut model, clip_file, &[], true)
+                .expect("retarget");
+            let bones = detect_humanoid_bones(&model, &[]);
+            let clearance = foot_clearance(&bvh, &model, idx, &bones);
+            let mut worst_sink = 0.0f32;
+            let mut worst_float = 0.0f32;
+            for &(want, got) in &clearance {
+                worst_sink = worst_sink.min(got);
+                worst_float = worst_float.max(got - want);
+            }
+            eprintln!(
+                "{clip_file} on {glb}: lowest foot sinks {:.1} mm at worst, floats {:.1} mm above the source contact at worst",
+                -worst_sink * 1000.0,
+                worst_float * 1000.0
+            );
+            assert!(
+                worst_sink > -0.001,
+                "{clip_file}: foot sinks into the floor"
+            );
+            assert!(
+                worst_float < 0.005,
+                "{clip_file}: foot floats off the floor"
             );
         }
     }
