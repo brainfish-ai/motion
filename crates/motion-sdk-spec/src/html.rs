@@ -117,6 +117,7 @@ mod imp {
         Color, Font, Geometry, Gradient, Material, Mesh, Node, Text, TextAlign, Texture, TextureMap,
     };
     use std::collections::{BTreeMap, HashMap, HashSet};
+    use taffy::compute_leaf_layout;
     use taffy::prelude::*;
 
     // =========================================================================
@@ -714,8 +715,8 @@ mod imp {
                 }
                 "button" => {
                     s.layout.display = Display::Flex;
-                    s.layout.align_items = Some(AlignItems::Center);
-                    s.layout.justify_content = Some(JustifyContent::Center);
+                    s.layout.align_items = AlignItems::CENTER;
+                    s.layout.justify_content = JustifyContent::CENTER;
                     s.text_align = TextAlign::Center;
                     s.font_weight = 600;
                 }
@@ -994,32 +995,32 @@ mod imp {
             },
             "justify-content" => {
                 style.layout.justify_content = match val.to_ascii_lowercase().as_str() {
-                    "flex-start" | "start" | "left" => Some(JustifyContent::FlexStart),
-                    "flex-end" | "end" | "right" => Some(JustifyContent::FlexEnd),
-                    "center" => Some(JustifyContent::Center),
-                    "space-between" => Some(JustifyContent::SpaceBetween),
-                    "space-around" => Some(JustifyContent::SpaceAround),
-                    "space-evenly" => Some(JustifyContent::SpaceEvenly),
-                    _ => None,
+                    "flex-start" | "start" | "left" => JustifyContent::FLEX_START,
+                    "flex-end" | "end" | "right" => JustifyContent::FLEX_END,
+                    "center" => JustifyContent::CENTER,
+                    "space-between" => JustifyContent::SPACE_BETWEEN,
+                    "space-around" => JustifyContent::SPACE_AROUND,
+                    "space-evenly" => JustifyContent::SPACE_EVENLY,
+                    _ => JustifyContent::NORMAL,
                 };
             }
             "align-items" => {
                 style.layout.align_items = match val.to_ascii_lowercase().as_str() {
-                    "flex-start" | "start" => Some(AlignItems::FlexStart),
-                    "flex-end" | "end" => Some(AlignItems::FlexEnd),
-                    "center" => Some(AlignItems::Center),
-                    "stretch" => Some(AlignItems::Stretch),
-                    "baseline" => Some(AlignItems::Baseline),
-                    _ => None,
+                    "flex-start" | "start" => AlignItems::FLEX_START,
+                    "flex-end" | "end" => AlignItems::FLEX_END,
+                    "center" => AlignItems::CENTER,
+                    "stretch" => AlignItems::STRETCH,
+                    "baseline" => AlignItems::BASELINE,
+                    _ => AlignItems::NORMAL,
                 };
             }
             "align-self" => {
                 style.layout.align_self = match val.to_ascii_lowercase().as_str() {
-                    "flex-start" | "start" => Some(AlignSelf::FlexStart),
-                    "flex-end" | "end" => Some(AlignSelf::FlexEnd),
-                    "center" => Some(AlignSelf::Center),
-                    "stretch" => Some(AlignSelf::Stretch),
-                    "baseline" => Some(AlignSelf::Baseline),
+                    "flex-start" | "start" => Some(AlignSelf::FLEX_START),
+                    "flex-end" | "end" => Some(AlignSelf::FLEX_END),
+                    "center" => Some(AlignSelf::CENTER),
+                    "stretch" => Some(AlignSelf::STRETCH),
+                    "baseline" => Some(AlignSelf::BASELINE),
                     _ => None,
                 };
             }
@@ -1105,22 +1106,22 @@ mod imp {
                 }
             }
             "min-width" => {
-                if let Some(d) = parse_dim(val) {
+                if let Some(d) = parse_lpa(val) {
                     style.layout.min_size.width = d;
                 }
             }
             "min-height" => {
-                if let Some(d) = parse_dim(val) {
+                if let Some(d) = parse_lpa(val) {
                     style.layout.min_size.height = d;
                 }
             }
             "max-width" => {
-                if let Some(d) = parse_dim(val) {
+                if let Some(d) = parse_lpa(val) {
                     style.layout.max_size.width = d;
                 }
             }
             "max-height" => {
-                if let Some(d) = parse_dim(val) {
+                if let Some(d) = parse_lpa(val) {
                     style.layout.max_size.height = d;
                 }
             }
@@ -1911,6 +1912,7 @@ mod imp {
                 instances: None,
                 skin: None,
                 billboard: None,
+                wind: false,
             });
         }
 
@@ -1959,6 +1961,7 @@ mod imp {
                 instances: None,
                 skin: None,
                 billboard: None,
+                wind: false,
             });
             frame.transform.position = [pos[0], pos[1], pos[2] - depth * 0.08];
             let id = self.next_anon_id("_border");
@@ -2092,14 +2095,19 @@ mod imp {
             },
         };
 
-        if let Err(e) = tree.compute_layout_with_measure(
-            taffy_root,
-            avail,
-            |known, available, _node_id, ctx, _style| match ctx {
-                Some(t) => measure_text(known, available, t),
-                None => Size::ZERO,
-            },
-        ) {
+        if let Err(e) =
+            tree.compute_layout_with_measure(taffy_root, avail, |inputs, _node_id, ctx, style| {
+                compute_leaf_layout(
+                    inputs,
+                    style,
+                    |_, _| 0.0,
+                    |known, available| match ctx {
+                        Some(t) => measure_text(known, available, t),
+                        None => Size::ZERO,
+                    },
+                )
+            })
+        {
             out.issues.push((
                 true,
                 "html_layout",

@@ -4,7 +4,7 @@
 // them next to the HTML using https://motionsdk.dev as the canonical origin.
 
 import { execFileSync } from "node:child_process"
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { build } from "esbuild"
@@ -94,12 +94,17 @@ const xml = (value) => value.replace(/[&<>"']/g, (char) => ({
 })[char])
 // Live demos: serialize each typed example in examples/ts (Node strips the
 // types) to public/demos/<id>.json, next to its source as <id>.ts.txt. The
-// /demos page fetches only the demo a reader opens.
+// /demos page fetches only the demo a reader opens. Film demos (`video`) play
+// a committed MP4 instead: their scenes are over the live stage's budget.
+// Cleared first so a removed demo's files are not served from a stale build.
+rmSync(path.join(pub, "demos"), { recursive: true, force: true })
 for (const demo of demos) {
-  const file = path.join(repoRoot, "examples/ts", `${demo.id}.ts`)
+  if (demo.video) continue
+  const rel = demo.file ?? demo.id
+  const file = path.join(repoRoot, "examples/ts", `${rel}.ts`)
   const mod = await import(pathToFileURL(file).href)
   const scene = mod.default ?? mod.scene
-  if (!scene || typeof scene !== "object") throw new Error(`examples/ts/${demo.id}.ts has no default or \`scene\` export`)
+  if (!scene || typeof scene !== "object") throw new Error(`examples/ts/${rel}.ts has no default or \`scene\` export`)
   assertSceneBudget(demo.id, scene)
   write(`demos/${demo.id}.json`, JSON.stringify(scene))
   const code = readFileSync(file, "utf8").trimEnd() + "\n"
@@ -110,6 +115,11 @@ for (const demo of demos) {
   // Pointer follow and mood buttons (lib/live.ts): `pointer` and `actions` exports.
   if (mod.pointer && typeof mod.pointer === "object") write(`demos/${demo.id}.pointer.json`, JSON.stringify(mod.pointer))
   if (mod.actions && typeof mod.actions === "object") write(`demos/${demo.id}.actions.json`, JSON.stringify(mod.actions))
+  // Lockstep triptych (lib/triptych.ts): the `triptych` export's panels and studio scene.
+  if (demo.triptych) {
+    if (!mod.triptych || typeof mod.triptych !== "object") throw new Error(`examples/ts/${rel}.ts is a triptych demo but has no \`triptych\` export`)
+    write(`demos/${demo.id}.triptych.json`, JSON.stringify(mod.triptych))
+  }
   // First-person walk (lib/walk.ts): the `walk` export.
   if (mod.walk && typeof mod.walk === "object") write(`demos/${demo.id}.walk.json`, JSON.stringify(mod.walk))
   // Films (film() from @motion-sdk/scene/film): the shot and beat strip reads the `timeline` export.
@@ -171,7 +181,7 @@ const app = (rel) => path.join(docsRoot, rel)
 const entries = [
   { url: "/", lastmod: lastModified(app("app/page.tsx"), app("components/home-demo.tsx"), app("components/home-gallery.tsx")) },
   { url: "/demos", lastmod: lastModified(app("app/demos"), app("lib/demos.mjs")) },
-  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), path.join(repoRoot, "examples/ts", `${demo.id}.ts`)) })),
+  ...demos.map((demo) => ({ url: `/demos/${demo.id}`, lastmod: lastModified(app("app/demos"), app("lib/demos.mjs"), path.join(repoRoot, "examples/ts", `${demo.file ?? demo.id}.ts`), ...(demo.video ? [path.join(docsRoot, "public", demo.video.src)] : [])) })),
   { url: "/assets", lastmod: lastModified(app("app/assets"), app("components/asset-browser.tsx"), app("data/asset-index.json")) },
   { url: "/prompts", lastmod: lastModified(app("app/prompts"), app("lib/prompts.mjs"), path.join(repoRoot, "examples/ts/prompts")) },
   { url: "/start", lastmod: lastModified(app("app/start"), app("lib/start.mjs"), path.join(repoRoot, "examples/ts/learn/start.ts")) },

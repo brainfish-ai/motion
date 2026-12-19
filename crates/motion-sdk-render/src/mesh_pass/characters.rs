@@ -3,14 +3,18 @@
 
 use super::*;
 
-/// The clip `animation.clip` names in `model`: the file's own, or the
-/// `library:` clip baked for this node's options (see
-/// `MeshPass::bake_library`).
+/// The clip `animation.clip` names in `model`: the file's own, a `bvh:` /
+/// `bvh-mirror:` mocap clip, or the `library:` clip baked for this node's
+/// options (see `MeshPass::bake_library` / `MeshPass::bake_bvh`).
 pub(super) fn clip_index(
     model: &crate::model::Model,
     m: &motion_sdk_spec::Model,
     a: &motion_sdk_spec::ModelAnimation,
 ) -> Option<usize> {
+    #[cfg(feature = "controlnet")]
+    if let Some(c) = a.clip.as_deref().filter(|c| bvh_clip(c).is_some()) {
+        return model.clip(Some(&bvh_key(m, c, a.plant_feet)));
+    }
     #[cfg(feature = "humanoid")]
     if let Some(c) = a
         .clip
@@ -29,12 +33,44 @@ pub(super) fn layer_index(
     m: &motion_sdk_spec::Model,
     clip: &str,
 ) -> Option<usize> {
+    #[cfg(feature = "controlnet")]
+    if bvh_clip(clip).is_some() {
+        return model.clip(Some(&bvh_key(m, clip, false)));
+    }
     #[cfg(feature = "humanoid")]
     if motion_sdk_spec::humanoid::library_clip(clip).is_some() {
         return model.clip(Some(&library_key(m, clip, false)));
     }
     let _ = m;
     model.clip(Some(clip))
+}
+
+#[cfg(feature = "controlnet")]
+pub(super) fn bvh_clip(clip: &str) -> Option<(&str, bool)> {
+    if let Some(path) = clip.strip_prefix("bvh-mirror:") {
+        let p = path.trim();
+        return (!p.is_empty()).then_some((p, true));
+    }
+    if let Some(path) = clip.strip_prefix("bvh:") {
+        let p = path.trim();
+        return (!p.is_empty()).then_some((p, false));
+    }
+    None
+}
+
+#[cfg(feature = "controlnet")]
+pub(super) fn bvh_key(m: &motion_sdk_spec::Model, clip: &str, plant_feet: bool) -> String {
+    let mut key = clip.to_string();
+    if plant_feet {
+        key.push_str("|plant_feet");
+    }
+    for (bone, node) in &m.humanoid {
+        key.push('|');
+        key.push_str(bone);
+        key.push('=');
+        key.push_str(node);
+    }
+    key
 }
 
 #[cfg(feature = "humanoid")]
@@ -153,6 +189,8 @@ impl MeshPass {
                 vertices: vertices.clone(),
                 indices,
                 index_count: tris.len() as u32,
+                #[cfg(feature = "wireframe")]
+                edges: None,
                 radius,
                 owned: true,
                 cpu: None,
@@ -333,6 +371,66 @@ impl MeshPass {
                     };
                     model.add_retargeted(&map, lib, lib_map, c, &key, opts);
                 }
+            }
+        }
+    }
+
+    /// Record any `bvh:` / `bvh-mirror:` clips named on `m` that are not yet
+    /// loaded, and retarget loaded ones onto `m`'s glTF model once per option set.
+    #[cfg(feature = "controlnet")]
+    pub(super) fn bake_bvh(&mut self, m: &motion_sdk_spec::Model) {
+        let Some(a) = &m.animation else {
+            return;
+        };
+        let mut wanted: Vec<(String, String, bool, bool)> = Vec::new();
+        if let Some(c) = a.clip.as_deref() {
+            if let Some((src, mirror)) = bvh_clip(c) {
+                wanted.push((
+                    bvh_key(m, c, a.plant_feet),
+                    src.to_string(),
+                    mirror,
+                    a.plant_feet,
+                ));
+            }
+        }
+        for l in &a.layers {
+            if let Some((src, mirror)) = bvh_clip(&l.clip) {
+                wanted.push((bvh_key(m, &l.clip, false), src.to_string(), mirror, false));
+            }
+        }
+        if wanted.is_empty() {
+            return;
+        }
+
+        // Record missing BVH files immediately so hosts can fetch them even while
+        // the target glTF model is still loading.
+        for (_, src, _, _) in &wanted {
+            if !self.bvhs.iter().any(|(s, _)| s == src) && !self.wanted_bvhs.contains(src) {
+                self.wanted_bvhs.push(src.clone());
+            }
+        }
+
+        let Some(model_idx) = self.models.iter().position(|(s, _)| *s == m.src) else {
+            return;
+        };
+        let overrides: Vec<(&str, &str)> = m
+            .humanoid
+            .iter()
+            .map(|(b, n)| (b.as_str(), n.as_str()))
+            .collect();
+
+        for (key, src, mirror, plant_feet) in wanted {
+            if self.models[model_idx].1.clip(Some(&key)).is_some() {
+                continue;
+            }
+            let Some((_, bvh)) = self.bvhs.iter().find(|(s, _)| *s == src) else {
+                continue;
+            };
+            if mirror {
+                let mir = bvh.mirrored();
+                mir.retarget_onto(&mut self.models[model_idx].1, &key, &overrides, plant_feet);
+            } else {
+                bvh.retarget_onto(&mut self.models[model_idx].1, &key, &overrides, plant_feet);
             }
         }
     }

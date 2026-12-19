@@ -547,7 +547,13 @@ mod expand {
                 });
             }
         }
-        rules.sort_by_key(|r| r.spec);
+        for i in 1..rules.len() {
+            let mut j = i;
+            while j > 0 && rules[j - 1].spec > rules[j].spec {
+                rules.swap(j - 1, j);
+                j -= 1;
+            }
+        }
         rules
     }
 
@@ -1473,7 +1479,10 @@ mod expand {
                 unknown(&mut d, "with", key);
                 continue;
             };
-            let mut v = serde_json::to_value(&*node).unwrap_or(Value::Null);
+            // Through text, not `to_value`: a second (`Value`) serializer for
+            // every node type costs kilobytes of brotli (see `prefab`).
+            let text = serde_json::to_string(&*node).expect("node serializes");
+            let mut v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
             crate::deep_merge(&mut v, over);
             // The same deserializer the scene and prefabs use: serde_json's
             // owned-`Value` one would instantiate every node type's
@@ -1642,11 +1651,10 @@ mod expand {
                 .fold(f32::MAX, f32::min)
                 .min(len(sub(prev.1, at)).max(1e-3))
                 / 6.0;
-            let parent_of: BTreeMap<String, Option<String>> = d
-                .nodes
-                .iter()
-                .map(|(n, x)| (n.clone(), x.parent.clone()))
-                .collect();
+            let mut parent_of = BTreeMap::new();
+            for (n, x) in &d.nodes {
+                parent_of.insert(n.clone(), x.parent.clone());
+            }
             for (n, node) in d.nodes.iter_mut() {
                 let Some(mesh) = node.mesh.as_mut() else {
                     continue;
@@ -2242,6 +2250,7 @@ mod expand {
                 instances: None,
                 skin: None,
                 billboard: None,
+                wind: false,
             });
             self.d.nodes.push((id.to_string(), node));
         }

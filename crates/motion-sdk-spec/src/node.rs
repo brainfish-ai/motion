@@ -354,6 +354,12 @@ pub struct Mesh {
     #[cfg(feature = "authoring")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub billboard: Option<Billboard>,
+    /// Bend this mesh in the global wind (`environment.wind`): grass blades,
+    /// trees, flags. Vertices with local y > 0 tip along +x/+z; the root
+    /// stays put. Off by default. Authoring builds.
+    #[cfg(feature = "authoring")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wind: bool,
 }
 
 /// How a mesh turns to face the camera.
@@ -435,6 +441,21 @@ pub enum Geometry {
         /// Sides around the axis (3..=64). Use 5-8 for thin stems and
         /// scattered copies: far fewer triangles.
         #[serde(default = "lathe_segments", skip_serializing_if = "is_lathe_segments")]
+        segments: u32,
+    },
+    /// A vertical card standing on y = 0, tapered to a point at the tip:
+    /// grass blades, leaf cards. Face +z; pair with `double_sided` and
+    /// `mesh.wind`. Authoring builds.
+    #[cfg(feature = "authoring")]
+    Blade {
+        /// Root width in metres (tapers to a point at the tip).
+        #[serde(default = "blade_width")]
+        width: f32,
+        /// Height in metres.
+        #[serde(default = "one")]
+        height: f32,
+        /// Cross-sections from root to tip (1..=16).
+        #[serde(default = "blade_segments", skip_serializing_if = "is_blade_segments")]
         segments: u32,
     },
     Capsule {
@@ -687,6 +708,18 @@ fn is_lathe_segments(n: &u32) -> bool {
 fn segments() -> u32 {
     48
 }
+#[cfg(feature = "authoring")]
+fn blade_width() -> f32 {
+    0.08
+}
+#[cfg(feature = "authoring")]
+fn blade_segments() -> u32 {
+    4
+}
+#[cfg(feature = "authoring")]
+fn is_blade_segments(n: &u32) -> bool {
+    *n == 4
+}
 
 /// A rectangular (optionally rounded) 2D clip region.
 #[cfg(feature = "authoring")]
@@ -882,6 +915,21 @@ pub struct Particles {
     /// spray, exhaust, snow around a moving camera) instead of carrying them along.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub trail: bool,
+    /// Shade particles with the scene's lights, sky/ambient bounce and
+    /// directional shadow map (soft volumetric wrap lighting + forward
+    /// scattering). Default `false` (unlit). Enabled automatically by `dust`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lit: bool,
+    /// Emit once as a burst from `start` instead of cycling continuously.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub burst: bool,
+    /// Delay emission until this time in seconds (default 0).
+    #[serde(default, skip_serializing_if = "is_zero_f64")]
+    pub start: f64,
+}
+
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn particle_count() -> u32 {
@@ -908,6 +956,9 @@ pub enum ParticlePreset {
     Spray,
     /// Hot sparks: bright, fast, falling and shrinking.
     Sparks,
+    /// Sun-lit, shadowed volumetric dust / stone smoke: wispy multi-octave puffs
+    /// that billow, grow, rotate slowly, and catch directional sunlight and shadows.
+    Dust,
 }
 
 /// Where particles spawn.
@@ -972,5 +1023,21 @@ mod tests {
             serde_json::from_str(r#"{"particles":{"preset":"sparkles","emitter":"point"}}"#)
                 .unwrap();
         assert_eq!(n.particles.unwrap().emitter, Emitter::Point);
+    }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn blade_and_wind_round_trip() {
+        let n: Node = serde_json::from_str(
+            r#"{"mesh":{"geometry":{"blade":{"width":0.08,"height":1.2}},"wind":true}}"#,
+        )
+        .unwrap();
+        let m = n.mesh.unwrap();
+        assert!(m.wind);
+        assert!(matches!(
+            m.geometry,
+            Geometry::Blade { width, height, segments: 4 }
+                if (width - 0.08).abs() < 1e-6 && (height - 1.2).abs() < 1e-6
+        ));
     }
 }

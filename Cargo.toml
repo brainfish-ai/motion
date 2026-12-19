@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.6.0"
 edition = "2021"
 rust-version = "1.85"
 license = "MIT OR Apache-2.0"
@@ -34,9 +34,9 @@ allocation-counter = "0.8"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 clap = { version = "4", features = ["derive"] }
 gif = "0.14"
-color_quant = "1.1"
+color_quant = "2.0"
 openh264 = { version = "0.9.10", default-features = false }
-taffy = { version = "0.9", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "taffy_tree"] }
+taffy = { version = "0.16", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "taffy_tree"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

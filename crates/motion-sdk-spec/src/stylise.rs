@@ -7,6 +7,165 @@ use crate::Color;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+/// Edge source for `Stylise::ink` outlines.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum InkMode {
+    /// Sobel edge detection on screen luminance (default, works without G-buffer).
+    #[default]
+    Luma,
+    /// Depth + world-normal + object-ID discontinuity lines from the G-buffer.
+    DepthNormal,
+    /// Outer silhouettes only (depth + object-ID jumps).
+    Silhouette,
+    /// Interior surface creases only (world-normal discontinuities).
+    Crease,
+    /// Combine depth/normal/ID discontinuities with luminance detail lines.
+    All,
+}
+
+/// Coordinate space for `Stylise::halftone` dot screening.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HalftoneMode {
+    /// Fixed 2D screen-space dot grid (default).
+    #[default]
+    Screen,
+    /// Object-space triplanar dots anchored to moving 3D surfaces.
+    Object,
+    /// Light-aligned dots modulated by shading luminance and surface orientation.
+    Light,
+    /// Angled 4-plate CMYK rosette halftone screening.
+    Cmyk,
+}
+
+/// Dithering pattern for `Stylise::dither`.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum DitherMode {
+    /// Blue-ish white-noise speckle around posterize steps (default).
+    #[default]
+    Noise,
+    /// Ordered 4x4 Bayer matrix dither preserving scene palette / posterize steps.
+    Bayer4,
+    /// Ordered 8x8 Bayer matrix dither preserving scene palette / posterize steps.
+    Bayer8,
+    /// Strictly 1-bit (two-colour) 4x4 Bayer dither mapped to `dither_ink` and `dither_paper`.
+    OneBitBayer4,
+    /// Strictly 1-bit (two-colour) 8x8 Bayer dither mapped to `dither_ink` and `dither_paper`.
+    OneBitBayer8,
+}
+
+/// Two- or three-drum Risograph spot-colour separation with plate misregistration
+/// and multiplicative ink overprint on textured paper.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Riso {
+    /// Paper stock base colour (e.g. warm cream `#faf5db`).
+    pub paper: Color,
+    /// Primary spot ink drum (e.g. cobalt `#3a5ed7`).
+    pub ink_a: Color,
+    /// Plate A misregistration offset in pixels at 1080p height.
+    pub offset_a: [f32; 2],
+    /// Secondary spot ink drum (e.g. fluorescent pink `#c43585`).
+    pub ink_b: Color,
+    /// Plate B misregistration offset in pixels at 1080p height.
+    pub offset_b: [f32; 2],
+    /// Optional third spot ink drum (e.g. yellow or black).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ink_c: Option<Color>,
+    /// Plate C misregistration offset in pixels at 1080p height.
+    pub offset_c: [f32; 2],
+    /// Multiplicative overprint richness (0..2, default 1.0).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub overprint: f32,
+    /// Soy-ink stencil grain / tooth (0..1, default 0.35).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub grain: f32,
+}
+
+#[cfg(feature = "print")]
+impl Default for Riso {
+    fn default() -> Self {
+        Self {
+            paper: Color::from_rgb8(0xfa, 0xf5, 0xdb),
+            ink_a: Color::from_rgb8(0x3a, 0x5e, 0xd7),
+            offset_a: [-1.5, 0.5],
+            ink_b: Color::from_rgb8(0xc4, 0x35, 0x85),
+            offset_b: [1.5, -1.0],
+            ink_c: None,
+            offset_c: [0.0, 1.5],
+            overprint: 1.0,
+            grain: 0.35,
+        }
+    }
+}
+
+#[cfg(feature = "print")]
+fn is_default_ink_mode(v: &InkMode) -> bool {
+    *v == InkMode::Luma
+}
+#[cfg(feature = "print")]
+fn is_default_halftone_mode(v: &HalftoneMode) -> bool {
+    *v == HalftoneMode::Screen
+}
+#[cfg(feature = "print")]
+fn is_default_dither_mode(v: &DitherMode) -> bool {
+    *v == DitherMode::Noise
+}
+#[cfg(feature = "print")]
+fn is_default_depth_thr(v: &f32) -> bool {
+    (*v - 0.06).abs() < 1e-6
+}
+#[cfg(feature = "print")]
+fn is_default_normal_thr(v: &f32) -> bool {
+    (*v - 0.35).abs() < 1e-6
+}
+#[cfg(feature = "print")]
+fn is_default_crease(v: &f32) -> bool {
+    (*v - 0.7).abs() < 1e-6
+}
+#[cfg(feature = "print")]
+fn is_true(v: &bool) -> bool {
+    *v
+}
+#[cfg(feature = "print")]
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+#[cfg(feature = "print")]
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
+}
+#[cfg(feature = "print")]
+fn is_default_ht_angle(v: &f32) -> bool {
+    (*v - 45.0).abs() < 1e-6
+}
+#[cfg(feature = "print")]
+fn is_one_f32(v: &f32) -> bool {
+    (*v - 1.0).abs() < 1e-6
+}
+#[cfg(feature = "print")]
+fn default_dither_ink() -> Color {
+    Color::from_rgb8(0x0c, 0x13, 0x1a)
+}
+#[cfg(feature = "print")]
+fn default_dither_paper() -> Color {
+    Color::from_rgb8(0xf4, 0xf1, 0xe6)
+}
+#[cfg(feature = "print")]
+fn is_default_dither_ink(c: &Color) -> bool {
+    *c == default_dither_ink()
+}
+#[cfg(feature = "print")]
+fn is_default_dither_paper(c: &Color) -> bool {
+    *c == default_dither_paper()
+}
+
 /// Hand-drawn look applied to the whole frame after tone mapping. Every
 /// effect is off at 0, so set only the ones you want.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -75,6 +234,94 @@ pub struct Stylise {
     /// How much of the gradient map to mix in, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub ramp_amount: f32,
+    /// Edge source for `ink`: `luma` (default), `depth_normal`, `silhouette`,
+    /// `crease`, or `all`.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_ink_mode")]
+    pub ink_mode: InkMode,
+    /// Relative linear-depth jump threshold for silhouette ink lines (0.001..2).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_depth_thr")]
+    #[schemars(range(min = 0.001, max = 2.0))]
+    pub ink_depth_threshold: f32,
+    /// Normal dot-product discontinuity threshold for crease ink lines (0.05..2).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_normal_thr")]
+    #[schemars(range(min = 0.05, max = 2.0))]
+    pub ink_normal_threshold: f32,
+    /// Strength of interior crease lines relative to outer silhouettes (0..1).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_crease")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub ink_crease: f32,
+    /// Draw lines at object-ID boundaries when using G-buffer ink modes.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_true")]
+    pub ink_id: bool,
+    /// Draw lines at material-ID boundaries (e.g. armour plate vs gold trim)
+    /// when using G-buffer ink modes, independently of object-ID silhouettes.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ink_material_id: bool,
+    /// Minimum surface crease angle in degrees (`0..=180`, `0` = use
+    /// `ink_normal_threshold`). Filters out smooth micro-bevels on dense
+    /// meshes while keeping crisp structural creases.
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0, max = 180.0))]
+    pub ink_crease_angle: f32,
+    /// Variable nib pressure (0..1): thickens downward/shadow-facing edges
+    /// and thins sunlit top edges like hand-inked animation cels.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub ink_pressure: f32,
+    /// Optional separate ink colour for interior creases (defaults to `ink_color`).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ink_color_crease: Option<Color>,
+    /// Coordinate space for `halftone`: `screen`, `object`, `light`, or `cmyk`.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_halftone_mode")]
+    pub halftone_mode: HalftoneMode,
+    /// Halftone screen rotation angle in degrees (default 45).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_ht_angle")]
+    pub halftone_angle: f32,
+    /// Optional dot colour for `halftone` (defaults to `ink_color`).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub halftone_dot_color: Option<Color>,
+    /// Optional paper tint beneath `halftone` dots.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub halftone_paper_color: Option<Color>,
+    /// Dithering pattern: `noise`, `bayer4`, `bayer8`, `one_bit_bayer4`, `one_bit_bayer8`.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_dither_mode")]
+    pub dither_mode: DitherMode,
+    /// Dot/cell pitch in output pixels for Bayer/1-bit dithering (1..16).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_one_f32")]
+    #[schemars(range(min = 1.0, max = 16.0))]
+    pub dither_scale: f32,
+    /// Dark ink colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_dither_ink")]
+    pub dither_ink: Color,
+    /// Light paper colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_dither_paper")]
+    pub dither_paper: Color,
+    /// Luminance threshold bias for ordered dithering (-0.5..0.5).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = -0.5, max = 0.5))]
+    pub dither_bias: f32,
+    /// Risograph spot-colour ink separation with plate misregistration.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub riso: Option<Riso>,
 }
 
 impl Default for Stylise {
@@ -99,6 +346,44 @@ impl Default for Stylise {
             boil_fps: 12.0,
             ramp: None,
             ramp_amount: 1.0,
+            #[cfg(feature = "print")]
+            ink_mode: InkMode::Luma,
+            #[cfg(feature = "print")]
+            ink_depth_threshold: 0.06,
+            #[cfg(feature = "print")]
+            ink_normal_threshold: 0.35,
+            #[cfg(feature = "print")]
+            ink_crease: 0.7,
+            #[cfg(feature = "print")]
+            ink_id: true,
+            #[cfg(feature = "print")]
+            ink_material_id: false,
+            #[cfg(feature = "print")]
+            ink_crease_angle: 0.0,
+            #[cfg(feature = "print")]
+            ink_pressure: 0.0,
+            #[cfg(feature = "print")]
+            ink_color_crease: None,
+            #[cfg(feature = "print")]
+            halftone_mode: HalftoneMode::Screen,
+            #[cfg(feature = "print")]
+            halftone_angle: 45.0,
+            #[cfg(feature = "print")]
+            halftone_dot_color: None,
+            #[cfg(feature = "print")]
+            halftone_paper_color: None,
+            #[cfg(feature = "print")]
+            dither_mode: DitherMode::Noise,
+            #[cfg(feature = "print")]
+            dither_scale: 1.0,
+            #[cfg(feature = "print")]
+            dither_ink: default_dither_ink(),
+            #[cfg(feature = "print")]
+            dither_paper: default_dither_paper(),
+            #[cfg(feature = "print")]
+            dither_bias: 0.0,
+            #[cfg(feature = "print")]
+            riso: None,
         }
     }
 }
@@ -180,6 +465,23 @@ pub struct PixelArt {
     /// no silhouettes.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub outline: f32,
+    /// Internal depth-discontinuity contours (0..1): draws crisp 1-art-pixel
+    /// lines along near-side depth jumps between overlapping 3D objects,
+    /// matching isometric pixel-art dioramas.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub depth_contour: f32,
+    /// Relative linear-depth threshold for internal `depth_contour` lines.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_default_depth_thr")]
+    #[schemars(range(min = 0.001, max = 2.0))]
+    pub depth_threshold: f32,
+    /// Optional explicit ink colour for `depth_contour` (defaults to darkening
+    /// the pixel's own colour).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contour_color: Option<Color>,
 }
 
 impl Default for PixelArt {
@@ -192,6 +494,12 @@ impl Default for PixelArt {
             dither: 0.0,
             vote: true,
             outline: 0.0,
+            #[cfg(feature = "print")]
+            depth_contour: 0.0,
+            #[cfg(feature = "print")]
+            depth_threshold: 0.06,
+            #[cfg(feature = "print")]
+            contour_color: None,
         }
     }
 }

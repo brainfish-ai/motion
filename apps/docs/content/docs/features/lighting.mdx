@@ -20,7 +20,9 @@ lighting: { rig: "studio_soft", lights: { accent: { point: { position: [1, 1, 2]
 
 ## Custom Lights
 
-`lights` is a map of `ambient`, `directional`, `point` and `spot` lights. Spots aim at a `target` with a cone `angle` and soft `penumbra`. `cast_shadows` turns on shadows for directional and spot lights.
+`lights` is a map of `ambient`, `directional`, `point`, `spot` and `hemisphere` lights. Spots aim at a `target` with a cone `angle` and soft `penumbra`. `cast_shadows` turns on shadows for directional and spot lights. A `hemisphere` is sky/ground fill (three.js `HemisphereLight`): upward faces take `sky`, downward faces take `ground`.
+
+`environment.wind` (`amount`, `speed`) bends meshes with `mesh.wind`: grass blades and tree cards. The root stays put.
 
 ## Lights on Nodes
 
@@ -54,3 +56,4 @@ export default defineScene({
 <SchemaTable def="LightRig" />
 <SchemaTable def="Light" />
 <SchemaTable def="Shadows" />
+<SchemaTable def="Wind" />

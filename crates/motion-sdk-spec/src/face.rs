@@ -361,6 +361,29 @@ pub struct Face {
     /// the node's id, so two characters never blink in step).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed: Option<u64>,
+    /// Corrective blend shapes driven by combinations of others: each
+    /// adds `weight` times the product of its `from` weights to `target`,
+    /// so a wide open, stretched mouth also pulls the cheeks and deepens
+    /// the nasolabial folds the way real flesh does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub correctives: Vec<Corrective>,
+}
+
+/// One corrective blend shape (`face.correctives`): `target` gets `weight`
+/// times the product of this frame's lipsync and `face` weights of the
+/// `from` shapes on the same model (a shape nothing drives counts as 0).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Corrective {
+    /// The morph target the combination drives.
+    pub target: String,
+    /// The morph targets multiplied together (one or more), e.g.
+    /// `["jawOpen", "mouthStretchLeft"]`.
+    pub from: Vec<String>,
+    /// Weight of the product, -2..2.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    #[schemars(range(min = -2.0, max = 2.0))]
+    pub weight: f32,
 }
 
 /// Blinks on the eyelid morph targets (and optional eyelid bones).

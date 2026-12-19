@@ -324,9 +324,9 @@ H.264 is covered by patents. The default encoder is [OpenH264](https://github.co
 
 ## Roadmap
 
-Done: the spec, the renderer, the browser engine, headless export, authoring (prefabs, paths, shots), surfaces (sky, terrain, scatter), textures, post FX, glTF, particles, water, node lights, skeletal animation and smooth curves.
+Done: the spec, the renderer, the browser engine, headless export, authoring (prefabs, paths, shots), surfaces (sky, terrain, scatter), textures, post FX, glTF, particles, water, simulated flood water, rigid-body physics (primitive, convex-hull and static triangle-mesh colliders, broadphase, islands, sleeping, joints, shatter, cloth and soft pads), node lights, skeletal animation, facial lip sync, smooth curves, 3D lathe/extrude in the modelling kit and the MCP server.
 
-Next: physics, simulated water, cascaded shadows, shot transitions, 3D and kinetic text, audio beat sync, 3D lathe and extrude in the modelling kit, React bindings, an MCP server, and frame-time parity with Three.js on instanced scenes and rigged characters.
+Next: force-aware fracture, cascaded shadows, shot transitions, 3D and kinetic text, audio beat sync, React bindings, and frame-time parity with Three.js on instanced scenes and rigged characters.
 
 ## Repository
 

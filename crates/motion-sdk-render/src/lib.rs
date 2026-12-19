@@ -81,6 +81,10 @@ mod bloom;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod bvh;
 mod clip;
+#[cfg(feature = "controlnet")]
+pub mod controlnet;
+#[cfg(feature = "shader-graph")]
+mod custom_post;
 mod dof;
 #[cfg(any(feature = "text3d", feature = "motion-graphics"))]
 mod fill;
@@ -90,8 +94,12 @@ pub mod gpu;
 pub mod humanoid;
 pub mod image;
 mod mesh_pass;
+#[cfg(any(feature = "controlnet", feature = "humanoid"))]
+pub mod mocap;
 #[cfg(feature = "models")]
 pub mod model;
+#[cfg(feature = "motion-blur")]
+mod motion_blur;
 pub mod particles;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace;

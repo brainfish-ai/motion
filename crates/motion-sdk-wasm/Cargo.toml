@@ -18,12 +18,13 @@ default = ["webgpu", "authoring", "svg", "html", "stylise"]
 # authoring bundle, and a WebGL2 fallback bundle (wgpu-core + naga, with
 # authoring); the loader fetches only the one it needs.
 webgpu = ["wgpu/webgpu"]
-webgl = ["wgpu/webgl"]
+webgl = ["wgpu/webgl", "motion-sdk-render/webgl"]
 # Prefabs, repeats, glTF import and full validation (the lazily loaded
-# authoring bundle). Physics and HTML are separate features: together they
-# add ~100 kB brotli, which does not fit in the authoring (475 kB) or
-# WebGL2 (950 kB) caps. They stay available for native/CLI; physics ships
-# to the browser in the opt-in `webgpu-physics` / `webgl-physics` bundles.
+# authoring bundle). Physics, outdoor and HTML are separate features: they
+# do not fit in the authoring (475 kB) or WebGL2 (950 kB) caps. They stay
+# available for native/CLI; physics and outdoor ship to the browser in the
+# opt-in `webgpu-physics` / `webgl-physics` and `webgpu-outdoor` /
+# `webgl-outdoor` bundles.
 authoring = [
     "motion-sdk-spec/authoring",
     "motion-sdk-render/models",
@@ -34,11 +35,17 @@ authoring = [
     "motion-sdk-render/rig",
     "motion-sdk-render/billboard",
     "motion-sdk-render/contact",
+    "motion-sdk-render/lit-particles",
 ]
 # Rigid bodies, shatter, cloth, flood water, joints and soft tissue. Not in
 # the authoring or WebGL2 bundles (see `authoring` above); only in the
 # opt-in physics bundles the loader picks for scenes that use them.
 physics = ["authoring", "motion-sdk-render/physics"]
+# Outdoor worlds: `blade` geometry, `mesh.wind`, hemisphere lights, height
+# fog, terrain valleys/bowls, grass transmission/rim, spectral haze and
+# custom_shader hooks (incl. dual-lobe water glitter). Separate opt-in
+# bundles so the lean player and authoring stay under their caps.
+outdoor = ["authoring", "motion-sdk-render/outdoor"]
 
 # SVG drawings (`svg` nodes) in the browser: in the authoring and WebGL2
 # bundles (scripts/build-wasm.sh), not the lean player.
@@ -53,6 +60,9 @@ stylise = ["authoring", "motion-sdk-render/stylise"]
 # XR bundles (`webgpu-xr`, `webgl-xr`) that `@motion-sdk/core/xr` loads, so
 # the player, authoring and WebGL2 bundles do not grow.
 xr = ["motion-sdk-render/xr"]
+# Real-time motion blur (`post.motion_blur`). Opt-in browser bundles only
+# (physics pair and `webgpu-motion-blur` / `webgl-motion-blur`), not authoring, player or XR.
+motion-blur = ["motion-sdk-render/motion-blur", "motion-sdk-spec/motion-blur"]
 # Gaussian splats (`splats` nodes, .ply/.splat files). Only in the opt-in
 # splat bundles (`webgpu-splat`, `webgl-splat`) that the loader picks when a
 # scene uses `splats`, so the player, authoring and WebGL2 bundles do not
@@ -61,6 +71,28 @@ splat = ["authoring", "motion-sdk-spec/splat", "motion-sdk-render/splat"]
 # Material shader graphs, compiled to WGSL in the browser: in the
 # authoring, WebGL2 and physics bundles, not the player, XR or splat ones.
 shader-graph = ["authoring", "motion-sdk-spec/shader-graph", "motion-sdk-render/shader-graph"]
+# Print/visual-language bundle (`webgpu-print`, `webgl-print`): G-buffer ink,
+# cel shading upgrades, object/light-space halftone, riso, Bayer/1-bit dither,
+# tilt-shift DOF, hidden-line wireframe, wet-street reflections, on-twos hold,
+# `EXT_meshopt_compression` glTF decoding, and rich custom post passes.
+# Opt-in so existing browser bundles stay under caps.
+print = ["authoring", "stylise", "shader-graph", "motion-sdk-spec/print", "motion-sdk-render/print", "motion-sdk-render/meshopt"]
+# Standalone opt-in `EXT_meshopt_compression` glTF decoder feature.
+meshopt = ["authoring", "motion-sdk-render/meshopt"]
+# Opt-in character showcase bundle (`webgpu-fur`, `webgl-fur`): pure-Rust
+# `EXT_meshopt_compression` glTF decoding, multi-layer shell/fin fur with wind
+# sway (`material.fur`), and real-topology quad-preserving `LineList` wireframes
+# (`material.wireframe: true`). Separate bundle so default bundles add 0 bytes.
+fur = ["authoring", "stylise", "motion-sdk-spec/fur", "motion-sdk-render/fur"]
+# Compute-shader GPU skinning (auto-falls back to CPU when compute is unavailable);
+# used by `webgpu-fur` for high-FPS skinned character animation.
+gpu-skin = ["motion-sdk-render/gpu-skin"]
+# Opt-in ControlNet 4-pass previz + BVH mocap retargeting bundle
+# (`webgpu-controlnet`, `webgl-controlnet`), loaded only by
+# `@motion-sdk/core/controlnet`. Separate bundle so default bundles add 0 bytes.
+# Models keep their own glTF materials (PBR factors; the browser decodes any
+# images), so a dressed character's normal view matches native renders.
+controlnet = ["authoring", "stylise", "motion-sdk-render/controlnet", "motion-sdk-render/model-materials"]
 
 [dependencies]
 motion-sdk-spec.workspace = true

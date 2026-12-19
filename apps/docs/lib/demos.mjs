@@ -12,11 +12,16 @@
 // shots), `music` (a soundtrack the stage plays in step, behind a sound button) and `credit` (asset attribution shown under the stage). `pointer`
 // and `actions` read the example's exports of those names (lib/live.ts):
 // empties that follow the pointer, and buttons that patch the scene.
+// Film demos set `video`: a committed MP4 of a scene too heavy for the live
+// stage (over the scene budget in lib/scene-budget.mjs), played in a native
+// <video> (the engine never loads). `source` links the scene on GitHub, `facts`
+// list how it was made, and the card `poster` is a WebP still from the film.
 /**
  * @typedef {{ position: [number, number, number], target: [number, number, number], fov?: number }} View
- * @typedef {{ id: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
+ * @typedef {{ id: string, file?: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
- *   views?: (View & { label: string })[], director?: boolean, film?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, license: string, licenseHref: string, note?: string, label?: string } }} Demo
+ *   views?: (View & { label: string })[], director?: boolean, film?: boolean, fur?: boolean, triptych?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, author?: { name: string, handle: string, href: string }, license: string, licenseHref: string, note?: string, label?: string },
+ *   video?: { src: string, poster: string, width: number, height: number }, source?: string, facts?: [string, string][] }} Demo
  */
 
 // Littlest Tokyo (both showcase demos): camera limits and fly-to views.
@@ -31,9 +36,127 @@ const TOKYO_VIEWS = [
 ]
 const MONA_CREDIT = { text: "Mona Lisa by Leonardo da Vinci", href: "https://commons.wikimedia.org/wiki/File:Mona_Lisa,_by_Leonardo_da_Vinci,_from_C2RMF_retouched.jpg", license: "public domain", licenseHref: "https://creativecommons.org/publicdomain/mark/1.0/", label: "Painting", note: "C2RMF scan via Wikimedia Commons; 3D eyes, eyelids, frame and lighting by Motion SDK." }
 const TOKYO_CREDIT = { text: "Littlest Tokyo by Glen Fox", href: "https://artstation.com/artwork/1AGwX", license: "CC BY 4.0", licenseHref: "https://creativecommons.org/licenses/by/4.0/" }
+const POLAR_ORBIT = { position: [0.96, 0.98, 2.98], target: [0, 0.90, 0], fov: 36, minDistance: 0.75, maxDistance: 6.5, maxPolar: 98 }
+const POLAR_VIEWS = [
+  { label: "Hero 3/4", position: [0.96, 0.98, 2.98], target: [0, 0.90, 0], fov: 36 },
+  { label: "Hood & fur", position: [0.24, 1.54, 1.12], target: [0, 1.48, 0.04], fov: 34 },
+  { label: "Chest & rope", position: [0.30, 1.20, 1.26], target: [0, 1.16, 0.04], fov: 35 },
+  { label: "Back & pack", position: [-0.92, 1.02, -2.86], target: [0, 0.92, -0.04], fov: 36 },
+]
+const POLAR_CREDIT = {
+  label: "Assets",
+  text: "Z-Image-Turbo (Apache-2.0)",
+  href: "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+  license: "TRELLIS.2 (MIT)",
+  licenseHref: "https://huggingface.co/microsoft/TRELLIS.2-4B",
+  note: "Concept image via Tongyi-MAI/Z-Image-Turbo (Apache-2.0); base 3D mesh via microsoft/TRELLIS.2-4B (MIT); retopology, shell/fin fur, 27-bone rig & clips in Blender 5.0; compressed with meshoptimizer (MIT). Full credits in apps/docs/public/showcase/polar-explorer/CREDITS.md.",
+}
+const DANCE_ORBIT = { position: [1.5, 1.1, 6.2], target: [0, 0.88, 0], fov: 33, minDistance: 2, maxDistance: 11, maxPolar: 95 }
+const DANCE_VIEWS = [
+  { label: "Front", position: [0, 0.95, 6.4], target: [0, 0.88, 0], fov: 33 },
+  { label: "Three-quarter", position: [4.2, 1.15, 4.8], target: [0, 0.88, 0], fov: 33 },
+  { label: "Profile", position: [6.2, 0.95, 0.2], target: [0, 0.88, 0], fov: 33 },
+  { label: "Low hero", position: [-1.8, 0.55, 6.1], target: [0, 0.9, 0], fov: 34 },
+]
+const DANCE_CREDIT = {
+  label: "Dancers",
+  text: "Quaternius mannequins",
+  href: "https://quaternius.com",
+  license: "CC0 1.0",
+  licenseHref: "https://creativecommons.org/publicdomain/zero/1.0/",
+  note: "Photorealistic human clips, costume materials, BVH clips (MIT OR Apache-2.0), sets and lighting by Motion SDK. ControlNet passes adapted from misen (MIT).",
+}
+const CPP_STYLES_CREDIT = {
+  label: "Based on",
+  text: "cpp-3d-styles",
+  href: "https://github.com/petergpt/cpp-3d-styles",
+  author: { name: "Peter Gostev", handle: "@petergostev", href: "https://x.com/petergostev" },
+  license: "MIT",
+  licenseHref: "https://github.com/petergpt/cpp-3d-styles/blob/main/LICENSE",
+  note: "Built natively with Motion SDK visual-language primitives; no upstream code or assets were copied.",
+}
 
 /** @type {Demo[]} */
 export const demos = [
+  {
+    id: "physics-tower-strike", title: "Tower Strike", category: "Showcase",
+    description: "A 10 m medieval keep of 2,182 individual stone blocks on a highland knoll, breached by a 220-tonne granite boulder: the v0.5.0 rigid-body engine with convex-hull and triangle-mesh colliders, islands and sleeping, and sun-lit dust. Every block is a dynamic body, which is more than the live stage holds, so this is the native render of the typed scene.",
+    href: "/docs/features/physics", poster: "/renders/demos/physics-tower-strike.webp",
+    video: { src: "/renders/demos/physics-tower-strike.mp4", poster: "/renders/demos/physics-tower-strike.jpg", width: 840, height: 472 },
+    source: "https://github.com/brainfish-ai/motion/blob/main/examples/ts/physics-tower-strike.ts",
+    facts: [
+      ["Bodies", "2,182 dynamic box-collider stone blocks at 2,400 kg/m³ and one 220 t granite boulder (`collider: \"convex\"`)"],
+      ["Ground", "11 static triangle-mesh colliders (`collider: \"mesh\"`) for the hillside, the knoll and the bedrock outcrops"],
+      ["Solver", "Deterministic fixed 120 Hz step with a spatial-hash broadphase, island solver and sleeping: same scene, same rubble"],
+      ["Dust", "Five bursts of sun-lit, shadow-receiving dust (`preset: \"dust\"`, `lit: true`) timed to the breach and collapse"],
+      ["Textures", "Original tileable PBR sets and a golden-hour sky generated with Nano Banana 3"],
+      ["Film", "7.2 s excerpt at 30 fps, rendered on a Mac GPU"],
+    ],
+  },
+  {
+    id: "polar-explorer",
+    title: "Polar explorer",
+    category: "Showcase",
+    description: "Real-time 214,798-tri rigged and animated expedition character (2.53 MB meshopt GLB) with baked normal/AO/roughness maps, opt-in shell/fin wind fur, snow particles, and live LIT, CLAY and quad-preserving WIREFRAME passes. Concept image via Z-Image-Turbo (Apache-2.0); base 3D mesh via TRELLIS.2 (MIT).",
+    href: "/showcase/polar-explorer",
+    poster: "/renders/demos/polar-explorer.webp",
+    still: 1.5,
+    fur: true,
+    orbit: POLAR_ORBIT,
+    views: POLAR_VIEWS,
+    actions: true,
+    hint: "Drag to orbit · Keys 1–3 switch LIT / CLAY / WIREFRAME · Keys 4–5 switch Idle / Wind walk",
+    credit: POLAR_CREDIT,
+    facts: [
+      ["Geometry", "214,798 tris (108,467 verts) across 10 meshes — 95.6% fewer than a 4.91M-tri static sculpt"],
+      ["Rig & clips", "27 bones, GPU skinning, looping `blizzard_idle` (4.8 s) and `wind_walk` (2.0 s) + shader wind fur"],
+      ["Asset size", "2.53 MB `EXT_meshopt_compression` + `KHR_mesh_quantization` GLB + 7 WebP PBR maps (1.65 MB)"],
+      ["Opt-in bundle", "`@motion-sdk/core/fur` (`webgpu-fur` / `webgl-fur`) — 0 bytes added to default bundles"],
+      ["Asset credits", "Concept: Tongyi-MAI/Z-Image-Turbo (Apache-2.0) · Base 3D: microsoft/TRELLIS.2-4B (MIT) · Retopo/rig: Blender 5.0 · Compression: meshoptimizer (MIT)"],
+    ],
+  },
+  {
+    id: "bharatanatyam",
+    title: "Bharatanatyam triptych",
+    category: "Showcase",
+    description: "One pose-locked 19-bone Bharatanatyam BVH clip driving three panels in frame-exact lockstep: the photorealistic human dancer from the X launch (blurred-pillarbox framed), the live clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, toggle the dressed 3D figure, or turn on Record mode for a clean 16:9 capture.",
+    href: "/docs/features/models",
+    poster: "/renders/demos/bharatanatyam.webp",
+    still: 3.21,
+    triptych: true,
+    orbit: DANCE_ORBIT,
+    views: DANCE_VIEWS,
+    director: true,
+    hint: "Drag any panel to orbit the 3D views · R for Record mode · L hides labels",
+    credit: DANCE_CREDIT,
+    facts: [
+      ["Motion", "Pose-locked 8.0 s (193 frames @ 24 fps) 19-bone Bharatanatyam BVH extracted from human dance video and retargeted live onto the mannequin's skeleton"],
+      ["Lockstep", "Shared clock seeks the human MP4 and both ControlNet engines every frame: same `t` across Play, Pause, Scrub, Replay and loop"],
+      ["Human panel", "Photorealistic H.264 clip (`showcase/indian-dance/bharatanatyam-human.mp4`) with blurred letterbox fill; optional dressed Quaternius 3D figure toggle"],
+      ["Opt-in bundle", "`@motion-sdk/core/controlnet` (`webgpu-controlnet` / `webgl-controlnet`): 0 bytes added to default bundles"],
+    ],
+  },
+  {
+    id: "kalaripayattu",
+    title: "Kalaripayattu triptych",
+    category: "Showcase",
+    description: "One pose-locked 19-bone Kalaripayattu BVH clip driving three panels in frame-exact lockstep: the photorealistic human practitioner from the X launch (blurred-pillarbox framed), the live clay mannequin, and the OpenPose COCO-18 skeleton. Switch the mannequin between clay, depth, normal and PBR, toggle the dressed 3D figure, or turn on Record mode for a clean 16:9 capture.",
+    href: "/docs/features/models",
+    poster: "/renders/demos/kalaripayattu.webp",
+    still: 3.29,
+    triptych: true,
+    orbit: DANCE_ORBIT,
+    views: DANCE_VIEWS,
+    director: true,
+    hint: "Drag any panel to orbit the 3D views · R for Record mode · L hides labels",
+    credit: DANCE_CREDIT,
+    facts: [
+      ["Motion", "Pose-locked 8.0 s (193 frames @ 24 fps) 19-bone Kalaripayattu BVH extracted from human dance video and retargeted live onto the mannequin's skeleton"],
+      ["Lockstep", "Shared clock seeks the human MP4 and both ControlNet engines every frame: same `t` across Play, Pause, Scrub, Replay and loop"],
+      ["Human panel", "Photorealistic H.264 clip (`showcase/indian-dance/kalaripayattu-human.mp4`) with blurred letterbox fill; optional dressed Quaternius 3D figure toggle"],
+      ["Opt-in bundle", "`@motion-sdk/core/controlnet` (`webgpu-controlnet` / `webgl-controlnet`): 0 bytes added to default bundles"],
+    ],
+  },
   { id: "littlest-tokyo", title: "Littlest Tokyo", category: "Showcase", description: "The three.js keyframe example, ported: a 4K-textured diorama with baked occlusion and its own animation clip. Drag to orbit, scroll or pinch to zoom right in. Model by Glen Fox, CC BY 4.0.", href: "/docs/features/models", poster: "/renders/demos/littlest-tokyo.webp", still: 3, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, credit: TOKYO_CREDIT },
   { id: "tokyo-after-dark", title: "Tokyo after dark", category: "Showcase", description: "Our night-time take on the same diorama: shops flicker on, neon spills onto wet streets, rain catches the glow, and a three-shot camera plays until you grab the view.", href: "/docs/features/models", poster: "/renders/demos/tokyo-after-dark.webp", still: 5, orbit: TOKYO_ORBIT, views: TOKYO_VIEWS, director: true, credit: TOKYO_CREDIT },
   { id: "mona-lisa-eyes", title: "Mona Lisa", category: "Showcase", description: "The Mona Lisa in a gilded frame, with real 3D eyes that follow your mouse, your finger on a phone, or the phone's tilt. Her eyes lead and her head turns, nods and leans after them; she blinks now and then, and the frame tilts a little toward you.", href: "/docs/reference/player", poster: "/renders/demos/mona-lisa-eyes.webp", still: 0, gaze: true, credit: MONA_CREDIT },
@@ -57,11 +180,28 @@ export const demos = [
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },
   { id: "rig-octopus", title: "Rigged octopus", category: "Characters & Worlds", description: "IK chains and constraints animate eight tentacles from a few goals.", href: "/docs/guides/walk-cycle", poster: "/renders/demos/rig-octopus.gif" },
   { id: "city-block", title: "City block", category: "Characters & Worlds", description: "Prefabs, paths and a shot list make a small living world.", href: "/docs/features/prefabs", poster: "/renders/demos/city-block.gif" },
+  { id: "world-taste-valley", title: "World taste: the valley", category: "Characters & Worlds", description: "A golden-hour mountain valley with a lake, wind in the grass and pines on the slopes. Based on world-taste by Prasenjit (@prasenx), MIT licensed.", href: "/docs/features/terrain", poster: "/renders/demos/world-taste-valley.webp", still: 24.5, director: true, credit: { label: "Based on", text: "world-taste", href: "https://github.com/StarKnightt/world-taste", author: { name: "Prasenjit", handle: "@prasenx", href: "https://x.com/prasenx" }, license: "MIT", licenseHref: "https://github.com/StarKnightt/world-taste/blob/main/LICENSE", note: "Port of the valley template. Procedural geometry only; no upstream assets were copied." } },
   { id: "physics-cloth", title: "Cloth", category: "Physics", description: "A cloth sheet drapes and settles, simulated deterministically.", href: "/docs/features/physics", poster: "/renders/demos/physics-cloth.gif" },
   { id: "physics-flag", title: "Flag in the wind", category: "Physics", description: "Wind forces ripple a pinned flag.", href: "/docs/features/physics", poster: "/renders/demos/physics-flag.gif" },
   { id: "physics-demolition", title: "Demolition", category: "Physics", description: "Rigid bodies tumble when a wall gives way.", href: "/docs/features/physics", poster: "/renders/demos/physics-demolition.gif" },
   { id: "physics-flood", title: "Flash flood", category: "Physics", description: "Water rushes through a scene and carries debris with it.", href: "/docs/features/physics", poster: "/renders/demos/physics-flood.gif" },
   { id: "physics-hand", title: "Articulated hand", category: "Physics", description: "A jointed hand closes and opens with physical contact.", href: "/docs/features/physics", poster: "/renders/demos/physics-hand.gif" },
+  { id: "cpp-style-535-isometric-pixel", file: "cpp-styles/535-isometric-pixel", title: "535 · Isometric pixel canal", category: "Visual Language", description: "Orthographic 2:1 dimetric pixel-art diorama with internal depth contours and hue-shifted 3-tone ramps. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-535-isometric-pixel.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-534-one-bit-dither", file: "cpp-styles/534-one-bit-dither", title: "534 · One-bit dither lighthouse", category: "Visual Language", description: "Strictly 2-colour 8×8 Bayer ordered dither with sweeping lighthouse beam and bowing puffins. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-534-one-bit-dither.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-227-low-poly-feast", file: "cpp-styles/227-low-poly-feast", title: "227 · Low-poly feast", category: "Visual Language", description: "Torchlit flat-shaded medieval banquet hall with faceted grapes, royal guests, and a giant roasted turkey. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-227-low-poly-feast.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-536-hidden-line-teapot", file: "cpp-styles/536-hidden-line-teapot", title: "536 · Hidden-line teapot", category: "Visual Language", description: "Depth-occluded glowing cyan wireframe teapot pouring an amber arc into a rising teacup. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-536-hidden-line-teapot.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-449-editorial-halftone", file: "cpp-styles/449-editorial-halftone", title: "449 · Editorial halftone", category: "Visual Language", description: "Light-space halftone dot screen with monochrome ink and spot-red coat, beret, and scarf. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-449-editorial-halftone.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-496-comic-workshop", file: "cpp-styles/496-comic-workshop", title: "496 · Comic workshop", category: "Visual Language", description: "Heavy pressure-varied depth+normal ink lines, cel bands, and object-space halftone in a kinetic workshop. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-496-comic-workshop.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-136-cel-shading-duel", file: "cpp-styles/136-cel-shading-duel", title: "136 · Cel shading duel", category: "Visual Language", description: "Explicit cel diffuse thresholds, sharp specular cutoffs, and cool rim lighting on skinned CC0 plate-armour knights in a gothic hall. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed; knight mesh derived from Stuffin3D 'Full Plate Medieval Knight' (CC0 1.0 Public Domain).", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-136-cel-shading-duel.webp", still: 3.0, credit: { ...CPP_STYLES_CREDIT, note: "Built natively with Motion SDK cel shaders & glTF skinning; no upstream cpp-3d-styles code or assets were copied. Plate-armour knight mesh (`136-knight.glb`) derived from Stuffin3D 'Full Plate Medieval Knight' (https://stuffin3d.com/en/model/medieval-knight), CC0 1.0 Public Domain." } },
+  { id: "cpp-style-526-engineering-blueprint", file: "cpp-styles/526-engineering-blueprint", title: "526 · Engineering blueprint", category: "Visual Language", description: "Reciprocating slider-crank flywheel rendered with white edges, dashed back-lines, and a zero-wasm blueprint grid. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-526-engineering-blueprint.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-475-hand-inked-cel", file: "cpp-styles/475-hand-inked-cel", title: "475 · Hand-inked cel", category: "Visual Language", description: "Animated 8 fps line boil, pressure-varied ink lines, and animate-on-twos timing in a cathedral wedding. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-475-hand-inked-cel.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-553-digital-glitch", file: "cpp-styles/553-digital-glitch", title: "553 · Digital glitch", category: "Visual Language", description: "Time-driven horizontal row slicing and RGB cyan/red channel offsets via zero-wasm glitchPost(). Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-553-digital-glitch.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-271-tilt-shift-miniatures", file: "cpp-styles/271-tilt-shift-miniatures", title: "271 · Tilt-shift miniatures", category: "Visual Language", description: "Tilted focus plane depth of field turning a sunlit market street and cyclists into a miniature toy set. Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-271-tilt-shift-miniatures.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-533-colour-ascii", file: "cpp-styles/533-colour-ascii", title: "533 · Colour ASCII cat", category: "Visual Language", description: "Full-colour 5×7 procedural bitmap ASCII glyph mapping via zero-wasm asciiPost(). Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-533-colour-ascii.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-503-wet-street-night", file: "cpp-styles/503-wet-street-night", title: "503 · Wet street night", category: "Visual Language", description: "Roughness-stretched planar neon reflections and raindrop ripple normals via wetStreet(). Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-503-wet-street-night.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-473-ink-wash", file: "cpp-styles/473-ink-wash", title: "473 · Ink wash", category: "Visual Language", description: "Xuan rice-paper fibres, soft sumi-e ink bleed, and pressure-varied brush contours via inkWashPost(). Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-473-ink-wash.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-370-claymation", file: "cpp-styles/370-claymation", title: "370 · Claymation strongman", category: "Visual Language", description: "Matte terracotta clay shading and stepped stop-motion playback on twos via onTwos(12). Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-370-claymation.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
+  { id: "cpp-style-470-riso", file: "cpp-styles/470-riso", title: "470 · Risograph portrait", category: "Visual Language", description: "Two-drum cobalt and fluorescent-pink spot-colour overprint with independent plate misregistration via riso(). Based on cpp-3d-styles by Peter Gostev (@petergostev), MIT licensed.", href: "/docs/features/stylise", poster: "/renders/demos/cpp-style-470-riso.webp", still: 3.0, credit: CPP_STYLES_CREDIT },
 ]
 
 // Live examples on docs pages: <LiveExample id="..." /> runs

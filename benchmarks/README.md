@@ -4,6 +4,10 @@ Motion SDK has to beat Three.js on performance.
 
 - **Browser vs Three.js:** [`vs-threejs/`](vs-threejs/) is the harness that runs identical scenes in both engines (WebGPU and WebGL2), plus the Three.js-docs and Blender parity audits. See that README for how to build the wasm, run, and interpret the caveats.
 - **Native micro-benchmarks:** `cargo bench -p motion-sdk-render` (below).
+- **Rigid-body physics scale benchmarks (10k / 50k / 100k):**
+  - Native: `cargo run --release -p motion-sdk-core --features physics --example physics_bench -- --scenarios domino,tower,rocks --counts 10000,50000,100000 --duration 2.0 --threads 1,4`
+  - Headless Chrome WebAssembly: [`physics-wasm/bench.mjs`](physics-wasm/bench.mjs) (`node benchmarks/physics-wasm/bench.mjs --scenarios domino,tower,rocks --counts 10000,50000,100000 --duration 2.0`)
+  - Full measured tables and hardware details: [`apps/docs/content/docs/features/physics-performance.mdx`](../apps/docs/content/docs/features/physics-performance.mdx)
 
 ## Native micro-benchmarks
 

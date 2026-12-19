@@ -84,6 +84,21 @@ pub struct SkinMaterial {
     /// Expression wrinkles that deepen with blend shapes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wrinkles: Option<Wrinkles>,
+    /// Nostrils and other narrow cavities: no highlight, deeper ambient
+    /// shade, and no rim light leaking in along their edges.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cavity: Option<Cavity>,
+    /// Facial zones that carry more (or less) of the oil highlight than
+    /// the rest of the face: the T-zone, the nose tip and the lower lids.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zones: Option<SkinZones>,
+    /// Warm light scattered back through thin flesh from lights behind
+    /// it, 0..1 (0.3–0.6 for ears): red reaches through a few millimetres,
+    /// green and blue much less, so ears and nostril wings glow red-orange
+    /// against a rim or back light. Follows `thickness` (and `shape` red),
+    /// weighted by `zones` alpha when that map is set.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub back_scatter: f32,
 }
 
 impl Default for SkinMaterial {
@@ -106,6 +121,89 @@ impl Default for SkinMaterial {
             lips: Lips::default(),
             mouth: Mouth::default(),
             wrinkles: None,
+            cavity: None,
+            zones: None,
+            back_scatter: 0.0,
+        }
+    }
+}
+
+/// Narrow cavities (`skin.cavity`): the inside of the nostrils, the deep
+/// corners of the mouth and eyes. Light reaches them only from straight
+/// in front, so their highlight goes, their ambient light drops, and the
+/// shadow lookup hugs the surface so the key's shadow doesn't leak in
+/// along the nostril's bottom edge and the columella.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Cavity {
+    /// Where the cavities are, in the mesh's UVs: red 1 inside a nostril
+    /// or crease, 0 on open skin.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub map: Option<TextureMap>,
+    /// Treat the darkest parts of the material's `occlusion_map` as
+    /// cavities too: baked occlusion at or below this level counts fully,
+    /// fading out by twice it, 0..1 (0 off; 0.35 picks out nostrils).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub from_occlusion: f32,
+    /// Share of the highlight a cavity loses, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub specular: f32,
+    /// Share of the ambient and environment light a cavity loses, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub ambient: f32,
+    /// How much light from grazing directions (rim and side lights) a
+    /// cavity blocks, 0..1.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub rim: f32,
+    /// The shadow lookup's offset along the normal inside a cavity, as a
+    /// share of the usual one, 0..1: smaller keeps the lookup inside the
+    /// cavity instead of out in the light.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub shadow_offset: f32,
+}
+
+impl Default for Cavity {
+    fn default() -> Self {
+        Self {
+            map: None,
+            from_occlusion: 0.0,
+            specular: 1.0,
+            ambient: 0.6,
+            rim: 1.0,
+            shadow_offset: 0.25,
+        }
+    }
+}
+
+/// Facial zones (`skin.zones`) that scale the oil highlight (`gloss`):
+/// the T-zone and nose tip shine more, the lower lids carry a thin wet
+/// sheen. Multipliers of 1 leave a zone as the rest of the face.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct SkinZones {
+    /// The zones, in the mesh's UVs: red the T-zone (forehead and nose
+    /// bridge), green the nose tip, blue the lower lids, alpha thin flesh
+    /// that back-scatters (ears, nostril wings; see `back_scatter`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub map: Option<TextureMap>,
+    /// Oil highlight weight in the T-zone, 0..4.
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub t_zone: f32,
+    /// Oil highlight weight on the nose tip, 0..4.
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub nose_tip: f32,
+    /// Oil highlight weight on the lower lids, 0..4.
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub lower_lids: f32,
+}
+
+impl Default for SkinZones {
+    fn default() -> Self {
+        Self {
+            map: None,
+            t_zone: 1.5,
+            nose_tip: 2.0,
+            lower_lids: 1.3,
         }
     }
 }
@@ -185,6 +283,22 @@ pub struct Mouth {
     /// Light through the teeth's thin enamel edges, 0..1.
     #[schemars(range(min = 0.0, max = 1.0))]
     pub enamel: f32,
+    /// Light scattered inside the teeth, 0..1 (0.3–0.5 is natural): a
+    /// softer light-to-shadow edge that warms toward the dentin's ivory,
+    /// so teeth stop reading as flat white plastic.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub teeth_scatter: f32,
+    /// Roughness of the wet gums, tongue and inner cheeks, 0.05..0.6
+    /// (0.10–0.15 for healthy mucosa). Without it they share the lips'
+    /// roughness.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 0.05, max = 0.6))]
+    pub mucosa_roughness: Option<f32>,
+    /// How strongly the inside darkens as the mouth closes, 0..1: barely
+    /// parted lips show a near-black gap that opens up and lightens as
+    /// the jaw drops (`open`).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub aperture: f32,
 }
 
 impl Default for Mouth {
@@ -193,6 +307,9 @@ impl Default for Mouth {
             depth: 1.0,
             open: BTreeMap::from([("jawOpen".to_string(), 1.0)]),
             enamel: 0.6,
+            teeth_scatter: 0.0,
+            mucosa_roughness: None,
+            aperture: 0.0,
         }
     }
 }
@@ -230,6 +347,8 @@ impl SkinMaterial {
             self.shape.as_ref(),
             w.and_then(|w| w.map.as_ref()),
             w.and_then(|w| w.mask.as_ref()),
+            self.cavity.as_ref().and_then(|c| c.map.as_ref()),
+            self.zones.as_ref().and_then(|z| z.map.as_ref()),
         ]
         .into_iter()
         .flatten()
@@ -276,5 +395,32 @@ mod tests {
             serde_json::to_value(SkinMaterial::default()).unwrap()["mouth"]["open"]["jawOpen"],
             1.0
         );
+    }
+
+    #[test]
+    fn new_skin_fields_default_to_off() {
+        let s = SkinMaterial::default();
+        assert!(s.cavity.is_none() && s.zones.is_none());
+        assert_eq!(s.back_scatter, 0.0);
+        assert_eq!(s.mouth.teeth_scatter, 0.0);
+        assert_eq!(s.mouth.aperture, 0.0);
+        assert!(s.mouth.mucosa_roughness.is_none());
+        let v = serde_json::to_value(&s).unwrap();
+        assert!(v.get("cavity").is_none() && v.get("zones").is_none());
+        assert!(v["mouth"].get("mucosa_roughness").is_none());
+        let c: Cavity = serde_json::from_str("{}").unwrap();
+        assert_eq!(c, Cavity::default());
+        let z: SkinZones = serde_json::from_str("{}").unwrap();
+        assert_eq!(z, SkinZones::default());
+        let full: SkinMaterial = serde_json::from_value(serde_json::json!({
+            "cavity": {"map": {"texture": "cav"}, "from_occlusion": 0.35},
+            "zones": {"map": {"texture": "zones"}, "nose_tip": 2.5},
+            "back_scatter": 0.4,
+            "mouth": {"teeth_scatter": 0.4, "mucosa_roughness": 0.12, "aperture": 0.7}
+        }))
+        .unwrap();
+        assert_eq!(full.maps().count(), 2);
+        assert_eq!(full.mouth.mucosa_roughness, Some(0.12));
+        assert!((full.zones.as_ref().unwrap().nose_tip - 2.5).abs() < 1e-6);
     }
 }

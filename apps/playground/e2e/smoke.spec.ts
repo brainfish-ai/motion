@@ -403,7 +403,8 @@ test.describe("playground", () => {
     for (const [id, node] of Object.entries(film.nodes) as [string, { mesh?: { instances?: unknown } }][]) if (node.mesh?.instances) delete film.nodes[id];
     await page.evaluate((s) => window.motion.player!.load(s), film);
     await page.evaluate(() => window.motion.player!.pause());
-    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 60_000 });
+    // Fox GLBs over the docs route can take >60s under a contended SwiftShader runner.
+    await page.waitForFunction(() => window.motion.player!.modelsLoaded >= 3, undefined, { timeout: 120_000 });
     const shots: Record<string, number> = { hill: 3, meet: 23, rise: 44 };
     const frames: Record<string, Buffer> = {};
     for (const [name, t] of Object.entries(shots)) {

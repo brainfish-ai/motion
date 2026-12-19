@@ -79,6 +79,25 @@ pub struct HairMaterial {
     pub min_width: f32,
     /// The UV axis that runs root to tip on hair cards.
     pub flow: HairFlow,
+    /// Random roughness change per strand, 0..0.5 (0.15–0.25 is natural),
+    /// hashed from each strand's own seeded random so it never flickers:
+    /// some fibres glint and some stay dull, instead of one plastic sheen.
+    #[schemars(range(min = 0.0, max = 0.5))]
+    pub roughness_jitter: f32,
+    /// Light bounced back and forth deep inside the groom, 0..2 (0.5–1
+    /// for thick hair): it lifts the dark interior of a crown or bun,
+    /// more for light hair than dark (a dual-scattering estimate on top
+    /// of `scatter`).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub multiple_scatter: f32,
+    /// Darkening at the roots where hair meets the scalp, 0..1 (0.3–0.5):
+    /// a soft blend into the hairline instead of a hard edge.
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub root_occlusion: f32,
+    /// How far up the strand the root darkening fades out, as a share of
+    /// its length, 0.01..1.
+    #[schemars(range(min = 0.01, max = 1.0))]
+    pub root_fade: f32,
 }
 
 impl Default for HairMaterial {
@@ -99,6 +118,10 @@ impl Default for HairMaterial {
             self_shadow: 1.0,
             min_width: 1.0,
             flow: HairFlow::V,
+            roughness_jitter: 0.0,
+            multiple_scatter: 0.0,
+            root_occlusion: 0.0,
+            root_fade: 0.15,
         }
     }
 }
@@ -386,6 +409,14 @@ mod tests {
         let g: HairGeometry = serde_json::from_str("{}").unwrap();
         assert_eq!(g, HairGeometry::default());
         assert!(g.resolve().unwrap().is_empty());
+        assert_eq!(m.roughness_jitter, 0.0);
+        assert_eq!(m.multiple_scatter, 0.0);
+        assert_eq!(m.root_occlusion, 0.0);
+        let v: HairMaterial = serde_json::from_value(serde_json::json!({
+            "roughness_jitter": 0.2, "multiple_scatter": 0.8, "root_occlusion": 0.4, "root_fade": 0.1
+        }))
+        .unwrap();
+        assert!((v.multiple_scatter - 0.8).abs() < 1e-6 && (v.root_fade - 0.1).abs() < 1e-6);
     }
 
     #[test]

@@ -57,9 +57,29 @@ const post = { tone_mapping: "none", stylise: inked({ hatch: 0.8 }) };
 const shake = track("camera_rig", "rotation", [], { wiggle: wiggle([0, 0, 1.5], { frequency: 4 }) });
 ```
 
+## Visual Language Helpers (`@motion-sdk/scene` & `@motion-sdk/shader`)
+
+Motion SDK ships opt-in, idiomatic TypeScript helpers for print, ink, cel, pixel-art, wireframe, camera, surface, and timing looks — all backed natively by the GPU renderer or zero-wasm WGSL post passes:
+
+- **Depth + normal ink lines (`inkLines`):** switch `stylise.ink_mode` to `"depth_normal"`, `"silhouette"`, or `"object_id"` with independent `ink_depth_threshold`, `ink_normal_threshold`, `ink_crease`, and variable-width `ink_pressure`.
+- **Cel shading (`cel`, `celPost`, `threeToneRamp`, `pixelRamp`):** explicit diffuse band `thresholds` or colour `ramp`, `shadow_color`, hard `specular_cutoff`, grazing `rim` / `rim_color`, and optional inverted-hull outlines.
+- **Object/light-space halftone & Risograph (`halftone`, `riso`):** triplanar surface-anchored (`mode: "object"`), editorial (`mode: "light"`), or CMYK halftone dots, plus 2-/3-drum `stylise.riso` spot-colour overprint with independent plate misregistration offsets and grain.
+- **1-bit & ordered Bayer dithering (`oneBitDither`, `bayerDither`):** strict 2-colour or quantised 4×4 / 8×8 Bayer dithering with explicit `ink` and `paper` colours.
+- **Isometric pixel art (`isometricPixelCam`, `pixelArtPost`):** 2:1 dimetric / true-isometric orthographic camera and near-side `depth_contour` internal outlines on `post.pixel_art`.
+- **Tilt-shift miniatures (`tiltShift`):** tilted focus-plane depth of field via `dof.tilt`, `dof.tilt_center`, or world-space `dof.plane_normal`.
+- **Hidden-line & blueprints (`hiddenLine`, `blueprintMaterial`):** depth-occluded `grid`, `edges`, and `blueprint` wireframe materials with dashed back lines.
+- **Wet nocturnal streets (`wetStreet`):** `material.water` with `roughness_stretch`, raindrop `ripples`, and `puddles` over planar reflections.
+- **Zero-wasm post presets (`@motion-sdk/shader`):** `glitchPost`, `asciiPost`, `blueprintGridPost`, and `inkWashPost` running on `post.passes` (`stage: "post"`) with `params`, `time`, and optional G-buffer reads (`needs_gbuf: true`).
+- **Timing (`onTwos`, `lineBoil`):** `hold_fps` on `timeline` or individual tracks for stepped stop-motion / animate-on-twos playback.
+
+```ts
+import { cel, celPost, halftone, riso, oneBitDither, tiltShift, hiddenLine, wetStreet, onTwos } from "@motion-sdk/scene";
+import { glitchPost, asciiPost, blueprintGridPost, inkWashPost } from "@motion-sdk/shader";
+```
+
 ## Where it Runs
 
-Native rendering and export (the CLI) have it, and in the browser the authoring bundle and the WebGL2 fallback do: `createPlayer` loads the authoring bundle for any scene that uses `stylise`, `rays`, `overlay` or `wiggle`. The small WebGPU player bundle leaves it out.
+Native rendering and export (the CLI) include all stylisation and visual-language features. In the browser, `createPlayer` automatically loads the opt-in `webgpu-print` / `webgl-print` bundle when a scene uses the new G-buffer ink, cel, halftone, Risograph, ordered dither, hidden-line, tilt-shift, wet-street, or post-stage custom passes, and keeps the lean WebGPU, authoring, outdoor, and XR bundles unchanged.
 
 For a low-resolution game look with a fixed palette, see [Pixel Art](/docs/features/pixel-art).
 
@@ -67,3 +87,11 @@ For a low-resolution game look with a fixed palette, see [Pixel Art](/docs/featu
 
 <SchemaTable def="Stylise" />
 <SchemaTable def="Rays" />
+<SchemaTable def="InkMode" />
+<SchemaTable def="HalftoneMode" />
+<SchemaTable def="DitherMode" />
+<SchemaTable def="Riso" />
+<SchemaTable def="Cel" />
+<SchemaTable def="HiddenLine" />
+<SchemaTable def="HiddenLineMode" />
+<SchemaTable def="CustomPostStage" />

@@ -35,21 +35,20 @@ pub(crate) fn compile_clips(
     graph: &SceneGraph,
     clips: &BTreeMap<String, Timeline>,
 ) -> BTreeMap<String, Clip> {
-    clips
-        .iter()
-        .map(|(name, tl)| {
-            (
-                name.clone(),
-                Clip {
-                    timeline: Timeline {
-                        tracks: Default::default(),
-                        ..tl.clone()
-                    },
-                    tracks: compile_tracks(graph, tl),
+    let mut out = BTreeMap::new();
+    for (name, tl) in clips {
+        out.insert(
+            name.clone(),
+            Clip {
+                timeline: Timeline {
+                    tracks: Default::default(),
+                    ..tl.clone()
                 },
-            )
-        })
-        .collect()
+                tracks: compile_tracks(graph, tl),
+            },
+        );
+    }
+    out
 }
 
 #[derive(Debug, Clone)]

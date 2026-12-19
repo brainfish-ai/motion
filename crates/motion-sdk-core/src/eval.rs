@@ -269,7 +269,7 @@ impl FrameState {
 /// Compiled, incrementally updatable evaluator for one scene.
 #[derive(Debug, Clone)]
 pub struct Evaluator {
-    graph: SceneGraph,
+    graph: std::sync::Arc<SceneGraph>,
     base: Vec<NodeAnim>,
     visible: Vec<bool>,
     tracks: Vec<CompiledTrack>,
@@ -289,6 +289,10 @@ pub struct Evaluator {
     /// Baked rigid-body motion (empty without bodies).
     #[cfg(feature = "physics")]
     physics: std::sync::Arc<crate::physics::Baked>,
+    /// Externally parsed `.glb`/`.gltf` meshes keyed by `Model.src` for
+    /// `body.collider` baking.
+    #[cfg(feature = "physics")]
+    collider_meshes: std::sync::Arc<crate::physics::ExternalMeshes>,
     /// IK chains and constraints (empty without `ik` or `constrain`).
     #[cfg(feature = "rig")]
     rig: crate::rig::Rig,
@@ -319,7 +323,7 @@ fn base_anim(n: &motion_sdk_spec::Node) -> NodeAnim {
 impl Evaluator {
     pub fn new(scene: &Scene) -> Self {
         let mut e = Self {
-            graph: SceneGraph::default(),
+            graph: std::sync::Arc::new(SceneGraph::default()),
             base: Vec::new(),
             visible: Vec::new(),
             tracks: Vec::new(),
@@ -338,6 +342,8 @@ impl Evaluator {
             overrides: Overrides::default(),
             #[cfg(feature = "physics")]
             physics: Default::default(),
+            #[cfg(feature = "physics")]
+            collider_meshes: Default::default(),
             #[cfg(feature = "rig")]
             rig: Default::default(),
             #[cfg(feature = "film")]
@@ -365,7 +371,7 @@ impl Evaluator {
         let scene = &*scene.expanded();
         let d = changes.dirty;
         if d.contains(Dirty::STRUCTURE) {
-            self.graph = SceneGraph::build(scene);
+            self.graph = std::sync::Arc::new(SceneGraph::build(scene));
             self.overrides.reset(self.graph.len());
             self.base.clear();
             self.visible.clear();
@@ -444,6 +450,26 @@ impl Evaluator {
         }
     }
 
+    /// Supply a parsed external model's triangles for `body.collider` and
+    /// rebake physics if any node uses it.
+    #[cfg(feature = "physics")]
+    pub fn insert_collider_mesh(
+        &mut self,
+        scene: &Scene,
+        src: &str,
+        mesh: crate::physics::ColliderMesh,
+    ) {
+        std::sync::Arc::make_mut(&mut self.collider_meshes).insert(src.to_string(), mesh);
+        let expanded = scene.expanded();
+        self.bake_physics(&expanded);
+    }
+
+    /// Access the baked rigid-body poses (for profiling / inspection).
+    #[cfg(feature = "physics")]
+    pub fn physics_baked(&self) -> &crate::physics::Baked {
+        &self.physics
+    }
+
     /// Simulate the scene's rigid bodies from their keyed poses.
     #[cfg(feature = "physics")]
     fn bake_physics(&mut self, scene: &Scene) {
@@ -455,13 +481,19 @@ impl Evaluator {
         {
             return;
         }
-        let mut probe = self.clone();
+        let graph = std::sync::Arc::clone(&self.graph);
+        let config = crate::physics::BakeConfig {
+            external_meshes: (!self.collider_meshes.is_empty())
+                .then(|| std::sync::Arc::clone(&self.collider_meshes)),
+            ..Default::default()
+        };
         let mut frame = FrameState::default();
         let duration = self.timeline.duration;
-        let baked = crate::physics::bake(scene, &self.graph, duration, &mut |t| {
-            probe.evaluate_past_into(t, &mut frame);
-            frame.world.clone()
-        });
+        let (baked, _) =
+            crate::physics::bake_with_config(scene, &graph, duration, &config, &mut |t| {
+                self.evaluate_past_into(t, &mut frame);
+                frame.world.clone()
+            });
         self.physics = std::sync::Arc::new(baked);
     }
 
@@ -520,7 +552,7 @@ impl Evaluator {
             let end = (self.timeline.duration - 1e-6).max(0.0);
             t + self.film.enter(&self.shots, lt).clamp(0.0, end) - lt
         };
-        self.evaluate_inner(t, out, true);
+        self.evaluate_inner(t, out, Pass::Now);
     }
 
     /// Evaluate shot `shot` whatever the time (each side of a dissolve is
@@ -540,10 +572,19 @@ impl Evaluator {
     /// machines are left alone (they only move forward), so nodes they drive
     /// fall back to their timeline pose; the camera is not evaluated.
     pub fn evaluate_past_into(&mut self, t: f64, out: &mut FrameState) {
-        self.evaluate_inner(t, out, false);
+        self.evaluate_inner(t, out, Pass::Past);
     }
 
-    fn evaluate_inner(&mut self, t: f64, out: &mut FrameState, now: bool) {
+    /// The whole frame (camera, shots, state machine poses) a moment before
+    /// the last [`Evaluator::evaluate_into`], for motion vectors: `t` is on
+    /// that frame's clock (`FrameState::time`), and nothing advances, so
+    /// the same `t` always gives the same pose.
+    pub fn evaluate_shutter_into(&mut self, t: f64, out: &mut FrameState) {
+        self.evaluate_inner(t, out, Pass::Shutter);
+    }
+
+    fn evaluate_inner(&mut self, t: f64, out: &mut FrameState, pass: Pass) {
+        let now = pass == Pass::Now;
         let n = self.graph.len();
         out.ensure_len(n);
         out.time = t;
@@ -556,7 +597,7 @@ impl Evaluator {
                 m.advance(t, &self.clips);
             }
         }
-        for m in self.machines.iter().filter(|_| now) {
+        for m in self.machines.iter().filter(|_| pass != Pass::Past) {
             m.apply(
                 t,
                 &self.inputs,
@@ -598,13 +639,13 @@ impl Evaluator {
         #[cfg(feature = "rig")]
         self.rig
             .apply(&mut out.world, &out.local, &self.graph.parents);
-        if !now {
+        if pass == Pass::Past {
             #[cfg(feature = "face")]
             self.rig.faces.apply_world(lt, out);
             return;
         }
         #[cfg(feature = "contact")]
-        for m in &mut self.machines {
+        for m in self.machines.iter_mut().filter(|_| now) {
             m.collide(t, out);
         }
         #[cfg(feature = "physics")]
@@ -616,7 +657,11 @@ impl Evaluator {
             self.overrides.apply_camera(cam);
         }
         #[cfg(feature = "face")]
-        self.rig.faces.finish(lt, out);
+        if now {
+            self.rig.faces.finish(lt, out);
+        } else {
+            self.rig.faces.apply_world(lt, out);
+        }
     }
 
     /// The shot list's camera at timeline time `lt`, if there are shots.
@@ -793,6 +838,13 @@ impl Evaluator {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pass {
+    Now,
+    Past,
+    Shutter,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -822,6 +874,21 @@ mod tests {
         assert_eq!(f.world[child].w_axis.truncate(), Vec3::new(2.0, 2.0, 0.0));
         assert!((f.world_opacity[child] - 0.25).abs() < 1e-6);
         assert_eq!(f.camera.unwrap().fov, 30.0);
+    }
+
+    #[test]
+    fn shutter_pass_matches_now_and_rewinds_without_advancing() {
+        let s = scene(SPIN);
+        let mut e = Evaluator::new(&s);
+        let now = e.evaluate(1.0);
+        let root = e.graph().index_of("root").unwrap() as usize;
+        let mut at = FrameState::default();
+        e.evaluate_shutter_into(1.0, &mut at);
+        assert_eq!(at.world, now.world);
+        assert_eq!(at.camera.unwrap().fov, 30.0);
+        e.evaluate_shutter_into(0.5, &mut at);
+        assert_eq!(at.world[root].w_axis.truncate(), Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(e.evaluate(1.0).world, now.world);
     }
 
     #[test]

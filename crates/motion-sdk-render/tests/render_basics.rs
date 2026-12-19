@@ -337,3 +337,59 @@ fn sky_environment_lights_from_its_zenith_and_ground() {
         "ceiling lit green from below: {b:?}"
     );
 }
+
+#[test]
+fn dust_particles_take_directional_sunlight_and_shadows() {
+    let make = |with_blocker: bool, start: f32| {
+        let blocker = if with_blocker {
+            r#","blocker":{"transform":{"position":[3.5,0.5,0]},"mesh":{"geometry":{"box":{"size":[0.8,8,8]}},"cast_shadows":true}}"#
+        } else {
+            ""
+        };
+        scene(&format!(
+            r##"{{"camera":{{"position":[0,1.2,7.5],"target":[0,0.6,0],"fov":42}},
+                "environment":{{"background":{{"solid":"#000000"}},"reflections":"none"}},
+                "post":{{"vignette":0,"bloom":0,"tone_mapping":"none"}},
+                "lighting":{{"rig_intensity":0,"shadows":{{"softness":1.0,"strength":1.0,"distance":20}},
+                    "lights":{{"amb":{{"ambient":{{"intensity":0.08}}}},"sun":{{"directional":{{"direction":[-1,-0.35,0],"color":"#ffaa50","intensity":4.2,"cast_shadows":true}}}}}}}},
+                "nodes":{{"dust":{{"transform":{{"position":[0,0.6,0]}},"particles":{{"preset":"dust","burst":true,"start":{start},"count":45,"emitter":{{"sphere":{{"radius":0.4}}}},"size":1.1,"speed":0.25,"lifetime":3.0,"colors":["#d8ceb8"]}}}}{blocker}}}}}"##
+        ))
+    };
+    let avg = |img: &motion_sdk_render::Image| -> [f32; 3] {
+        let mut s = [0.0f32; 3];
+        let mut n = 0.0;
+        for y in 20..44 {
+            for x in 20..44 {
+                let p = img.pixel(x, y);
+                s[0] += p[0] as f32;
+                s[1] += p[1] as f32;
+                s[2] += p[2] as f32;
+                n += 1.0;
+            }
+        }
+        [s[0] / n, s[1] / n, s[2] / n]
+    };
+    let opts = RenderOptions::new(64, 64);
+    let Some(mut lit_r) = common::renderer(&make(false, 1.0)) else {
+        return;
+    };
+    // Before `start`, burst emitter produces zero particles.
+    let before = avg(&lit_r.render(0.5, opts).unwrap());
+    assert!(
+        before[0] < 1.0 && before[1] < 1.0 && before[2] < 1.0,
+        "pre-start dust must be invisible: {before:?}"
+    );
+
+    let sunlit = avg(&lit_r.render(1.8, opts).unwrap());
+    assert!(
+        sunlit[0] > 30.0 && sunlit[0] > sunlit[2] + 15.0,
+        "sunlit dust must catch warm directional light: {sunlit:?}"
+    );
+
+    let mut shad_r = common::renderer(&make(true, 1.0)).unwrap();
+    let shadowed = avg(&shad_r.render(1.8, opts).unwrap());
+    assert!(
+        shadowed[0] < sunlit[0] * 0.55,
+        "blocker must cast directional shadow onto dust: sunlit={sunlit:?}, shadowed={shadowed:?}"
+    );
+}

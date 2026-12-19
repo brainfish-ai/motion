@@ -1077,6 +1077,31 @@ fn check_lighting(cx: &mut Ctx) {
             0.0,
             10.0,
         );
+        #[cfg(feature = "authoring")]
+        cx.range(
+            "/environment/fog/height_falloff".into(),
+            "fog height falloff",
+            f.height_falloff as f64,
+            0.0,
+            500.0,
+        );
+    }
+    #[cfg(feature = "authoring")]
+    if let Some(w) = &cx.scene.environment.wind {
+        cx.range(
+            "/environment/wind/amount".into(),
+            "wind amount",
+            w.amount as f64,
+            0.0,
+            4.0,
+        );
+        cx.range(
+            "/environment/wind/speed".into(),
+            "wind speed",
+            w.speed as f64,
+            0.0,
+            8.0,
+        );
     }
 }
 
@@ -1161,12 +1186,26 @@ fn check_post(cx: &mut Ctx) {
             0.5,
             32.0,
         );
+        let max_blur_cap = {
+            #[cfg(feature = "print")]
+            {
+                if d.tilt[0] != 0.0 || d.tilt[1] != 0.0 || d.plane_normal.is_some() {
+                    0.08
+                } else {
+                    0.05
+                }
+            }
+            #[cfg(not(feature = "print"))]
+            {
+                0.05
+            }
+        };
         cx.range(
             "/post/dof/max_blur".into(),
             "max_blur",
             d.max_blur as f64,
             0.0,
-            0.05,
+            max_blur_cap,
         );
         if let Some(id) = &d.focus {
             if !cx.scene.nodes.contains_key(id) {
@@ -1180,6 +1219,23 @@ fn check_post(cx: &mut Ctx) {
                 );
             }
         }
+    }
+    #[cfg(feature = "motion-blur")]
+    if let Some(mb) = &p.motion_blur {
+        cx.range(
+            "/post/motion_blur/shutter".into(),
+            "motion blur shutter",
+            mb.shutter as f64,
+            0.0,
+            2.0,
+        );
+        cx.range(
+            "/post/motion_blur/samples".into(),
+            "motion blur samples",
+            mb.samples as f64,
+            5.0,
+            40.0,
+        );
     }
     #[cfg(feature = "stylise")]
     if let Some(px) = &p.pixel_art {
@@ -1240,6 +1296,26 @@ fn check_post(cx: &mut Ctx) {
             format!("msaa must be 1, 2, 4 or 8 (got {})", p.msaa),
             "{\"op\":\"replace\",\"path\":\"/post/msaa\",\"value\":4}",
         );
+    }
+    #[cfg(feature = "shader-graph")]
+    if !p.passes.is_empty() {
+        // Through text, not `to_value`: avoids instantiating `serde_json::value::Serializer`
+        // in the authoring wasm bundle (see `prefab.rs` and `svg.rs`).
+        let raw = serde_json::to_string(&p.passes)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or(serde_json::Value::Null);
+        match crate::custom_shader::read_post_passes(&raw) {
+            Ok(_) => {}
+            Err((path, msg)) => {
+                cx.report.error(
+                    "custom_post_invalid",
+                    format!("/post/passes{path}"),
+                    msg,
+                    "each pass needs a WGSL string assigning `color` (see docs/features/custom-shaders)",
+                );
+            }
+        }
     }
 }
 
@@ -1400,6 +1476,29 @@ fn check_materials(cx: &mut Ctx) {
                 &format!("{base}/shader_graph"),
                 &mut cx.report,
             );
+        }
+        #[cfg(feature = "shader-graph-validate")]
+        if let Some(raw) = &m.custom_shader {
+            match crate::custom_shader::read_custom_shader(raw) {
+                Ok(cs) => {
+                    if let Err(msg) = crate::custom_shader::validate_custom_shader(&cs) {
+                        cx.report.error(
+                            "custom_shader_invalid",
+                            format!("{base}/custom_shader"),
+                            msg,
+                            "assign the slot target (base, n, emissive, sg_t, opacity, disp)",
+                        );
+                    }
+                }
+                Err((path, msg)) => {
+                    cx.report.error(
+                        "custom_shader_invalid",
+                        format!("{base}/custom_shader{path}"),
+                        msg,
+                        "use WGSL strings on displace, color, normal, emissive, transmission, alpha",
+                    );
+                }
+            }
         }
         if cx.mode == Mode::Final
             && !cx
@@ -1800,7 +1899,7 @@ fn draws_html(_: &crate::Node) -> bool {
     false
 }
 
-fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
+fn check_body(cx: &mut Ctx, node: &crate::Node, b: &crate::Body, base: String) {
     cx.positive(format!("{base}/mass"), "mass", b.mass as f64);
     cx.range(
         format!("{base}/bounce"),
@@ -1826,6 +1925,34 @@ fn check_body(cx: &mut Ctx, b: &crate::Body, base: String) {
     );
     if let Some(shape) = &b.shape {
         check_body_shape(cx, shape, format!("{base}/shape"));
+    }
+    if let Some(collider) = b.collider {
+        if collider == crate::Collider::Mesh && b.body_type != crate::BodyType::Static {
+            cx.report.error(
+                "mesh_collider_not_static",
+                format!("{base}/collider"),
+                "`collider: \"mesh\"` is only supported on `static` bodies",
+                format!(
+                    "make it static: {{\"op\":\"add\",\"path\":\"{base}/type\",\"value\":\"static\"}} or use {{\"op\":\"replace\",\"path\":\"{base}/collider\",\"value\":\"convex\"}}"
+                ),
+            );
+        }
+        if node.mesh.is_none() {
+            cx.report.error(
+                "body_collider_without_mesh",
+                format!("{base}/collider"),
+                "`body.collider` requires a `mesh` on the same node",
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/collider\"}}"),
+            );
+        }
+        if b.shape.is_some() {
+            cx.report.error(
+                "body_shape_and_collider",
+                format!("{base}/collider"),
+                "set either `body.shape` or `body.collider`, not both",
+                format!("{{\"op\":\"remove\",\"path\":\"{base}/shape\"}}"),
+            );
+        }
     }
 }
 
@@ -2680,7 +2807,7 @@ fn check_nodes(cx: &mut Ctx) {
         }
         #[cfg(feature = "authoring")]
         if let Some(b) = &node.body {
-            check_body(cx, b, format!("{base}/body"));
+            check_body(cx, node, b, format!("{base}/body"));
         }
         #[cfg(feature = "authoring")]
         if let Some(f) = &node.flood {
@@ -3374,6 +3501,22 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                 64.0,
             );
         }
+        #[cfg(feature = "authoring")]
+        Geometry::Blade {
+            width,
+            height,
+            segments,
+        } => {
+            pos(cx, "blade", "width", *width);
+            pos(cx, "blade", "height", *height);
+            cx.range(
+                format!("{base}/blade/segments"),
+                "segments",
+                *segments as f64,
+                1.0,
+                16.0,
+            );
+        }
         Geometry::Capsule { radius, length } => {
             pos(cx, "capsule", "radius", *radius);
             if *length < 0.0 {
@@ -3539,6 +3682,16 @@ fn check_geometry(cx: &mut Ctx, g: &Geometry, base: String) {
                         "use e.g. 20",
                     );
                 }
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(v) = &t.valley {
+                pos(cx, "terrain/valley", "width", v.width);
+                pos(cx, "terrain/valley", "rise", v.rise);
+            }
+            #[cfg(feature = "authoring")]
+            if let Some(bowl) = &t.bowl {
+                pos(cx, "terrain/bowl", "radius", bowl.radius);
+                pos(cx, "terrain/bowl", "depth", bowl.depth);
             }
         }
     }
@@ -4293,6 +4446,28 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
         ("lips/edge", "lip edge", s.lips.edge, 0.0, 1.0),
         ("mouth/depth", "mouth depth", s.mouth.depth, 0.0, 2.0),
         ("mouth/enamel", "enamel", s.mouth.enamel, 0.0, 1.0),
+        (
+            "mouth/teeth_scatter",
+            "teeth scatter",
+            s.mouth.teeth_scatter,
+            0.0,
+            1.0,
+        ),
+        (
+            "mouth/mucosa_roughness",
+            "mucosa roughness",
+            s.mouth.mucosa_roughness.unwrap_or(0.12),
+            0.05,
+            0.6,
+        ),
+        (
+            "mouth/aperture",
+            "mouth aperture",
+            s.mouth.aperture,
+            0.0,
+            1.0,
+        ),
+        ("back_scatter", "back scatter", s.back_scatter, 0.0, 1.0),
     ];
     for (k, what, v, lo, hi) in ranges {
         cx.range(format!("{base}/{k}"), what, v as f64, lo, hi);
@@ -4300,6 +4475,48 @@ fn check_skin_material(cx: &mut Ctx, m: &crate::Material, s: &crate::SkinMateria
     for (k, map) in [("regions", &s.regions), ("shape", &s.shape)] {
         if let Some(map) = map {
             check_texture_map(cx, map, format!("{base}/{k}"));
+        }
+    }
+    if let Some(c) = &s.cavity {
+        let b = format!("{base}/cavity");
+        for (k, what, v) in [
+            ("from_occlusion", "cavity occlusion level", c.from_occlusion),
+            ("specular", "cavity specular", c.specular),
+            ("ambient", "cavity ambient", c.ambient),
+            ("rim", "cavity rim", c.rim),
+            ("shadow_offset", "cavity shadow offset", c.shadow_offset),
+        ] {
+            cx.range(format!("{b}/{k}"), what, v as f64, 0.0, 1.0);
+        }
+        if let Some(map) = &c.map {
+            check_texture_map(cx, map, format!("{b}/map"));
+        } else if c.from_occlusion <= 0.0 {
+            cx.report.warn(
+                "cavity_without_source",
+                b.clone(),
+                "skin `cavity` needs a `map` or a `from_occlusion` level to know where the cavities are",
+                format!("{{\"op\":\"add\",\"path\":\"{b}/from_occlusion\",\"value\":0.35}}"),
+            );
+        }
+    }
+    if let Some(z) = &s.zones {
+        let b = format!("{base}/zones");
+        for (k, what, v) in [
+            ("t_zone", "T-zone oil weight", z.t_zone),
+            ("nose_tip", "nose tip oil weight", z.nose_tip),
+            ("lower_lids", "lower lid oil weight", z.lower_lids),
+        ] {
+            cx.range(format!("{b}/{k}"), what, v as f64, 0.0, 4.0);
+        }
+        if let Some(map) = &z.map {
+            check_texture_map(cx, map, format!("{b}/map"));
+        } else {
+            cx.report.warn(
+                "zones_without_map",
+                b.clone(),
+                "skin `zones` need a `map` of the T-zone, nose tip and lower lids (or remove them)",
+                format!("{{\"op\":\"remove\",\"path\":\"{b}\"}}"),
+            );
         }
     }
     let weights = |cx: &mut Ctx, shapes: &std::collections::BTreeMap<String, f32>, b: String| {
@@ -4458,7 +4675,58 @@ fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
                 0.0,
                 0.8,
             ),
+            (format!("{b}/lid/lash"), "lash shade", e.lid.lash, 0.0, 0.8),
+            (
+                format!("{b}/lid/lash_distance"),
+                "lash distance",
+                e.lid.lash_distance,
+                0.1,
+                10.0,
+            ),
+            (
+                format!("{b}/cornea/coat_roughness"),
+                "cornea coat roughness",
+                e.cornea.coat_roughness.unwrap_or(0.015),
+                0.005,
+                0.1,
+            ),
         ]);
+        if let Some([w, h]) = e.cornea.light_extent {
+            ranges.extend([
+                (
+                    format!("{b}/cornea/light_extent/0"),
+                    "light width",
+                    w,
+                    0.01,
+                    10.0,
+                ),
+                (
+                    format!("{b}/cornea/light_extent/1"),
+                    "light height",
+                    h,
+                    0.01,
+                    10.0,
+                ),
+            ]);
+        }
+        if let Some(s) = &e.sclera {
+            ranges.extend([
+                (
+                    format!("{b}/sclera/scatter"),
+                    "sclera scatter",
+                    s.scatter,
+                    0.0,
+                    1.0,
+                ),
+                (
+                    format!("{b}/sclera/radius"),
+                    "sclera radius",
+                    s.radius,
+                    0.05,
+                    5.0,
+                ),
+            ]);
+        }
     }
     if let Some(t) = &m.tear {
         let b = format!("{base}/tear");
@@ -4531,6 +4799,34 @@ fn check_face_layers(cx: &mut Ctx, m: &crate::Material, base: &str) {
                 h.min_width,
                 0.25,
                 4.0,
+            ),
+            (
+                format!("{b}/roughness_jitter"),
+                "roughness jitter",
+                h.roughness_jitter,
+                0.0,
+                0.5,
+            ),
+            (
+                format!("{b}/multiple_scatter"),
+                "hair multiple scatter",
+                h.multiple_scatter,
+                0.0,
+                2.0,
+            ),
+            (
+                format!("{b}/root_occlusion"),
+                "root occlusion",
+                h.root_occlusion,
+                0.0,
+                1.0,
+            ),
+            (
+                format!("{b}/root_fade"),
+                "root fade",
+                h.root_fade,
+                0.01,
+                1.0,
             ),
         ]);
     }
@@ -4772,6 +5068,27 @@ fn check_face(cx: &mut Ctx, f: &crate::Face, base: &str) {
             0.0,
             10.0,
         );
+    }
+    for (k, c) in f.correctives.iter().enumerate() {
+        let cb = format!("{base}/correctives/{k}");
+        cx.range(
+            format!("{cb}/weight"),
+            "corrective weight",
+            c.weight as f64,
+            -2.0,
+            2.0,
+        );
+        if c.from.is_empty() {
+            cx.report.warn(
+                "corrective_without_sources",
+                format!("{cb}/from"),
+                format!(
+                    "corrective `{}` multiplies no shapes, so it never moves (name one or more in `from`, or remove it)",
+                    c.target
+                ),
+                format!("{{\"op\":\"remove\",\"path\":\"{cb}\"}}"),
+            );
+        }
     }
 }
 
@@ -5197,6 +5514,78 @@ mod tests {
     }
 
     #[test]
+    fn body_collider_rules_are_checked() {
+        // Valid: convex on dynamic, mesh on static.
+        let valid = json!({
+            "nodes": {
+                "rock": {
+                    "mesh": {"geometry": {"icosahedron": {"radius": 0.5}}},
+                    "body": {"collider": "convex"}
+                },
+                "ground": {
+                    "mesh": {"geometry": {"terrain": {"size": [20, 20]}}},
+                    "body": {"type": "static", "collider": "mesh"}
+                }
+            }
+        });
+        assert!(issues(valid, Mode::Final).is_empty());
+
+        // Mesh collider on dynamic body fails with suggested_fix.
+        let bad_mesh = json!({
+            "nodes": {
+                "rock": {
+                    "mesh": {"geometry": {"icosahedron": {"radius": 0.5}}},
+                    "body": {"collider": "mesh"}
+                }
+            }
+        });
+        let found = issues(bad_mesh, Mode::Final);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, "mesh_collider_not_static");
+        assert_eq!(found[0].path, "/nodes/rock/body/collider");
+        assert!(found[0].suggested_fix.contains("/nodes/rock/body/type"));
+
+        // Mesh collider on kinematic body also fails.
+        let bad_kin = json!({
+            "nodes": {
+                "pusher": {
+                    "mesh": {"geometry": {"box": {}}},
+                    "body": {"type": "kinematic", "collider": "mesh"}
+                }
+            }
+        });
+        let found = issues(bad_kin, Mode::Final);
+        assert_eq!(found[0].code, "mesh_collider_not_static");
+
+        // Collider without mesh fails and suggested_fix removes collider.
+        let no_mesh = json!({"nodes": {"ghost": {"body": {"collider": "convex"}}}});
+        let found = issues(no_mesh.clone(), Mode::Final);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, "body_collider_without_mesh");
+        let mut patched = no_mesh;
+        let op: crate::PatchOp = serde_json::from_str(&found[0].suggested_fix).unwrap();
+        crate::apply_patch(&mut patched, &[op]).unwrap();
+        assert!(issues(patched, Mode::Final).is_empty());
+
+        // Both shape and collider set fails and suggested_fix removes shape.
+        let both = json!({
+            "nodes": {
+                "rock": {
+                    "mesh": {"geometry": {"icosahedron": {"radius": 0.5}}},
+                    "body": {"shape": {"sphere": {"radius": 0.5}}, "collider": "convex"}
+                }
+            }
+        });
+        let found = issues(both.clone(), Mode::Final);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].code, "body_shape_and_collider");
+        let mut patched = both;
+        let op: crate::PatchOp = serde_json::from_str(&found[0].suggested_fix).unwrap();
+        crate::apply_patch(&mut patched, &[op]).unwrap();
+        assert!(issues(patched, Mode::Final).is_empty());
+    }
+
+    #[test]
     fn light_parent_must_exist() {
         let v = json!({
             "nodes": {"truck": {}},
@@ -5255,6 +5644,23 @@ mod tests {
 
         let ok = json!({"nodes": {"hero": {}}, "post": {"mist": 0.3, "exposure": -1,
             "grade": {"contrast": 1.1, "shadows": "#203040"}, "dof": {"focus": "hero"}}});
+        assert!(issues(ok, Mode::Final).is_empty());
+    }
+
+    #[cfg(feature = "motion-blur")]
+    #[test]
+    fn motion_blur_ranges() {
+        let v = json!({"post": {"motion_blur": {"shutter": 2.5, "samples": 50}}});
+        let found = issues(v, Mode::Final);
+        let at = |p: &str| found.iter().find(|i| i.path == p);
+        for p in ["/post/motion_blur/shutter", "/post/motion_blur/samples"] {
+            assert_eq!(
+                at(p).map(|i| i.code.as_str()),
+                Some("out_of_range"),
+                "{p}: {found:?}"
+            );
+        }
+        let ok = json!({"post": {"motion_blur": {"shutter": 0.5, "samples": 16}}});
         assert!(issues(ok, Mode::Final).is_empty());
     }
 
@@ -5905,6 +6311,31 @@ mod tests {
         }
         assert!(bad.iter().all(|x| !x.suggested_fix.is_empty()));
     }
+
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn outdoor_world_fields_validate() {
+        let v = json!({
+            "lighting": {"rig": null, "lights": {"fill": {"hemisphere": {}}}},
+            "environment": {
+                "fog": {"density": 0.01, "height": -4, "height_falloff": 12},
+                "wind": {"amount": 0.3, "speed": 0.9}
+            },
+            "nodes": {
+                "ground": {"mesh": {"geometry": {"terrain": {
+                    "valley": {"width": 10, "walls": 8, "rise": 12},
+                    "bowl": {"radius": 5, "depth": 3}
+                }}}},
+                "grass": {"parent": "ground", "mesh": {
+                    "geometry": {"blade": {}},
+                    "wind": true,
+                    "instances": {"on_terrain": {"terrain": "ground", "count": 10, "min_y": -1}}
+                }}
+            }
+        });
+        let i = issues(v, Mode::Final);
+        assert!(i.is_empty(), "{i:?}");
+    }
 }
 
 #[cfg(all(test, feature = "face"))]
@@ -6059,6 +6490,119 @@ mod face_tests {
         let i = issues(&over);
         assert_eq!(i.len(), 1, "{i:?}");
         assert!(fixed(over, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn cavities_zones_and_mouth_validate() {
+        let full = skinned(json!({
+            "cavity": {"map": {"texture": "regions"}, "from_occlusion": 0.35, "shadow_offset": 0.2},
+            "zones": {"map": {"texture": "regions"}, "t_zone": 1.5, "nose_tip": 2, "lower_lids": 1.3},
+            "back_scatter": 0.4,
+            "mouth": {"teeth_scatter": 0.4, "mucosa_roughness": 0.12, "aperture": 0.7}
+        }));
+        assert!(issues(&full).is_empty(), "{:?}", issues(&full));
+        let occluded = skinned(json!({"cavity": {"from_occlusion": 0.3}}));
+        assert!(issues(&occluded).is_empty(), "{:?}", issues(&occluded));
+        let bad = skinned(json!({
+            "cavity": {"map": {"texture": "regions"}, "rim": 2},
+            "zones": {"map": {"texture": "regions"}, "nose_tip": 5},
+            "back_scatter": 1.5,
+            "mouth": {"teeth_scatter": -0.1, "mucosa_roughness": 0.01, "aperture": 2}
+        }));
+        let i = issues(&bad);
+        assert_eq!(i.len(), 6, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"), "{i:?}");
+        for p in [
+            "/materials/face/skin/cavity/rim",
+            "/materials/face/skin/zones/nose_tip",
+            "/materials/face/skin/back_scatter",
+            "/materials/face/skin/mouth/teeth_scatter",
+            "/materials/face/skin/mouth/mucosa_roughness",
+            "/materials/face/skin/mouth/aperture",
+        ] {
+            let issue = i.iter().find(|x| x.path == p).unwrap();
+            assert!(fixed(bad.clone(), issue).iter().all(|x| x.path != p), "{p}");
+        }
+    }
+
+    #[test]
+    fn correctives_validate() {
+        let mut v = good();
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        v["nodes"]["head"]["face"]["correctives"] = json!([
+            {"target": "cheekSquintLeft", "from": ["jawOpen", "mouthStretchLeft"], "weight": 0.5},
+            {"target": "noseSneerLeft", "from": ["jawOpen"]}
+        ]);
+        assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        v["nodes"]["head"]["face"]["correctives"] =
+            json!([{"target": "cheekSquintLeft", "from": [], "weight": 3}]);
+        let i = issues(&v);
+        assert_eq!(i.len(), 2, "{i:?}");
+        let weight = i
+            .iter()
+            .find(|x| x.path == "/nodes/head/face/correctives/0/weight")
+            .unwrap();
+        assert_eq!(weight.code, "out_of_range");
+        let empty = i
+            .iter()
+            .find(|x| x.code == "corrective_without_sources")
+            .unwrap();
+        assert_eq!(empty.path, "/nodes/head/face/correctives/0/from");
+        assert!(fixed(v, empty).is_empty());
+    }
+
+    #[test]
+    fn cavities_need_a_source_and_zones_a_map() {
+        let v = skinned(json!({"cavity": {}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "cavity_without_source");
+        assert_eq!(i[0].path, "/materials/face/skin/cavity");
+        assert!(fixed(v, &i[0]).is_empty());
+        let v = skinned(json!({"zones": {"nose_tip": 2}}));
+        let i = issues(&v);
+        assert_eq!(i.len(), 1, "{i:?}");
+        assert_eq!(i[0].code, "zones_without_map");
+        assert!(fixed(v, &i[0]).is_empty());
+    }
+
+    #[test]
+    fn cornea_sclera_lash_and_hair_variation_validate() {
+        for m in [
+            json!({"eye": {
+                "cornea": {"coat_roughness": 0.015, "catchlight_shape": "rect", "light_extent": [0.6, 0.9]},
+                "lid": {"lash": 0.25, "lash_distance": 2.5},
+                "sclera": {"scatter": 0.5, "radius": 0.5, "color": "#ffb4a4"}
+            }}),
+            json!({"eye": {"cornea": {"catchlight_shape": "round"}, "sclera": {}}}),
+            json!({"hair": {"roughness_jitter": 0.2, "multiple_scatter": 0.8, "root_occlusion": 0.4, "root_fade": 0.12}}),
+        ] {
+            let v = human(json!({ "m": m }), json!({"sphere": {}}));
+            assert!(issues(&v).is_empty(), "{:?}", issues(&v));
+        }
+        let bad = human(
+            json!({"m": {"eye": {
+                "cornea": {"coat_roughness": 0.5, "light_extent": [0, 20]},
+                "lid": {"lash": 0.9, "lash_distance": 0},
+                "sclera": {"scatter": 2, "radius": 9}
+            }}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&bad);
+        assert_eq!(i.len(), 7, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"), "{i:?}");
+        for issue in &i {
+            assert!(fixed(bad.clone(), issue)
+                .iter()
+                .all(|x| x.path != issue.path));
+        }
+        let hair = human(
+            json!({"m": {"hair": {"roughness_jitter": 0.6, "multiple_scatter": 3, "root_occlusion": 1.2, "root_fade": 0}}}),
+            json!({"sphere": {}}),
+        );
+        let i = issues(&hair);
+        assert_eq!(i.len(), 4, "{i:?}");
+        assert!(i.iter().all(|x| x.code == "out_of_range"));
     }
 
     #[test]

@@ -2,6 +2,188 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Changed: Bharatanatyam and Kalaripayattu demos match the X launch triptych
+
+- **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** the left panel now defaults to the photorealistic human clip from the v0.6.0 X launch (`showcase/indian-dance/*-human.mp4`), framed with a blurred letterbox fill and frame-locked to the shared triptych clock (Play / Pause / Scrub / Replay / loop). The dressed 3D figure stays available behind a **Video / 3D figure** toggle; the mannequin and OpenPose panels remain live ControlNet renders.
+- **Toolbar:** the demo control bar wraps at desktop widths so **Three-quarter** and the right-side hint no longer clip at 1440px.
+- Default bundles unchanged (+0 B); no `size-limit.json` cap raised.
+
+## 0.6.0 (2026-12-18)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.6.0 on npm (plus `@motion-sdk/shader` 0.6.0 and the private `@motion-sdk/mesh-gen` 0.6.0 in the workspace). A minor release adding synchronized ControlNet 4-pass previz, 3×3 storyboard contact sheets, BVH mocap import with humanoid retargeting, and the Bharatanatyam and Kalaripayattu triptych showcases. Everything new ships in the opt-in `@motion-sdk/core/controlnet` bundles (`webgpu-controlnet` / `webgl-controlnet`) or in native builds: the default bundles are unchanged (+0 B), and no `size-limit.json` cap was raised.
+
+### Added: ControlNet 4-pass previz, storyboard contact sheets and BVH mocap retargeting (#237)
+
+- **ControlNet 4-pass previz (`controlnet` feature):** synchronized studio clay, adaptive inverse linear depth, camera-space normal and OpenPose COCO-18 skeleton passes rendered from one evaluation of the scene, with 4x MSAA MRT and a nearest-depth foreground resolve on native and WebGPU and a single-sample path on WebGL2. CLI: `--controlnet quad|all|clay|depth|normal|pose` (a 2x2 quad, all four as separate files, or one pass) and `--controlnet-mood studio|void|rembrandt|noir|overhead`, through the existing MP4, GIF and PNG-sequence export.
+- **3×3 storyboard contact sheets (`--contact-sheet`, `--sheet-cols`, `--sheet-rows`, `--tile-width`):** shot-aware sampling across `scene.shots` (uniform timeline midpoints otherwise), low-res tiles with a `#181818` gutter, for both PBR and `--controlnet` renders.
+- **BVH mocap import and 19-bone humanoid retargeting:** a BVH parser (any channel order, units normalised to metres, left/right mirroring) and a canonical 19-bone alias map covering Mixamo, Rigify, VRM, Unreal Engine, CMU and Quaternius skeletons. Any rigged glTF model plays a clip with `"clip": "bvh:<path>"` or `"bvh-mirror:<path>"`; no spec or schema changes.
+- **Opt-in `@motion-sdk/core/controlnet`:** a browser entry backed by the new `webgpu-controlnet` and `webgl-controlnet` bundles, with their own `size-limit.json` caps.
+- **Demo scene:** `examples/controlnet-bvh-demo.json` with the CC0 Quaternius mannequins and an original procedural `examples/assets/mocap/studio-kata.bvh` clip (MIT OR Apache-2.0).
+
+### Added: Bharatanatyam and Kalaripayattu triptych showcases (#247)
+
+- **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** a lockstepped three-panel triptych (dressed human dancer in PBR, clay mannequin with Clay, Depth, Normal or PBR chips, and OpenPose on black). Three `ControlNetPlayer`s seek to one shared clock every frame, so all panels render the same `t`; one orbit drag, Director's cut, Scrub and the view buttons drive all three.
+- **Record mode:** the **R** key or the Record mode button goes full screen with only the three panels at 16:9, **L** toggles the labels and Esc leaves; deep link `?record=1&labels=0`.
+- **Dressed CC0 dancers:** `scripts/dress-dancers.mjs` dresses the Quaternius CC0 mannequins with per-part PBR costumes (a crimson Kanjeevaram silk costume with zari-gold borders for Bharatanatyam, a white kachai with ochre bands for Kalaripayattu) on an unchanged skeleton, deterministically (`--check` verifies the committed GLBs byte for byte). Sets: a Chola temple mandapa and a red-earth kuzhi kalari.
+- **Original BVH clips:** procedural Bharatanatyam and Kalaripayattu clips from `scripts/gen-indian-mocap.py` (MIT OR Apache-2.0), with `examples/bharatanatyam-controlnet-demo.json` and `examples/kalaripayattu-controlnet-demo.json`.
+- **Playground examples:** `?example=bharatanatyam` and `?example=kalaripayattu` on the ControlNet bundle, with `&view=quad|clay|depth|normal|pose` to switch pass.
+- **Native 16:9 triptych renderer:** `apps/docs/scripts/render-dance-triptych.mjs` renders the posters and a 1920x1080 MP4 (`--mp4 out.mp4 [--labels] [--bot depth]`).
+
+### Fixed
+
+- **ControlNet bundles keep glTF PBR materials:** the browser `controlnet` feature now includes `model-materials`, so models keep their glTF PBR factors in the browser as they already did natively (the dancer no longer renders white). Only `webgpu-controlnet` and `webgl-controlnet` change (#247).
+- **Retargeted feet keep the source foot clearance when planted** (#247).
+- **`machineStates()` in the ControlNet and Fur players** parsed the engine's `a:b,c:d` text as JSON and threw on every call, which also broke the playground HUD on Polar Explorer (#247).
+
+### Docs and CI
+
+- motionsdk.dev deploys automatically on merges to `main` (#244); the Tower Strike card is on `/demos` and the astra demo is gone (#242); `/demos` audit, meadow-lake removed and broken demos fixed (#246).
+
+## 0.5.0 (2026-12-18)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.5.0 on npm (plus `@motion-sdk/shader` 0.5.0 and the private `@motion-sdk/mesh-gen` 0.5.0 in the workspace). A minor release that turns the rigid-body engine into a scalable physics engine: convex-hull and static triangle-mesh colliders, a spatial-hash broadphase with an island solver and sleeping, clipped multi-point contact manifolds, sun-lit dust particles, the Tower Strike showcase, and 10k to 100k body benchmarks with new docs pages. Physics stays in the existing opt-in physics bundles, and no `size-limit.json` cap was raised.
+
+### Added: convex-hull and triangle-mesh colliders, broadphase and island solver (#238)
+
+- **`Body.collider` (`"convex"` | `"mesh"`):** deterministic convex hulls (vertex-capped, coplanar faces merged, polyhedral inertia) for dynamic props, and static triangle-mesh colliders with a flat SAH BVH for concave terrain and architecture. Geometry comes from built-in primitives, procedural terrain and glTF/GLB models. New validation rules with JSON-patch fixes: `collider_mesh_not_static`, `collider_without_mesh`, `collider_shape_conflict`.
+- **Narrowphase:** analytical fast paths for spheres and capsules, 15-axis SAT with face clipping for boxes, and GJK + EPA with face-clipped 4-point manifolds for hulls and hull-vs-triangle contacts.
+- **Broadphase:** two-level spatial hash with SoA AABB buffers, a static grid built once and a persistent sleep grid, with deterministic, duplicate-free pair emission.
+- **Islands, sleeping and warm starting:** union-find islands with whole-island sleep and wake, a warm-started split-impulse Gauss-Seidel solver, chunked pose storage so settled bodies cost no pose memory, and optional deterministic native multithreading that is bit-identical to single-threaded bakes.
+
+### Added: benchmarks, docs, examples and lit dust particles (#239)
+
+- **Clipped contact manifolds for polyhedra on triangle meshes:** multi-point triangle manifolds so stacked and collapsing stones rest flat on terrain.
+- **Sun-lit dust particles (`lit-particles` feature, `ParticlePreset::Dust`):** opt-in particles that take sunlight and receive shadows, for impact bursts and collapse billows.
+- **Tower Strike showcase:** `examples/ts/physics-tower-strike.ts` (a boulder breaching a masonry tower on a hillside, with original textures and meshes under `apps/docs/public/showcase/physics-tower-strike/`) and `examples/ts/physics-avalanche.ts`.
+- **Benchmarks (`benchmarks/`, `crates/motion-sdk-core/examples/physics_bench.rs`, `benchmarks/physics-wasm/`):** on a 4-core Xeon VM, 100k dominoes bake in 12.3 s native with 4 threads and 35.8 s in wasm, 100k convex rocks in 74.5 s native, and 10k dominoes in 938 ms.
+- **Docs:** updated `/docs/features/physics` and a new `/docs/features/physics-performance` page, plus an updated `motion-sdk-physics` skill.
+- **Smaller wasm bundles:** fewer sort and value-serialiser instantiations and a tighter WGSL minifier keep every bundle under its existing cap.
+
+## 0.4.0 (2026-12-16)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.4.0 on npm (plus `@motion-sdk/shader` 0.4.0 and the private `@motion-sdk/mesh-gen` 0.4.0 in the workspace). A minor release adding real-time motion blur in the live view, a native stylised visual language (ink, cel, halftone and Risograph, dither, tilt-shift, hidden-line, wet streets, stepped timing and post presets) with print-grade lighting (GTAO, soft PCSS shadows, volumetric light shafts and colour grading), `EXT_meshopt_compression` models, opt-in fur and wireframe materials, a build-time procedural mesh builder, and the cpp-3d-styles and Polar Explorer demos. Every new engine capability is opt-in: it ships in the `webgpu-motion-blur` / `webgl-motion-blur`, `webgpu-print` / `webgl-print` and `webgpu-fur` / `webgl-fur` bundles (and the existing physics pair) or in native builds, the lean player, authoring, WebGL2, outdoor and XR bundles stay under their existing caps (the lean player and XR bundles are smaller than in 0.3.1), and no existing `size-limit.json` cap was raised.
+
+### Added: real-time motion blur in the live view (#195)
+
+- **`post.motion_blur` (`shutter`, `samples`):** per-object velocity from each mesh's model matrix and the scene evaluated one shutter earlier (camera included; state machines applied but not advanced, `Evaluator::evaluate_shutter_into`), drawn in a small velocity pass, then a tile-max and a gather pass smear only what moved. Still nodes stay sharp, and a frame looks the same whatever was rendered before it.
+- **Smooth, deterministic smears:** coverage-weighted taps with soft depth ordering, a background estimate from the taps behind, a highlight-preserving colour weight, 32 px velocity tiles with a 3×3 neighbourhood max, and per-pixel jitter seeded only by pixel coordinates, so the same `t` gives the same pixels.
+- **Opt-in bundles:** `webgpu-motion-blur` / `webgl-motion-blur`, and the physics pair, which the loader picks for scenes with live `post.motion_blur` (`needsPhysics`). Exported frames keep subframe-averaged `export.motion_blur`.
+- **Playground page and example:** `apps/playground/motion-blur.html` runs `examples/motion-blur.json` with an on/off toggle (button, `B` key or `?blur=off`); `e2e/motion-blur.spec.ts` checks the smear appears, toggles off and comes back identically, and CI uploads `motion-blur-frames` crops.
+
+### Added: native visual language (ink, cel, print, dither, tilt-shift, hidden-line, wet-street, timing and post presets) (#224)
+
+- **Ink lines from G-buffer discontinuities (`inkLines`):** single-sample world-normal + object-ID + linear-depth G-buffer powering `stylise.ink_mode` (`luma`, `depth_normal`, `silhouette`, `object_id`) with independent `ink_depth_threshold`, `ink_normal_threshold`, `ink_crease`, and variable-width `ink_pressure`.
+- **Cel / toon shading (`cel`, `celPost`, `threeToneRamp`, `pixelRamp`):** explicit diffuse band `thresholds` or colour `ramp`, `shadow_color`, hard `specular_cutoff` / `specular_strength` / `specular_power`, grazing `rim` / `rim_threshold` / `rim_color`, and `softness`.
+- **Object/light-space halftone and Risograph overprint (`halftone`, `riso`):** triplanar object-space (`mode: "object"`), editorial light-space (`mode: "light"`), CMYK (`mode: "cmyk"`), and screen halftone; 2- or 3-drum `stylise.riso` spot-colour separation with independent plate misregistration offsets, multiply overprint darkening, and Risograph grain.
+- **1-bit and ordered Bayer dithering (`oneBitDither`, `bayerDither`):** 4×4 and 8×8 Bayer matrices with explicit `dither_ink`, `dither_paper`, `dither_scale`, and `dither_bias`.
+- **Isometric pixel-art camera and internal depth contours (`isometricPixelCam`, `pixelArtPost`):** orthographic 2:1 dimetric / true-isometric camera helper plus near-side depth-contour ink inside `post.pixel_art` (`depth_contour`, `depth_threshold`, `contour_color`).
+- **Tilt-shift depth of field (`tiltShift`):** screen-space tilt gradient (`dof.tilt`, `dof.tilt_center`) and world-space `dof.plane_normal` blur from distance to a tilted focus plane.
+- **Hidden-line and engineering blueprint materials (`hiddenLine`, `blueprintMaterial`):** depth-occluded wireframe/grid/edge shading (`material.hidden_line`) with dashed back-face lines and glow.
+- **Zero-wasm post presets (`@motion-sdk/shader`):** extended `post.passes` with `stage: "hdr" | "post"`, `params` uniforms, `texture` bindings, and optional `needs_gbuf` access (`pp_norm`, `pp_local`), plus pure-TS WGSL presets `glitchPost` (with an optional `burstWindow`), `asciiPost`, `blueprintGridPost`, and `inkWashPost`.
+- **Wet-street helper (`wetStreet`):** extended `material.water` with `roughness_stretch`, concentric raindrop `ripples`, and `puddles`.
+- **Timing helpers (`onTwos`, `lineBoil`):** `timeline.hold_fps` and per-track `hold_fps` for stepped stop-motion / animate-on-twos playback.
+- **Opt-in `print` WASM bundles:** gated behind the `print` Cargo feature with dedicated `webgpu-print` and `webgl-print` browser bundles auto-selected by `needsPrint` in `@motion-sdk/core`.
+- **16 visual-language examples and demos:** `examples/ts/cpp-styles/` and `/demos` (12 core + 4 stretch looks), based on [cpp-3d-styles](https://github.com/petergpt/cpp-3d-styles) by Peter Gostev ([@petergostev](https://x.com/petergostev)), MIT licensed.
+
+### Added: print-grade lighting, grading and a fidelity gate (#225)
+
+- **Screen-space ambient occlusion and contact shadows (`post.ao`, `ambientOcclusion()`):** horizon-based GTAO (4 slices × 8 directions) plus ray-marched contact shadows from the G-buffer, before tone mapping and stylisation.
+- **Soft penumbra shadows (`lighting.shadows.light_size`, `softShadows()`):** two-stage PCSS (Vogel-disk blocker search, then rotated PCF) with a tunable area-light radius.
+- **Atmospheric fog and light shafts (`environment.fog`, `atmosphericFog()`):** `start` and `max_opacity` alongside height fog, plus shadow-map ray-marched directional light shafts with Henyey-Greenstein forward scattering.
+- **Colour grading and filmic tone curves (`post.tone_mapping`, `post.grade`, `colorGrade()`):** `filmic` and `reinhard` curves, ASC-CDL `lift` / `gamma` / `gain`, `split_balance`, and six built-in 3D LUT presets (`teal_noir`, `kodak_warm`, `fuji_cool`, `xuan_ink`, `newsprint`, `high_contrast_mono`) with `lut_strength`.
+- **Frameless blueprint grid:** `blueprintGridPost({ marginPx: 0 })` drops the perimeter frame and title box; the default 20 px border is unchanged.
+- **Objective review gate (`scripts/cpp-styles-review-gate.py`):** SSIM, CIE-Lab histogram distance and LPIPS against reference frames, with scores recorded in `docs/research/cpp-styles-fidelity-scores.md`.
+
+### Added: procedural mesh builder and baked showcase models (#227)
+
+- **`@motion-sdk/mesh-gen` (`packages/mesh-gen/`):** a private, build-time-only package of deterministic builders (tapered and lofted limbs, faceted plate armour, sculpted heads and hands, scalloped canopies, rounded-box vehicles with window cutouts, noise-displaced ridges, ribbons, wheels and linkages, lathe vessels) with quantized, reproducible `.glb` export (`writeOrCheckGlb`). Zero bytes in any runtime bundle.
+- **16 baked showcase models:** `examples/scripts/build-cpp-meshes.ts` bakes one `.glb` per cpp-styles look into `apps/docs/public/showcase/cpp-styles/`; CI runs `npm run test:mesh-gen` and checks byte-for-byte reproducibility with `npm run verify:cpp-meshes`.
+
+### Added: rigged plate-armour knight for the cel-shading duel (#233)
+
+- Look 136 (Cel-Shading Duel) renders five skinned, animated knights from a CC0 glTF model (20-bone humanoid skeleton, six fencing clips, seven named submeshes so `cel()` materials apply per part), with Gothic arches and an animated Dutch-angle stage. No engine changes: it uses the existing glTF skinning, morph and clip support.
+
+### Added: meshopt models, cel and ink refinements, and an offline asset pipeline (#234)
+
+- **`EXT_meshopt_compression` decoding:** a pure-Rust decoder behind the `meshopt` render feature, enabled in native CLI and export builds and in the `print` and fur browser bundles.
+- **`cel.normal_smooth` (0..1):** softens noisy normals across cel bands without changing geometry.
+- **Ink by material and crease angle (`inkLines({ materialId, creaseAngle })`):** `stylise.ink_material_id` draws lines at material boundaries and `stylise.ink_crease_angle` (0..180°) sets the crease threshold.
+- **Offline asset tooling (no runtime bytes):** `scripts/optimize-glb.mjs` (`KHR_mesh_quantization` + `EXT_meshopt_compression`), pinned MIT image-to-3D and auto-rigging scripts, and a headless parametric CAD generator with a vision-model critique loop. Look 526 (Engineering Blueprint) now uses a generated CAD assembly.
+
+### Added: Polar Explorer showcase with opt-in fur and wireframe (#235)
+
+- **Shell/fin fur (`material.fur`):** wind-reactive multi-layer shells or silhouette fin cards with root and tip colours, density, rim sheen and wind controls (`fur` feature).
+- **Quad-preserving wireframe (`material.wireframe`):** draws the model's real topology (`wireframe` feature).
+- **`@motion-sdk/core/fur`:** a separate opt-in entry that loads the new `webgpu-fur` / `webgl-fur` bundles (meshopt, fur, wireframe and GPU skinning) with their own size caps; `packages/core/src/index.ts` is unchanged.
+- **Polar Explorer:** a 214,798-triangle rigged character (27 bones, two looping clips, baked PBR maps) at `/showcase/polar-explorer` and `/demos/polar-explorer` with lit, clay and wireframe passes, orbit and close-up cameras and a snow toggle; also registered in the playground. Asset provenance is in `THIRD_PARTY.md`.
+
+### Fixed
+
+- The bundle size report finds the lean WebGPU glue chunk by its source file (esbuild metafile) instead of directory order (#195).
+- The motion-blur backend tap cap lives in the pass, so the XR wasm stays byte-identical and under its cap (#195).
+- The playground motion-blur page caps its frame step at 50 ms, so software renderers below 4 fps no longer freeze the scene's pose (#195).
+- `features/stylise.mdx` lists every stylise schema table, so the docs check passes (#224).
+- Dependency updates: `color_quant` 2.0 (#146), Cargo minor and patch updates (#228), npm minor and patch updates (#230), `@types/node` 26 (#231), the three.js benchmark's dependencies (#145) and GitHub Actions (#229).
+
+### Performance
+
+- **Smaller models:** `EXT_meshopt_compression` with quantization cuts the knight from 972,712 B to 421,252 B (-56.7%, visually identical) and the CAD assembly from 453,424 B to 114,444 B (-74.8%); the Polar Explorer character is a 2.53 MB meshopt `.glb` (#234, #235).
+- **Adaptive motion-blur taps:** one tap per 2 px of smear (at least 6, up to `samples`; capped at 40 on WebGPU and native and 12 on WebGL2), so slow motion costs few samples (#195).
+- **Instancing-aware scene budget:** the docs scene budget counts draw-call nodes (1,200) separately from GPU instances (50,000), so dense instanced crowds render without lifting the other caps (#225).
+- **Opt-in by construction:** motion blur, print, meshopt, fur and wireframe are compile-time gated (`// #if` shader blocks and Cargo features), so the lean `webgpu` bundle stays at about 270 kB brotli and `webgpu-xr` at about 271 kB, both under their 272 kB caps (#195, #224, #225, #234, #235).
+- **No pretty printer in the player:** the document export and the patch `test` error message write compact JSON directly instead of through `Value`'s `Display`, which also linked serde_json's pretty printer; output is unchanged and every bundle loses about 1 kB brotli (#236).
+
+## 0.3.1 (2026-12-14)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.3.1 on npm (plus `@motion-sdk/shader` 0.3.1 in the workspace). A patch release delivering major CPU and GPU performance wins for dense outdoor scenes without growing any lean or XR bundle.
+
+### Fixed: valley/outdoor static instance cache, shadow-caster and reflection filtering - big perf win (#222)
+
+- **Static instance cache & dirty-tracked GPU uploads:** `MeshPass` caches static `draws` and `instance_data` via an allocation-free per-node state hash (`static_items_hash`), skipping per-frame rebuilds and multi-megabyte `instance_buf` uploads when static geometry hasn't moved (cutting `world-taste-valley` GPU uploads from `11.2 MB/frame` / `31.27 GB` over 54s down to `~4.0 kB/frame` / `14.93 MB`, a `2,094×` reduction, and WASM `cpuMs` p50 from `14.2 ms` to `1.0 ms`).
+- **CPU shadow-caster filtering:** `encode_shadow()` skips non-shadow-casting draws on CPU across all four shadow cascades instead of invoking vertex shading on dense non-casting grass and terrain.
+- **Planar reflection ground-cover filtering:** `encode_reflection()` skips dense non-shadow-casting instanced ground cover (`count > 1024`, matching world-taste `LAYER.NO_REFLECT`) in half-res planar water mirrors.
+- Gated to `outdoor` / native builds so lean `webgpu` and `webgpu-xr` WASM bundles keep a 0-byte delta and every `size-limit.json` cap is unchanged.
+
+## 0.3.0 (2026-12-14)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.3.0 on npm (plus `@motion-sdk/shader` 0.3.0 in the workspace). A minor release adding native custom shaders (`custom_shader` WGSL hooks, `post.passes`, and the pure-TypeScript `@motion-sdk/shader` node API), opt-in outdoor wasm bundles (`webgpu-outdoor` / `webgl-outdoor`), outdoor scene kits, the `world-taste` valley and meadow demos (credited to Prasenjit / [@prasenx](https://x.com/prasenx)), and rendering fixes. All new features are opt-in and every existing bundle stays under its `size-limit.json` cap.
+
+### Added: native custom shaders, outdoor bundles, scene kits and world-taste demos (#220)
+
+- **Native custom shaders:** material `custom_shader` WGSL slots (`displace`, `color`, `normal`, `emissive`, `transmission`, `alpha`), ordered HDR `post.passes` spliced into `custom_post.wgsl`, and the pure-TypeScript TSL-like node compiler `@motion-sdk/shader` (`compileMaterial`, `compilePostPass`, zero wasm bytes).
+- **Opt-in outdoor bundles:** `webgpu-outdoor` and `webgl-outdoor` loaded automatically via `needsOutdoor` for `blade` geometry, `mesh.wind` / `environment.wind`, `hemisphere` lights, height fog (`fog.height` + `height_falloff`), terrain `valley` / `bowl`, scatter `min_y` / `max_y`, and `custom_shader` hooks — keeping the lean player, authoring and XR bundles under their existing size caps.
+- **`@motion-sdk/scene/kits`:** `ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots` (mulberry32 seed-11 random cut director), `grassMesh` / `grassNodes` / `grassField`, and `treeStand` (near/mid leaf cards + far solid LOD).
+- **Demos:** `/demos/world-taste-valley` and `/demos/world-taste-meadow`, based on [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit ([@prasenx](https://x.com/prasenx)), MIT licensed. Procedural geometry and textures only.
+- **Rendering fixes:** preserve HDR alpha through `custom_post.wgsl` so `post.passes` never clobber procedural skies; overflow-safe analytical valley mist integral with `FogExp2` preserved when `height_falloff == 0`; opaque depth-writing thin foliage backlighting and `SunlitGroundMaterial` low-sun lift; unlit `alpha_cutoff` cutouts and updated `shader_graph` splice anchors; water vertical reflection streaks, procedural sky fallback and tighter CSM depth precision.
+
+## 0.2.1 (2026-12-13)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.2.1 on npm. This release adds the GPT-6.3 Astra × Seven Wonders showcase to /demos, closer-up realism for native faces, and fixes since 0.2.0. New scene fields are optional, and the golden images and export frame signatures are unchanged. The new face shading is native only (`face` feature), so no browser bundle grew.
+
+### Added: GPT-6.3 Astra × Seven Wonders demo (#217)
+
+- `/demos/gpt-63-astra`: a 20 s, 1080p film written end to end by `openai/gpt-6.3-astra` through the Vercel AI Gateway and rendered natively by Motion SDK: 609 nodes, 466 animation tracks, 14 shots, validating with zero issues. Its source is public in `examples/gpt-63-astra/`. It opens the Showcase and is the default stage on /demos.
+- Demos with a `video` field play a committed MP4 with a poster, a link to their source folder and a short list of facts, instead of loading the engine.
+
+### Added: digital-human realism (#200, #202, #211, #213, #216)
+
+- A realistic talking head with a lip sync evaluation, phoneme-timed mouths with dominance coarticulation, and a speech-driven head, eyes and brows.
+- Skin materials (pre-integrated scattering, pores, wet lips, wrinkles), strand hair and fibre shading, refractive eyes with catchlights and sclera scattering, cavities, skin zones and corrective shapes.
+
+### Added: asset library materials and the /assets page (#208, #209)
+
+- 41 photoreal Nano Banana 3 library materials. Library assets use them and look more realistic, so scenes that place assets by id render differently. motionsdk.dev has a searchable `/assets` page.
+
+### Fixed
+
+- `motion-sdk film lint` loads an example film's site-absolute models and textures, so film baselines measure the film as drawn (#214).
+- Film staging gives generated materials, textures and lights valid, unique ids (#204).
+- Eye, tear and groom values exactly on their bounds validate (compared in f32).
+- Skin materials are driven before the GPU skinning pass, and other materials beside skin keep their normal maps and two-sided facing.
+- The jaw crossfades under dominance mixing, and the mouth rests in aligner gaps.
+
 ## 0.2.0 (2026-12-10)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.2.0 on npm. A minor release: it adds a reusable asset library, shader node materials, film finishing tools, performing faces, animated characters and an offline path tracer. New scene fields are optional. The heavy native features (film, faces and lip sync, path tracing, glTF materials) stay out of the browser player and XR bundles.

@@ -9,6 +9,7 @@
 
 pub mod audio;
 pub mod captions;
+pub mod controlnet;
 mod error;
 pub mod frames;
 pub mod gif;
@@ -17,6 +18,7 @@ pub mod loop_check;
 pub mod mp4;
 pub mod phonemes;
 pub mod png_seq;
+pub mod storyboard;
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -182,7 +184,7 @@ pub fn export(
     })
 }
 
-fn mp4_sink(
+pub(crate) fn mp4_sink(
     output: &Path,
     r: &ResolvedExport,
     encoder: mp4::VideoEncoder,

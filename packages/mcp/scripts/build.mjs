@@ -133,8 +133,10 @@ for (const [name, dir, keep] of [
   }
 }
 
-// TypeScript's lib for ES2022 (every file it references), read from the installed compiler.
-const tsLibDir = path.dirname(fileURLToPath(import.meta.resolve("typescript/lib/lib.d.ts", pathToFileURL(path.join(pkgDir, "package.json")).href)))
+// TypeScript's lib for ES2022 (every file it references), read from the compiler the
+// typechecker embeds so declarations and checker always match.
+const { default: ts6 } = await import(import.meta.resolve("@typescript/typescript6", pathToFileURL(path.join(pkgDir, "package.json")).href))
+const tsLibDir = path.dirname(ts6.getDefaultLibFilePath({}))
 const tsLib = {}
 const addLib = (file) => {
   if (tsLib[file]) return
@@ -169,7 +171,7 @@ if (existsSync(path.join(wasmSrc, "motion_sdk_bg.wasm"))) {
 if (args.has("--content-only")) process.exit(0)
 
 const esbuild = await import("esbuild")
-const external = ["@modelcontextprotocol/sdk", "zod", "typescript", "esbuild", "express", "express-rate-limit", "cors"]
+const external = ["@modelcontextprotocol/sdk", "zod", "@typescript/typescript6", "esbuild", "express", "express-rate-limit", "cors"]
 await esbuild.build({
   entryPoints: [path.join(pkgDir, "src/cli.ts")],
   outfile: path.join(dist, "cli.js"),
@@ -195,7 +197,7 @@ if (args.has("--remote")) {
     format: "esm",
     target: "node22",
     loader: { ".wasm": "binary" },
-    // typescript is CommonJS: it requires Node builtins and reads __filename.
+    // The TypeScript 6 compiler is CommonJS: it requires Node builtins and reads __filename.
     banner: { js: "import { createRequire as __cr } from 'node:module'; import { fileURLToPath as __fu } from 'node:url'; const require = __cr(import.meta.url); const __filename = __fu(import.meta.url); const __dirname = __fu(new URL('.', import.meta.url));" },
     legalComments: "none",
     logLevel: "warning",

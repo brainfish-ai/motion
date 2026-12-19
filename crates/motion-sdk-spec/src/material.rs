@@ -100,6 +100,20 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(range(min = 2, max = 8))]
     pub bands: Option<u32>,
+    /// Detailed cel/toon controls: explicit diffuse thresholds or tone ramp,
+    /// hard specular cutoff, and rim lighting (opt-in `print` feature).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cel: Option<Cel>,
+    /// Hidden-line wireframe / engineering blueprint shading (opt-in `print` feature).
+    #[cfg(feature = "print")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_line: Option<HiddenLine>,
+    /// Multi-layer shell / silhouette fin fur with procedural strand tapering,
+    /// root-to-tip gradient, backlit rim sheen and wind sway (opt-in `fur` feature).
+    #[cfg(feature = "fur")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fur: Option<FurMaterial>,
     /// Draw a solid silhouette outline around meshes using this material.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outline: Option<Outline>,
@@ -234,6 +248,39 @@ pub struct Material {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<ShaderGraph>")]
     pub shader_graph: Option<serde_json::Value>,
+    /// Raw WGSL hook slots for three.js TSL-style ports (`displace`,
+    /// `color`, `normal`, `emissive`, `transmission`, `alpha`). The engine
+    /// keeps lighting, shadows, fog and tonemap. Authoring / outdoor /
+    /// WebGL bundles only — see `custom_shader` / `@motion-sdk/shader`.
+    #[cfg(feature = "shader-graph")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<CustomShaderSchema>")]
+    pub custom_shader: Option<serde_json::Value>,
+}
+
+/// Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
+#[cfg(feature = "shader-graph")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CustomShaderSchema {
+    /// Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub displace: Option<String>,
+    /// Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Fragment: WGSL that assigns `n` (`vec3`, world space).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<String>,
+    /// Fragment: WGSL that assigns `emissive` (`vec3`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive: Option<String>,
+    /// Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transmission: Option<String>,
+    /// Fragment: WGSL that assigns `opacity` (`f32`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alpha: Option<String>,
 }
 
 /// Blend mode of a material.
@@ -261,6 +308,23 @@ pub struct Water {
     /// Reflection strength (0 to 1).
     #[schemars(range(min = 0.0, max = 1.0))]
     pub reflect: f32,
+    /// Vertical anisotropic stretch on planar reflections (0..4), giving wet
+    /// asphalt / night rain streets elongated neon light columns.
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 4.0))]
+    pub roughness_stretch: f32,
+    /// Concentric animated raindrop ripple normals on the wet surface (0..2).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub ripples: f32,
+    /// World-space wet puddle mask (0 = uniform wet sheet, 1 = glossy puddles
+    /// surrounded by damp coarse tarmac).
+    #[cfg(feature = "print")]
+    #[serde(skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub puddles: f32,
 }
 
 impl Default for Water {
@@ -270,6 +334,12 @@ impl Default for Water {
             scale: 3.0,
             speed: 1.0,
             reflect: 1.0,
+            #[cfg(feature = "print")]
+            roughness_stretch: 0.0,
+            #[cfg(feature = "print")]
+            ripples: 0.0,
+            #[cfg(feature = "print")]
+            puddles: 0.0,
         }
     }
 }
@@ -537,6 +607,177 @@ fn outline_color() -> Color {
 }
 fn outline_width() -> f32 {
     0.03
+}
+
+/// Explicit cel/toon shading controls: hard diffuse band thresholds, custom
+/// colour ramp or shadow tint, sharp specular cutoff, and rim highlight.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct Cel {
+    /// Explicit diffuse light cutoffs in `[0, 1]` (up to 3, ascending, e.g.
+    /// `[0.184, 0.689]` for a 3-band anime/duel look). Empty uses `bands`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub thresholds: Vec<f32>,
+    /// Explicit band colours from shadow to highlight (2 to 4 colours). When
+    /// set, each band takes its exact colour instead of darkening `color`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ramp: Vec<Color>,
+    /// Shadow band tint when `ramp` is empty (defaults to a darker `color`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_color: Option<Color>,
+    /// Hard-edged Blinn-Phong specular cutoff in `(0, 1]` (0 = off, e.g. `0.588`).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub specular_cutoff: f32,
+    /// Brightness of the cel specular spot (0..2, default 0.35).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub specular_strength: f32,
+    /// Blinn-Phong exponent for the cel specular lobe (2..256, default 32).
+    #[schemars(range(min = 2.0, max = 256.0))]
+    pub specular_power: f32,
+    /// Rim highlight strength at grazing view angles (0..2, default 0).
+    #[schemars(range(min = 0.0, max = 2.0))]
+    pub rim: f32,
+    /// Grazing threshold `(1 - N·V)` where the rim band kicks in (0..1, default 0.65).
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub rim_threshold: f32,
+    /// Rim highlight colour (defaults to white).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rim_color: Option<Color>,
+    /// Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).
+    #[schemars(range(min = 0.0, max = 0.25))]
+    pub softness: f32,
+    /// Smooth geometric normals before cel band quantization (`0..=1`, default `0`).
+    ///
+    /// Blends high-frequency surface micro-facets toward a locally smoothed
+    /// normal so dense sculpted or high-poly meshes hold clean anime cel planes.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[schemars(range(min = 0.0, max = 1.0))]
+    pub normal_smooth: f32,
+}
+
+#[cfg(feature = "print")]
+impl Default for Cel {
+    fn default() -> Self {
+        Self {
+            thresholds: Vec::new(),
+            ramp: Vec::new(),
+            shadow_color: None,
+            specular_cutoff: 0.0,
+            specular_strength: 0.35,
+            specular_power: 32.0,
+            rim: 0.0,
+            rim_threshold: 0.65,
+            rim_color: None,
+            softness: 0.02,
+            normal_smooth: 0.0,
+        }
+    }
+}
+
+/// Line pattern for hidden-line / blueprint materials.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum HiddenLineMode {
+    /// Depth-tested meridian/parallel grid lines on opaque dark fill.
+    #[default]
+    Grid,
+    /// Feature silhouette and crease edge lines on opaque fill.
+    Edges,
+    /// Engineering blueprint: bright visible outlines + fainter dashed occluded bores.
+    Blueprint,
+}
+
+/// Depth-tested hidden-line wireframe or engineering blueprint material.
+#[cfg(feature = "print")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct HiddenLine {
+    /// Line pattern (`grid`, `edges`, or `blueprint`).
+    pub mode: HiddenLineMode,
+    /// Visible line colour (e.g. luminous mint `#7ef0d6` or crisp white `#ffffff`).
+    pub color: Color,
+    /// Opaque interior fill colour that occludes rear geometry.
+    pub fill: Color,
+    /// `[u_divisions, v_divisions]` for `grid` meridians and parallels.
+    pub divisions: [f32; 2],
+    /// Line thickness in pixels (0.3..8, default 1.2).
+    #[schemars(range(min = 0.3, max = 8.0))]
+    pub width: f32,
+    /// Emissive intensity boost for the lines (0..6, default 1.2).
+    #[schemars(range(min = 0.0, max = 6.0))]
+    pub glow: f32,
+    /// Optional colour for depth-occluded hidden lines (rendered dashed behind
+    /// front geometry, ideal for engineering blueprints).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub back_color: Option<Color>,
+    /// `[dash_px, gap_px]` screen-space dash cadence for occluded `back_color` lines.
+    pub dash: [f32; 2],
+}
+
+#[cfg(feature = "print")]
+impl Default for HiddenLine {
+    fn default() -> Self {
+        Self {
+            mode: HiddenLineMode::Grid,
+            color: Color::from_rgb8(0x7e, 0xf0, 0xd6),
+            fill: Color::from_rgb8(0x03, 0x0b, 0x0e),
+            divisions: [24.0, 12.0],
+            width: 1.2,
+            glow: 1.2,
+            back_color: None,
+            dash: [6.0, 4.0],
+        }
+    }
+}
+
+/// Multi-layer shell / silhouette fin fur parameters (opt-in `fur` feature).
+///
+/// Expects `TEXCOORD_1.x` (`uv1.x`) to encode normalised height along each hair
+/// strand (`0` at root, `1` at wispy tip) and `TEXCOORD_1.y` (`uv1.y`) as a
+/// per-strand wind phase.
+#[cfg(feature = "fur")]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+pub struct FurMaterial {
+    /// Deep undercoat / root colour (default dark charcoal-brown `#1c1816`).
+    pub root_color: Color,
+    /// Frosted guard-hair tip colour (default cool silver-grey `#dcdde2`).
+    pub tip_color: Color,
+    /// Procedural strand density across `TEXCOORD_0` (4..128, default 44).
+    #[schemars(range(min = 4.0, max = 128.0))]
+    pub density: f32,
+    /// Backlit grazing rim sheen strength (0..3, default 0.85).
+    #[schemars(range(min = 0.0, max = 3.0))]
+    pub rim_sheen: f32,
+    /// Blizzard wind gust tip displacement in world units (0..0.25, default 0.022).
+    #[schemars(range(min = 0.0, max = 0.25))]
+    pub wind_strength: f32,
+    /// Wind gust oscillation speed (0..12, default 2.8).
+    #[schemars(range(min = 0.0, max = 12.0))]
+    pub wind_speed: f32,
+    /// Wind direction vector in world space (default `[0.92, -0.15, 0.36]`).
+    pub wind_dir: [f32; 3],
+    /// When `true`, renders silhouette fin cards using `map` alpha instead of
+    /// procedural shell strand cutout, keeping wind sway and fur lighting.
+    pub fin: bool,
+}
+
+#[cfg(feature = "fur")]
+impl Default for FurMaterial {
+    fn default() -> Self {
+        Self {
+            root_color: Color::from_rgb8(0x1c, 0x18, 0x16),
+            tip_color: Color::from_rgb8(0xdc, 0xdd, 0xe2),
+            density: 44.0,
+            rim_sheen: 0.85,
+            wind_strength: 0.022,
+            wind_speed: 2.8,
+            wind_dir: [0.92, -0.15, 0.36],
+            fin: false,
+        }
+    }
 }
 
 /// Curated, tuned material looks.

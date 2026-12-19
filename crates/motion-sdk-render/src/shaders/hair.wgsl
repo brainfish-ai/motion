@@ -4,8 +4,10 @@
 // and hair cards: a white primary highlight shifted toward the root by the
 // cuticle tilt, light passed through the fibre (forward, coloured), a
 // coloured secondary highlight toward the tip, and light scattered among
-// many fibres, all dimmed by the groom's own transmittance toward each
-// light. Native only.
+// many fibres (once, and again inside dense volumes such as a crown or a
+// bun), all dimmed by the groom's own transmittance toward each light,
+// with a per-strand roughness and a soft occlusion at the roots. Native
+// only.
 //
 // A strand vertex (|tangent.w| > 1.5): position on the curve, tangent =
 // (curve direction, side * (2 + c0)) and normal = c1 for the groom's
@@ -146,6 +148,14 @@ fn hair_albedo(f: HairFibre) -> vec3<f32> {
     return sqrt(exp(-f.absorb * 2.0)) * f.dye;
 }
 
+// Light bounced back and forth among fibres deep inside the groom (the
+// higher orders of the dual-scattering series, summed): a lot for blond,
+// little for black, where each bounce loses most of the light.
+fn hair_dual_albedo(albedo: vec3<f32>) -> vec3<f32> {
+    let a2 = albedo * albedo;
+    return a2 / max(vec3<f32>(1.0) - 0.7 * a2, vec3<f32>(0.3));
+}
+
 // Light reaching `world` from the shadow light through a groom of
 // extinction `sigma` (per metre): the depth behind the first thing the
 // shadow map saw there, in metres, attenuated through the hair (a deep
@@ -202,6 +212,7 @@ fn hair_deep(world: vec3<f32>, sigma: f32) -> f32 {
 // The lit colour (rgb) and coverage (a) of a hair fragment.
 fn hair_shade(mi: u32, in: VsOut, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32>, duv_dx: vec2<f32>, duv_dy: vec2<f32>, ao: f32) -> vec4<f32> {
     let p = skin_params(mi);
+    let x = skin_x(mi);
     let strand = in.tangent.w > 1.5;
     var t: vec3<f32>;
     var along: f32;
@@ -234,7 +245,13 @@ fn hair_shade(mi: u32, in: VsOut, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32
         rnd = fract(rnd * 7.31);
     }
     melanin = clamp(melanin * (1.0 + p.d.x * (2.0 * rnd - 1.0)), 0.0, 1.0);
-    let rough = mix(p.a.z, p.c.w, clamp(along, 0.0, 1.0));
+    // `roughness_jitter`: each strand a little rougher or smoother, from
+    // its own random number.
+    let rj = 2.0 * hair_rand(rnd * 311.0 + 5.0) - 1.0;
+    let rough = clamp(mix(p.a.z, p.c.w, clamp(along, 0.0, 1.0)) * (1.0 + x.i.x * rj), 0.02, 1.0);
+    // `root_occlusion`: the scalp and the hair around it shade the roots,
+    // fading out over `root_fade` of the length.
+    let root = 1.0 - x.i.z * (1.0 - smoothstep(0.0, x.i.w, along));
     var f: HairFibre;
     f.t = t;
     f.absorb = hair_absorb(melanin, p.a.y);
@@ -247,6 +264,7 @@ fn hair_shade(mi: u32, in: VsOut, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32
     f.scatter = p.d.y;
     let v = normalize(frame.cam_pos.xyz - in.world_pos);
     let albedo = hair_albedo(f);
+    let dual = hair_dual_albedo(albedo) * x.i.y;
     let count = min(u32(frame.env.y + 0.5), MAX_LIGHTS);
     let shadow_light = u32(frame.shadow.y + 0.5);
     let receives = (u32(in.params.w + 0.5) & 2u) != 0u;
@@ -279,7 +297,10 @@ fn hair_shade(mi: u32, in: VsOut, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32
         // estimate: the forward-scattered share of the groom's
         // transmittance, spread round the fibre).
         let multi = albedo * f.scatter * pow(trans, 0.6) * (0.3 + 0.7 * cos_i) / PI;
-        color = color + rad * (hair_single(f, l, v) * cos_i * trans + multi);
+        // `multiple_scatter`: light that has bounced round the inside of a
+        // dense volume, reaching even where little gets straight through.
+        let deep = dual * (0.25 + 0.75 * sqrt(trans)) * (0.5 + 0.5 * cos_i) / PI;
+        color = color + rad * (hair_single(f, l, v) * cos_i * trans * sqrt(root) + (multi + deep) * root);
     }
     // The studio: scattered light from all round, and the primary
     // highlight's reflection off a normal facing the viewer.
@@ -287,7 +308,7 @@ fn hair_shade(mi: u32, in: VsOut, front: bool, dp_dx: vec3<f32>, dp_dy: vec3<f32
     let nf = normalize(v - t * dot(v, t) + vec3<f32>(0.0, 1e-5, 0.0));
     let occ = clamp(c0 + 0.25, 0.0, 1.0);
     let irr = env_radiance(nf, 1.0) * env_k * 0.6 + frame.ambient.rgb;
-    color = color + irr * albedo * (0.35 + 0.65 * f.scatter) * occ;
+    color = color + irr * (albedo * (0.35 + 0.65 * f.scatter) + dual * 0.4) * occ * root;
     let f0 = pow((f.ior - 1.0) / (f.ior + 1.0), 2.0);
     let nv = clamp(dot(nf, v), 1e-4, 1.0);
     color = color + env_radiance(reflect(-v, nf), clamp(rough + 0.2, 0.0, 1.0)) * env_brdf(vec3<f32>(f0), rough, nv) * env_k * occ * 0.5;

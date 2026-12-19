@@ -16,17 +16,25 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 ## Exposure and Tone Mapping
 
-`exposure` is in stops: +1 doubles the light. `tone_mapping` maps HDR to the screen: `neutral` (default, keeps brand colours exact), `aces` (filmic), `agx` (graceful on neon) or `none`. Keep `neutral` for editorial, product and brand work: AgX lifts blacks and desaturates saturated accents and warm whites, which reads as grey. Reach for `agx` when very bright, saturated light (neon, lasers, fire) should roll off to white.
+`exposure` is in stops: +1 doubles the light. `tone_mapping` maps HDR to the screen: `neutral` (default, keeps brand colours exact), `aces` (filmic), `agx` (graceful on neon), `filmic` (Hable Uncharted 2 shoulder/toe curve, `print` bundle), `reinhard` (extended luma roll-off, `print` bundle), or `none`. Keep `neutral` for editorial, product and brand work: AgX lifts blacks and desaturates saturated accents and warm whites, which reads as grey. Reach for `agx` when very bright, saturated light (neon, lasers, fire) should roll off to white.
+
+## Ambient Occlusion & Contact Shadows
+
+`ao` enables screen-space Ground-Truth Ambient Occlusion (GTAO) and screen-space ray-marched contact shadows (opt-in `print` bundle) before tone mapping and stylisation. Tune `strength`, `radius`, `bias`, `power`, `contact_shadows` and `contact_length` to ground characters, miniatures and architectural crevices.
 
 ## Grade
 
-`grade` sets `contrast`, `saturation`, `temperature` (+ is warmer), `tint`, and split-tones `shadows` and `highlights` colours with `split`.
+`grade` sets `contrast`, `saturation`, `temperature` (+ is warmer), `tint`, split-toning (`shadows`, `highlights`, `split`, `split_balance`), ASC-CDL `lift` / `gamma` / `gain` RGB triplets, and built-in 3D LUT presets (`lut` + `lut_strength`, `print` bundle).
 
 ## Depth of Field
 
 `dof: {"focus": "hero", "aperture": 1.8}` keeps a node sharp and blurs what's nearer or farther. Use `distance` in metres instead of a node. `max_blur` caps the blur as a fraction of frame height. It's physical, so wide shots stay mostly sharp: pair it with a long lens (fov 15 to 30).
 
 `range` keeps a band of depth around the focus fully sharp. With an orthographic (2D) camera the blur is the plain depth gap, so blur a background by pushing it back: focus on the drawing, set `range` to cover its layers (a drawing's layers stack up to 10 units toward the camera), and move the background group back with `transform.position` z.
+
+## Live Motion Blur
+
+`motion_blur` on `post` smears moving things in the live browser view. Each mesh's motion (its node and the camera) is measured over a fixed 1/60 s before the frame, so a frame at a given time always looks the same, paused or scrubbed. `shutter` scales the smear (1 covers the whole 1/60 s, 0.5 is a 180° shutter) and `samples` caps the taps per pixel (WebGL2 stops at 12). Taps scale with the length of the smear and are offset by a fixed per-pixel pattern, so what banding remains reads as fine grain rather than copies of the edge. The loader picks the physics wasm for it (`webgpu-physics` / `webgl-physics`); `webgpu-motion-blur` / `webgl-motion-blur` are the same feature on the authoring set, and the playground's `motion-blur.html` page runs [`examples/motion-blur.json`](https://github.com/brainfish-ai/motion/blob/main/examples/motion-blur.json) on them with an on/off toggle. Exported MP4, GIF and stills still use subframe averaging via export or shot `motion_blur` ([`MotionBlur`](/docs/features/export)), not this pass.
 
 ## Finishing
 
@@ -35,7 +43,10 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 ## API Reference
 
 <SchemaTable def="PostFx" />
+<SchemaTable def="Ao" />
 <SchemaTable def="ToneMapping" />
 <SchemaTable def="ColorManagement" />
 <SchemaTable def="Grade" />
+<SchemaTable def="LutPreset" />
 <SchemaTable def="Dof" />
+<SchemaTable def="RealTimeMotionBlur" />

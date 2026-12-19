@@ -19,6 +19,9 @@ import type { PatchOp, Scene } from "@motion-sdk/scene";
 import type { Engine } from "../wasm/webgpu/motion_sdk.js";
 import type { AudioSync } from "./audio";
 import { needsAuthoring } from "./needs-authoring";
+import { needsOutdoor } from "./needs-outdoor";
+import { needsPhysics } from "./needs-physics";
+import { needsPrint } from "./needs-print";
 
 export type { PatchOp, Scene };
 
@@ -44,13 +47,30 @@ export interface PlayerOptions {
   splats?: boolean | "auto";
   /**
    * Load the physics bundle (rigid `body`, `shatter`, `cloth`, `flood`,
-   * `joint` and `soft` nodes, simulated on load). It is a separate, larger
-   * download that includes authoring, so `"auto"` (default) picks it only
-   * when the initial scene uses physics; pass `true` when you will stream
-   * physics nodes in later. Without it those nodes are drawn but never move.
-   * A scene with both splats and physics gets the splat bundle (no physics).
+   * `joint` and `soft` nodes, simulated on load; also live `post.motion_blur`).
+   * Separate download that includes authoring; `"auto"` (default) picks it
+   * when the initial scene uses those fields. Pass `true` when you will stream
+   * them in later. Without it physics nodes are drawn but never move, and
+   * `post.motion_blur` is ignored. A scene with both splats and physics gets
+   * the splat bundle (no physics / motion blur).
    */
   physics?: boolean | "auto";
+  /**
+   * Load the outdoor bundle (`blade` geometry, `mesh.wind`, hemisphere
+   * lights, height fog, terrain valleys/bowls, grass transmission/rim,
+   * spectral haze, dual-lobe water glitter). Separate download that includes
+   * authoring; `"auto"` (default) picks it when the initial scene uses those
+   * fields. Priority: splats > outdoor > print > physics; height fog alone
+   * doesn't pick outdoor for a print scene, since the print bundle draws it.
+   */
+  outdoor?: boolean | "auto";
+  /**
+   * Load the print/visual-language bundle (G-buffer ink, cel, halftone/riso,
+   * 1-bit/Bayer dither, tilt-shift DOF, hidden-line wireframes, wet streets,
+   * on-twos hold, post-stage shaders). `"auto"` (default) picks it when the
+   * scene uses those fields.
+   */
+  print?: boolean | "auto";
   /** Base URL that relative texture and model `src` paths resolve against (default: the page). */
   textureBase?: string;
   /** Base URL for the font files (default `/fonts/`). Fonts load on demand. */
@@ -150,47 +170,47 @@ async function decodeImage(url: string, n: number) {
 }
 
 export { needsAuthoring } from "./needs-authoring";
+export { needsOutdoor } from "./needs-outdoor";
+export { needsPhysics } from "./needs-physics";
+export { needsPrint } from "./needs-print";
 
 /** Whether a scene has Gaussian splats (cheap, may over-report). */
 export function needsSplats(json: string): boolean {
   return /"splats"\s*:/.test(json);
 }
 
-const PHYSICS_FIELDS = ["body", "shatter", "cloth", "flood", "joint", "soft"];
-
-/**
- * Whether a scene has a node (or prefab template node) with a rigid `body`,
- * `shatter`, `cloth`, `flood`, `joint` or `soft` field. Reads only the node
- * maps, so a material or node merely named `body` doesn't count.
- */
-export function needsPhysics(json: string): boolean {
-  type Nodes = Record<string, Record<string, unknown> | null> | undefined;
-  let scene: { nodes?: Nodes; prefabs?: Record<string, { nodes?: Nodes }> };
-  try {
-    scene = JSON.parse(json);
-  } catch {
-    return false;
-  }
-  const maps = [scene?.nodes, ...Object.values(scene?.prefabs ?? {}).map((p) => p?.nodes)];
-  return maps.some((nodes) => Object.values(nodes ?? {}).some((n) => PHYSICS_FIELDS.some((f) => n?.[f] != null)));
-}
-
-async function loadBundle(backend: Backend, authoring: boolean, splats = false, physics = false) {
+async function loadBundle(
+  backend: Backend,
+  authoring: boolean,
+  splats = false,
+  physics = false,
+  outdoor = false,
+  print = false,
+) {
   // Literal imports so bundlers emit one chunk each; only one is fetched.
+  // Priority: splats > outdoor > print > physics > authoring > lean.
   const mod =
     backend === "webgl2"
       ? splats
         ? await import("../wasm/webgl-splat/motion_sdk.js")
-        : physics
-          ? await import("../wasm/webgl-physics/motion_sdk.js")
-          : await import("../wasm/webgl/motion_sdk.js")
+        : outdoor
+          ? await import("../wasm/webgl-outdoor/motion_sdk.js")
+          : print
+            ? await import("../wasm/webgl-print/motion_sdk.js")
+            : physics
+              ? await import("../wasm/webgl-physics/motion_sdk.js")
+              : await import("../wasm/webgl/motion_sdk.js")
       : splats
         ? await import("../wasm/webgpu-splat/motion_sdk.js")
-        : physics
-        ? await import("../wasm/webgpu-physics/motion_sdk.js")
-        : authoring
-        ? await import("../wasm/webgpu-authoring/motion_sdk.js")
-        : await import("../wasm/webgpu/motion_sdk.js");
+        : outdoor
+          ? await import("../wasm/webgpu-outdoor/motion_sdk.js")
+          : print
+            ? await import("../wasm/webgpu-print/motion_sdk.js")
+            : physics
+              ? await import("../wasm/webgpu-physics/motion_sdk.js")
+              : authoring
+                ? await import("../wasm/webgpu-authoring/motion_sdk.js")
+                : await import("../wasm/webgpu/motion_sdk.js");
   const wasm = await mod.default();
   return { Engine: mod.Engine, memory: wasm.memory };
 }
@@ -235,14 +255,16 @@ async function startEngine(
   options: PlayerOptions,
 ): Promise<Started> {
   sizeCanvas(canvas, options.maxPixelRatio ?? 2);
-  const wanted = options.authoring ?? "auto";
-  const splats = options.splats ?? "auto";
-  const physics = options.physics ?? "auto";
+  const pick = (v: boolean | "auto" | undefined, fn: (s: string) => boolean) =>
+    v === "auto" || v === undefined ? fn(json) : v;
+  const print = pick(options.print, needsPrint);
   const bundle = await loadBundle(
     backend,
-    wanted === "auto" ? needsAuthoring(json) : wanted,
-    splats === "auto" ? needsSplats(json) : splats,
-    physics === "auto" ? needsPhysics(json) : physics,
+    pick(options.authoring, needsAuthoring),
+    pick(options.splats, needsSplats),
+    pick(options.physics, needsPhysics),
+    pick(options.outdoor, (s) => needsOutdoor(s, print)),
+    print,
   );
   return { json, canvas, engine: await bundle.Engine.create(canvas, json), bundle, backend };
 }

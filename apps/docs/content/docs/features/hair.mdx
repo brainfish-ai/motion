@@ -66,6 +66,8 @@ Colour comes from melanin, as in real hair: `melanin` 0 is white, 0.3 dark blond
 
 `roughness` (0.28 to 0.35 for healthy hair) is how wide the white highlight is along the strand. Light that goes through the fibre is half as rough, and the coloured second highlight is twice as rough unless you set `secondary_roughness`. `radial_roughness` spreads the highlights round the fibre. `shift` tilts the cuticle scales (about -6 degrees), which moves the white highlight toward the root and the coloured one toward the tip, so they separate into two bands. `tip_roughness` makes the ends duller. `scatter` scales the light scattered between fibres. `ior` is the fibre's (keratin, 1.55).
 
+`roughness_jitter` (0.1 to 0.3) varies the roughness per strand, from each strand's own seeded random number, so no two neighbours catch the light quite alike. `multiple_scatter` (0.5 to 1.5) adds the light that bounces round and round inside a dense volume, a crown or a bun: it reaches even where little light gets straight through, and it is strong for blond hair and faint for black, where each bounce loses most of the light. `root_occlusion` (0.3 to 0.6) shades the roots where the scalp and the hair around them block the light, fading out over `root_fade` of the length (0.15 by default), so the hairline reads soft instead of a hard edge.
+
 ## Hair cards
 
 On a card the material's `color` and its map's colour are not used: the map's alpha (times `opacity`) is how much hair covers each point, and the fibre shading supplies the colour. `flow` says which UV axis runs from root to tip (`v` by default, down the texture). Cards and other cut-outs get soft edges from `alpha_to_coverage`, which every `hair` material has on: like `alpha_cutoff`, which still sets where the edge sits, but feathered across the pixel through MSAA coverage, or a dither without MSAA. The edge has no dark fringe and no stair steps, and the cards stay depth-written and unsorted. Any lit material can use `alpha_to_coverage` for lashes, brows or foliage:
@@ -83,7 +85,7 @@ The shirt beside the hair wants a soft sheen, not plastic. Use the material laye
 
 ## Measured
 
-`crates/motion-sdk-render/tests/hair.rs` renders grooms and cards and checks each part: strands draw as lit ribbons that cover what they should; more melanin darkens and more redness warms; a negative `shift` moves the highlight toward the root; hair lit from behind glows in its own colour; a dense groom with `self_shadow` is darker on the side away from the light than without it; soft card edges have intermediate coverage with no fringe darker than the hair, with and without MSAA; and cards take the same fibre shading.
+`crates/motion-sdk-render/tests/hair.rs` renders grooms and cards and checks each part: strands draw as lit ribbons that cover what they should; more melanin darkens and more redness warms; a negative `shift` moves the highlight toward the root; hair lit from behind glows in its own colour; a dense groom with `self_shadow` is darker on the side away from the light than without it; soft card edges have intermediate coverage with no fringe darker than the hair, with and without MSAA; and cards take the same fibre shading. `roughness_jitter` turns some strands glossier and others duller and renders the same every time, `multiple_scatter` lifts blond hair more than dark, and `root_occlusion` darkens the roots, leaves the tips alone and fades without a line.
 
 ## Reference
 

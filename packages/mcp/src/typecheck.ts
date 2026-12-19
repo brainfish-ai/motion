@@ -3,8 +3,11 @@
  * entirely in memory: no files written, nothing executed. Imports of
  * `@motion-sdk/scene`, its subpaths (`/film`, `/kits`, `/model`, ...) and
  * `@motion-sdk/plugin-img2scene` resolve to the bundled sources.
+ *
+ * TypeScript 7 ships no compiler API, so this embeds TypeScript 6's through
+ * Microsoft's side-by-side package.
  */
-import ts from "typescript";
+import ts from "@typescript/typescript6";
 import type { Content } from "./content.ts";
 
 export interface Diagnostic {
@@ -56,7 +59,6 @@ export function createTypechecker(content: Content) {
     allowImportingTsExtensions: true,
     verbatimModuleSyntax: true,
     resolveJsonModule: false,
-    baseUrl: "/",
     paths,
   };
   // Library and vendor files parse once per process.

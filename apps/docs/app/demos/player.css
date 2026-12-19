@@ -54,14 +54,17 @@
 .demo-expand:hover { background:#000; }
 .demo-expand svg { flex:none; }
 
-/* Control bar under the picture: transport on the left, camera views scroll. */
-.demos-stage .demo-bar { display:flex; align-items:center; gap:12px; min-height:var(--bar-h); padding:8px 12px; border-top:1px solid var(--border); background:var(--background); min-width:0; }
+/* Control bar under the picture: transport on the left, camera views and
+   hint share the remaining width. At typical desktop widths (around 1440px)
+   a single nowrap row with a fade-mask was clipping "Three-quarter" and the
+   right-side hint; wrap instead and only fade a group when it actually
+   overflows on its own scroll row. */
+.demos-stage .demo-bar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; min-height:var(--bar-h); padding:8px 12px; border-top:1px solid var(--border); background:var(--background); min-width:0; }
 .demos-stage .demo-bar .demo-controls { flex:none; margin:0; padding:0; border:0; gap:8px; }
 .demos-stage .demo-bar .demo-controls input { width:96px; }
-.demos-stage .demo-bar .demo-views { flex:1 1 0; min-width:0; margin:0; padding:2px 0; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; justify-content:flex-start; mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); }
-.demos-stage .demo-bar .demo-views::-webkit-scrollbar { display:none; }
+.demos-stage .demo-bar .demo-views { flex:1 1 auto; min-width:0; margin:0; padding:2px 0; flex-wrap:wrap; overflow-x:visible; justify-content:flex-start; row-gap:6px; }
 .demos-stage .demo-bar .button { padding:6px 12px; border-radius:999px; flex:none; }
-.demos-stage .demo-bar .demo-hint { white-space:nowrap; }
+.demos-stage .demo-bar .demo-hint { flex:1 1 12rem; min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .demo-hint-line { margin:0; font-size:12px; }
 .demos-stage .demo-status { padding-top:10px; }
 
@@ -106,6 +109,26 @@
 @media (prefers-reduced-motion:reduce) { .demo-poster, .demo-hud { transition:none; } }
 /* Expanded beats the phone's edge-to-edge margins (same specificity, later rule). */
 .demos .demos-stage:fullscreen, .demos .demos-stage[data-expanded=theater] { margin:0; border:0; border-radius:0; }
+
+/* Rendered films (demos with `video`): a native player in the stage, and how
+   the film was made in a plain list under it. */
+.demos-stage .demo-stage video { position:absolute; inset:0; z-index:1; width:100%; height:100%; object-fit:contain; background:#000; }
+.demo-facts { display:grid; grid-template-columns:max-content minmax(0, 1fr); column-gap:32px; margin:0; padding:0 20px; border-top:1px solid var(--border); font-size:14px; line-height:1.55; }
+.demo-facts > div { display:contents; }
+.demo-facts dt, .demo-facts dd { margin:0; padding:11px 0; border-bottom:1px solid var(--hairline); }
+.demo-facts dt { color:var(--subtle); }
+.demo-facts > div:last-child dt, .demo-facts > div:last-child dd { border-bottom:0; }
+.demo-facts code { font-family:var(--font-mono); font-size:13px; }
+.demo-source-link { margin:0; padding-top:11px; border-top:1px solid var(--border); font-size:14px; overflow-wrap:anywhere; }
+.demo-source-link a { text-decoration:underline; text-underline-offset:3px; }
+@media (max-width:540px) {
+  .demo-facts { grid-template-columns:minmax(0, 1fr); }
+  .demo-facts dt { padding-bottom:0; border-bottom:0; }
+  .demo-facts dd { padding-top:2px; }
+}
+.demos-stage[data-video]:fullscreen .demo-bar, .demos-stage[data-video][data-expanded=theater] .demo-bar,
+.demos-stage:fullscreen .demo-facts, .demos-stage[data-expanded=theater] .demo-facts,
+.demos-stage:fullscreen .demo-source-link, .demos-stage[data-expanded=theater] .demo-source-link { display:none; }
 
 /* Film demos: the shot and beat strip (components/film-strip.tsx). */
 .film-strip { padding:10px 12px 12px; border-top:1px solid var(--border); background:var(--background); font-size:12px; }
@@ -174,6 +197,33 @@
   .demos-stage[data-walk]:fullscreen .demo-bar .demo-views, .demos-stage[data-walk][data-expanded=theater] .demo-bar .demo-views { flex:none; flex-basis:auto; padding:0; mask-image:none; overflow:visible; }
   .demos-stage[data-walk]:fullscreen .demo-bar .button, .demos-stage[data-walk][data-expanded=theater] .demo-bar .button { min-height:44px; padding:6px 12px; font-size:13px; }
 }
+
+/* Triptych (lib/triptych.ts): three lockstepped portrait panels in the 16:9 stage. */
+.demos-stage .demo-stage .demo-triptych { position:absolute; inset:0; z-index:1; display:grid; grid-template-columns:repeat(3, 1fr); gap:0; background:#000; }
+.demo-triptych .demo-panel { position:relative; margin:0; min-width:0; overflow:hidden; }
+.demos-stage .demo-stage .demo-triptych canvas { position:absolute; inset:0; width:100%; height:100%; }
+.demo-triptych .demo-panel + .demo-panel { box-shadow:inset 1px 0 0 rgb(255 255 255 / .08); }
+/* Photorealistic human clip: landscape source in a portrait panel with a
+   blurred letterbox fill (the X-launch framed presentation). Selectors beat
+   `.demos-stage .demo-stage video { object-fit:contain }` so the blur layer
+   can cover the portrait panel behind the contained sharp frame. */
+.demos-stage .demo-stage .demo-panel-human-video { position:absolute; inset:0; z-index:1; overflow:hidden; background:#000; pointer-events:none; }
+.demos-stage .demo-stage .demo-panel-human-video video { position:absolute; inset:0; width:100%; height:100%; border:0; background:transparent; }
+.demos-stage .demo-stage .demo-panel-human-video .demo-human-blur { object-fit:cover; filter:blur(32px) brightness(.62) saturate(1.1); transform:scale(1.22); z-index:0; }
+.demos-stage .demo-stage .demo-panel-human-video .demo-human-sharp { object-fit:contain; z-index:1; }
+.demo-panel-label { position:absolute; left:50%; bottom:clamp(8px, 3.2%, 22px); transform:translateX(-50%); z-index:2; white-space:nowrap; pointer-events:none;
+  padding:3px 10px; border-radius:999px; background:rgb(0 0 0 / .42); color:rgb(255 255 255 / .92); font:500 clamp(9px, 1.05cqi, 13px)/1.4 var(--font-sans, system-ui, sans-serif); letter-spacing:.06em; text-transform:uppercase; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.demo-panel-view { color:rgb(255 255 255 / .6); }
+.demos-stage .demo-stage > .demo-panel-views { position:absolute; top:clamp(48px, 12%, 64px); left:50%; transform:translateX(-50%); z-index:2; display:flex; flex-wrap:wrap; justify-content:center; gap:2px; max-width:calc(100% - 16px); padding:2px; border-radius:999px; background:rgb(0 0 0 / .45); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); }
+.demo-panel-views button { border:0; border-radius:999px; padding:3px 9px; background:transparent; color:rgb(255 255 255 / .75); font-size:11px; cursor:pointer; }
+.demo-panel-views button[aria-pressed=true] { background:rgb(255 255 255 / .9); color:#111; }
+.demo-panel-views button:disabled { opacity:.5; cursor:default; }
+.demo-panel-views-sep { width:1px; align-self:stretch; margin:2px 4px; background:rgb(255 255 255 / .28); }
+/* Record mode: only the panels and their labels, centred 16:9 on black, no cursor. */
+.demos-stage[data-record=true] .demo-hud, .demos-stage[data-record=true] .demo-bar, .demos-stage[data-record=true] .demo-top,
+.demos-stage[data-record=true] .demo-facts, .demos-stage[data-record=true] .demo-source-link, .demos-stage[data-record=true] .film-strip { display:none !important; }
+.demos-stage[data-record=true] .demo-viewport { background:#000; cursor:none; }
+.demos-stage[data-record=true] .demo-viewport .demo-stage { background:#000; }
 
 /* ---- Native renders: stills of the native-only face features ---- */
 .demos-native-intro { margin-top:8px; max-width:640px; font-size:14px; line-height:1.6; color:var(--subtle); }

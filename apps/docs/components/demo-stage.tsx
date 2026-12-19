@@ -11,6 +11,8 @@ import { usePlayhead, type TimelineLoop } from "@/lib/playhead"
 import { track } from "@/lib/analytics"
 import { walkControls, type WalkConfig, type WalkControls } from "@/lib/walk"
 import { WalkPad } from "@/components/walk-pad"
+import type { TriptychPlayer } from "@/lib/triptych"
+import type { ControlNetView, TriptychConfig } from "@/lib/indian-dance-scene"
 
 // Every demo runs live. Physics scenes make createPlayer fetch the opt-in
 // physics bundle (webgpu-physics / webgl-physics) instead of authoring.
@@ -109,11 +111,26 @@ export interface DemoCard {
   hint?: string
   /** A film made with film(): show its shot and beat strip (the example's `timeline` export). */
   film?: boolean
+  /** Uses the opt-in @motion-sdk/core/fur bundle (shell/fin fur, meshopt, wireframe). */
+  fur?: boolean
+  /** Three lockstepped @motion-sdk/core/controlnet panels (the example's `triptych` export, lib/triptych.ts). */
+  triptych?: boolean
   /** First-person walk on a route (the example's `walk` export, lib/walk.ts): drag to look, arrows or WASD to walk. */
   walk?: boolean
   /** Music played in step with the scene clock; off until the reader turns sound on. */
   music?: string
-  credit?: { text: string; href: string; license: string; licenseHref: string; note?: string; label?: string }
+  credit?: { text: string; href: string; author?: { name: string; handle: string; href: string }; license: string; licenseHref: string; note?: string; label?: string }
+  /** A film rendered by the CLI, played in a native <video> with its own controls; the engine never loads. */
+  video?: { src: string; poster: string; width: number; height: number }
+  /** Public source folder for demos that are not a typed example. */
+  source?: string
+  /** How the demo was made: label and value rows under the stage (`code` in backticks). */
+  facts?: [string, string][]
+}
+
+// Backtick spans in a fact become <code>.
+function factText(text: string) {
+  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part))
 }
 
 interface Shot { duration: number; easing?: string; camera?: View; to?: View | null }
@@ -142,6 +159,19 @@ function shotView(scene: { shots?: Shot[]; timeline?: { duration?: number } }, t
 // Switching demos destroys the old player before the next one loads.
 export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  // Triptych demos: three panel canvases; orbit and grab listen on their row.
+  const triptychBox = useRef<HTMLDivElement>(null)
+  const panelCanvases = useRef<(HTMLCanvasElement | null)[]>([])
+  const [triptych, setTriptych] = useState<TriptychConfig | null>(null)
+  const [botView, setBotView] = useState<ControlNetView>("clay")
+  /** Left panel: photorealistic X-launch clip (default) or the dressed 3D figure. */
+  const [humanMode, setHumanMode] = useState<"video" | "figure">("video")
+  const humanVideoSharp = useRef<HTMLVideoElement>(null)
+  const humanVideoBlur = useRef<HTMLVideoElement>(null)
+  const [labelsOn, setLabelsOn] = useState(true)
+  const [recording, setRecording] = useState(false)
+  const inputEl = (): HTMLElement | null => (triptychBox.current && player.current && "players" in player.current ? triptychBox.current : canvas.current)
+  const video = useRef<HTMLVideoElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const player = useRef<Player | null>(null)
@@ -164,7 +194,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const [theaterLinked, setTheaterLinked] = useState(false)
   const shown = active ?? linked ?? demos[0]
   // The poster is shown at the demo's own aspect until its scene (which carries the canvas size) loads.
-  useEffect(() => { setAspect(shown.aspect ?? 16 / 9) }, [shown.id, shown.aspect])
+  useEffect(() => { setAspect(shown.aspect ?? (shown.video ? shown.video.width / shown.video.height : 16 / 9)) }, [shown.id, shown.aspect, shown.video])
   const fs = useStageFullscreen(stage)
   // Lazy: the engine (and its wasm bundle) loads only once the stage is on
   // screen, and a running demo pauses while the stage is scrolled out of view.
@@ -242,16 +272,17 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const releaseControls = () => {
     controls.current?.dispose(); controls.current = null
     gaze.current?.dispose(); gaze.current = null
-    if (grab.current) { canvas.current?.removeEventListener("pointerdown", grab.current); canvas.current?.removeEventListener("wheel", grab.current); grab.current = null }
+    if (grab.current) { const el = inputEl(); el?.removeEventListener("pointerdown", grab.current); el?.removeEventListener("wheel", grab.current); grab.current = null }
   }
   const stop = () => { generation.current++; walk.current?.dispose(); walk.current = null; setWalking(false); releaseControls(); releaseLive(); player.current?.destroy(); player.current = null; setReady(false); setPlaying(false); setDirecting(false); setTiltOn(false); setTiltAvailable(false) }
   // Hand the camera to the reader (orbit/zoom/pan), starting from `from`.
   async function attachControls(demo: DemoCard, from?: View | null) {
     const current = generation.current
     const { orbitControls } = await import("@motion-sdk/core/controls")
-    if (current !== generation.current || !player.current || !canvas.current || !demo.orbit) return
+    const el = inputEl()
+    if (current !== generation.current || !player.current || !el || !demo.orbit) return
     releaseControls()
-    const c = orbitControls(player.current, canvas.current, { ...demo.orbit, autoRotate: 0 })
+    const c = orbitControls(player.current, el, { ...demo.orbit, autoRotate: 0 })
     if (from) c.flyTo(from, 0)
     controls.current = c
     setDirecting(false)
@@ -263,8 +294,8 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     setDirecting(true)
     const take = () => { void attachControls(demo, shotView(sceneRef.current, player.current?.time ?? 0)) }
     grab.current = take
-    canvas.current?.addEventListener("pointerdown", take, { once: true })
-    canvas.current?.addEventListener("wheel", take, { once: true, passive: true })
+    inputEl()?.addEventListener("pointerdown", take, { once: true })
+    inputEl()?.addEventListener("wheel", take, { once: true, passive: true })
   }
   const [tiltAvailable, setTiltAvailable] = useState(false)
   const [tiltOn, setTiltOn] = useState(false)
@@ -346,11 +377,19 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     loadedId.current = demo.id
     setActive(demo)
     setTime(0)
-    setLoading(true)
-    setStatus(`Loading ${demo.title}…`)
     setSource("")
     setHighlighted("")
     setFilmData(null)
+    setTriptych(null)
+    setBotView("clay")
+    setHumanMode("video")
+    if (demo.video) {
+      setSceneBg("#000")
+      setStatus(`${demo.title} · a film rendered by Motion SDK.`)
+      return
+    }
+    setLoading(true)
+    setStatus(`Loading ${demo.title}…`)
     try {
       const [json, code, html] = await Promise.all([
         fetch(`/demos/${demo.id}.json`).then((r) => { if (!r.ok) throw new Error(`scene ${r.status}`); return r.text() }),
@@ -369,15 +408,40 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       setSceneBg(backgroundCss(scene.environment?.background))
       const d = Number(scene.timeline?.duration)
       setDuration(d > 0 ? d : 6)
-      const { createPlayer } = await import("@motion-sdk/core")
-      if (current !== generation.current || !canvas.current) return
-      const instance = await createPlayer(canvas.current, json, {
+      const playerOpts = {
         // Showcase demos are made to be zoomed into: render at up to 2x.
         autoplay: false, audio: false, maxPixelRatio: demo.orbit ? 2 : 1.5,
         // ?renderer=webgl2 (or webgpu) forces a backend, to compare on a device.
         ...(["webgl2", "webgpu"].includes(new URLSearchParams(location.search).get("renderer") ?? "") ? { backend: new URLSearchParams(location.search).get("renderer") as "webgl2" | "webgpu" } : {}),
-        onError: (message) => setStatus(`Renderer: ${message}`),
-      })
+        onError: (message: string) => setStatus(`Renderer: ${message}`),
+      }
+      const cfg: TriptychConfig | null = demo.triptych
+        ? await fetch(`/demos/${demo.id}.triptych.json`).then((r) => { if (!r.ok) throw new Error(`triptych ${r.status}`); return r.json() })
+        : null
+      if (cfg) {
+        if (current !== generation.current) return
+        setTriptych(cfg)
+        setBotView(cfg.panels[1]?.view ?? "clay")
+        // Wait for React to mount the three panel canvases.
+        await new Promise((r) => requestAnimationFrame(r))
+      }
+      const durationSec = Number(scene.timeline?.duration) > 0 ? Number(scene.timeline.duration) : (cfg ? Number(cfg.human?.timeline?.duration) || 8 : 6)
+      const instance: Player = cfg
+        ? await import("@/lib/triptych").then(({ TriptychPlayer }) => {
+            const canvases = panelCanvases.current.slice(0, cfg.panels.length)
+            if (current !== generation.current || canvases.some((c) => !c)) return null as unknown as Player
+            return TriptychPlayer.create(canvases as HTMLCanvasElement[], { human: JSON.stringify(cfg.human), studio: JSON.stringify(cfg.studio) }, cfg.panels, { ...playerOpts, maxPixelRatio: 1.5, duration: durationSec }) as unknown as Promise<Player>
+          })
+        : demo.fur
+        ? await import("@motion-sdk/core/fur").then(({ createFurPlayer }) => {
+            if (current !== generation.current || !canvas.current) return null as unknown as Player
+            return createFurPlayer(canvas.current, json, playerOpts) as unknown as Player
+          })
+        : await import("@motion-sdk/core").then(({ createPlayer }) => {
+            if (current !== generation.current || !canvas.current) return null as unknown as Player
+            return createPlayer(canvas.current, json, playerOpts)
+          })
+      if (!instance) return
       if (current !== generation.current) { instance.destroy(); return }
       player.current = instance
       setReady(true)
@@ -440,6 +504,8 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inView, shown?.id])
   useEffect(() => { if (!autoPaused.current) wantPlay.current = playing }, [playing])
+  // Films pause when scrolled away, like live demos, and wait for the reader to resume.
+  useEffect(() => { if (!inView) video.current?.pause() }, [inView])
 
   // Deep links: /demos#<demo-id> opens that demo; /demos?theater=1#<demo-id>
   // also opens it expanded (the "Open expanded" link).
@@ -470,6 +536,60 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       if (r.top < 64 || r.bottom > innerHeight) el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
     }
   }
+
+  // Record mode (triptych demos): the stage fills the screen with only the
+  // three panels and their labels, for a clean 16:9 screen capture.
+  // R toggles it, L toggles the labels, Esc leaves. ?record=1 (and labels=0)
+  // opens a linked demo that way.
+  function toggleRecord() {
+    if (!recording) { track("demo_record", { demo: shown?.id }); setRecording(true); if (!fs.expanded) fs.toggle() }
+    else { setRecording(false); if (fs.expanded) fs.exit() }
+  }
+  useEffect(() => { if (!fs.expanded) setRecording(false) }, [fs.expanded])
+  useEffect(() => {
+    const q = new URLSearchParams(location.search)
+    if (q.get("labels") === "0") setLabelsOn(false)
+    if (q.get("record") === "1" && shown?.triptych) { setRecording(true); fs.theater() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!shown?.triptych) return
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return
+      if (e.key === "r" || e.key === "R") { e.preventDefault(); toggleRecord() }
+      else if (e.key === "l" || e.key === "L") setLabelsOn((v) => !v)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown?.triptych, recording, fs.expanded])
+  function pickBotView(view: ControlNetView) {
+    const p = player.current as unknown as TriptychPlayer | null
+    if (!p || !("setPanelView" in p)) return
+    track("demo_action", { demo: shown?.id, action: `mannequin-${view}` })
+    p.setPanelView(1, view)
+    setBotView(view)
+  }
+  function pickHumanMode(mode: "video" | "figure") {
+    if (humanMode === mode) return
+    track("demo_action", { demo: shown?.id, action: `human-${mode}` })
+    setHumanMode(mode)
+  }
+  // Keep the lockstep clock wired to whichever human <video> nodes are mounted.
+  useEffect(() => {
+    const p = player.current as unknown as TriptychPlayer | null
+    if (!ready || !p || !("attachHumanVideo" in p) || !triptych?.humanVideo) return
+    if (humanMode !== "video") {
+      p.attachHumanVideo(null)
+      return
+    }
+    const id = requestAnimationFrame(() => {
+      p.attachHumanVideo([humanVideoSharp.current, humanVideoBlur.current].filter((v): v is HTMLVideoElement => !!v))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [ready, humanMode, triptych?.humanVideo, shown?.id])
 
   // "F" toggles full screen while focus is inside the stage or the pointer is
   // over it (clicking the canvas does not always move focus there).
@@ -528,11 +648,40 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         </button>)}
       </div>
     </nav>
-    <div ref={stage} className="demo demos-stage" data-walk={shown?.walk ? "true" : undefined} data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
+    <div ref={stage} className="demo demos-stage" data-walk={shown?.walk ? "true" : undefined} data-video={shown?.video ? "true" : undefined} data-triptych={shown?.triptych ? "true" : undefined} data-record={recording ? "true" : undefined} data-expanded={fs.expanded ? fs.mode : undefined} data-idle={fs.expanded && idle ? "true" : undefined} data-resolution={res || undefined} onPointerEnter={() => { hover.current = true }} onPointerLeave={() => { hover.current = false }}>
       <div className="demo-viewport" ref={viewport} style={{ ["--aspect" as string]: String(aspect), ["--scene-bg" as string]: sceneBg ?? "#0b0d12" }}>
         <div className="demo-stage" style={{ aspectRatio: aspect }}>
-          {shown && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
-          <canvas ref={canvas} aria-label={shown ? `${shown.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready ? "visible" : "hidden" }} />
+          {shown && !shown.video && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
+          <canvas ref={canvas} aria-label={shown ? `${shown.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready && !shown?.triptych ? "visible" : "hidden" }} />
+          {shown?.triptych && triptych && <div ref={triptychBox} className="demo-triptych" style={{ visibility: ready ? "visible" : "hidden" }}>
+            {triptych.panels.map((panel, i) => {
+              const showVideo = panel.id === "human" && !!triptych.humanVideo && humanMode === "video"
+              return <figure key={panel.id} className="demo-panel" data-panel={panel.id} data-human={panel.id === "human" ? humanMode : undefined}>
+                <canvas ref={(el) => { panelCanvases.current[i] = el }} aria-label={`${panel.label}, rendered live by Motion SDK`} style={{ visibility: showVideo ? "hidden" : "visible" }} />
+                {showVideo && <div className="demo-panel-human-video" aria-hidden="true">
+                  <video ref={humanVideoBlur} className="demo-human-blur" src={triptych.humanVideo} muted playsInline preload="auto" tabIndex={-1} onLoadedMetadata={() => {
+                    const p = player.current as unknown as TriptychPlayer | null
+                    p?.attachHumanVideo([humanVideoSharp.current, humanVideoBlur.current].filter((v): v is HTMLVideoElement => !!v))
+                  }} />
+                  <video ref={humanVideoSharp} className="demo-human-sharp" src={triptych.humanVideo} muted playsInline preload="auto" tabIndex={-1} onLoadedMetadata={() => {
+                    const p = player.current as unknown as TriptychPlayer | null
+                    p?.attachHumanVideo([humanVideoSharp.current, humanVideoBlur.current].filter((v): v is HTMLVideoElement => !!v))
+                  }} />
+                </div>}
+                {labelsOn && <figcaption className="demo-panel-label">{panel.label}{panel.views && <span className="demo-panel-view"> · {panel.views.find((v) => v.view === botView)?.label ?? botView}</span>}</figcaption>}
+              </figure>
+            })}
+          </div>}
+          {/* Outside the panel row: orbit listens there and would capture these clicks. */}
+          {shown?.triptych && triptych && !recording && <div className="demo-panel-views demo-hud" role="group" aria-label="Panel passes" style={{ visibility: ready ? "visible" : "hidden" }}>
+            {triptych.humanVideo && <>
+              <button type="button" aria-pressed={humanMode === "video"} disabled={!ready} onClick={() => pickHumanMode("video")}>Video</button>
+              <button type="button" aria-pressed={humanMode === "figure"} disabled={!ready} onClick={() => pickHumanMode("figure")}>3D figure</button>
+              {triptych.panels[1]?.views && <span className="demo-panel-views-sep" aria-hidden="true" />}
+            </>}
+            {triptych.panels[1]?.views?.map((v) => <button key={v.view} type="button" aria-pressed={botView === v.view} disabled={!ready} onClick={() => pickBotView(v.view)}>{v.label}</button>)}
+          </div>}
+          {shown?.video && <video key={shown.id} ref={video} src={shown.video.src} poster={shown.video.poster} width={shown.video.width} height={shown.video.height} controls playsInline preload="metadata" aria-label={`${shown.title}, a film rendered by Motion SDK`} onPlay={() => track("demo_played", { demo: shown.id, from: "video" })} />}
           {!ready && loading && <div className="demo-placeholder demo-loading"><p>Loading the renderer…</p></div>}
         </div>
         {/* Stage header: floats in the corners, clear of the subject. */}
@@ -549,10 +698,15 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         {shown?.walk && touchUi && ready && <WalkPad onPress={(key, on) => walk.current?.press(key, on)} />}
       </div>
       <div className="demo-bar demo-hud">
-        <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>
+        {shown?.video ? <><div className="demo-controls">{shown.source && <a className="button button-primary" href={shown.source} target="_blank" rel="noreferrer">Source on GitHub ↗</a>}</div><span className="muted demo-hint demo-views">Rendered natively by Motion SDK · too heavy for the live stage, so it plays as a film</span></>
+        : <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>}
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
+        </div>}
+        {shown?.triptych && <div className="demo-views" role="group" aria-label="Capture">
+          <button type="button" className="button" aria-pressed={recording} aria-keyshortcuts="R" title="Record mode: only the three panels, full screen, 16:9 (R; L hides labels; Esc leaves)" disabled={!ready} onClick={toggleRecord}>{recording ? "Exit record mode" : "Record mode"}</button>
+          <button type="button" className="button" aria-pressed={labelsOn} aria-keyshortcuts="L" disabled={!ready} onClick={() => setLabelsOn(!labelsOn)}>{labelsOn ? "Hide labels" : "Show labels"}</button>
         </div>}
         {actionCfg && <div className="demo-views" role="group" aria-label="Mood">
           {actionCfg.list.map((a, i) => <button key={a.label} type="button" className="button" aria-pressed={actionAt === i} aria-keyshortcuts={a.key} title={a.key ? `${a.label} (${a.key})` : a.label} disabled={!ready} onClick={() => pickAction(i)}>{a.label}</button>)}
@@ -575,8 +729,12 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       {shown?.orbit && <p className="px-5 pt-3 muted demo-hint demo-hint-line">Drag to orbit · scroll or pinch to zoom · right-drag or shift-drag to pan · double-click to reset · F for full screen</p>}
       <div className="px-5 pb-4 demo-status" role="status">{status}</div>
       {shown?.caption && <p className="px-5 pb-1 muted demo-caption">{shown.caption}</p>}
-      {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</p>}
-      <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>
+      {shown?.credit && <p className="px-5 pb-4 muted demo-credit">{shown.credit.author
+        ? <>{shown.credit.label ?? "Based on"} <a href={shown.credit.href} target="_blank" rel="noopener noreferrer">{shown.credit.text}</a> by {shown.credit.author.name} (<a href={shown.credit.author.href} target="_blank" rel="noopener noreferrer">{shown.credit.author.handle}</a>), <a href={shown.credit.licenseHref} target="_blank" rel="noopener noreferrer">{shown.credit.license}</a> licensed.{shown.credit.note ? ` ${shown.credit.note}` : ""}</>
+        : <>{shown.credit.label ?? "Model"}: <a href={shown.credit.href}>{shown.credit.text}</a>, <a href={shown.credit.licenseHref}>{shown.credit.license}</a>. {shown.credit.note ?? "Converted for the web (Draco decoded, quantized); lighting and scene by Motion SDK."}</>}</p>}
+      {shown?.facts && <dl className="demo-facts" aria-label="How it was made">{shown.facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{factText(value)}</dd></div>)}</dl>}
+      {shown?.source && <p className="px-5 pb-4 demo-source-link">Source code: <a href={shown.source}>{shown.source.replace(/^https:\/\//, "")}</a></p>}
+      {!shown?.video && <details className="demos-source"><summary>Scene source</summary><CodeEditor code={source} html={highlighted} title={`${shown?.id ?? "scene"}.ts`} lang="ts" copyLabel="Copy" ariaLabel="Scene source" bordered={false} /></details>}
     </div>
     {categories.map((category) => <section key={category} className="demos-group">
       <h2>{category}</h2>

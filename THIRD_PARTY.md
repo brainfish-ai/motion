@@ -56,6 +56,75 @@ No code is copied verbatim. three.js is under the MIT License:
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 > THE SOFTWARE.
 
+## world-taste
+
+The world-taste valley demo (`examples/ts/world-taste-valley.ts`,
+`examples/ts/world-taste/`) and the outdoor kits in `@motion-sdk/scene/kits`
+(`ART`, `artLights`, `goldenHourValley`, `valleyGrade`, `directedShots`,
+`grassMesh`, `grassField`, `treeStand`) are based on
+[world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit
+([@prasenx](https://x.com/prasenx)).
+No upstream assets are copied; geometry, lighting and scatter are rewritten
+against Motion SDK. world-taste is under the MIT License:
+
+> MIT License
+>
+> Copyright (c) 2026 Prasenjit Nayak
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## cpp-3d-styles
+
+The 16 visual-language examples (`examples/ts/cpp-styles/*.ts`) and the visual
+language design for ink lines, cel ramps, object/light-space halftone,
+Risograph spot-colour overprint, 1-bit/ordered Bayer dither, isometric
+pixel-art contours, tilt-shift DOF, hidden-line/blueprint wireframes, wet
+street reflections, glitch/ASCII/ink-wash post passes, and animate-on-twos
+timing are based on [cpp-3d-styles](https://github.com/petergpt/cpp-3d-styles)
+by Peter Gostev ([@petergostev](https://x.com/petergostev)). No C++ renderer
+code or recipe catalogue format was ported; every primitive is implemented
+natively in Motion SDK's WGSL renderer and TypeScript packages.
+`cpp-3d-styles` is under the MIT License (a copy also lives at
+`examples/ts/cpp-styles/LICENSE`):
+
+> MIT License
+>
+> Copyright (c) 2026 Peter Gostev
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## Assets
 
 - **Littlest Tokyo** by [Glen Fox](https://artstation.com/artwork/1AGwX),
@@ -72,6 +141,16 @@ No code is copied verbatim. three.js is under the MIT License:
   C2RMF scan. Used by the Mona Lisa demo (`apps/docs/public/showcase/mona-lisa/`).
   Derived: eye-socket openings cut into the painting plane, eyeball textures
   projected from the painting. See the LICENSE.md next to the files.
+- **Full Plate Medieval Knight** (`136-knight.glb`) from
+  [Stuffin3D](https://stuffin3d.com/en/model/medieval-knight), licensed
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Used by the
+  `136-cel-shading-duel` visual-language demo
+  (`apps/docs/public/showcase/cpp-styles/136-knight.glb`). Derived: stripped
+  2K PNG textures and broadsword, partitioned into 7 named submeshes for native
+  `cel()` shading, added plume/trim/faulds/rapier, rigged with a 20-bone
+  glTF 2.0 skeleton + 6 fencing clips, and compressed with
+  `KHR_mesh_quantization` + `EXT_meshopt_compression`. See the LICENSE.md next
+  to the file.
 - **Humanoid animation library and example characters**: Universal Animation
   Library 1 and 2 (free editions) by [Quaternius](https://quaternius.com) and
   Mini Characters by [Kenney](https://kenney.nl), all
@@ -80,6 +159,10 @@ No code is copied verbatim. three.js is under the MIT License:
   character examples (`examples/assets/characters/`). Skeleton-only, renamed
   and key-reduced clips; characters without their animations. See the
   LICENSE.md next to the files and `scripts/fetch-animation-sources.sh`.
+  The Bharatanatyam and Kalaripayattu dancers of the `/demos` triptych
+  (`apps/docs/public/showcase/indian-dance/`) are the same two mannequins with
+  costume materials assigned by `scripts/dress-dancers.mjs`; mesh and skeleton
+  unchanged.
 - **Original showcase assets** (Pip, the Pip fox, the launch sticker scene and the
   img2scene mug and desk-lamp demos) are made in code or rendered by Motion SDK
   itself, with no scanned, traced or third-party source, and are MIT OR
@@ -118,3 +201,89 @@ when it is installed, and reads its JSON output. It is not bundled, linked or
 built into any Motion SDK binary or bundle, and none of its code is copied.
 The viseme letters `A`-`H` and `X` follow its mouth-shape set. Without it, the
 command uses an original built-in estimator.
+
+## Offline realistic-shapes pipeline (build-time tools only, 0 runtime bytes)
+
+The offline build-time scripts (`scripts/bake-img2glb.py`,
+`scripts/autorig-glb.py`, `scripts/optimize-glb.mjs`,
+`scripts/blender-vlm-loop.py`) use permissive MIT / Apache-2.0 models and tools
+exclusively — no non-commercial or region-restricted weights are ever fetched
+or invoked. None of these tools or model weights are bundled in any Motion SDK
+binary or WASM package.
+
+- **meshoptimizer** ([zeux/meshoptimizer](https://github.com/zeux/meshoptimizer),
+  MIT License, Copyright (c) 2016-2025 Arseny Kapoulkine). The pure-Rust
+  `EXT_meshopt_compression` decoder (`crates/motion-sdk-render/src/model/meshopt.rs`)
+  implements the Khronos `EXT_meshopt_compression` specification independently;
+  `scripts/optimize-glb.mjs` uses the MIT `meshoptimizer` JS encoder offline.
+- **VAST-AI/TripoSG** — MIT License (optional offline backend in `scripts/bake-img2glb.py`)
+  - Weights: `https://huggingface.co/VAST-AI/TripoSG` @ `2c1c516d22d58db486a058d98d31bb6177344e06`
+  - Code: `https://github.com/VAST-AI-Research/TripoSG` @ `fc5c40990181e2a756c4e0b1c2f4d6b5202faf8c`
+- **wgsxm/PartCrafter** — MIT License (optional multi-part backend in `scripts/bake-img2glb.py`)
+  - Weights: `https://huggingface.co/wgsxm/PartCrafter` @ `69a0ffc1dad5e48e7e5ed91c0609f2b1276eb31f`
+  - Code: `https://github.com/wgsxm/PartCrafter` @ `3d773bf02fad51c7ab31a5615573fec93b287b30`
+- **microsoft/TRELLIS-image-large** — MIT License (optional CUDA backend in `scripts/bake-img2glb.py`)
+  - Weights: `https://huggingface.co/microsoft/TRELLIS-image-large` @ `25e0d31ffbebe4b5a97464dd851910efc3002d96`
+- **jasongzy/Make-It-Animatable** — MIT License (code) / Apache-2.0 License (weights) (offline auto-rigging backend in `scripts/autorig-glb.py`)
+  - Code: `https://github.com/jasongzy/Make-It-Animatable` @ `edbe5b8ddda1cc4b45e54b8ccf383a264591de29`
+  - Weights: `https://huggingface.co/jasongzy/Make-It-Animatable` @ `ca0daf6cb164f939e77bf32667513fc7558d5f98`
+    (`output/best/new/joints_coarse.pth`, `output/best/new/bw.pth`)
+- **rembg / U²-Net** — MIT License (`rembg`) / Apache-2.0 License (`u2net` weights), used optionally offline for studio foreground segmentation.
+- **Blender (`bpy`)** — GPL-3.0-or-later external offline tool invoked strictly at build time by `scripts/blender-vlm-loop.py` to generate original CAD meshes (`526-cad.glb`); not linked or bundled into Motion SDK, and output `.glb` geometry is licensed MIT OR Apache-2.0.
+
+## Polar Explorer showcase assets
+
+The assets in `apps/docs/public/showcase/polar-explorer/` were created using
+commercial-safe models and tools:
+[Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo)
+(Apache-2.0),
+[microsoft/TRELLIS.2-4B](https://huggingface.co/microsoft/TRELLIS.2-4B) (MIT),
+Blender 5.0, and
+[@gltf-transform/cli](https://github.com/donmccurdy/glTF-Transform) (MIT).
+See `apps/docs/public/showcase/polar-explorer/CREDITS.md` and `LICENSE.md`.
+
+## misen
+
+Portions based on misen by feifeifeimoon (https://github.com/feifeifeimoon/misen), MIT licensed.
+
+The synchronized ControlNet 4-pass previz pipeline (studio clay cyclorama
+shading, adaptive inverse linear depth, camera-space normal, 4x MSAA
+nearest-depth resolve, OpenPose COCO-18 skeleton rendering), 3x3 storyboard
+contact-sheet composition, and BVH mocap parser + humanoid bone-alias
+retargeting (`crates/motion-sdk-render/src/controlnet/`,
+`crates/motion-sdk-render/src/shaders/controlnet*.wgsl`,
+`crates/motion-sdk-render/src/mocap.rs`,
+`crates/motion-sdk-export/src/controlnet.rs`,
+`crates/motion-sdk-export/src/storyboard.rs`) are adapted from
+[feifeifeimoon/misen](https://github.com/feifeifeimoon/misen) (dual-licensed
+MIT OR Apache-2.0) and re-implemented on Motion SDK's wgpu 30 / glam 0.34
+renderer and export pipeline. Neither the `.misen` DSL, FFmpeg wrapper, NeDO
+cloth, brand SVGs, nor the CMU `135_04.bvh` file are included. The demo clip `examples/assets/mocap/studio-kata.bvh` is an original procedural
+BVH sequence, and `bharatanatyam.bvh` and `kalaripayattu.bvh` are pose-locked
+19-bone BVH clips extracted from human dance video for Motion SDK (MIT OR
+Apache-2.0), paired with the shipped [Quaternius](https://quaternius.com) CC0
+1.0 mannequins (`examples/assets/characters/mannequin.glb` and
+`mannequin-f.glb`).
+
+> MIT License
+>
+> Copyright (c) feifeifeimoon
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+

@@ -73,7 +73,7 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
   const { slug = [] } = await props.params
   const page = source.getPage(slug)
   if (!page) notFound()
-  const MDX = page.data.body
+  const { body: MDX, toc } = await page.data.load()
   const nodes = sidebarFor(slug)
   const { previous, next } = neighbours(nodes, page.url)
   const markdown = `${page.url === "/docs" ? "/docs/index" : page.url}.md`
@@ -126,7 +126,7 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
           </div>
         </article>
       </main>
-      <Toc toc={page.data.toc} markdown={markdown} />
+      <Toc toc={toc} markdown={markdown} />
     </div>
   )
 }

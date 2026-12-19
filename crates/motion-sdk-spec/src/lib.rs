@@ -15,6 +15,8 @@ pub mod audio;
 pub mod beats;
 pub mod camera;
 pub mod color;
+#[cfg(feature = "shader-graph")]
+pub mod custom_shader;
 pub mod easing;
 pub mod export;
 pub mod expr;
@@ -84,11 +86,11 @@ pub use color::*;
 pub use easing::*;
 pub use export::*;
 #[cfg(feature = "face")]
-pub use eye::{Cornea, EyeMaterial, Iris, LidShade, TearFilm};
+pub use eye::{CatchlightShape, Cornea, EyeMaterial, Iris, LidShade, Sclera, TearFilm};
 #[cfg(feature = "face")]
 pub use face::{
-    Accent, AudioRef, Blink, Breathe, Coarticulation, Cue, Eyes, Face, Head, Jaw, LipSync, Saccade,
-    Speech, Viseme,
+    Accent, AudioRef, Blink, Breathe, Coarticulation, Corrective, Cue, Eyes, Face, Head, Jaw,
+    LipSync, Saccade, Speech, Viseme,
 };
 #[cfg(feature = "film")]
 pub use film::{
@@ -110,6 +112,8 @@ pub use light::*;
 pub use material::*;
 pub use node::*;
 pub use noise::{FlatArea, Terrain};
+#[cfg(feature = "authoring")]
+pub use noise::{TerrainBowl, TerrainValley};
 pub use patch::*;
 pub use path::*;
 #[cfg(feature = "authoring")]
@@ -124,12 +128,14 @@ pub use schema::{all_schemas, patch_schema, report_schema, scene_schema};
 pub use shape::Shape;
 pub use shot::*;
 #[cfg(feature = "face")]
-pub use skin::{Lips, Mouth, Pores, SkinMaterial, Wrinkles};
+pub use skin::{Cavity, Lips, Mouth, Pores, SkinMaterial, SkinZones, Wrinkles};
 #[cfg(feature = "splat")]
 pub use splat::{SplatLamp, SplatLight, SplatMesh, SplatPart, SplatSdf, SplatShape, Splats};
 #[cfg(feature = "film")]
 pub use staging::{ContactShadow, Dome, Lamp, Practical, PracticalGlow};
 pub use state_machine::*;
+#[cfg(feature = "print")]
+pub use stylise::{DitherMode, HalftoneMode, InkMode, Riso};
 #[cfg(feature = "stylise")]
 pub use stylise::{PixelArt, Rays, Stylise};
 #[cfg(feature = "svg")]

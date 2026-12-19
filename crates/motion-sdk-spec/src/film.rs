@@ -275,6 +275,30 @@ fn mix_grade(a: Option<Grade>, b: Option<Grade>, k: f32) -> Option<Grade> {
         shadows: hue(ga.shadows, gb.shadows),
         highlights: hue(ga.highlights, gb.highlights),
         split: mix(split(&ga), split(&gb), k),
+        #[cfg(feature = "print")]
+        lift: [
+            mix(ga.lift[0], gb.lift[0], k),
+            mix(ga.lift[1], gb.lift[1], k),
+            mix(ga.lift[2], gb.lift[2], k),
+        ],
+        #[cfg(feature = "print")]
+        gamma: [
+            mix(ga.gamma[0], gb.gamma[0], k),
+            mix(ga.gamma[1], gb.gamma[1], k),
+            mix(ga.gamma[2], gb.gamma[2], k),
+        ],
+        #[cfg(feature = "print")]
+        gain: [
+            mix(ga.gain[0], gb.gain[0], k),
+            mix(ga.gain[1], gb.gain[1], k),
+            mix(ga.gain[2], gb.gain[2], k),
+        ],
+        #[cfg(feature = "print")]
+        split_balance: mix(ga.split_balance, gb.split_balance, k),
+        #[cfg(feature = "print")]
+        lut: if k < 0.5 { ga.lut } else { gb.lut },
+        #[cfg(feature = "print")]
+        lut_strength: mix(ga.lut_strength, gb.lut_strength, k),
     })
 }
 
@@ -295,6 +319,22 @@ fn mix_dof(a: &Option<Dof>, b: &Option<Dof>, k: f32) -> Option<Dof> {
         aperture: mix(da.aperture, db.aperture, k),
         max_blur: mix(da.max_blur, db.max_blur, k),
         range: mix(da.range, db.range, k),
+        #[cfg(feature = "print")]
+        tilt: [
+            mix(da.tilt[0], db.tilt[0], k),
+            mix(da.tilt[1], db.tilt[1], k),
+        ],
+        #[cfg(feature = "print")]
+        tilt_center: [
+            mix(da.tilt_center[0], db.tilt_center[0], k),
+            mix(da.tilt_center[1], db.tilt_center[1], k),
+        ],
+        #[cfg(feature = "print")]
+        plane_normal: if k < 0.5 {
+            da.plane_normal
+        } else {
+            db.plane_normal
+        },
     })
 }
 
@@ -808,6 +848,9 @@ fn blank() -> Particles {
         glow: None,
         stretch: None,
         trail: false,
+        lit: false,
+        burst: false,
+        start: 0.0,
     }
 }
 
@@ -1153,6 +1196,8 @@ fn pulses(scene: &mut Scene) {
                 wiggle: None,
                 curve: Default::default(),
                 spring: None,
+                #[cfg(feature = "print")]
+                hold_fps: None,
             },
         );
     }

@@ -8,6 +8,8 @@ use motion_sdk_spec::{
 };
 
 use crate::bloom::{BloomParams, BloomPass, BloomTargets};
+#[cfg(feature = "shader-graph")]
+use crate::custom_post::{CustomPostPassGpu, CustomPostTargets};
 use crate::dof::{DofParams, DofPass, DofTargets};
 use crate::gpu::{Gpu, RenderError};
 use crate::image::Image;
@@ -87,6 +89,9 @@ struct PostUniform {
     sty: [[f32; 4]; 9],
     /// Pixel-art pass (see `pixel_uniform`).
     pix: [[f32; 4]; 66],
+    /// Print/visual-language extensions (see `print_uniform`).
+    #[cfg(feature = "print")]
+    prt: [[f32; 4]; 26],
 }
 
 /// The pixel-art grid for a frame: art pixels across and down, and the
@@ -203,6 +208,170 @@ fn stylise_uniform(
         u[5] = [r.from[0], r.from[1], r.strength, r.length];
         let [cr, cg, cb] = rgb(r.color);
         u[6] = [cr, cg, cb, r.threshold];
+    }
+    u
+}
+
+/// Pack `print` extensions on `post.stylise`, `post.pixel_art`, `post.ao`, and `post.grade` for composite.wgsl.
+#[cfg(feature = "print")]
+fn print_uniform(
+    p: &motion_sdk_spec::PostFx,
+    shots: &[motion_sdk_spec::Shot],
+    t: f64,
+    legacy: bool,
+    light_dir: [f32; 3],
+) -> [[f32; 4]; 26] {
+    let mut u = [[0.0; 4]; 26];
+    let shot = motion_sdk_spec::shot::shot_at(shots, t).and_then(|(i, _)| shots.get(i));
+    let stylise = shot.and_then(|s| s.stylise.as_ref()).or(p.stylise.as_ref());
+    let rgb = |c: motion_sdk_spec::Color| {
+        let [r, g, b, _] = crate::working(c, legacy);
+        [r, g, b]
+    };
+    if let Some(s) = stylise {
+        let imode = match s.ink_mode {
+            motion_sdk_spec::InkMode::Luma => 0.0,
+            motion_sdk_spec::InkMode::DepthNormal => 1.0,
+            motion_sdk_spec::InkMode::Silhouette => 2.0,
+            motion_sdk_spec::InkMode::Crease => 3.0,
+            motion_sdk_spec::InkMode::All => 4.0,
+        };
+        let ht_mode = match s.halftone_mode {
+            motion_sdk_spec::HalftoneMode::Screen => 0.0,
+            motion_sdk_spec::HalftoneMode::Object => 1.0,
+            motion_sdk_spec::HalftoneMode::Light => 2.0,
+            motion_sdk_spec::HalftoneMode::Cmyk => 3.0,
+        };
+        let d_mode = match s.dither_mode {
+            motion_sdk_spec::DitherMode::Noise => 0.0,
+            motion_sdk_spec::DitherMode::Bayer4 => 1.0,
+            motion_sdk_spec::DitherMode::Bayer8 => 2.0,
+            motion_sdk_spec::DitherMode::OneBitBayer4 => 3.0,
+            motion_sdk_spec::DitherMode::OneBitBayer8 => 4.0,
+        };
+        let n_thr = if s.ink_crease_angle > 0.0 {
+            (1.0 - s.ink_crease_angle.clamp(1.0, 179.0).to_radians().cos()).clamp(0.02, 2.0)
+        } else {
+            s.ink_normal_threshold.clamp(0.05, 2.0)
+        };
+        let id_flags =
+            (if s.ink_id { 1.0 } else { 0.0 }) + (if s.ink_material_id { 2.0 } else { 0.0 });
+        u[0] = [
+            imode,
+            s.ink_depth_threshold.clamp(0.001, 2.0),
+            n_thr,
+            s.ink_crease.clamp(0.0, 1.0),
+        ];
+        u[1] = [
+            id_flags,
+            s.ink_pressure.clamp(0.0, 1.0),
+            ht_mode,
+            s.halftone_angle.to_radians(),
+        ];
+        if let Some(cc) = s.ink_color_crease {
+            let [r, g, b] = rgb(cc);
+            u[2] = [r, g, b, 1.0];
+        }
+        u[3][0] = d_mode;
+        u[3][1] = s.dither_scale.clamp(1.0, 16.0);
+        u[3][2] = s.dither_bias.clamp(-0.5, 0.5);
+        let [ir, ig, ib] = rgb(s.dither_ink);
+        u[4][0] = ir;
+        u[4][1] = ig;
+        u[4][2] = ib;
+        let [pr, pg, pb] = rgb(s.dither_paper);
+        u[5][0] = pr;
+        u[5][1] = pg;
+        u[5][2] = pb;
+        if let Some(riso) = &s.riso {
+            u[6][3] = 1.0;
+            let [rr, rg, rb] = rgb(riso.paper);
+            u[7] = [rr, rg, rb, riso.overprint.clamp(0.0, 2.0)];
+            let [ar, ag, ab] = rgb(riso.ink_a);
+            u[8] = [ar, ag, ab, riso.grain.clamp(0.0, 1.0)];
+            let [br, bg, bb] = rgb(riso.ink_b);
+            u[9] = [br, bg, bb, if riso.ink_c.is_some() { 1.0 } else { 0.0 }];
+            if let Some(ic) = riso.ink_c {
+                let [cr, cg, cb] = rgb(ic);
+                u[10] = [cr, cg, cb, 0.0];
+            }
+            u[11] = [
+                riso.offset_a[0],
+                riso.offset_a[1],
+                riso.offset_b[0],
+                riso.offset_b[1],
+            ];
+            u[12][0] = riso.offset_c[0];
+            u[12][1] = riso.offset_c[1];
+        }
+        if let Some(dc) = s.halftone_dot_color {
+            let [r, g, b] = rgb(dc);
+            u[12][2] = 1.0;
+            u[13] = [r, g, b, 0.0];
+        }
+        if let Some(pc) = s.halftone_paper_color {
+            let [r, g, b] = rgb(pc);
+            u[12][3] = 1.0;
+            u[14] = [r, g, b, 0.0];
+        }
+    }
+    if let Some(px) = &p.pixel_art {
+        u[3][3] = px.depth_contour.clamp(0.0, 1.0);
+        u[4][3] = px.depth_threshold.clamp(0.001, 2.0);
+        if let Some(cc) = px.contour_color {
+            let [r, g, b] = rgb(cc);
+            u[5][3] = 1.0;
+            u[6][0] = r;
+            u[6][1] = g;
+            u[6][2] = b;
+        }
+    }
+    if let Some(ao) = &p.ao {
+        u[15] = [
+            ao.strength.clamp(0.0, 2.0),
+            ao.radius.clamp(0.05, 8.0),
+            ao.bias.clamp(0.0, 0.5),
+            ao.power.clamp(0.5, 4.0),
+        ];
+        u[16] = [
+            light_dir[0],
+            light_dir[1],
+            light_dir[2],
+            ao.contact_shadows.clamp(0.0, 1.0),
+        ];
+        u[18][0] = ao.contact_length.clamp(0.05, 4.0);
+    }
+    if let Some(g) = &p.grade {
+        let lut_id = match g.lut {
+            None => 0.0,
+            Some(motion_sdk_spec::LutPreset::TealNoir) => 1.0,
+            Some(motion_sdk_spec::LutPreset::KodakWarm) => 2.0,
+            Some(motion_sdk_spec::LutPreset::FujiCool) => 3.0,
+            Some(motion_sdk_spec::LutPreset::XuanInk) => 4.0,
+            Some(motion_sdk_spec::LutPreset::Newsprint) => 5.0,
+            Some(motion_sdk_spec::LutPreset::HighContrastMono) => 6.0,
+        };
+        u[23] = [
+            g.lift[0].clamp(-0.5, 0.5),
+            g.lift[1].clamp(-0.5, 0.5),
+            g.lift[2].clamp(-0.5, 0.5),
+            g.split_balance.clamp(-1.0, 1.0),
+        ];
+        u[24] = [
+            g.gamma[0].clamp(0.2, 3.0),
+            g.gamma[1].clamp(0.2, 3.0),
+            g.gamma[2].clamp(0.2, 3.0),
+            lut_id,
+        ];
+        u[25] = [
+            g.gain[0].clamp(0.2, 3.0),
+            g.gain[1].clamp(0.2, 3.0),
+            g.gain[2].clamp(0.2, 3.0),
+            g.lut_strength.clamp(0.0, 1.0),
+        ];
+    } else {
+        u[24] = [1.0, 1.0, 1.0, 0.0];
+        u[25] = [1.0, 1.0, 1.0, 0.0];
     }
     u
 }
@@ -431,6 +600,12 @@ impl CompositePass {
                 #[cfg(feature = "stylise")]
                 tex_entry(6),
                 tex_entry(7),
+                #[cfg(feature = "print")]
+                tex_entry(8),
+                #[cfg(feature = "print")]
+                tex_entry(9),
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                tex_entry(10),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -520,6 +695,7 @@ impl CompositePass {
         &self.pipelines[self.current].1
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn bind_group(
         &self,
         device: &wgpu::Device,
@@ -528,7 +704,11 @@ impl CompositePass {
         dof: Option<&DofTargets>,
         #[cfg(feature = "stylise")] overlay: Option<&wgpu::TextureView>,
         light: Option<&wgpu::TextureView>,
+        #[cfg(feature = "print")] gbuf: Option<(&wgpu::TextureView, &wgpu::TextureView)>,
+        #[cfg(all(feature = "print", feature = "lit-particles"))] lit: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
+        #[cfg(feature = "print")]
+        let (gn, gl) = gbuf.unwrap_or((&self.black, &self.black));
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("composite"),
             layout: &self.layout,
@@ -570,6 +750,21 @@ impl CompositePass {
                     binding: 7,
                     resource: wgpu::BindingResource::TextureView(light.unwrap_or(&self.black)),
                 },
+                #[cfg(feature = "print")]
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(gn),
+                },
+                #[cfg(feature = "print")]
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(gl),
+                },
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(lit.unwrap_or(&self.black)),
+                },
             ],
         })
     }
@@ -586,7 +781,11 @@ struct SizedState {
     #[cfg(feature = "stylise")]
     blit_group: Option<wgpu::BindGroup>,
     bloom: Option<BloomTargets>,
+    #[cfg(feature = "shader-graph")]
+    custom_post: Option<CustomPostTargets>,
     dof: Option<DofTargets>,
+    #[cfg(feature = "motion-blur")]
+    motion_blur: Option<crate::motion_blur::MotionBlurTargets>,
     composite_group: wgpu::BindGroup,
 }
 
@@ -616,6 +815,8 @@ pub struct Renderer {
     composite: CompositePass,
     meshes: MeshPass,
     bloom: BloomPass,
+    #[cfg(feature = "shader-graph")]
+    custom_post: CustomPostPassGpu,
     sprites: SpritePass,
     #[cfg(feature = "splat")]
     splats: crate::splat::SplatPass,
@@ -629,12 +830,35 @@ pub struct Renderer {
     dof_params: DofParams,
     /// The node `post.dof.focus` names, if it exists.
     dof_focus: Option<motion_sdk_core::graph::NodeIndex>,
+    /// Built when a scene first asks for real-time motion blur.
+    #[cfg(feature = "motion-blur")]
+    motion_blur: Option<crate::motion_blur::MotionBlurPass>,
+    #[cfg(feature = "motion-blur")]
+    motion_blur_params: crate::motion_blur::MotionBlurParams,
+    /// The scene a shutter before `frame`, for motion blur's velocity.
+    #[cfg(feature = "motion-blur")]
+    shutter_frame: FrameState,
     /// View and projection set by an XR host for the next frames.
     #[cfg(feature = "xr")]
     xr_view: Option<(Mat4, Mat4)>,
     /// Per-shot post, dissolves and texture residency.
     #[cfg(feature = "film")]
     film: Option<Box<film::Film>>,
+    /// Synchronized ControlNet 4-pass renderer (lazily initialized on first use).
+    #[cfg(feature = "controlnet")]
+    controlnet: Option<crate::controlnet::pass::ControlNetPass>,
+    #[cfg(feature = "controlnet")]
+    cn_view: crate::controlnet::ControlNetView,
+    #[cfg(feature = "controlnet")]
+    cn_opts: crate::controlnet::ControlNetOptions,
+    #[cfg(feature = "controlnet")]
+    last_view: Mat4,
+    #[cfg(feature = "controlnet")]
+    last_proj: Mat4,
+    #[cfg(feature = "controlnet")]
+    last_cam_pos: glam::Vec3,
+    #[cfg(feature = "controlnet")]
+    last_cam_target: glam::Vec3,
 }
 
 impl Renderer {
@@ -665,6 +889,10 @@ impl Renderer {
             &gpu.device,
             &gpu.queue,
             &meshes.frame_buf,
+            meshes.shadow_view(),
+            meshes.shadow_sampler(),
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            &composite.black,
             gpu.sample_count(scene.post.msaa),
         );
         sprites.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
@@ -675,12 +903,21 @@ impl Renderer {
             s.rebuild(&gpu.device, &gpu.queue, scene, evaluator.graph());
             s
         };
+        #[cfg(feature = "shader-graph")]
+        let mut custom_post = CustomPostPassGpu::new(&gpu.device, composite.format);
+        #[cfg(feature = "shader-graph")]
+        {
+            let passes = read_scene_post_passes(scene);
+            custom_post.ensure(&gpu.device, &passes);
+        }
         Self {
             output,
             sprites,
             #[cfg(feature = "splat")]
             splats,
             bloom: BloomPass::new(&gpu.device),
+            #[cfg(feature = "shader-graph")]
+            custom_post,
             evaluator,
             meshes,
             frame: FrameState::default(),
@@ -703,10 +940,30 @@ impl Renderer {
             dof: None,
             dof_params: DofParams::default(),
             dof_focus: None,
+            #[cfg(feature = "motion-blur")]
+            motion_blur: None,
+            #[cfg(feature = "motion-blur")]
+            motion_blur_params: crate::motion_blur::MotionBlurParams::default(),
+            #[cfg(feature = "motion-blur")]
+            shutter_frame: FrameState::default(),
             #[cfg(feature = "xr")]
             xr_view: None,
             #[cfg(feature = "film")]
             film: None,
+            #[cfg(feature = "controlnet")]
+            controlnet: None,
+            #[cfg(feature = "controlnet")]
+            cn_view: crate::controlnet::ControlNetView::Off,
+            #[cfg(feature = "controlnet")]
+            cn_opts: crate::controlnet::ControlNetOptions::default(),
+            #[cfg(feature = "controlnet")]
+            last_view: Mat4::IDENTITY,
+            #[cfg(feature = "controlnet")]
+            last_proj: Mat4::IDENTITY,
+            #[cfg(feature = "controlnet")]
+            last_cam_pos: glam::Vec3::ZERO,
+            #[cfg(feature = "controlnet")]
+            last_cam_target: glam::Vec3::ZERO,
             gpu,
         }
         .with_focus(scene)
@@ -896,6 +1153,18 @@ impl Renderer {
             })?;
         self.meshes
             .insert_texture(&self.gpu.device, &self.gpu.queue, name, src, image)?;
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if self.custom_post.wants_texture(name) {
+            self.custom_post.set_extra_texture(
+                &self.gpu.device,
+                &self.gpu.queue,
+                name,
+                image.width,
+                image.height,
+                &image.data,
+            );
+            self.sized = None;
+        }
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
@@ -942,7 +1211,39 @@ impl Renderer {
     /// Store an already parsed model for `src` (tests that tweak models).
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
+        #[cfg(feature = "physics")]
+        let collider_mesh = {
+            let expanded = scene.expanded();
+            let used = expanded.nodes.values().any(|n| {
+                n.body.as_ref().is_some_and(|b| b.collider.is_some())
+                    && matches!(
+                        n.mesh.as_ref().map(|m| &m.geometry),
+                        Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
+                    )
+            });
+            used.then(|| {
+                let md = model.select(None, None);
+                let vertices = md
+                    .vertices
+                    .iter()
+                    .map(|v| glam::Vec3::from(v.position))
+                    .collect::<Vec<_>>();
+                let triangles = md
+                    .indices
+                    .chunks_exact(3)
+                    .map(|c| [c[0], c[1], c[2]])
+                    .collect::<Vec<_>>();
+                motion_sdk_core::physics::ColliderMesh {
+                    vertices,
+                    triangles,
+                }
+            })
+        };
         self.meshes.insert_model(src, model);
+        #[cfg(feature = "physics")]
+        if let Some(cm) = collider_mesh {
+            self.evaluator.insert_collider_mesh(scene, src, cm);
+        }
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
@@ -982,7 +1283,57 @@ impl Renderer {
                 Err(m) => errors.push(err(m)),
             }
         }
+        #[cfg(feature = "controlnet")]
+        for src in self.missing_bvhs().to_vec() {
+            let err = |m: String| RenderError::Model(format!("`{src}`: {m}"));
+            let path = base.join(src.trim());
+            let text = match src.trim().strip_prefix("data:") {
+                Some(rest) => rest
+                    .split_once(";base64,")
+                    .and_then(|(_, d)| crate::texture::base64(d))
+                    .and_then(|b| String::from_utf8(b).ok())
+                    .ok_or_else(|| "data URI is not valid UTF-8 base64".to_string()),
+                None if src.starts_with("http://") || src.starts_with("https://") => {
+                    Err("URLs load in the browser only; download the BVH and use a path".into())
+                }
+                None => {
+                    std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
+                }
+            };
+            match text {
+                Ok(t) => {
+                    if let Err(e) = self.load_bvh(scene, &src, &t) {
+                        errors.push(e);
+                    }
+                }
+                Err(m) => errors.push(err(m)),
+            }
+        }
         errors
+    }
+
+    /// BVH mocap files the scene's `bvh:` clips name that are not loaded yet.
+    #[cfg(feature = "controlnet")]
+    pub fn missing_bvhs(&self) -> &[String] {
+        self.meshes.missing_bvhs()
+    }
+
+    /// Parse and register a `.bvh` mocap clip for `src` (see
+    /// [`Renderer::missing_bvhs`]) and rebuild retargeted model clips.
+    #[cfg(feature = "controlnet")]
+    pub fn load_bvh(&mut self, scene: &Scene, src: &str, text: &str) -> Result<(), RenderError> {
+        let clip = crate::mocap::parse_bvh(text)
+            .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
+        self.meshes.insert_bvh(src, clip);
+        self.meshes.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            &scene.expanded(),
+            self.evaluator.graph(),
+        );
+        #[cfg(feature = "film")]
+        self.film_refresh();
+        Ok(())
     }
 
     /// `.ply` / `.splat` files the scene's `splats` name that are not loaded
@@ -1081,6 +1432,11 @@ impl Renderer {
             self.settings.environment = scene.environment.clone();
             self.settings.post = scene.post.clone();
             self.sized = None;
+            #[cfg(feature = "shader-graph")]
+            {
+                let passes = read_scene_post_passes(scene);
+                self.custom_post.ensure(&self.gpu.device, &passes);
+            }
         }
         let d = changes.dirty;
         if d.intersects(Dirty::STRUCTURE | Dirty::ENVIRONMENT) {
@@ -1149,16 +1505,23 @@ impl Renderer {
         #[cfg(feature = "stylise")]
         let grid = pixel_grid(&self.settings.post, w, h);
         let light = self.meshes.has_light();
+        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        let has_lit = self.sprites.has_lit();
         let ok = self.sized.as_ref().is_some_and(|s| {
             #[cfg(feature = "stylise")]
             let same = s.targets.overlay.is_some() == overlay && s.grid == grid;
             #[cfg(not(feature = "stylise"))]
             let same = !overlay;
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            let same_lit = s.targets.lit.is_some() == (s.targets.gbuf.is_some() && has_lit);
+            #[cfg(not(all(feature = "print", feature = "lit-particles")))]
+            let same_lit = true;
             s.targets.width == w
                 && s.targets.height == h
                 && s.targets.samples == samples
                 && s.targets.light.is_some() == light
                 && same
+                && same_lit
         });
         if !ok {
             let (sw, sh) = self.scene_size(w, h);
@@ -1167,6 +1530,50 @@ impl Renderer {
             #[cfg(feature = "splat")]
             self.splats.ensure_samples(&self.gpu.device, samples);
             let dof_on = self.dof_enabled(samples);
+            #[cfg(feature = "print")]
+            let gbuf_on = {
+                let p = &self.settings.post;
+                let sty_needs = |s: &motion_sdk_spec::Stylise| {
+                    (s.ink > 0.0 && s.ink_mode != motion_sdk_spec::InkMode::Luma)
+                        || (s.halftone > 0.0
+                            && s.halftone_mode == motion_sdk_spec::HalftoneMode::Object)
+                };
+                let sty = p.stylise.as_ref().is_some_and(sty_needs)
+                    || self
+                        .settings
+                        .shots
+                        .iter()
+                        .any(|sh| sh.stylise.as_ref().is_some_and(sty_needs));
+                let pix = p
+                    .pixel_art
+                    .as_ref()
+                    .is_some_and(|pa| pa.depth_contour > 0.0);
+                let ao =
+                    p.ao.as_ref()
+                        .is_some_and(|a| a.strength > 0.0 || a.contact_shadows > 0.0);
+                #[cfg(feature = "shader-graph")]
+                let cp = self.custom_post.needs_gbuf();
+                #[cfg(not(feature = "shader-graph"))]
+                let cp = false;
+                sty || pix || ao || cp
+            };
+            #[cfg(feature = "print")]
+            if gbuf_on {
+                self.meshes.ensure_gbuf(&self.gpu.device);
+            }
+            #[cfg(feature = "print")]
+            let post_stage_fmt = {
+                #[cfg(feature = "shader-graph")]
+                {
+                    self.custom_post
+                        .has_post_stage()
+                        .then_some(self.composite.format)
+                }
+                #[cfg(not(feature = "shader-graph"))]
+                {
+                    None
+                }
+            };
             #[cfg(feature = "stylise")]
             if grid.is_some() && self.composite.blit.is_none() {
                 self.composite.blit = Some(BlitPass::new(&self.gpu.device, self.composite.format));
@@ -1184,12 +1591,44 @@ impl Renderer {
                     overlay,
                     #[cfg(feature = "stylise")]
                     art: grid.map(|(gx, gy, _)| ((gx, gy), self.composite.format)),
+                    #[cfg(feature = "print")]
+                    gbuf: gbuf_on,
+                    #[cfg(all(feature = "print", feature = "lit-particles"))]
+                    lit: gbuf_on && has_lit,
+                    #[cfg(feature = "print")]
+                    post_stage: post_stage_fmt,
                 },
             );
             let p = &self.settings.post;
             let bloom = (p.bloom > 0.0 || p.mist > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, sw, sh));
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
+            #[cfg(feature = "print")]
+            let gbuf_views = targets.gbuf.as_ref().map(|(gn, gl, _)| (gn, gl));
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            self.sprites.set_depth_view(
+                &self.gpu.device,
+                gbuf_views.map_or(&self.composite.black, |(_, gl)| gl),
+            );
+            #[cfg(feature = "shader-graph")]
+            let custom_post = self.custom_post.targets(
+                &self.gpu.device,
+                &targets.hdr,
+                (sw, sh),
+                #[cfg(feature = "print")]
+                targets.post_stage.as_ref(),
+                #[cfg(feature = "print")]
+                (w, h),
+                #[cfg(feature = "print")]
+                gbuf_views,
+            );
+            #[cfg(feature = "shader-graph")]
+            let hdr_for_composite = custom_post
+                .as_ref()
+                .and_then(|c| c.hdr_out.as_ref())
+                .unwrap_or(&targets.hdr);
+            #[cfg(not(feature = "shader-graph"))]
+            let hdr_for_composite = &targets.hdr;
             let dof = dof_on.then(|| {
                 let ms = samples > 1;
                 if self.dof.as_ref().is_none_or(|d| d.multisampled() != ms) {
@@ -1203,14 +1642,33 @@ impl Renderer {
                     sh,
                 )
             });
+            #[cfg(feature = "motion-blur")]
+            let motion_blur = p.motion_blur.is_some().then(|| {
+                let gpu = &self.gpu;
+                self.motion_blur
+                    .get_or_insert_with(|| crate::motion_blur::MotionBlurPass::new(gpu))
+                    .targets(&gpu.device, &targets.hdr, sw, sh)
+            });
+            #[cfg(not(feature = "motion-blur"))]
+            let _motion_blur: Option<()> = None;
+            #[cfg(feature = "motion-blur")]
+            let hdr_view = motion_blur
+                .as_ref()
+                .map_or(hdr_for_composite, |mb| &mb.blurred);
+            #[cfg(not(feature = "motion-blur"))]
+            let hdr_view = hdr_for_composite;
             let composite_group = self.composite.bind_group(
                 &self.gpu.device,
-                &targets.hdr,
+                hdr_view,
                 bloom_view,
                 dof.as_ref(),
                 #[cfg(feature = "stylise")]
                 targets.overlay.as_ref().map(|o| &o.1),
                 targets.light.as_ref().map(|o| &o.1),
+                #[cfg(feature = "print")]
+                gbuf_views,
+                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                targets.lit.as_ref().map(|o| &o.1),
             );
             #[cfg(feature = "stylise")]
             let blit_group = match (&targets.art, &self.composite.blit) {
@@ -1224,7 +1682,11 @@ impl Renderer {
                 #[cfg(feature = "stylise")]
                 blit_group,
                 bloom,
+                #[cfg(feature = "shader-graph")]
+                custom_post,
                 dof,
+                #[cfg(feature = "motion-blur")]
+                motion_blur,
                 composite_group,
             });
         }
@@ -1353,6 +1815,20 @@ impl Renderer {
             None => cam.projection(aspect) * cam.view(),
         };
         self.view_proj = view_proj;
+        #[cfg(feature = "controlnet")]
+        {
+            #[cfg(feature = "xr")]
+            let (cv, cp) = match self.xr_view {
+                Some((v, p)) => (v, p),
+                None => (cam.view(), cam.projection(aspect)),
+            };
+            #[cfg(not(feature = "xr"))]
+            let (cv, cp) = (cam.view(), cam.projection(aspect));
+            self.last_view = cv;
+            self.last_proj = cp;
+            self.last_cam_pos = cam.position;
+            self.last_cam_target = cam.target;
+        }
         #[cfg(feature = "splat")]
         {
             #[cfg(feature = "xr")]
@@ -1367,6 +1843,24 @@ impl Renderer {
         }
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());
+        #[cfg(feature = "print")]
+        {
+            let fwd = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
+            let is_ortho = cam.projection != motion_sdk_core::camera::Projection::Perspective;
+            let h = self.scene_size(opts.width, opts.height).1 as f32;
+            let focal_px = if is_ortho {
+                h / cam.ortho_height.max(1e-3)
+            } else {
+                0.5 * h / (cam.fov.to_radians() * 0.5).tan().max(1e-3)
+            };
+            self.post.prt[17] = [fwd.x, fwd.y, fwd.z, if is_ortho { 1.0 } else { 0.0 }];
+            self.post.prt[18][1] = focal_px;
+            let vp_cols = view_proj.to_cols_array_2d();
+            self.post.prt[19] = vp_cols[0];
+            self.post.prt[20] = vp_cols[1];
+            self.post.prt[21] = vp_cols[2];
+            self.post.prt[22] = vp_cols[3];
+        }
         if let Some(d) = &self.settings.post.dof {
             let forward = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
             let focus = self
@@ -1385,6 +1879,24 @@ impl Renderer {
             } else {
                 h / cam.ortho_height.max(1e-3) / (2.0 * d.aperture.max(0.1))
             };
+            #[cfg(feature = "print")]
+            let (tilt_mode, tilt_c, tilt_d, focus_world) = if let Some(pn) = d.plane_normal {
+                let n = glam::Vec3::from_array(pn).normalize_or(glam::Vec3::Y);
+                let fp = self
+                    .dof_focus
+                    .and_then(|i| self.frame.world.get(i as usize))
+                    .map_or(cam.position + forward * focus, |m| m.w_axis.truncate());
+                (2.0, [0.0; 4], [n.x, n.y, n.z, 0.0], [fp.x, fp.y, fp.z, 0.0])
+            } else if d.tilt[0] != 0.0 || d.tilt[1] != 0.0 {
+                (
+                    1.0,
+                    [d.tilt[0], d.tilt[1], d.tilt_center[0], d.tilt_center[1]],
+                    [0.0; 4],
+                    [0.0; 4],
+                )
+            } else {
+                (0.0, [0.0; 4], [0.0; 4], [0.0; 4])
+            };
             self.dof_params = DofParams {
                 a: [
                     cam.depth_near(),
@@ -1392,8 +1904,61 @@ impl Renderer {
                     if perspective { 1.0 } else { 0.0 },
                     scale,
                 ],
-                b: [focus, (d.max_blur * h).max(0.0), d.range.max(0.0), 0.0],
+                b: [focus, (d.max_blur * h).max(0.0), d.range.max(0.0), {
+                    #[cfg(feature = "print")]
+                    {
+                        tilt_mode
+                    }
+                    #[cfg(not(feature = "print"))]
+                    {
+                        0.0
+                    }
+                }],
+                #[cfg(feature = "print")]
+                c: tilt_c,
+                #[cfg(feature = "print")]
+                d: tilt_d,
+                #[cfg(feature = "print")]
+                focus_world,
+                #[cfg(feature = "print")]
+                inv_vp: view_proj.inverse().to_cols_array_2d(),
             };
+        }
+        #[cfg(feature = "motion-blur")]
+        match &self.settings.post.motion_blur {
+            Some(mb) => {
+                let (w, h) = self.scene_size(opts.width, opts.height);
+                self.evaluator.evaluate_shutter_into(
+                    self.frame.time - crate::motion_blur::SHUTTER_DT,
+                    &mut self.shutter_frame,
+                );
+                let mut prev = self
+                    .shutter_frame
+                    .camera
+                    .unwrap_or_else(|| CameraState::from_spec(&self.settings.camera));
+                if opts.framing == Framing::Contain {
+                    prev.fov = prev.contain_fov(self.settings.design_aspect, aspect);
+                }
+                #[cfg(feature = "xr")]
+                let prev_vp = match self.xr_view {
+                    Some(_) => view_proj,
+                    None => prev.projection(aspect) * prev.view(),
+                };
+                #[cfg(not(feature = "xr"))]
+                let prev_vp = prev.projection(aspect) * prev.view();
+                self.meshes.set_prev_world(&self.shutter_frame.world);
+                self.motion_blur_params = crate::motion_blur::MotionBlurParams {
+                    a: [
+                        mb.shutter,
+                        mb.samples.clamp(5, 40) as f32,
+                        1.0 / w as f32,
+                        1.0 / h as f32,
+                    ],
+                    view_proj: view_proj.to_cols_array_2d(),
+                    prev_view_proj: prev_vp.to_cols_array_2d(),
+                };
+            }
+            None => self.meshes.set_prev_world(&[]),
         }
         let (draw_calls, instances, culled) = self.meshes.build(
             &self.frame,
@@ -1433,7 +1998,7 @@ impl Renderer {
             )
         });
         self.meshes.set_mirror(inv_size, mirror);
-        let (text_nodes, particles) = self.sprites.build(&self.frame, t);
+        let (text_nodes, particles) = self.sprites.build(&self.frame, t, cam.position);
         self.stats = FrameStats {
             draw_calls: draw_calls + self.sprites.draw_calls() + self.splat_calls(),
             instances,
@@ -1460,6 +2025,22 @@ impl Renderer {
         q.write_buffer(&self.bloom.params, 0, bytemuck::bytes_of(&bloom));
         if let Some(dof) = &self.dof {
             q.write_buffer(&dof.params, 0, bytemuck::bytes_of(&self.dof_params));
+        }
+        #[cfg(feature = "motion-blur")]
+        if let Some(mb) = &self.motion_blur {
+            mb.write_params(q, &self.motion_blur_params);
+        }
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if let Some(s) = &self.sized {
+            let (sw, sh) = self.scene_size(s.targets.width, s.targets.height);
+            self.custom_post.update_uniforms(
+                q,
+                self.post.cam[3],
+                self.post.fx[2],
+                self.post.fx[1],
+                (sw, sh),
+                (s.targets.width, s.targets.height),
+            );
         }
         self.meshes.upload(q);
         self.sprites.upload(q);
@@ -1496,6 +2077,10 @@ impl Renderer {
             ToneMapping::Neutral => 1.0,
             ToneMapping::Aces => 2.0,
             ToneMapping::Agx => 3.0,
+            #[cfg(feature = "print")]
+            ToneMapping::Filmic => 4.0,
+            #[cfg(feature = "print")]
+            ToneMapping::Reinhard => 5.0,
         };
         let frame = (t * self.settings.fps as f64).floor() as f32;
         let legacy = p.color_management == motion_sdk_spec::ColorManagement::Legacy;
@@ -1538,6 +2123,14 @@ impl Renderer {
             pix: pixel_uniform(p, legacy),
             #[cfg(not(feature = "stylise"))]
             pix: [[0.0; 4]; 66],
+            #[cfg(feature = "print")]
+            prt: print_uniform(
+                p,
+                &self.settings.shots,
+                t,
+                legacy,
+                self.meshes.primary_light_dir(),
+            ),
             trans,
             trans_color,
             grade,
@@ -1630,8 +2223,193 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
+        #[cfg(feature = "controlnet")]
+        if self.cn_view != crate::controlnet::ControlNetView::Off {
+            self.record_controlnet_to_view(&mut enc, view);
+            return enc.finish();
+        }
         self.record(&mut enc, view);
         enc.finish()
+    }
+
+    /// Select which ControlNet view is presented onto an interactive surface
+    /// (`Off` restores normal PBR/stylised output).
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_view(&mut self, view: crate::controlnet::ControlNetView) {
+        self.cn_view = view;
+    }
+
+    /// Current ControlNet surface presentation view.
+    #[cfg(feature = "controlnet")]
+    pub fn controlnet_view(&self) -> crate::controlnet::ControlNetView {
+        self.cn_view
+    }
+
+    /// Set the studio clay cyclorama lighting mood for ControlNet passes.
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_mood(&mut self, mood: crate::controlnet::ClayMood) {
+        self.cn_opts.mood = mood;
+    }
+
+    /// Set all ControlNet rendering options (mood, gutter, optional manual depth bounds).
+    #[cfg(feature = "controlnet")]
+    pub fn set_controlnet_options(&mut self, opts: crate::controlnet::ControlNetOptions) {
+        self.cn_opts = opts;
+    }
+
+    /// Render all four synchronized ControlNet passes (clay, adaptive depth,
+    /// camera-space normal, and OpenPose skeleton) at time `t` headlessly.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "controlnet"))]
+    pub fn render_controlnet(
+        &mut self,
+        t: f64,
+        opts: RenderOptions,
+        cn_opts: &crate::controlnet::ControlNetOptions,
+    ) -> Result<crate::controlnet::ControlNetFrame, RenderError> {
+        let width = opts.width.max(1);
+        let height = opts.height.max(1);
+        self.prepare(t, opts);
+
+        let (actors, bounds) = self.controlnet_scene(cn_opts);
+        let pose = crate::controlnet::render_pose_frame(
+            &actors,
+            self.last_view,
+            self.last_proj,
+            width,
+            height,
+        );
+        let keypoints = crate::controlnet::project_keypoints(
+            &actors,
+            self.last_view,
+            self.last_proj,
+            width,
+            height,
+        );
+
+        let mut enc = self
+            .gpu
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("controlnet frame"),
+            });
+        self.meshes.encode_skin(&mut enc);
+        self.meshes.encode_shadow(&mut enc);
+
+        let cn_pass = self
+            .controlnet
+            .get_or_insert_with(|| crate::controlnet::pass::ControlNetPass::new(&self.gpu));
+        cn_pass.encode_mrt(
+            &self.gpu,
+            &mut enc,
+            width,
+            height,
+            self.last_view,
+            self.last_proj,
+            self.last_cam_pos,
+            &bounds,
+            &actors,
+            &self.meshes,
+            cn_opts,
+        );
+        self.gpu.queue.submit([enc.finish()]);
+        let (clay, depth, normal) = cn_pass.readback_mrt(&self.gpu);
+        Ok(crate::controlnet::ControlNetFrame {
+            clay,
+            depth,
+            normal,
+            pose,
+            keypoints,
+        })
+    }
+
+    /// This frame's humanoid actors and the depth ranges fitted to them,
+    /// with `cn_opts`' manual near/span applied to the band they control.
+    #[cfg(feature = "controlnet")]
+    fn controlnet_scene(
+        &mut self,
+        cn_opts: &crate::controlnet::ControlNetOptions,
+    ) -> (
+        Vec<crate::controlnet::ActorPose>,
+        crate::controlnet::DepthBounds,
+    ) {
+        use crate::controlnet::DepthMode;
+        let actors = self
+            .meshes
+            .collect_humanoid_actors(self.evaluator.graph(), &self.frame);
+        let set = self.meshes.opaque_set_bounds();
+        let mut b = crate::controlnet::auto_depth_bounds(
+            self.last_view,
+            self.last_proj,
+            &set,
+            &actors,
+            self.last_cam_pos,
+            self.last_cam_target,
+        );
+        let (near, span) = match cn_opts.depth_mode {
+            DepthMode::Matte => (&mut b.actor_near, &mut b.actor_span),
+            DepthMode::Raw => (&mut b.scene_near, &mut b.scene_span),
+        };
+        if let Some(n) = cn_opts.depth_near {
+            *near = n.max(0.01);
+        }
+        if let Some(s) = cn_opts.depth_span {
+            *span = s.max(0.1);
+        }
+        (actors, b)
+    }
+
+    #[cfg(feature = "controlnet")]
+    fn record_controlnet_to_view(
+        &mut self,
+        enc: &mut wgpu::CommandEncoder,
+        target: &wgpu::TextureView,
+    ) {
+        let sized = self.sized.as_ref().expect("prepare() first");
+        let width = sized.targets.width.max(1);
+        let height = sized.targets.height.max(1);
+        let format = match self.output {
+            Output::Headless => crate::OUTPUT_FORMAT,
+            Output::View(f) => f,
+        };
+
+        let cn_opts = self.cn_opts;
+        let (actors, bounds) = self.controlnet_scene(&cn_opts);
+
+        self.meshes.encode_skin(enc);
+        self.meshes.encode_shadow(enc);
+
+        let cn_pass = self
+            .controlnet
+            .get_or_insert_with(|| crate::controlnet::pass::ControlNetPass::new(&self.gpu));
+        cn_pass.encode_mrt(
+            &self.gpu,
+            enc,
+            width,
+            height,
+            self.last_view,
+            self.last_proj,
+            self.last_cam_pos,
+            &bounds,
+            &actors,
+            &self.meshes,
+            &cn_opts,
+        );
+
+        if matches!(
+            self.cn_view,
+            crate::controlnet::ControlNetView::Quad | crate::controlnet::ControlNetView::Pose
+        ) {
+            let pose = crate::controlnet::render_pose_frame(
+                &actors,
+                self.last_view,
+                self.last_proj,
+                width,
+                height,
+            );
+            cn_pass.upload_pose(&self.gpu.queue, &pose);
+        }
+
+        cn_pass.encode_present(&self.gpu, enc, target, format, self.cn_view);
     }
 
     fn record(&self, enc: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
@@ -1640,11 +2418,56 @@ impl Renderer {
         self.meshes.encode_skin(enc);
         self.meshes.encode_shadow(enc);
         self.meshes.encode_reflection(enc);
+        #[cfg(feature = "print")]
+        if let Some((gn, gl, gd)) = &t.gbuf {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("gbuf"),
+                color_attachments: &[
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: gn,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    }),
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: gl,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    }),
+                ],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: gd,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.meshes.draw_gbuf(&mut pass);
+        }
         {
             let (view, resolve) = match &t.msaa {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
+            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            let lit_separate = t.lit.is_some();
+            #[cfg(not(all(feature = "print", feature = "lit-particles")))]
+            let lit_separate = false;
+            // Single HDR color target. Motion blur reconstructs velocity from
+            // depth in its own pass (mesh MRT would need a matching second
+            // pipeline target whenever the attachment is present).
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -1666,8 +2489,8 @@ impl Renderer {
                     view: &t.depth,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(1.0),
-                        // Depth of field and the light pass read it afterwards.
-                        store: if sized.dof.is_some() || t.light.is_some() {
+                        // Depth of field, light and separate lit-particle passes read it afterwards.
+                        store: if sized.dof.is_some() || t.light.is_some() || lit_separate {
                             wgpu::StoreOp::Store
                         } else {
                             wgpu::StoreOp::Discard
@@ -1698,6 +2521,51 @@ impl Renderer {
                 self.sprites.draw(&mut pass);
                 self.meshes.draw_transparent(&mut pass);
             }
+            #[cfg(feature = "lit-particles")]
+            if !lit_separate {
+                self.sprites.draw_lit(&mut pass);
+            }
+        }
+        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        if let Some((ms, one)) = &t.lit {
+            // Separate HDR pass for lit volumetric particles when G-buffer AO is
+            // active, depth-tested against opaque geometry and composited after AO.
+            let (view, resolve) = match ms {
+                Some(ms) => (ms, Some(one)),
+                None => (one, None),
+            };
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("lit-particles"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: resolve,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: if resolve.is_some() {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &t.depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: if sized.dof.is_some() || t.light.is_some() {
+                            wgpu::StoreOp::Store
+                        } else {
+                            wgpu::StoreOp::Discard
+                        },
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.sprites.draw_lit(&mut pass);
         }
         if let Some((ms, one)) = &t.light {
             // Additive light again, alone, against the scene's depth: the
@@ -1742,6 +2610,11 @@ impl Renderer {
         }
         if let (Some(dof), Some(pass)) = (&sized.dof, &self.dof) {
             pass.encode(enc, dof);
+        }
+        #[cfg(feature = "motion-blur")]
+        if let (Some(mb), Some(pass)) = (&sized.motion_blur, &self.motion_blur) {
+            self.meshes.draw_velocity(&mut pass.begin_velocity(enc, mb));
+            pass.encode(enc, mb);
         }
         #[cfg(feature = "stylise")]
         if let Some((ms, one)) = &t.overlay {
@@ -1789,6 +2662,14 @@ impl Renderer {
         if let Some(bloom) = &sized.bloom {
             self.bloom.encode(enc, bloom);
         }
+        #[cfg(feature = "shader-graph")]
+        if let Some(post) = &sized.custom_post {
+            self.custom_post.encode_hdr(enc, post);
+        }
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        let output_target = target;
+        #[cfg(feature = "print")]
+        let target = t.post_stage.as_ref().unwrap_or(target);
         #[cfg(feature = "stylise")]
         let final_target = target;
         #[cfg(feature = "stylise")]
@@ -1839,6 +2720,12 @@ impl Renderer {
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if t.post_stage.is_some() {
+            if let Some(post) = &sized.custom_post {
+                self.custom_post.encode_post(enc, post, output_target);
+            }
+        }
     }
 
     /// Wait for the submitted frame and copy it out.
@@ -1888,4 +2775,42 @@ impl Renderer {
         self.encode();
         self.read_back()
     }
+}
+
+#[cfg(feature = "shader-graph")]
+fn read_scene_post_passes(scene: &Scene) -> Vec<motion_sdk_spec::custom_shader::CustomPostPass> {
+    let mut passes: Vec<_> = scene
+        .post
+        .passes
+        .iter()
+        .map(|p| {
+            #[cfg(feature = "print")]
+            let mut params = [0.0f32; 8];
+            #[cfg(feature = "print")]
+            for (k, &v) in p.params.iter().take(8).enumerate() {
+                params[k] = v;
+            }
+            motion_sdk_spec::custom_shader::CustomPostPass {
+                name: p.name.clone().unwrap_or_else(|| "pass".into()),
+                order: p.order,
+                wgsl: p.wgsl.clone(),
+                #[cfg(feature = "print")]
+                stage: p.stage,
+                #[cfg(feature = "print")]
+                params,
+                #[cfg(feature = "print")]
+                texture: p.texture.clone(),
+                #[cfg(feature = "print")]
+                needs_gbuf: p.needs_gbuf,
+            }
+        })
+        .collect();
+    for i in 1..passes.len() {
+        let mut j = i;
+        while j > 0 && passes[j - 1].order > passes[j].order {
+            passes.swap(j - 1, j);
+            j -= 1;
+        }
+    }
+    passes
 }

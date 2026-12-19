@@ -1,6 +1,6 @@
 {
   "name": "@motion-sdk/core",
-  "version": "0.2.0",
+  "version": "0.6.0",
   "description": "Motion SDK for the web: load a scene into a canvas (WebGPU, WebGL2 fallback), stream patches, wire input.",
   "license": "MIT OR Apache-2.0",
   "repository": {
@@ -24,7 +24,9 @@
     "./validate": "./src/validate.ts",
     "./controls": "./src/controls.ts",
     "./gaze": "./src/gaze.ts",
-    "./xr": "./src/xr.ts"
+    "./xr": "./src/xr.ts",
+    "./fur": "./src/fur.ts",
+    "./controlnet": "./src/controlnet.ts"
   },
   "files": [
     "src",
@@ -34,13 +36,13 @@
   ],
   "sideEffects": false,
   "dependencies": {
-    "@motion-sdk/scene": "^0.2.0"
+    "@motion-sdk/scene": "^0.6.0"
   },
   "scripts": {
     "test:validate": "node --test test/validate.test.ts",
     "test:xr": "node --test test/xr.test.ts",
     "test:controls": "node --test test/controls.test.ts",
     "test:gaze": "node --test test/gaze.test.ts",
-    "test:bundles": "node --test test/needs-authoring.test.ts"
+    "test:bundles": "node --test test/needs-authoring.test.ts test/needs-outdoor.test.ts test/needs-print.test.ts test/needs-motion-blur.test.ts"
   }
 }

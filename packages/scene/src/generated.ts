@@ -193,6 +193,54 @@ export type AimAxis = "x" | "y";
 export type AnimValue = number | Vec3 | Color;
 
 /**
+ * Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).
+ */
+export interface Ao {
+  /**
+   * Normal-plane bias to prevent flat-surface self-occlusion (default 0.04).
+   *
+   * Range: min 0, max 0.5.
+   * @default 0.04
+   */
+  bias?: number;
+  /**
+   * World-space contact shadow march length in metres (default 0.45).
+   *
+   * Range: min 0.05, max 4.
+   * @default 0.45
+   */
+  contact_length?: number;
+  /**
+   * Screen-space contact shadow strength toward the primary key light, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  contact_shadows?: number;
+  /**
+   * Occlusion falloff exponent (default 1.5).
+   *
+   * Range: min 0.5, max 4.
+   * @default 1.5
+   */
+  power?: number;
+  /**
+   * World-space sampling radius in metres (default 0.6).
+   *
+   * Range: min 0.05, max 8.
+   * @default 0.6
+   */
+  radius?: number;
+  /**
+   * Occlusion darkening strength, 0..2 (default 0.75).
+   *
+   * Range: min 0, max 2.
+   * @default 0.75
+   */
+  strength?: number;
+}
+
+/**
  * A library asset at this node: an id (`"nature/tree-oak"`), or the id
  * with options. Find ids with `motion-sdk assets search <words>`.
  */
@@ -472,10 +520,11 @@ export interface Blink {
 
 /**
  * Makes a node a rigid body. Its collision shape comes from its mesh (a
- * sphere for spheres and icosahedra, else the box around it) unless
- * `shape` says otherwise. Until `start` it follows its keyframes; then it
- * is released with the speed it had (plus `velocity` and `spin`). Put
- * bodies at the top level or under unmoving groups.
+ * sphere for spheres and icosahedra, a capsule for capsules, else the box
+ * around it) unless `shape` or `collider` says otherwise. Until `start` it
+ * follows its keyframes; then it is released with the speed it had (plus
+ * `velocity` and `spin`). Put bodies at the top level or under unmoving
+ * groups.
  */
 export interface Body {
   /**
@@ -489,6 +538,13 @@ export interface Body {
    * sinks like a rock (water still drags it).
    */
   buoyancy?: number;
+  /**
+   * Build the collision shape from the node's mesh: `"convex"` for an
+   * auto-generated convex hull (simplified to at most 64 vertices), or
+   * `"mesh"` for an exact static triangle mesh (requires `type: "static"`).
+   * Omit to use `shape`, or the automatic sphere/capsule/box fast path.
+   */
+  collider?: Collider | null;
   /**
    * @default 0.6
    */
@@ -732,6 +788,145 @@ export type CaptionPosition = "top" | "center" | "bottom";
  * - `"boxed"`: Text on a rounded translucent box.
  */
 export type CaptionStyle = "bold_pop" | "minimal" | "karaoke" | "boxed";
+
+/**
+ * The outline of a light mirrored in the cornea.
+ *
+ * - `"round"`: A disc: a round source or beauty dish.
+ * - `"rect"`: A rectangle, `light_extent` wide and high: a softbox or window.
+ */
+export type CatchlightShape = "round" | "rect";
+
+/**
+ * Narrow cavities (`skin.cavity`): the inside of the nostrils, the deep
+ * corners of the mouth and eyes. Light reaches them only from straight
+ * in front, so their highlight goes, their ambient light drops, and the
+ * shadow lookup hugs the surface so the key's shadow doesn't leak in
+ * along the nostril's bottom edge and the columella.
+ */
+export interface Cavity {
+  /**
+   * Share of the ambient and environment light a cavity loses, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.6
+   */
+  ambient?: number;
+  /**
+   * Treat the darkest parts of the material's `occlusion_map` as
+   * cavities too: baked occlusion at or below this level counts fully,
+   * fading out by twice it, 0..1 (0 off; 0.35 picks out nostrils).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  from_occlusion?: number;
+  /**
+   * Where the cavities are, in the mesh's UVs: red 1 inside a nostril
+   * or crease, 0 on open skin.
+   */
+  map?: TextureMap | null;
+  /**
+   * How much light from grazing directions (rim and side lights) a
+   * cavity blocks, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  rim?: number;
+  /**
+   * The shadow lookup's offset along the normal inside a cavity, as a
+   * share of the usual one, 0..1: smaller keeps the lookup inside the
+   * cavity instead of out in the light.
+   *
+   * Range: min 0, max 1.
+   * @default 0.25
+   */
+  shadow_offset?: number;
+  /**
+   * Share of the highlight a cavity loses, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 1
+   */
+  specular?: number;
+}
+
+/**
+ * Explicit cel/toon shading controls: hard diffuse band thresholds, custom
+ * colour ramp or shadow tint, sharp specular cutoff, and rim highlight.
+ */
+export interface Cel {
+  /**
+   * Smooth geometric normals before cel band quantization (`0..=1`, default `0`).
+   *
+   * Blends high-frequency surface micro-facets toward a locally smoothed
+   * normal so dense sculpted or high-poly meshes hold clean anime cel planes.
+   *
+   * Range: min 0, max 1.
+   */
+  normal_smooth?: number;
+  /**
+   * Explicit band colours from shadow to highlight (2 to 4 colours). When
+   * set, each band takes its exact colour instead of darkening `color`.
+   */
+  ramp?: Color[];
+  /**
+   * Rim highlight strength at grazing view angles (0..2, default 0).
+   *
+   * Range: min 0, max 2.
+   * @default 0
+   */
+  rim?: number;
+  /**
+   * Rim highlight colour (defaults to white).
+   */
+  rim_color?: Color | null;
+  /**
+   * Grazing threshold `(1 - N·V)` where the rim band kicks in (0..1, default 0.65).
+   *
+   * Range: min 0, max 1.
+   * @default 0.65
+   */
+  rim_threshold?: number;
+  /**
+   * Shadow band tint when `ramp` is empty (defaults to a darker `color`).
+   */
+  shadow_color?: Color | null;
+  /**
+   * Band edge feather width for anti-aliasing (0 = razor sharp, default 0.02).
+   *
+   * Range: min 0, max 0.25.
+   * @default 0.02
+   */
+  softness?: number;
+  /**
+   * Hard-edged Blinn-Phong specular cutoff in `(0, 1]` (0 = off, e.g. `0.588`).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  specular_cutoff?: number;
+  /**
+   * Blinn-Phong exponent for the cel specular lobe (2..256, default 32).
+   *
+   * Range: min 2, max 256.
+   * @default 32
+   */
+  specular_power?: number;
+  /**
+   * Brightness of the cel specular spot (0..2, default 0.35).
+   *
+   * Range: min 0, max 2.
+   * @default 0.35
+   */
+  specular_strength?: number;
+  /**
+   * Explicit diffuse light cutoffs in `[0, 1]` (up to 3, ascending, e.g.
+   * `[0.184, 0.689]` for a 3-band anime/duel look). Empty uses `bands`.
+   */
+  thresholds?: number[];
+}
 
 /**
  * A rectangular (optionally rounded) 2D clip region.
@@ -985,6 +1180,14 @@ export interface Clouds {
 export type Coarticulation = "blend" | "dominance";
 
 /**
+ * How a [`Body`]'s collision shape is built from its node's mesh.
+ *
+ * - `"convex"`: Auto-generated convex hull fitted to the node's mesh (simplified to at most 64 vertices for fast, stable rigid-body contacts). Works on `dynamic`, `kinematic` and `static` bodies.
+ * - `"mesh"`: Exact static triangle-mesh collider built from the node's mesh with a bounding-volume hierarchy. Only allowed on `static` bodies.
+ */
+export type Collider = "convex" | "mesh";
+
+/**
  * sRGB hex color: #rgb, #rrggbb or #rrggbbaa.
  */
 export type Color = `#${string}`;
@@ -1112,6 +1315,21 @@ export interface Cornea {
    */
   bulge?: number;
   /**
+   * Shape of the catchlights: `"rect"` mirrors a softbox, `"round"` a
+   * round source or beauty dish. Without it they are soft highlights
+   * widened by `light_size`.
+   */
+  catchlight_shape?: CatchlightShape | null;
+  /**
+   * Roughness of the cornea's own highlight over the iris, 0.005..0.1
+   * (0.01–0.02 for a healthy wet cornea): a separate, sharper lobe on
+   * top of the tear film over the white (`roughness`). Without it the
+   * whole eye uses `roughness`.
+   *
+   * Range: min 0.005, max 0.1.
+   */
+  coat_roughness?: number | null;
+  /**
    * Index of refraction (1.376 for a human cornea): its reflectance
    * and how much it bends the view of the iris.
    *
@@ -1119,6 +1337,13 @@ export interface Cornea {
    * @default 1.376
    */
   ior?: number;
+  /**
+   * Size of the key and fill sources in metres, `[width, height]`:
+   * point and spot lights are mirrored as large as they look from the
+   * eye (a softbox close by gives a big catchlight, far away a small
+   * one). Directional lights keep `light_size`.
+   */
+  light_extent?: Vec2 | null;
   /**
    * Angular size of the lights the cornea mirrors (radians across):
    * studio softboxes read as broad catchlights instead of pinpricks.
@@ -1134,6 +1359,29 @@ export interface Cornea {
    * @default 0.03
    */
   roughness?: number;
+}
+
+/**
+ * One corrective blend shape (`face.correctives`): `target` gets `weight`
+ * times the product of this frame's lipsync and `face` weights of the
+ * `from` shapes on the same model (a shape nothing drives counts as 0).
+ */
+export interface Corrective {
+  /**
+   * The morph targets multiplied together (one or more), e.g.
+   * `["jawOpen", "mouthStretchLeft"]`.
+   */
+  from: string[];
+  /**
+   * The morph target the combination drives.
+   */
+  target: string;
+  /**
+   * Weight of the product, -2..2.
+   *
+   * Range: min -2, max 2.
+   */
+  weight?: number;
 }
 
 /**
@@ -1239,6 +1487,94 @@ export interface Cue {
 export type Curve = "linear" | "smooth";
 
 /**
+ * Schema for `post.passes[]` (WGSL full-screen bodies).
+ */
+export interface CustomPostPassSchema {
+  /**
+   * Optional debug label for the pass.
+   */
+  name?: string | null;
+  /**
+   * Request the G-buffer (`gbuf_norm`: world normal + object ID,
+   * `gbuf_local`: local position + linear depth) for this pass.
+   */
+  needs_gbuf?: boolean;
+  /**
+   * Sort key; lower runs earlier.
+   *
+   * Integer.
+   * @default 0
+   */
+  order?: number;
+  /**
+   * Up to 8 user parameters passed to the shader as `post_u.p0` and `post_u.p1`.
+   */
+  params?: number[];
+  /**
+   * Pipeline stage: `hdr` (default, before composite) or `post` (after
+   * tone-mapping and composite, including background).
+   */
+  stage?: CustomPostStage;
+  /**
+   * Optional texture name from `scene.textures` bound as `extra_tex`.
+   */
+  texture?: string | null;
+  /**
+   * Full-screen WGSL body that assigns `color` from the previous buffer.
+   */
+  wgsl: string;
+}
+
+/**
+ * Stage in the post-processing pipeline where a `post.passes[]` shader runs.
+ *
+ * - `"hdr"`: Before tone-mapping and composite, reading the linear HDR buffer (default).
+ * - `"post"`: After composite and tone-mapping, reading the final display-referred frame.
+ */
+export type CustomPostStage = "hdr" | "post";
+
+/**
+ * Schema stand-in for `custom_shader` WGSL slots (stored as JSON at runtime).
+ */
+export interface CustomShaderSchema {
+  /**
+   * Fragment: WGSL that assigns `opacity` (`f32`).
+   */
+  alpha?: string | null;
+  /**
+   * Fragment: WGSL that assigns `base` (`vec3`) after maps / tint.
+   */
+  color?: string | null;
+  /**
+   * Vertex: WGSL that assigns `disp` (`vec3`) in local space before the model matrix.
+   */
+  displace?: string | null;
+  /**
+   * Fragment: WGSL that assigns `emissive` (`vec3`).
+   */
+  emissive?: string | null;
+  /**
+   * Fragment: WGSL that assigns `n` (`vec3`, world space).
+   */
+  normal?: string | null;
+  /**
+   * Fragment: WGSL that assigns `sg_t` (`f32`, 0..1) for transmission / thin lighting.
+   */
+  transmission?: string | null;
+}
+
+/**
+ * Dithering pattern for `Stylise::dither`.
+ *
+ * - `"noise"`: Blue-ish white-noise speckle around posterize steps (default).
+ * - `"bayer4"`: Ordered 4x4 Bayer matrix dither preserving scene palette / posterize steps.
+ * - `"bayer8"`: Ordered 8x8 Bayer matrix dither preserving scene palette / posterize steps.
+ * - `"one_bit_bayer4"`: Strictly 1-bit (two-colour) 4x4 Bayer dither mapped to `dither_ink` and `dither_paper`.
+ * - `"one_bit_bayer8"`: Strictly 1-bit (two-colour) 8x8 Bayer dither mapped to `dither_ink` and `dither_paper`.
+ */
+export type DitherMode = "noise" | "bayer4" | "bayer8" | "one_bit_bayer4" | "one_bit_bayer8";
+
+/**
  * Depth of field. Blur grows with distance from the focus plane, with a
  * longer lens (narrower `fov`) and a wider aperture (smaller f-number).
  */
@@ -1270,6 +1606,11 @@ export interface Dof {
    */
   max_blur?: number;
   /**
+   * World-space normal of a tilted Scheimpflug focus plane passing through
+   * the focus point (overrides screen-space `tilt` with true 3D plane distance).
+   */
+  plane_normal?: Vec3 | null;
+  /**
    * Depth around the focus that stays fully sharp, in world units. For
    * 2D (orthographic) scenes: a drawing's layers stack up to 10 units
    * toward the camera, so focus on the drawing with a `range` that covers
@@ -1278,6 +1619,16 @@ export interface Dof {
    * Range: min 0.
    */
   range?: number;
+  /**
+   * Tilt-shift focus plane gradient `[tx, ty]` in screen space: blur grows
+   * with distance from the tilted sharp band passing through `tilt_center`
+   * (e.g. `[0.08, 0.6]` for miniature dioramas). `[0, 0]` = standard depth DOF.
+   */
+  tilt?: Vec2;
+  /**
+   * UV point on the sharp focus band for screen-space `tilt` (default `[0.5, 0.5]`).
+   */
+  tilt_center?: Vec2;
 }
 
 /**
@@ -1388,6 +1739,10 @@ export interface Environment {
    * a golden-hour sky.
    */
   sky?: Sky | null;
+  /**
+   * Global wind that bends meshes with `mesh.wind`. Authoring builds.
+   */
+  wind?: Wind | null;
 }
 
 /**
@@ -1517,9 +1872,15 @@ export interface EyeMaterial {
   iris?: Iris;
   /**
    * Shade from the lids and lashes.
-   * @default {"from": 0, "lower": 0.1, "occlusion": 0.3, "to": 0.5}
+   * @default {"from": 0, "lash": 0, "lash_distance": 2, "lower": 0.1, "occlusion": 0.3, "to": 0.5}
    */
   lid?: LidShade;
+  /**
+   * Light scattered inside the white, so it reads as living tissue
+   * rather than flat chalk. Without it the white keeps a fixed soft
+   * wrap and no tint.
+   */
+  sclera?: Sclera | null;
 }
 
 /**
@@ -1566,6 +1927,13 @@ export interface Face {
    * Breathing: a chest bone (or the character) rises and falls.
    */
   breathe?: Breathe | null;
+  /**
+   * Corrective blend shapes driven by combinations of others: each
+   * adds `weight` times the product of its `from` weights to `target`,
+   * so a wide open, stretched mouth also pulls the cheeks and deepens
+   * the nasolabial folds the way real flesh does.
+   */
+  correctives?: Corrective[];
   /**
    * Eyes that look at something and dart about (saccades).
    */
@@ -1942,6 +2310,13 @@ export interface FloodSource {
  */
 export interface Fog {
   /**
+   * Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,
+   * default 0.65). Print builds.
+   *
+   * Range: min -0.9, max 0.95.
+   */
+  anisotropy?: number;
+  /**
    * Defaults to the background's horizon colour (the sky's `horizon`).
    */
   color?: Color | null;
@@ -1949,6 +2324,25 @@ export interface Fog {
    * Range: min 0, max 1.
    */
   density: number;
+  /**
+   * World y where height fog is at full `density`. It fades out over
+   * `height_falloff` metres above (valley mist). Omit for uniform
+   * distance fog. Authoring and print builds.
+   */
+  height?: number | null;
+  /**
+   * Metres above `height` over which valley fog fades. 0 (default) is off.
+   * Authoring and print builds.
+   *
+   * Range: min 0, max 500.
+   */
+  height_falloff?: number;
+  /**
+   * Maximum fog opacity 0..1 (default 1.0). Print builds.
+   *
+   * Range: min 0, max 1.
+   */
+  max_opacity?: number;
   /**
    * Light scattered by the fog: point and spot lights glow through it
    * and spots show their beams (headlights in snow, torches in mist).
@@ -1958,6 +2352,25 @@ export interface Fog {
    * Range: min 0, max 10.
    */
   scatter?: number;
+  /**
+   * Tint for volumetric directional light shafts (defaults to primary
+   * directional light colour). Print builds.
+   */
+  shaft_color?: Color | null;
+  /**
+   * Volumetric directional light shafts and Mie forward in-scattering
+   * strength (0 = off, 1 = clear sunlit/headlight shafts). Print builds.
+   *
+   * Range: min 0, max 5.
+   */
+  shafts?: number;
+  /**
+   * Distance from the camera (metres) where atmospheric/height fog begins
+   * (overrides the camera focus-distance default). Print builds.
+   *
+   * Range: min 0, max 500.
+   */
+  start?: number | null;
 }
 
 /**
@@ -2064,6 +2477,65 @@ export interface FresnelParams {
 }
 
 /**
+ * Multi-layer shell / silhouette fin fur parameters (opt-in `fur` feature).
+ *
+ * Expects `TEXCOORD_1.x` (`uv1.x`) to encode normalised height along each hair
+ * strand (`0` at root, `1` at wispy tip) and `TEXCOORD_1.y` (`uv1.y`) as a
+ * per-strand wind phase.
+ */
+export interface FurMaterial {
+  /**
+   * Procedural strand density across `TEXCOORD_0` (4..128, default 44).
+   *
+   * Range: min 4, max 128.
+   * @default 44
+   */
+  density?: number;
+  /**
+   * When `true`, renders silhouette fin cards using `map` alpha instead of
+   * procedural shell strand cutout, keeping wind sway and fur lighting.
+   * @default false
+   */
+  fin?: boolean;
+  /**
+   * Backlit grazing rim sheen strength (0..3, default 0.85).
+   *
+   * Range: min 0, max 3.
+   * @default 0.85
+   */
+  rim_sheen?: number;
+  /**
+   * Deep undercoat / root colour (default dark charcoal-brown `#1c1816`).
+   * @default "#1c1816"
+   */
+  root_color?: Color;
+  /**
+   * Frosted guard-hair tip colour (default cool silver-grey `#dcdde2`).
+   * @default "#dcdde2"
+   */
+  tip_color?: Color;
+  /**
+   * Wind direction vector in world space (default `[0.92, -0.15, 0.36]`).
+   * @default [0.92, -0.15, 0.36]
+   */
+  wind_dir?: Vec3;
+  /**
+   * Wind gust oscillation speed (0..12, default 2.8).
+   *
+   * Range: min 0, max 12.
+   * @default 2.8
+   */
+  wind_speed?: number;
+  /**
+   * Blizzard wind gust tip displacement in world units (0..0.25, default 0.022).
+   *
+   * Range: min 0, max 0.25.
+   * @default 0.022
+   */
+  wind_strength?: number;
+}
+
+/**
  * Built-in procedural geometry. Written as `{"sphere": {"radius": 1}}`.
  */
 export type Geometry = {
@@ -2078,6 +2550,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2102,6 +2575,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2128,6 +2602,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2148,6 +2623,7 @@ export type Geometry = {
   sphere?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2180,6 +2656,7 @@ export type Geometry = {
   sphere?: never;
   plane?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2212,6 +2689,46 @@ export type Geometry = {
   sphere?: never;
   plane?: never;
   cylinder?: never;
+  blade?: never;
+  capsule?: never;
+  torus?: never;
+  torus_knot?: never;
+  icosahedron?: never;
+  terrain?: never;
+  shape?: never;
+  model?: never;
+  hair?: never;
+} | {
+  /**
+   * A vertical card standing on y = 0, tapered to a point at the tip:
+   * grass blades, leaf cards. Face +z; pair with `double_sided` and
+   * `mesh.wind`. Authoring builds.
+   */
+  blade: {
+    /**
+     * Height in metres.
+     * @default 1
+     */
+    height?: number;
+    /**
+     * Cross-sections from root to tip (1..=16).
+     *
+     * Range: min 0.
+     * Integer.
+     */
+    segments?: number;
+    /**
+     * Root width in metres (tapers to a point at the tip).
+     * @default 0.08
+     */
+    width?: number;
+  };
+  box?: never;
+  rounded_box?: never;
+  sphere?: never;
+  plane?: never;
+  cylinder?: never;
+  cone?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2237,6 +2754,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   torus?: never;
   torus_knot?: never;
   icosahedron?: never;
@@ -2261,6 +2779,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus_knot?: never;
   icosahedron?: never;
@@ -2297,6 +2816,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   icosahedron?: never;
@@ -2325,6 +2845,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2345,6 +2866,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2365,6 +2887,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2384,6 +2907,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2404,6 +2928,7 @@ export type Geometry = {
   plane?: never;
   cylinder?: never;
   cone?: never;
+  blade?: never;
   capsule?: never;
   torus?: never;
   torus_knot?: never;
@@ -2485,9 +3010,31 @@ export interface Grade {
    */
   contrast?: number;
   /**
+   * ASC-CDL per-channel highlight gain (`[0.2..3.0]`, default `[1, 1, 1]`).
+   */
+  gain?: Vec3;
+  /**
+   * ASC-CDL per-channel midtone gamma (`[0.2..3.0]`, default `[1, 1, 1]`).
+   */
+  gamma?: Vec3;
+  /**
    * Split toning: the hue pushed into the highlights (e.g. orange).
    */
   highlights?: Color | null;
+  /**
+   * ASC-CDL per-channel shadow offset (`[-0.5..0.5]`, default `[0, 0, 0]`).
+   */
+  lift?: Vec3;
+  /**
+   * Built-in 3D filmic/stylised colour-grading LUT preset.
+   */
+  lut?: LutPreset | null;
+  /**
+   * Blend strength of `lut`, 0..1 (default 1.0).
+   *
+   * Range: min 0, max 1.
+   */
+  lut_strength?: number;
   /**
    * 0 is greyscale, 1 unchanged, 2 vivid.
    *
@@ -2506,6 +3053,12 @@ export interface Grade {
    * @default 0.3
    */
   split?: number;
+  /**
+   * Split-toning balance shifting shadow/highlight crossover (`-1..1`).
+   *
+   * Range: min -1, max 1.
+   */
+  split_balance?: number;
   /**
    * White balance: -1 cool (blue) .. 1 warm (orange).
    *
@@ -2643,6 +3196,16 @@ export interface HairMaterial {
    */
   min_width?: number;
   /**
+   * Light bounced back and forth deep inside the groom, 0..2 (0.5–1
+   * for thick hair): it lifts the dark interior of a crown or bun,
+   * more for light hair than dark (a dual-scattering estimate on top
+   * of `scatter`).
+   *
+   * Range: min 0, max 2.
+   * @default 0
+   */
+  multiple_scatter?: number;
+  /**
    * How far round the fibre the highlights spread, 0.1..1.
    *
    * Range: min 0.1, max 1.
@@ -2658,6 +3221,22 @@ export interface HairMaterial {
    */
   redness?: number;
   /**
+   * How far up the strand the root darkening fades out, as a share of
+   * its length, 0.01..1.
+   *
+   * Range: min 0.01, max 1.
+   * @default 0.15
+   */
+  root_fade?: number;
+  /**
+   * Darkening at the roots where hair meets the scalp, 0..1 (0.3–0.5):
+   * a soft blend into the hairline instead of a hard edge.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  root_occlusion?: number;
+  /**
    * Roughness of the primary highlight along the strand, 0.05..1
    * (0.28–0.35 for healthy hair). The transmitted light is half as
    * rough.
@@ -2666,6 +3245,15 @@ export interface HairMaterial {
    * @default 0.3
    */
   roughness?: number;
+  /**
+   * Random roughness change per strand, 0..0.5 (0.15–0.25 is natural),
+   * hashed from each strand's own seeded random so it never flickers:
+   * some fibres glint and some stay dull, instead of one plastic sheen.
+   *
+   * Range: min 0, max 0.5.
+   * @default 0
+   */
+  roughness_jitter?: number;
   /**
    * Light scattered between many fibres, 0..2: the soft, warm fill that
    * keeps thick hair from going flat and dark.
@@ -2738,6 +3326,16 @@ export interface HairStrand {
 }
 
 /**
+ * Coordinate space for `Stylise::halftone` dot screening.
+ *
+ * - `"screen"`: Fixed 2D screen-space dot grid (default).
+ * - `"object"`: Object-space triplanar dots anchored to moving 3D surfaces.
+ * - `"light"`: Light-aligned dots modulated by shading luminance and surface orientation.
+ * - `"cmyk"`: Angled 4-plate CMYK rosette halftone screening.
+ */
+export type HalftoneMode = "screen" | "object" | "light" | "cmyk";
+
+/**
  * Head look-at, shared with the neck and clamped.
  */
 export interface Head {
@@ -2771,6 +3369,65 @@ export interface Head {
    */
   share?: number;
 }
+
+/**
+ * Depth-tested hidden-line wireframe or engineering blueprint material.
+ */
+export interface HiddenLine {
+  /**
+   * Optional colour for depth-occluded hidden lines (rendered dashed behind
+   * front geometry, ideal for engineering blueprints).
+   */
+  back_color?: Color | null;
+  /**
+   * Visible line colour (e.g. luminous mint `#7ef0d6` or crisp white `#ffffff`).
+   * @default "#7ef0d6"
+   */
+  color?: Color;
+  /**
+   * `[dash_px, gap_px]` screen-space dash cadence for occluded `back_color` lines.
+   * @default [6, 4]
+   */
+  dash?: Vec2;
+  /**
+   * `[u_divisions, v_divisions]` for `grid` meridians and parallels.
+   * @default [24, 12]
+   */
+  divisions?: Vec2;
+  /**
+   * Opaque interior fill colour that occludes rear geometry.
+   * @default "#030b0e"
+   */
+  fill?: Color;
+  /**
+   * Emissive intensity boost for the lines (0..6, default 1.2).
+   *
+   * Range: min 0, max 6.
+   * @default 1.2
+   */
+  glow?: number;
+  /**
+   * Line pattern (`grid`, `edges`, or `blueprint`).
+   * @default "grid"
+   */
+  mode?: HiddenLineMode;
+  /**
+   * Line thickness in pixels (0.3..8, default 1.2).
+   *
+   * Range: min 0.3, max 8.
+   * @default 1.2
+   */
+  width?: number;
+}
+
+/**
+ * Line pattern for hidden-line / blueprint materials.
+ *
+ * - `"grid"`: Depth-tested meridian/parallel grid lines on opaque dark fill.
+ * - `"edges"`: Feature silhouette and crease edge lines on opaque fill.
+ * - `"blueprint"`: Engineering blueprint: bright visible outlines + fainter dashed occluded bores.
+ */
+export type HiddenLineMode = "grid" | "edges" | "blueprint";
 
 /**
  * Emissive light hugging the horizon, brightest at `azimuth`.
@@ -2908,6 +3565,17 @@ export interface Ik {
    */
   target: string;
 }
+
+/**
+ * Edge source for `Stylise::ink` outlines.
+ *
+ * - `"luma"`: Sobel edge detection on screen luminance (default, works without G-buffer).
+ * - `"depth_normal"`: Depth + world-normal + object-ID discontinuity lines from the G-buffer.
+ * - `"silhouette"`: Outer silhouettes only (depth + object-ID jumps).
+ * - `"crease"`: Interior surface creases only (world-normal discontinuities).
+ * - `"all"`: Combine depth/normal/ID discontinuities with luminance detail lines.
+ */
+export type InkMode = "luma" | "depth_normal" | "silhouette" | "crease" | "all";
 
 /**
  * Built-in input types.
@@ -3342,6 +4010,23 @@ export interface LidShade {
    */
   from?: number;
   /**
+   * Extra shade the lashes cast in a band just under the lid's edge,
+   * 0..0.8 (0.15–0.3 is natural). It slides down the eye as the light
+   * rises, so a high key throws the lash shadow further onto the iris.
+   *
+   * Range: min 0, max 0.8.
+   * @default 0
+   */
+  lash?: number;
+  /**
+   * How far the lashes and lid margin stand off the eyeball, in
+   * millimetres: the further, the wider and softer the lash band.
+   *
+   * Range: min 0.1, max 10.
+   * @default 2
+   */
+  lash_distance?: number;
+  /**
    * The lower lid's lighter shade, 0..0.8.
    *
    * Range: min 0, max 0.8.
@@ -3385,6 +4070,7 @@ export type Light = {
   directional?: never;
   point?: never;
   spot?: never;
+  hemisphere?: never;
 } | {
   /**
    * Sun-like parallel light shining along `direction`.
@@ -3410,6 +4096,7 @@ export type Light = {
   ambient?: never;
   point?: never;
   spot?: never;
+  hemisphere?: never;
 } | {
   /**
    * Omni light at `position`.
@@ -3438,6 +4125,7 @@ export type Light = {
   ambient?: never;
   directional?: never;
   spot?: never;
+  hemisphere?: never;
 } | {
   /**
    * Cone light at `position` aimed at `target`.
@@ -3479,6 +4167,34 @@ export type Light = {
   ambient?: never;
   directional?: never;
   point?: never;
+  hemisphere?: never;
+} | {
+  /**
+   * Sky/ground fill (three.js `HemisphereLight`): upward faces take
+   * `sky`, downward faces take `ground`, mixed by the world normal.
+   * Authoring builds.
+   */
+  hemisphere: {
+    /**
+     * Colour from below (downward-facing surfaces).
+     * @default "#6b5a3a"
+     */
+    ground?: Color;
+    /**
+     * Scales both `sky` and `ground`.
+     * @default 0.55
+     */
+    intensity?: number;
+    /**
+     * Colour from above (upward-facing surfaces).
+     * @default "#a3c3e6"
+     */
+    sky?: Color;
+  };
+  ambient?: never;
+  directional?: never;
+  point?: never;
+  spot?: never;
 };
 
 /**
@@ -3725,6 +4441,18 @@ export type LookAxis = "x" | "y" | "neg_x" | "neg_y" | "z" | "neg_z";
 export type LoopMode = "once" | "loop" | "ping_pong";
 
 /**
+ * Built-in 3D colour-grading LUT transforms (`print` builds).
+ *
+ * - `"teal_noir"`: Cool midnight teal-cyan shadows with restrained desaturated amber highlights.
+ * - `"kodak_warm"`: Warm photographic miniature film look with creamy highlight rolloff.
+ * - `"fuji_cool"`: Crisp cool shadows with clean natural highlights for clay and cel scenes.
+ * - `"xuan_ink"`: Warm rice-paper highlights and cool charcoal sumi ink shadows.
+ * - `"newsprint"`: Warm ivory newsprint highlights with punchy carbon ink and crimson preservation.
+ * - `"high_contrast_mono"`: High-contrast tonal S-curve preparing midtones for 1-bit ordered dithering.
+ */
+export type LutPreset = "teal_noir" | "kodak_warm" | "fuji_cool" | "xuan_ink" | "newsprint" | "high_contrast_mono";
+
+/**
  * A physically based material. Start from a `preset` and override any field.
  */
 export interface Material {
@@ -3768,6 +4496,11 @@ export interface Material {
    */
   blend?: Blend | null;
   /**
+   * Detailed cel/toon controls: explicit diffuse thresholds or tone ramp,
+   * hard specular cutoff, and rim lighting (opt-in `print` feature).
+   */
+  cel?: Cel | null;
+  /**
    * Clear lacquer layer strength, 0..1.
    *
    * Range: min 0, max 1.
@@ -3784,6 +4517,13 @@ export interface Material {
    * Base color (albedo).
    */
   color?: Color | null;
+  /**
+   * Raw WGSL hook slots for three.js TSL-style ports (`displace`,
+   * `color`, `normal`, `emissive`, `transmission`, `alpha`). The engine
+   * keeps lighting, shadows, fog and tonemap. Authoring / outdoor /
+   * WebGL bundles only — see `custom_shader` / `@motion-sdk/shader`.
+   */
+  custom_shader?: CustomShaderSchema | null;
   /**
    * Draw the back of each triangle too (glTF `doubleSided`), for
    * single-sheet geometry such as leaf cards, flags and signs. Opaque
@@ -3820,6 +4560,11 @@ export interface Material {
    */
   finish?: Finish | null;
   /**
+   * Multi-layer shell / silhouette fin fur with procedural strand tapering,
+   * root-to-tip gradient, backlit rim sheen and wind sway (opt-in `fur` feature).
+   */
+  fur?: FurMaterial | null;
+  /**
    * Soft glow for emissive materials: a rim of the emissive colour
    * toward the silhouette, optionally pulsing on a beat (see `Glow`).
    * Needs `emissive`. Film builds.
@@ -3832,6 +4577,10 @@ export interface Material {
    * with soft, sorted-free edges (`alpha_to_coverage`). Native renders.
    */
   hair?: HairMaterial | null;
+  /**
+   * Hidden-line wireframe / engineering blueprint shading (opt-in `print` feature).
+   */
+  hidden_line?: HiddenLine | null;
   /**
    * Index of refraction used with transmission.
    *
@@ -4237,6 +4986,12 @@ export interface Mesh {
    * Bend the mesh with a procedural rig: other nodes act as bones.
    */
   skin?: Skin | null;
+  /**
+   * Bend this mesh in the global wind (`environment.wind`): grass blades,
+   * trees, flags. Vertices with local y > 0 tip along +x/+z; the root
+   * stays put. Off by default. Authoring builds.
+   */
+  wind?: boolean;
 }
 
 /**
@@ -4453,6 +5208,15 @@ export interface MotionBlur {
  */
 export interface Mouth {
   /**
+   * How strongly the inside darkens as the mouth closes, 0..1: barely
+   * parted lips show a near-black gap that opens up and lightens as
+   * the jaw drops (`open`).
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  aperture?: number;
+  /**
    * How dark the mouth gets toward the throat, 0..2. The darkening
    * follows `regions` alpha, so it deepens gradually instead of a flat
    * black.
@@ -4469,11 +5233,28 @@ export interface Mouth {
    */
   enamel?: number;
   /**
+   * Roughness of the wet gums, tongue and inner cheeks, 0.05..0.6
+   * (0.10–0.15 for healthy mucosa). Without it they share the lips'
+   * roughness.
+   *
+   * Range: min 0.05, max 0.6.
+   */
+  mucosa_roughness?: number | null;
+  /**
    * Blend shapes that open the mouth and their weights: the wider open,
    * the more light reaches inside.
    * @default {"jawOpen": 1}
    */
   open?: { [id: string]: number };
+  /**
+   * Light scattered inside the teeth, 0..1 (0.3–0.5 is natural): a
+   * softer light-to-shadow edge that warms toward the dentin's ivory,
+   * so teeth stop reading as flat white plastic.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  teeth_scatter?: number;
 }
 
 /**
@@ -4824,13 +5605,18 @@ export interface OutputConnections {
 /**
  * - `"spray"`: White water or wheel spray: bursts out fast, billows and fades.
  * - `"sparks"`: Hot sparks: bright, fast, falling and shrinking.
+ * - `"dust"`: Sun-lit, shadowed volumetric dust / stone smoke: wispy multi-octave puffs that billow, grow, rotate slowly, and catch directional sunlight and shadows.
  */
-export type ParticlePreset = "confetti" | "sparkles" | "embers" | "snow" | "starfield" | "bokeh" | "smoke" | "spray" | "sparks";
+export type ParticlePreset = "confetti" | "sparkles" | "embers" | "snow" | "starfield" | "bokeh" | "smoke" | "spray" | "sparks" | "dust";
 
 /**
  * A deterministic (seeded) GPU particle system.
  */
 export interface Particles {
+  /**
+   * Emit once as a burst from `start` instead of cycling continuously.
+   */
+  burst?: boolean;
   /**
    * Color over lifetime (evenly spaced gradient stops).
    */
@@ -4878,6 +5664,12 @@ export interface Particles {
    */
   lifetime?: number;
   /**
+   * Shade particles with the scene's lights, sky/ambient bounce and
+   * directional shadow map (soft volumetric wrap lighting + forward
+   * scattering). Default `false` (unlit). Enabled automatically by `dust`.
+   */
+  lit?: boolean;
+  /**
    * Tuned look; explicit fields override it.
    */
   preset?: ParticlePreset | null;
@@ -4902,6 +5694,10 @@ export interface Particles {
    * Range: min 0, max 180.
    */
   spread?: number | null;
+  /**
+   * Delay emission until this time in seconds (default 0).
+   */
+  start?: number;
   /**
    * Motion streaks: draw each particle stretched along its velocity over
    * this many seconds of travel (0.05 to 0.1 for rain-like snow, sparks,
@@ -5060,6 +5856,25 @@ export interface Physics {
  */
 export interface PixelArt {
   /**
+   * Optional explicit ink colour for `depth_contour` (defaults to darkening
+   * the pixel's own colour).
+   */
+  contour_color?: Color | null;
+  /**
+   * Internal depth-discontinuity contours (0..1): draws crisp 1-art-pixel
+   * lines along near-side depth jumps between overlapping 3D objects,
+   * matching isometric pixel-art dioramas.
+   *
+   * Range: min 0, max 1.
+   */
+  depth_contour?: number;
+  /**
+   * Relative linear-depth threshold for internal `depth_contour` lines.
+   *
+   * Range: min 0.001, max 2.
+   */
+  depth_threshold?: number;
+  /**
    * Ordered dither between the two nearest colours, 0..1 (0 = off).
    * Uses a 4x4 Bayer pattern fixed to the art grid.
    *
@@ -5147,6 +5962,11 @@ export interface Pores {
  */
 export interface PostFx {
   /**
+   * Screen-space ambient occlusion (GTAO) and screen-space contact shadows
+   * computed from the G-buffer before tone mapping and stylisation.
+   */
+  ao?: Ao | null;
+  /**
    * Glow around emissive/bright areas, 0..2.
    *
    * Range: min 0, max 2.
@@ -5212,6 +6032,10 @@ export interface PostFx {
    */
   mist?: number;
   /**
+   * Real-time motion blur in the live view from camera and object motion.
+   */
+  motion_blur?: RealTimeMotionBlur | null;
+  /**
    * Multisample anti-aliasing sample count (1, 2, 4 or 8).
    *
    * Range: min 0, max 255.
@@ -5219,6 +6043,12 @@ export interface PostFx {
    * @default 4
    */
   msaa?: number;
+  /**
+   * Opt-in full-screen WGSL passes (authoring / outdoor / WebGL), sorted
+   * by `order`, run after bloom and before the final composite. Each
+   * entry is `{ name?, order?, wgsl }` where `wgsl` assigns `color`.
+   */
+  passes?: CustomPostPassSchema[];
   /**
    * Pixel-art look: low-resolution rendering drawn as crisp squares,
    * with palette snapping, ordered dither and outlines.
@@ -5578,6 +6408,30 @@ export interface Rays {
 }
 
 /**
+ * Real-time motion blur in the live view, reconstructed from per-pixel
+ * velocity (camera and animated nodes). Exported frames use subframe
+ * averaging instead ([`crate::MotionBlur`]).
+ */
+export interface RealTimeMotionBlur {
+  /**
+   * Quality: the most samples the blur gathers per pixel (5..40, WebGL2 12).
+   *
+   * Range: min 5, max 40.
+   * Integer.
+   * @default 16
+   */
+  samples?: number;
+  /**
+   * How many times the frame interval a fully-smeared pixel has moved
+   * (1 = blur a moving pixel across its full distance; 0.5 = 180° shutter).
+   *
+   * Range: min 0, max 2.
+   * @default 0.5
+   */
+  shutter?: number;
+}
+
+/**
  * One key of a speed ramp.
  */
 export interface RemapKey {
@@ -5627,6 +6481,61 @@ export interface Repeat {
 }
 
 /**
+ * Two- or three-drum Risograph spot-colour separation with plate misregistration
+ * and multiplicative ink overprint on textured paper.
+ */
+export interface Riso {
+  /**
+   * Soy-ink stencil grain / tooth (0..1, default 0.35).
+   *
+   * Range: min 0, max 1.
+   * @default 0.35
+   */
+  grain?: number;
+  /**
+   * Primary spot ink drum (e.g. cobalt `#3a5ed7`).
+   * @default "#3a5ed7"
+   */
+  ink_a?: Color;
+  /**
+   * Secondary spot ink drum (e.g. fluorescent pink `#c43585`).
+   * @default "#c43585"
+   */
+  ink_b?: Color;
+  /**
+   * Optional third spot ink drum (e.g. yellow or black).
+   */
+  ink_c?: Color | null;
+  /**
+   * Plate A misregistration offset in pixels at 1080p height.
+   * @default [-1.5, 0.5]
+   */
+  offset_a?: Vec2;
+  /**
+   * Plate B misregistration offset in pixels at 1080p height.
+   * @default [1.5, -1]
+   */
+  offset_b?: Vec2;
+  /**
+   * Plate C misregistration offset in pixels at 1080p height.
+   * @default [0, 1.5]
+   */
+  offset_c?: Vec2;
+  /**
+   * Multiplicative overprint richness (0..2, default 1.0).
+   *
+   * Range: min 0, max 2.
+   * @default 1
+   */
+  overprint?: number;
+  /**
+   * Paper stock base colour (e.g. warm cream `#faf5db`).
+   * @default "#faf5db"
+   */
+  paper?: Color;
+}
+
+/**
  * What happens to the ground travel in a clip (a walk's forward motion).
  *
  * - `"apply"`: The clip moves the model: it walks forward from where its transform puts it, a whole stride further on every loop.
@@ -5673,6 +6582,33 @@ export interface SafeArea {
    * Range: min 0, max 0.5.
    */
   top: number;
+}
+
+/**
+ * Light scattered inside the white of the eye (`eye.sclera`): it wraps
+ * a little past the terminator and picks up a faint warm tint from the
+ * vessels and tissue under the surface, strongest in the soft edge.
+ */
+export interface Sclera {
+  /**
+   * Tint the scattered light takes on: a faint pink-red.
+   * @default "#ffb4a4"
+   */
+  color?: Color;
+  /**
+   * Scattering distance in millimetres (about 0.5 for a human eye).
+   *
+   * Range: min 0.05, max 5.
+   * @default 0.5
+   */
+  radius?: number;
+  /**
+   * How much light spreads under the white, 0..1.
+   *
+   * Range: min 0, max 1.
+   * @default 0.5
+   */
+  scatter?: number;
 }
 
 /**
@@ -5845,6 +6781,14 @@ export interface Shadows {
    * the farthest caster).
    */
   distance?: number;
+  /**
+   * Area-light radius for Percentage-Closer Soft Shadows (PCSS) under
+   * `print` builds: contact shadows stay crisp while distant penumbras
+   * widen with caster-to-receiver distance. 0 = standard PCF.
+   *
+   * Range: min 0, max 16.
+   */
+  light_size?: number;
   /**
    * Blur radius multiplier (1 = default, 0 = hard, up to 8 = very soft;
    * above 2.5 a denser, slower kernel is used).
@@ -6354,6 +7298,22 @@ export interface Skin {
  */
 export interface SkinMaterial {
   /**
+   * Warm light scattered back through thin flesh from lights behind
+   * it, 0..1 (0.3–0.6 for ears): red reaches through a few millimetres,
+   * green and blue much less, so ears and nostril wings glow red-orange
+   * against a rim or back light. Follows `thickness` (and `shape` red),
+   * weighted by `zones` alpha when that map is set.
+   *
+   * Range: min 0, max 1.
+   * @default 0
+   */
+  back_scatter?: number;
+  /**
+   * Nostrils and other narrow cavities: no highlight, deeper ambient
+   * shade, and no rim light leaking in along their edges.
+   */
+  cavity?: Cavity | null;
+  /**
    * Colour of that light after it has passed through flesh.
    * @default "#ff4026"
    */
@@ -6398,7 +7358,7 @@ export interface SkinMaterial {
   /**
    * The inside of the mouth: teeth, gums and tongue (`regions` blue and
    * alpha).
-   * @default {"depth": 1, "enamel": 0.6, "open": {"jawOpen": 1}}
+   * @default {"aperture": 0, "depth": 1, "enamel": 0.6, "open": {"jawOpen": 1}, "teeth_scatter": 0}
    */
   mouth?: Mouth;
   /**
@@ -6474,6 +7434,46 @@ export interface SkinMaterial {
    * Expression wrinkles that deepen with blend shapes.
    */
   wrinkles?: Wrinkles | null;
+  /**
+   * Facial zones that carry more (or less) of the oil highlight than
+   * the rest of the face: the T-zone, the nose tip and the lower lids.
+   */
+  zones?: SkinZones | null;
+}
+
+/**
+ * Facial zones (`skin.zones`) that scale the oil highlight (`gloss`):
+ * the T-zone and nose tip shine more, the lower lids carry a thin wet
+ * sheen. Multipliers of 1 leave a zone as the rest of the face.
+ */
+export interface SkinZones {
+  /**
+   * Oil highlight weight on the lower lids, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 1.3
+   */
+  lower_lids?: number;
+  /**
+   * The zones, in the mesh's UVs: red the T-zone (forehead and nose
+   * bridge), green the nose tip, blue the lower lids, alpha thin flesh
+   * that back-scatters (ears, nostril wings; see `back_scatter`).
+   */
+  map?: TextureMap | null;
+  /**
+   * Oil highlight weight on the nose tip, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 2
+   */
+  nose_tip?: number;
+  /**
+   * Oil highlight weight in the T-zone, 0..4.
+   *
+   * Range: min 0, max 4.
+   * @default 1.5
+   */
+  t_zone?: number;
 }
 
 /**
@@ -7190,12 +8190,52 @@ export interface Stylise {
    */
   dither?: number;
   /**
+   * Luminance threshold bias for ordered dithering (-0.5..0.5).
+   *
+   * Range: min -0.5, max 0.5.
+   */
+  dither_bias?: number;
+  /**
+   * Dark ink colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`).
+   */
+  dither_ink?: Color;
+  /**
+   * Dithering pattern: `noise`, `bayer4`, `bayer8`, `one_bit_bayer4`, `one_bit_bayer8`.
+   */
+  dither_mode?: DitherMode;
+  /**
+   * Light paper colour for 1-bit dithering (`one_bit_bayer4`, `one_bit_bayer8`).
+   */
+  dither_paper?: Color;
+  /**
+   * Dot/cell pitch in output pixels for Bayer/1-bit dithering (1..16).
+   *
+   * Range: min 1, max 16.
+   */
+  dither_scale?: number;
+  /**
    * Halftone dots in the mid tones and shadows, 0..1.
    *
    * Range: min 0, max 1.
    * @default 0
    */
   halftone?: number;
+  /**
+   * Halftone screen rotation angle in degrees (default 45).
+   */
+  halftone_angle?: number;
+  /**
+   * Optional dot colour for `halftone` (defaults to `ink_color`).
+   */
+  halftone_dot_color?: Color | null;
+  /**
+   * Coordinate space for `halftone`: `screen`, `object`, `light`, or `cmyk`.
+   */
+  halftone_mode?: HalftoneMode;
+  /**
+   * Optional paper tint beneath `halftone` dots.
+   */
+  halftone_paper_color?: Color | null;
   /**
    * Dot grid spacing in pixels at 1080p height.
    *
@@ -7252,6 +8292,57 @@ export interface Stylise {
    */
   ink_color?: Color;
   /**
+   * Optional separate ink colour for interior creases (defaults to `ink_color`).
+   */
+  ink_color_crease?: Color | null;
+  /**
+   * Strength of interior crease lines relative to outer silhouettes (0..1).
+   *
+   * Range: min 0, max 1.
+   */
+  ink_crease?: number;
+  /**
+   * Minimum surface crease angle in degrees (`0..=180`, `0` = use
+   * `ink_normal_threshold`). Filters out smooth micro-bevels on dense
+   * meshes while keeping crisp structural creases.
+   *
+   * Range: min 0, max 180.
+   */
+  ink_crease_angle?: number;
+  /**
+   * Relative linear-depth jump threshold for silhouette ink lines (0.001..2).
+   *
+   * Range: min 0.001, max 2.
+   */
+  ink_depth_threshold?: number;
+  /**
+   * Draw lines at object-ID boundaries when using G-buffer ink modes.
+   */
+  ink_id?: boolean;
+  /**
+   * Draw lines at material-ID boundaries (e.g. armour plate vs gold trim)
+   * when using G-buffer ink modes, independently of object-ID silhouettes.
+   */
+  ink_material_id?: boolean;
+  /**
+   * Edge source for `ink`: `luma` (default), `depth_normal`, `silhouette`,
+   * `crease`, or `all`.
+   */
+  ink_mode?: InkMode;
+  /**
+   * Normal dot-product discontinuity threshold for crease ink lines (0.05..2).
+   *
+   * Range: min 0.05, max 2.
+   */
+  ink_normal_threshold?: number;
+  /**
+   * Variable nib pressure (0..1): thickens downward/shadow-facing edges
+   * and thins sunlit top edges like hand-inked animation cels.
+   *
+   * Range: min 0, max 1.
+   */
+  ink_pressure?: number;
+  /**
    * Outline width in pixels at 1080p height.
    *
    * Range: min 0.5, max 8.
@@ -7293,6 +8384,10 @@ export interface Stylise {
    * @default 1
    */
   ramp_amount?: number;
+  /**
+   * Risograph spot-colour ink separation with plate misregistration.
+   */
+  riso?: Riso | null;
 }
 
 /**
@@ -7524,6 +8619,11 @@ export interface TearFilm {
  */
 export interface Terrain {
   /**
+   * Lowers a circular basin: a lake bowl, a crater. Applied last.
+   * Authoring builds.
+   */
+  bowl?: TerrainBowl | null;
+  /**
    * Keeps a flat area around `flat.center` and ramps the noise up past
    * `radius` over `falloff`: a level lot with hills, or mountains only on
    * the horizon.
@@ -7571,6 +8671,35 @@ export interface Terrain {
    * @default [100, 100]
    */
   size?: Vec2;
+  /**
+   * Raises walls away from a wandering centreline along Z: a river valley
+   * or mountain pass. Applied after noise and `flat`. Authoring builds.
+   */
+  valley?: TerrainValley | null;
+}
+
+/**
+ * A circular basin cut into a [`Terrain`].
+ */
+export interface TerrainBowl {
+  /**
+   * Centre `[x, z]` in the terrain's local space.
+   * @default [0, 0]
+   */
+  center?: Vec2;
+  /**
+   * How far the floor drops at the centre, in metres.
+   */
+  depth: number;
+  /**
+   * Distance past `radius` over which the bowl fades (metres).
+   * @default 10
+   */
+  falloff?: number;
+  /**
+   * Basin radius in metres.
+   */
+  radius: number;
 }
 
 /**
@@ -7614,6 +8743,16 @@ export interface TerrainScatter {
    */
   max_slope?: number;
   /**
+   * Skip spots whose terrain height is above this (tree line, snow cap).
+   * Authoring builds.
+   */
+  max_y?: number | null;
+  /**
+   * Skip spots whose terrain height is below this (keep grass above a
+   * lake). Authoring builds.
+   */
+  min_y?: number | null;
+  /**
    * Uniform scale range `[min, max]`.
    * @default [0.7, 1.3]
    */
@@ -7644,6 +8783,29 @@ export interface TerrainScatter {
    * @default 0
    */
   tilt?: number;
+}
+
+/**
+ * Valley walls along Z in a [`Terrain`].
+ */
+export interface TerrainValley {
+  /**
+   * Distance past `width` over which walls reach `walls` (metres).
+   */
+  rise: number;
+  /**
+   * Extra height of the walls at full rise, in metres.
+   */
+  walls: number;
+  /**
+   * How far the centreline wanders left/right along Z (metres).
+   */
+  wander?: number;
+  /**
+   * Floor half-width in metres: ground stays at the noise height this far
+   * from the wandering centreline.
+   */
+  width: number;
 }
 
 /**
@@ -7872,6 +9034,14 @@ export interface Timeline {
    */
   duration?: number;
   /**
+   * Animate-on-twos / stepped playback rate in frames per second (e.g. `12`
+   * for animating on twos at 24 fps, or `8` for claymation threes). `None`
+   * evaluates smoothly at every render frame.
+   *
+   * Range: min 0.5, max 120.
+   */
+  hold_fps?: number | null;
+  /**
    * Lip sync: mouths that move to `audio` clips, keyed by id (main timeline).
    */
   lipsync?: { [id: string]: LipSync };
@@ -7892,8 +9062,10 @@ export interface Timeline {
  * - `"neutral"`: Khronos PBR Neutral: leaves colors below ~0.76 untouched so brand and UI colors render exactly, and only rolls off highlights (default).
  * - `"aces"`: ACES filmic (contrasty, saturated highlights shift).
  * - `"agx"`: AgX: filmic with graceful desaturation of very bright colors (neon).
+ * - `"filmic"`: Hable / Uncharted 2 filmic toe and shoulder curve (`print` builds).
+ * - `"reinhard"`: Luminance-preserving Reinhard-Jodie rolloff (`print` builds).
  */
-export type ToneMapping = "none" | "neutral" | "aces" | "agx";
+export type ToneMapping = "none" | "neutral" | "aces" | "agx" | "filmic" | "reinhard";
 
 /**
  * Animates one property of one target over time.
@@ -7906,6 +9078,13 @@ export interface Track {
    * first and last values match it loops seamlessly). Keys' easings are ignored.
    */
   curve?: Curve;
+  /**
+   * Per-track stepped playback rate in frames per second (e.g. `12` to
+   * animate this node on twos while the camera moves smoothly on ones).
+   *
+   * Range: min 0.5, max 120.
+   */
+  hold_fps?: number | null;
   /**
    * Keyframe `t` counts beats of `timeline.beats` instead of seconds.
    */
@@ -8183,12 +9362,32 @@ export type Viseme = "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "X";
  */
 export interface Water {
   /**
+   * World-space wet puddle mask (0 = uniform wet sheet, 1 = glossy puddles
+   * surrounded by damp coarse tarmac).
+   *
+   * Range: min 0, max 1.
+   */
+  puddles?: number;
+  /**
    * Reflection strength (0 to 1).
    *
    * Range: min 0, max 1.
    * @default 1
    */
   reflect?: number;
+  /**
+   * Concentric animated raindrop ripple normals on the wet surface (0..2).
+   *
+   * Range: min 0, max 2.
+   */
+  ripples?: number;
+  /**
+   * Vertical anisotropic stretch on planar reflections (0..4), giving wet
+   * asphalt / night rain streets elongated neon light columns.
+   *
+   * Range: min 0, max 4.
+   */
+  roughness_stretch?: number;
   /**
    * Wavelength of the biggest waves, in world units.
    *
@@ -8291,6 +9490,26 @@ export interface Wiggle {
    * Wiggle only until this time (seconds).
    */
   to?: number | null;
+}
+
+/**
+ * Global wind for `mesh.wind` blades and cards.
+ */
+export interface Wind {
+  /**
+   * How far a metre-tall blade tips at the top (metres). Default 0.35.
+   *
+   * Range: min 0, max 4.
+   * @default 0.35
+   */
+  amount?: number;
+  /**
+   * Oscillation rate (cycles per second). Default 1.1.
+   *
+   * Range: min 0, max 8.
+   * @default 1.1
+   */
+  speed?: number;
 }
 
 /**
