@@ -164,6 +164,10 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const panelCanvases = useRef<(HTMLCanvasElement | null)[]>([])
   const [triptych, setTriptych] = useState<TriptychConfig | null>(null)
   const [botView, setBotView] = useState<ControlNetView>("clay")
+  /** Left panel: photorealistic X-launch clip (default) or the dressed 3D figure. */
+  const [humanMode, setHumanMode] = useState<"video" | "figure">("video")
+  const humanVideoSharp = useRef<HTMLVideoElement>(null)
+  const humanVideoBlur = useRef<HTMLVideoElement>(null)
   const [labelsOn, setLabelsOn] = useState(true)
   const [recording, setRecording] = useState(false)
   const inputEl = (): HTMLElement | null => (triptychBox.current && player.current && "players" in player.current ? triptychBox.current : canvas.current)
@@ -378,6 +382,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     setFilmData(null)
     setTriptych(null)
     setBotView("clay")
+    setHumanMode("video")
     if (demo.video) {
       setSceneBg("#000")
       setStatus(`${demo.title} · a film rendered by Motion SDK.`)
@@ -420,11 +425,12 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         // Wait for React to mount the three panel canvases.
         await new Promise((r) => requestAnimationFrame(r))
       }
+      const durationSec = Number(scene.timeline?.duration) > 0 ? Number(scene.timeline.duration) : (cfg ? Number(cfg.human?.timeline?.duration) || 8 : 6)
       const instance: Player = cfg
         ? await import("@/lib/triptych").then(({ TriptychPlayer }) => {
             const canvases = panelCanvases.current.slice(0, cfg.panels.length)
             if (current !== generation.current || canvases.some((c) => !c)) return null as unknown as Player
-            return TriptychPlayer.create(canvases as HTMLCanvasElement[], { human: JSON.stringify(cfg.human), studio: JSON.stringify(cfg.studio) }, cfg.panels, { ...playerOpts, maxPixelRatio: 1.5 }) as unknown as Promise<Player>
+            return TriptychPlayer.create(canvases as HTMLCanvasElement[], { human: JSON.stringify(cfg.human), studio: JSON.stringify(cfg.studio) }, cfg.panels, { ...playerOpts, maxPixelRatio: 1.5, duration: durationSec }) as unknown as Promise<Player>
           })
         : demo.fur
         ? await import("@motion-sdk/core/fur").then(({ createFurPlayer }) => {
@@ -566,6 +572,24 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     p.setPanelView(1, view)
     setBotView(view)
   }
+  function pickHumanMode(mode: "video" | "figure") {
+    if (humanMode === mode) return
+    track("demo_action", { demo: shown?.id, action: `human-${mode}` })
+    setHumanMode(mode)
+  }
+  // Keep the lockstep clock wired to whichever human <video> nodes are mounted.
+  useEffect(() => {
+    const p = player.current as unknown as TriptychPlayer | null
+    if (!ready || !p || !("attachHumanVideo" in p) || !triptych?.humanVideo) return
+    if (humanMode !== "video") {
+      p.attachHumanVideo(null)
+      return
+    }
+    const id = requestAnimationFrame(() => {
+      p.attachHumanVideo([humanVideoSharp.current, humanVideoBlur.current].filter((v): v is HTMLVideoElement => !!v))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [ready, humanMode, triptych?.humanVideo, shown?.id])
 
   // "F" toggles full screen while focus is inside the stage or the pointer is
   // over it (clicking the canvas does not always move focus there).
@@ -630,14 +654,32 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
           {shown && !shown.video && <img className="demo-poster" src={shown.poster} alt="" aria-hidden="true" style={{ opacity: ready ? 0 : 1 }} />}
           <canvas ref={canvas} aria-label={shown ? `${shown.title}, rendered live by Motion SDK` : "Motion SDK demo"} style={{ visibility: ready && !shown?.triptych ? "visible" : "hidden" }} />
           {shown?.triptych && triptych && <div ref={triptychBox} className="demo-triptych" style={{ visibility: ready ? "visible" : "hidden" }}>
-            {triptych.panels.map((panel, i) => <figure key={panel.id} className="demo-panel" data-panel={panel.id}>
-              <canvas ref={(el) => { panelCanvases.current[i] = el }} aria-label={`${panel.label}, rendered live by Motion SDK`} />
-              {labelsOn && <figcaption className="demo-panel-label">{panel.label}{panel.views && <span className="demo-panel-view"> · {panel.views.find((v) => v.view === botView)?.label ?? botView}</span>}</figcaption>}
-            </figure>)}
+            {triptych.panels.map((panel, i) => {
+              const showVideo = panel.id === "human" && !!triptych.humanVideo && humanMode === "video"
+              return <figure key={panel.id} className="demo-panel" data-panel={panel.id} data-human={panel.id === "human" ? humanMode : undefined}>
+                <canvas ref={(el) => { panelCanvases.current[i] = el }} aria-label={`${panel.label}, rendered live by Motion SDK`} style={{ visibility: showVideo ? "hidden" : "visible" }} />
+                {showVideo && <div className="demo-panel-human-video" aria-hidden="true">
+                  <video ref={humanVideoBlur} className="demo-human-blur" src={triptych.humanVideo} muted playsInline preload="auto" tabIndex={-1} onLoadedMetadata={() => {
+                    const p = player.current as unknown as TriptychPlayer | null
+                    p?.attachHumanVideo([humanVideoSharp.current, humanVideoBlur.current].filter((v): v is HTMLVideoElement => !!v))
+                  }} />
+                  <video ref={humanVideoSharp} className="demo-human-sharp" src={triptych.humanVideo} muted playsInline preload="auto" tabIndex={-1} onLoadedMetadata={() => {
+                    const p = player.current as unknown as TriptychPlayer | null
+                    p?.attachHumanVideo([humanVideoSharp.current, humanVideoBlur.current].filter((v): v is HTMLVideoElement => !!v))
+                  }} />
+                </div>}
+                {labelsOn && <figcaption className="demo-panel-label">{panel.label}{panel.views && <span className="demo-panel-view"> · {panel.views.find((v) => v.view === botView)?.label ?? botView}</span>}</figcaption>}
+              </figure>
+            })}
           </div>}
           {/* Outside the panel row: orbit listens there and would capture these clicks. */}
-          {shown?.triptych && triptych && !recording && triptych.panels[1]?.views && <div className="demo-panel-views demo-hud" role="group" aria-label="Mannequin pass" style={{ visibility: ready ? "visible" : "hidden" }}>
-            {triptych.panels[1].views.map((v) => <button key={v.view} type="button" aria-pressed={botView === v.view} disabled={!ready} onClick={() => pickBotView(v.view)}>{v.label}</button>)}
+          {shown?.triptych && triptych && !recording && <div className="demo-panel-views demo-hud" role="group" aria-label="Panel passes" style={{ visibility: ready ? "visible" : "hidden" }}>
+            {triptych.humanVideo && <>
+              <button type="button" aria-pressed={humanMode === "video"} disabled={!ready} onClick={() => pickHumanMode("video")}>Video</button>
+              <button type="button" aria-pressed={humanMode === "figure"} disabled={!ready} onClick={() => pickHumanMode("figure")}>3D figure</button>
+              {triptych.panels[1]?.views && <span className="demo-panel-views-sep" aria-hidden="true" />}
+            </>}
+            {triptych.panels[1]?.views?.map((v) => <button key={v.view} type="button" aria-pressed={botView === v.view} disabled={!ready} onClick={() => pickBotView(v.view)}>{v.label}</button>)}
           </div>}
           {shown?.video && <video key={shown.id} ref={video} src={shown.video.src} poster={shown.video.poster} width={shown.video.width} height={shown.video.height} controls playsInline preload="metadata" aria-label={`${shown.title}, a film rendered by Motion SDK`} onPlay={() => track("demo_played", { demo: shown.id, from: "video" })} />}
           {!ready && loading && <div className="demo-placeholder demo-loading"><p>Loading the renderer…</p></div>}
