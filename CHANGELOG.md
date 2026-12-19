@@ -2,6 +2,14 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Changed: Bharatanatyam and Kalaripayattu demos match the X launch triptych
+
+- **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** the left panel now defaults to the photorealistic human clip from the v0.6.0 X launch (`showcase/indian-dance/*-human.mp4`), framed with a blurred letterbox fill and frame-locked to the shared triptych clock (Play / Pause / Scrub / Replay / loop). The dressed 3D figure stays available behind a **Video / 3D figure** toggle; the mannequin and OpenPose panels remain live ControlNet renders.
+- **Toolbar:** the demo control bar wraps at desktop widths so **Three-quarter** and the right-side hint no longer clip at 1440px.
+- Default bundles unchanged (+0 B); no `size-limit.json` cap raised.
+
 ## 0.6.0 (2026-12-18)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.6.0 on npm (plus `@motion-sdk/shader` 0.6.0 and the private `@motion-sdk/mesh-gen` 0.6.0 in the workspace). A minor release adding synchronized ControlNet 4-pass previz, 3×3 storyboard contact sheets, BVH mocap import with humanoid retargeting, and the Bharatanatyam and Kalaripayattu triptych showcases. Everything new ships in the opt-in `@motion-sdk/core/controlnet` bundles (`webgpu-controlnet` / `webgl-controlnet`) or in native builds: the default bundles are unchanged (+0 B), and no `size-limit.json` cap was raised.

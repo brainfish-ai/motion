@@ -243,6 +243,12 @@ export interface TriptychConfig {
   human: Scene;
   /** The studio scene the `bot` and `line` panels play. */
   studio: Scene;
+  /**
+   * Photorealistic human clip (site-root URL) shown in the left panel by
+   * default, frame-locked to the shared triptych clock. The dressed 3D
+   * figure stays available behind a toggle.
+   */
+  humanVideo?: string;
 }
 
 /**
@@ -253,6 +259,7 @@ export interface TriptychConfig {
  */
 export function triptychFor(style: DanceStyle, options: DanceSceneOptions = {}): TriptychConfig {
   const panel = { ...options, canvas: options.canvas ?? { width: 640, height: 1080 } };
+  const base = options.assetBase ?? ASSET_BASE;
   return {
     panels: [
       { id: "human", label: style === "bharatanatyam" ? "Human · Bharatanatyam" : "Human · Kalaripayattu", scene: "human", view: "off" },
@@ -269,5 +276,8 @@ export function triptychFor(style: DanceStyle, options: DanceSceneOptions = {}):
     ],
     human: buildIndianDanceScene(style, "human", panel),
     studio: buildIndianDanceScene(style, "studio", panel),
+    // Absolute site path so the live stage fetches the showcase MP4; native
+    // renders ignore this field and keep drawing the dressed GLB.
+    humanVideo: `/${base}/${style}-human.mp4`,
   };
 }
