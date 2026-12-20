@@ -109,19 +109,51 @@ pub fn analyze(mesh: &TriMesh) -> Topology {
     let raw_bounds = Aabb::of(finite.iter().flatten().copied());
     let diag = raw_bounds.size().length().max(1e-6);
 
-    // Weld by position on a grid far finer than any modelling detail.
-    let cell = (diag as f64 * 1e-6).max(1e-9);
+    // Weld by position on a grid far finer than any modelling detail. Two
+    // copies of a vertex computed different ways (a cap ring and a side
+    // ring) can land either side of a cell face, so a vertex near a face
+    // also looks in the cell across it.
+    let cell = (diag as f64 * 1e-5).max(1e-9);
+    let near = 0.25;
     let mut welded: HashMap<[i64; 3], u32> = HashMap::with_capacity(mesh.positions.len());
     let mut positions: Vec<Vec3> = Vec::new();
     let remap: Vec<Option<u32>> = finite
         .iter()
         .map(|p| {
             let p = (*p)?;
-            let key = [p.x, p.y, p.z].map(|c| (c as f64 / cell).round() as i64);
-            Some(*welded.entry(key).or_insert_with(|| {
-                positions.push(p);
-                positions.len() as u32 - 1
-            }))
+            let f = [p.x, p.y, p.z].map(|c| c as f64 / cell);
+            let key = f.map(|c| c.floor() as i64);
+            if let Some(&v) = welded.get(&key) {
+                return Some(v);
+            }
+            let side = |k: usize| {
+                let frac = f[k] - key[k] as f64;
+                if frac < near {
+                    -1
+                } else if frac > 1.0 - near {
+                    1
+                } else {
+                    0
+                }
+            };
+            let sides = [side(0), side(1), side(2)];
+            for n in 1..8usize {
+                let step = [0, 1, 2].map(|k| if n >> k & 1 == 1 { sides[k] } else { 0 });
+                if (0..3).any(|k| n >> k & 1 == 1 && step[k] == 0) {
+                    continue;
+                }
+                let other = [key[0] + step[0], key[1] + step[1], key[2] + step[2]];
+                if let Some(&v) = welded.get(&other) {
+                    let q = positions[v as usize];
+                    if ((q - p).abs().max_element() as f64) <= near * cell {
+                        return Some(v);
+                    }
+                }
+            }
+            positions.push(p);
+            let v = positions.len() as u32 - 1;
+            welded.insert(key, v);
+            Some(v)
         })
         .collect();
 

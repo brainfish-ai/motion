@@ -239,3 +239,49 @@ fn report_does_not_depend_on_jobs() {
     assert_eq!(one, four);
     assert!(codes(&one).iter().any(|c| c == "floating"));
 }
+
+#[test]
+fn built_in_solids_are_closed() {
+    let shapes = [
+        ("box", json!({ "box": {} }), 0),
+        (
+            "rounded_box",
+            json!({ "rounded_box": { "radius": 0.1 } }),
+            0,
+        ),
+        ("sphere", json!({ "sphere": {} }), 0),
+        (
+            "cylinder",
+            json!({ "cylinder": { "radius": 0.05, "height": 0.12 } }),
+            0,
+        ),
+        ("cone", json!({ "cone": {} }), 0),
+        ("capsule", json!({ "capsule": {} }), 0),
+        ("icosahedron", json!({ "icosahedron": {} }), 0),
+        ("torus", json!({ "torus": {} }), 1),
+        ("torus_knot", json!({ "torus_knot": {} }), 1),
+    ];
+    let mut nodes = serde_json::Map::new();
+    for (i, (id, g, _)) in shapes.iter().enumerate() {
+        let x = i as f32 * 1.5 - 6.0;
+        nodes.insert(
+            id.to_string(),
+            json!({ "mesh": { "geometry": g, "material": "clay" }, "transform": { "position": [x, 1.5, 0] } }),
+        );
+    }
+    let dir = scratch("solids");
+    let (_, r) = check(&dir, &scene(Value::Object(nodes)), &[]);
+    for (id, _, genus) in shapes {
+        let part = r["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["node"] == id)
+            .unwrap();
+        let m = &part["mesh"];
+        assert_eq!(m["watertight"], true, "{id}: {m}");
+        assert_eq!(m["components"], 1, "{id}: {m}");
+        assert_eq!(m["genus"], genus, "{id}: {m}");
+        assert!(m["volume"].as_f64().unwrap() > 0.0, "{id}: {m}");
+    }
+}
