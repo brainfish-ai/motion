@@ -207,17 +207,36 @@ impl Scan<'_> {
         let mut s = Stats::EMPTY;
         match *self {
             Scan::Positions(mesh, ps) => {
-                for p in ps {
-                    for k in 0..3 {
-                        s.min[k] = s.min[k].min(p[k]);
-                        s.max[k] = s.max[k].max(p[k]);
+                // Twelve lanes hold four whole vertices, so lane j is always
+                // component j % 3 and the loop vectorises. A NaN never wins a
+                // comparison and is caught separately; an infinity ends up in
+                // the bounds.
+                let flat: &[f32] = bytemuck::cast_slice(ps);
+                let mut lo = [f32::INFINITY; 12];
+                let mut hi = [f32::NEG_INFINITY; 12];
+                let mut nan = false;
+                let mut chunks = flat.chunks_exact(12);
+                let mut take = |c: &[f32]| {
+                    for (j, &v) in c.iter().enumerate() {
+                        lo[j] = if v < lo[j] { v } else { lo[j] };
+                        hi[j] = if v > hi[j] { v } else { hi[j] };
+                        nan |= v.is_nan();
                     }
-                    s.finite &= p.iter().all(|v| v.is_finite());
+                };
+                for c in &mut chunks {
+                    take(c);
                 }
+                take(chunks.remainder());
+                for j in 0..12 {
+                    s.min[j % 3] = s.min[j % 3].min(lo[j]);
+                    s.max[j % 3] = s.max[j % 3].max(hi[j]);
+                }
+                s.finite = !nan && s.min.iter().chain(&s.max).all(|v| v.is_finite());
                 (mesh, s)
             }
             Scan::Triangles(mesh, ts) => {
-                s.max_index = ts.iter().flatten().copied().max().unwrap_or(0);
+                let flat: &[u32] = bytemuck::cast_slice(ts);
+                s.max_index = flat.iter().copied().fold(0, u32::max);
                 (mesh, s)
             }
         }
@@ -817,13 +836,15 @@ fn list(s: &mut String, v: &[u32]) -> fmt::Result {
     Ok(())
 }
 
-/// Finite floats only (callers check): `Display` for `f32` is the shortest
-/// text that parses back to the same value, never an exponent.
+/// Finite floats only (callers check), as the shortest text that parses
+/// back to the same value; JSON allows the exponent form it may use.
 fn floats(s: &mut String, v: &[f32]) -> fmt::Result {
+    let mut buf = zmij::Buffer::new();
     s.push('[');
     for (i, x) in v.iter().enumerate() {
         comma(s, i);
-        write!(s, "{x}")?;
+        let t = buf.format_finite(*x);
+        s.push_str(t.strip_suffix(".0").unwrap_or(t));
     }
     s.push(']');
     Ok(())
@@ -1010,6 +1031,48 @@ mod tests {
         assert_eq!(b.len(), 20 + json_len, "no BIN chunk without data");
         let json: serde_json::Value = serde_json::from_slice(&b[20..]).unwrap();
         assert_eq!(json["asset"]["version"], "2.0");
+    }
+
+    #[test]
+    fn bounds_and_non_finite_positions_in_every_lane() {
+        // Seven vertices: one full group of four and a remainder of three.
+        let base: Vec<[f32; 3]> = (0..7)
+            .map(|i| [i as f32, -(i as f32), (i * i) as f32 * 0.5])
+            .collect();
+        let tris = [[0, 1, 2], [3, 4, 5], [4, 5, 6]];
+        let glb = write(&Document {
+            meshes: vec![MeshStreams {
+                positions: &base,
+                triangles: &tris,
+                ..MeshStreams::default()
+            }],
+            ..Document::default()
+        })
+        .unwrap();
+        let json_len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let json = std::str::from_utf8(&glb[20..20 + json_len]).unwrap();
+        assert!(json.contains(r#""min":[0,-6,0],"max":[6,-0,18]"#), "{json}");
+
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            for i in 0..base.len() {
+                for k in 0..3 {
+                    let mut p = base.clone();
+                    p[i][k] = bad;
+                    let r = write(&Document {
+                        meshes: vec![MeshStreams {
+                            positions: &p,
+                            triangles: &tris,
+                            ..MeshStreams::default()
+                        }],
+                        ..Document::default()
+                    });
+                    assert!(
+                        matches!(r, Err(GlbError::NonFinite { .. })),
+                        "{bad} at vertex {i} component {k}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -843,6 +843,7 @@ dependencies = [
  "motion-sdk-spec",
  "openh264",
  "serde_json",
+ "zmij",
 ]
 
 [[package]]
