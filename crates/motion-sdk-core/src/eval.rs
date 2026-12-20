@@ -459,7 +459,9 @@ impl Evaluator {
         src: &str,
         mesh: crate::physics::ColliderMesh,
     ) {
-        self.insert_collider_meshes(scene, [(src.to_string(), mesh)]);
+        std::sync::Arc::make_mut(&mut self.collider_meshes).insert(src.to_string(), mesh);
+        let expanded = scene.expanded();
+        self.bake_physics(&expanded);
     }
 
     /// [`Evaluator::insert_collider_mesh`] for several models at once, baking

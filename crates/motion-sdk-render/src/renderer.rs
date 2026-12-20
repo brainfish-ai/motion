@@ -99,6 +99,7 @@ struct PostUniform {
 /// The triangle mesh a physics collider needs for model `src`, when a body
 /// in the expanded `scene` collides with it.
 #[cfg(all(feature = "models", feature = "physics"))]
+#[inline(always)]
 fn collider_mesh(
     scene: &Scene,
     src: &str,
@@ -895,6 +896,35 @@ pub struct Renderer {
     last_cam_target: glam::Vec3,
 }
 
+/// Upload texture `name` of the expanded `scene` (returns early on error).
+/// A macro rather than a function so [`Renderer::load_texture`] compiles to
+/// the same browser code it always has.
+macro_rules! upload_texture {
+    ($r:ident, $scene:ident, $name:ident, $image:ident) => {
+        let src = $scene
+            .textures
+            .get($name)
+            .map(|t| t.src.as_str())
+            .ok_or_else(|| {
+                RenderError::Texture(format!("`{}` is not in the scene's textures", $name))
+            })?;
+        $r.meshes
+            .insert_texture(&$r.gpu.device, &$r.gpu.queue, $name, src, $image)?;
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if $r.custom_post.wants_texture($name) {
+            $r.custom_post.set_extra_texture(
+                &$r.gpu.device,
+                &$r.gpu.queue,
+                $name,
+                $image.width,
+                $image.height,
+                &$image.data,
+            );
+            $r.sized = None;
+        }
+    };
+}
+
 impl Renderer {
     /// Create a headless renderer for `scene` on a new device.
     #[cfg(not(target_arch = "wasm32"))]
@@ -1178,45 +1208,34 @@ impl Renderer {
         image: &Image,
     ) -> Result<(), RenderError> {
         let scene = &*scene.expanded();
-        self.insert_texture(scene, name, image)?;
-        self.refresh_meshes(scene);
+        upload_texture!(self, scene, name, image);
+        self.meshes.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            scene,
+            self.evaluator.graph(),
+        );
+        #[cfg(feature = "film")]
+        self.film_refresh();
         Ok(())
     }
 
-    /// Upload texture `name` of the expanded `scene` without rebuilding the
-    /// draw items ([`Renderer::refresh_meshes`] does that).
+    /// [`Renderer::load_texture`] without rebuilding the draw items, for
+    /// loaders that insert many textures and rebuild once.
+    #[cfg(not(target_arch = "wasm32"))]
     fn insert_texture(
         &mut self,
         scene: &Scene,
         name: &str,
         image: &Image,
     ) -> Result<(), RenderError> {
-        let src = scene
-            .textures
-            .get(name)
-            .map(|t| t.src.as_str())
-            .ok_or_else(|| {
-                RenderError::Texture(format!("`{name}` is not in the scene's textures"))
-            })?;
-        self.meshes
-            .insert_texture(&self.gpu.device, &self.gpu.queue, name, src, image)?;
-        #[cfg(all(feature = "shader-graph", feature = "print"))]
-        if self.custom_post.wants_texture(name) {
-            self.custom_post.set_extra_texture(
-                &self.gpu.device,
-                &self.gpu.queue,
-                name,
-                image.width,
-                image.height,
-                &image.data,
-            );
-            self.sized = None;
-        }
+        upload_texture!(self, scene, name, image);
         Ok(())
     }
 
     /// Rebuild the draw items of the expanded `scene` after textures,
     /// models or clips arrived.
+    #[inline(always)]
     fn refresh_meshes(&mut self, scene: &Scene) {
         self.meshes.rebuild(
             &self.gpu.device,
@@ -1263,15 +1282,14 @@ impl Renderer {
     /// Store an already parsed model for `src` (tests that tweak models).
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
-        let expanded = scene.expanded();
         #[cfg(feature = "physics")]
-        let collider_mesh = collider_mesh(&expanded, src, &model);
+        let collider_mesh = collider_mesh(&scene.expanded(), src, &model);
         self.meshes.insert_model(src, model);
         #[cfg(feature = "physics")]
         if let Some(cm) = collider_mesh {
             self.evaluator.insert_collider_mesh(scene, src, cm);
         }
-        self.refresh_meshes(&expanded);
+        self.refresh_meshes(&scene.expanded());
     }
 
     /// Load every missing model: data URIs, and files relative to `base`
@@ -1372,6 +1390,7 @@ impl Renderer {
     }
 
     #[cfg(feature = "controlnet")]
+    #[inline(always)]
     fn insert_bvh(&mut self, src: &str, text: &str) -> Result<(), RenderError> {
         let clip = crate::mocap::parse_bvh(text)
             .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
