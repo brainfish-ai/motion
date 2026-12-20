@@ -102,6 +102,28 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         nodes: Vec<String>,
     },
+    /// Self-check a scene on the CPU, without a GPU: mesh topology
+    /// (watertight, holes, flipped faces, components, volume), placement
+    /// (floating, sunk, clipping, near gaps, broken transforms) and camera
+    /// (framing, coverage, centre ray, occlusion, lighting). Every
+    /// diagnostic names a node, a JSON Pointer, a code and a fix; exits 1
+    /// on errors (and on warnings with `--strict`).
+    Check {
+        scene: PathBuf,
+        /// Print the machine-readable report.
+        #[arg(long)]
+        json: bool,
+        /// Scene time in seconds for placement and framing.
+        #[arg(long, default_value_t = 0.0)]
+        t: f64,
+        /// Nodes that must be well framed, with their children (comma
+        /// separated): warnings when out of frame, cropped, tiny or blocked.
+        #[arg(long, value_delimiter = ',')]
+        focus: Vec<String>,
+        /// Exit 1 on warnings too.
+        #[arg(long)]
+        strict: bool,
+    },
     /// Film tools: `film lint scene.json [--render]` checks a film's edit
     /// and staging (screen direction, remaps, dissolves, continuity, void,
     /// depth of field, gliding, cropping, static shots, sparkles,
@@ -281,6 +303,33 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
+            })
+        }
+        Command::Check {
+            scene,
+            json,
+            t,
+            focus,
+            strict,
+        } => {
+            let text = read_scene(&scene)?;
+            let base = scene.parent().unwrap_or(Path::new("."));
+            let meshes = |g: &motion_sdk_spec::Geometry| {
+                motion_sdk_render::geometry::triangles(g, base)
+                    .map(|(positions, indices)| motion_sdk_verify::TriMesh { positions, indices })
+            };
+            let opts = motion_sdk_verify::SelfCheckOptions { t, focus };
+            let report = motion_sdk_verify::self_check_str(&text, &meshes, &opts);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", report.to_text());
+            }
+            let failed = !report.ok || (strict && report.summary.warnings > 0);
+            Ok(if failed {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
             })
         }
         Command::Expand { scene, output } => {
