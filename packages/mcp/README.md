@@ -14,6 +14,8 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Motion SD
 | `typecheck_scene` | yes | yes | Strict TypeScript against `@motion-sdk/scene`, in memory. |
 | `build_scene` | yes | no | Runs the TS in a child Node process, returns validated JSON. |
 | `render_still`, `render_video` | yes | no | Headless PNG, MP4 or GIF through the `motion-sdk` CLI. |
+| `studio_preview` | yes | no | 2x2 sheet (front, right, top, three-quarter) framed to the scene, GPU or CPU. |
+| `export_glb` | yes | no | The scene at time `t` as a binary glTF file. |
 | `img2scene_compare` | yes | no | img2scene plugin: score a render against a reference photo. |
 | `img2scene_mesh` | opt-in | no | Image to GLB with `MOTION_IMG2MESH_CMD` / `MOTION_IMG2MESH_URL`. |
 
