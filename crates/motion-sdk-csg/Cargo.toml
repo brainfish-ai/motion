@@ -1,0 +1,19 @@
+[package]
+name = "motion-sdk-csg"
+description = "Motion SDK CSG: localized exact-filtered mesh booleans (union, difference, intersection, N-ary) with symbolic perturbation and adaptive parallelism."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+robust = "1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon = "1"
+
+[lints]
+workspace = true
