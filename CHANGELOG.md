@@ -4,6 +4,13 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 
 ## Unreleased
 
+### Added: parallel exact-filtered CSG kernel (`motion-sdk-csg`)
+
+- **New crate `motion-sdk-csg`:** watertight mesh booleans (union, difference, intersection) and N-ary batches (`union_all`, `difference_all`, `intersection_all`) in safe Rust (`#![forbid(unsafe_code)]`). Only triangles where the operands' bounds overlap reach a Morton-code BVH. Each topological decision is the sign of an exact-filtered determinant, with Simulation of Simplicity breaking ties, so flush cutters, stacked boxes, tangent cylinders and concentric shells come out closed and two-manifold. Cut triangles are retriangulated locally, and the untouched parts are classified by connectivity.
+- **Parallel when it pays:** rayon runs above 512 input triangles, with a separate grain for each loop. Sequential and parallel runs give identical output. wasm32 builds are sequential, depend only on `robust`, and no browser bundle links the crate (+0 B).
+- **Benchmarks:** a Criterion suite (`cargo bench -p motion-sdk-csg --bench csg`) and a table report (`cargo run --release -p motion-sdk-csg --example csg_report`). They cover a 32-part procedural CAD suite and dense and coplanar stress meshes of 10k to 100k triangles, including 64-way N-ary union and difference. Every run is compared with a Rust port of the `csg.ts` BSP and checked for watertightness.
+- New dependencies: `robust` and `rayon` (both MIT OR Apache-2.0). No `size-limit.json` cap raised.
+
 ### Changed: Bharatanatyam and Kalaripayattu demos match the X launch triptych
 
 - **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** the left panel now defaults to the photorealistic human clip from the v0.6.0 X launch (`showcase/indian-dance/*-human.mp4`), framed with a blurred letterbox fill and frame-locked to the shared triptych clock (Play / Pause / Scrub / Replay / loop). The dressed 3D figure stays available behind a **Video / 3D figure** toggle; the mannequin and OpenPose panels remain live ControlNet renders.
