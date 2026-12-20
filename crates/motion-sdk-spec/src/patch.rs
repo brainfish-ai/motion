@@ -673,7 +673,7 @@ fn local_op(op: &PatchOp, scene: &Scene) -> Option<(Unit, PatchOp)> {
                 };
                 (unit, rest)
             }
-            _ => (Unit::Section(*SECTIONS.iter().find(|k| **k == head)?), rest),
+            _ => (Unit::Section(SECTIONS.iter().find(|k| **k == head)?), rest),
         };
         Some((unit, format!("/{rest}")))
     };
