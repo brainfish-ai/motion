@@ -858,6 +858,7 @@ dependencies = [
 name = "motion-sdk-csg"
 version = "0.6.0"
 dependencies = [
+ "criterion",
  "rayon",
  "robust",
 ]
