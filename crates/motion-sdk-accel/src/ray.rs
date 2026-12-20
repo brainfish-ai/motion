@@ -94,8 +94,16 @@ pub(crate) fn hits_box(min: Vec3A, max: Vec3A, o: Vec3A, inv: Vec3A, tmin: f32, 
     near <= far
 }
 
+/// Edge tests accept numerators down to this many `|s| * |d| * |e|` below
+/// zero: a few roundings of the products. Exact `>= 0` tests let a ray along
+/// an edge shared by two triangles miss both whenever the two sides round
+/// apart (GPU drivers may also fuse the products), so rays fall through
+/// closed meshes; with the slack at least one side always takes the ray.
+const EDGE_SLACK: f32 = 8.0 * f32::EPSILON;
+
 /// Möller-Trumbore against a triangle stored as `v0` and edges `e1 = v1 - v0`,
-/// `e2 = v2 - v0`. Returns `(t, u, v)` for `tmin < t < tmax`.
+/// `e2 = v2 - v0`. Returns `(t, u, v)` for `tmin < t < tmax`; `u` and `v` may
+/// leave `[0, 1]` by the edge slack.
 #[inline(always)]
 pub(crate) fn hit_triangle(
     o: Vec3A,
@@ -111,19 +119,23 @@ pub(crate) fn hit_triangle(
     if a == 0.0 {
         return None;
     }
-    let f = 1.0 / a;
     let s = o - v0;
-    let u = f * s.dot(h);
-    if !(0.0..=1.0).contains(&u) {
+    let (sign, det) = (a.signum(), a.abs());
+    let slack = EDGE_SLACK
+        * s.abs().max_element()
+        * d.abs().max_element()
+        * e1.abs().max_element().max(e2.abs().max_element());
+    let nu = s.dot(h) * sign;
+    if nu < -slack || nu > det + slack {
         return None;
     }
     let q = s.cross(e1);
-    let v = f * d.dot(q);
-    if v < 0.0 || u + v > 1.0 {
+    let nv = d.dot(q) * sign;
+    if nv < -slack || nu + nv > det + slack {
         return None;
     }
-    let t = f * e2.dot(q);
-    (t > tmin && t < tmax).then_some((t, u, v))
+    let t = e2.dot(q) / a;
+    (t > tmin && t < tmax).then_some((t, nu / det, nv / det))
 }
 
 #[cfg(test)]
@@ -141,6 +153,56 @@ mod tests {
         assert!((u - 0.25).abs() < 1e-6 && (v - 0.5).abs() < 1e-6);
         assert!(hit_triangle(o, Vec3A::NEG_Z, v0, e1, e2, 0.0, 1.5).is_none());
         assert!(hit_triangle(o, Vec3A::Z, v0, e1, e2, 0.0, 10.0).is_none());
+        let outside = Vec3A::new(0.25, -1e-3, 2.0);
+        assert!(hit_triangle(outside, Vec3A::NEG_Z, v0, e1, e2, 0.0, 10.0).is_none());
+    }
+
+    #[test]
+    fn rays_along_shared_edges_hit_a_side() {
+        use glam::Vec3;
+        let tris = crate::synth::scene(20_000, 40_000);
+        let key = |v: Vec3| v.to_array().map(f32::to_bits);
+        let mut owners = std::collections::HashMap::new();
+        for (i, t) in tris.iter().enumerate() {
+            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                let (ka, kb) = (key(t[a]), key(t[b]));
+                let edge = if ka < kb { (ka, kb) } else { (kb, ka) };
+                owners
+                    .entry(edge)
+                    .or_insert_with(Vec::new)
+                    .push((i, t[a], t[b]));
+            }
+        }
+        let mut shared: Vec<_> = owners
+            .into_values()
+            .filter(|o| o.len() == 2)
+            .filter(|o| {
+                o.iter().all(|&(i, ..)| {
+                    let t = tris[i];
+                    (t[1] - t[0]).cross(t[2] - t[0]).length_squared() > 0.0
+                })
+            })
+            .collect();
+        shared.sort_by_key(|o| o[0].0);
+        let mut rng = crate::synth::Rng::new(7);
+        let mut rays = 0;
+        for o in shared.iter().step_by(4) {
+            let (_, a, b) = o[0];
+            let d = rng.dir();
+            let origin = a.lerp(b, rng.f32()) - d * (5.0 + 300.0 * rng.f32());
+            let hit = |&(i, ..): &(usize, Vec3, Vec3)| {
+                let t = tris[i];
+                let v0 = Vec3A::from(t[0]);
+                let (e1, e2) = (Vec3A::from(t[1]) - v0, Vec3A::from(t[2]) - v0);
+                hit_triangle(origin.into(), d.into(), v0, e1, e2, 0.0, f32::INFINITY).is_some()
+            };
+            assert!(
+                o.iter().any(hit),
+                "ray from {origin} along {d} fell through an edge"
+            );
+            rays += 1;
+        }
+        assert!(rays > 5_000, "{rays}");
     }
 
     #[test]

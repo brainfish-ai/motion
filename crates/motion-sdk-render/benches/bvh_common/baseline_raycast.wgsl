@@ -61,6 +61,48 @@ fn intersect_aabb(o: vec3<f32>, d: vec3<f32>, aabb_min: vec3<f32>, aabb_max: vec
     return t_near <= t_far && t_far > 0.0;
 }
 
+// Edge tests accept numerators a few roundings below zero, like
+// `hit_triangle` in motion-sdk-accel: with exact tests a ray along an edge
+// shared by two triangles misses both when their products round apart (and
+// drivers may fuse them), so rays fall through closed meshes.
+const EDGE_SLACK: f32 = 9.5367431640625e-7; // 8 * f32 epsilon
+
+struct TriHit {
+    t: f32,
+    u: f32,
+    v: f32,
+    hit: bool,
+}
+
+fn max3(v: vec3<f32>) -> f32 {
+    return max(max(v.x, v.y), v.z);
+}
+
+// Möller-Trumbore for tmin < t < tmax.
+fn hit_triangle(o: vec3<f32>, d: vec3<f32>, tri: Tri, tmin: f32, tmax: f32) -> TriHit {
+    let miss = TriHit(0.0, 0.0, 0.0, false);
+    let h = cross(d, tri.e2);
+    let a = dot(tri.e1, h);
+    if (a == 0.0) {
+        return miss;
+    }
+    let s = o - tri.v0;
+    let sgn = sign(a);
+    let det = abs(a);
+    let slack = EDGE_SLACK * max3(abs(s)) * max3(abs(d)) * max(max3(abs(tri.e1)), max3(abs(tri.e2)));
+    let nu = dot(s, h) * sgn;
+    if (nu < -slack || nu > det + slack) {
+        return miss;
+    }
+    let q = cross(s, tri.e1);
+    let nv = dot(d, q) * sgn;
+    if (nv < -slack || nu + nv > det + slack) {
+        return miss;
+    }
+    let t = dot(tri.e2, q) / a;
+    return TriHit(t, nu / det, nv / det, t > tmin && t < tmax);
+}
+
 fn trace(ray: Ray, any_hit: bool) -> Hit {
     let o = ray.origin;
     let d = ray.dir;
@@ -91,26 +133,10 @@ fn trace(ray: Ray, any_hit: bool) -> Hit {
                     continue;
                 }
                 let tri = tris[k];
-                let h = cross(d, tri.e2);
-                let a = dot(tri.e1, h);
-                if (a == 0.0) {
-                    continue;
-                }
-                let f = 1.0 / a;
-                let s = o - tri.v0;
-                let u = f * dot(s, h);
-                if (u < 0.0 || u > 1.0) {
-                    continue;
-                }
-                let q = cross(s, tri.e1);
-                let v = f * dot(d, q);
-                if (v < 0.0 || u + v > 1.0) {
-                    continue;
-                }
-                let t = f * dot(tri.e2, q);
-                if (t > ray.tmin && t < tmax) {
-                    tmax = t;
-                    best = Hit(t, tri.prim, u, v);
+                let hit = hit_triangle(o, d, tri, ray.tmin, tmax);
+                if (hit.hit) {
+                    tmax = hit.t;
+                    best = Hit(hit.t, tri.prim, hit.u, hit.v);
                     if (any_hit) {
                         return best;
                     }
