@@ -96,41 +96,6 @@ struct PostUniform {
 
 /// The pixel-art grid for a frame: art pixels across and down, and the
 /// samples per art pixel along each axis. `None` without `post.pixel_art`.
-/// The triangle mesh a physics collider needs for model `src`, when a body
-/// in the expanded `scene` collides with it.
-#[cfg(all(feature = "models", feature = "physics"))]
-#[inline(always)]
-fn collider_mesh(
-    scene: &Scene,
-    src: &str,
-    model: &crate::model::Model,
-) -> Option<motion_sdk_core::physics::ColliderMesh> {
-    let used = scene.nodes.values().any(|n| {
-        n.body.as_ref().is_some_and(|b| b.collider.is_some())
-            && matches!(
-                n.mesh.as_ref().map(|m| &m.geometry),
-                Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
-            )
-    });
-    used.then(|| {
-        let md = model.select(None, None);
-        let vertices = md
-            .vertices
-            .iter()
-            .map(|v| glam::Vec3::from(v.position))
-            .collect::<Vec<_>>();
-        let triangles = md
-            .indices
-            .chunks_exact(3)
-            .map(|c| [c[0], c[1], c[2]])
-            .collect::<Vec<_>>();
-        motion_sdk_core::physics::ColliderMesh {
-            vertices,
-            triangles,
-        }
-    })
-}
-
 #[cfg(feature = "stylise")]
 fn pixel_grid(p: &motion_sdk_spec::PostFx, w: u32, h: u32) -> Option<(u32, u32, u32)> {
     let a = p.pixel_art.as_ref()?;
@@ -896,6 +861,41 @@ pub struct Renderer {
     last_cam_target: glam::Vec3,
 }
 
+/// The triangle mesh a physics collider needs for model `$src`, when a body
+/// in the expanded scene collides with it. A macro so
+/// [`Renderer::insert_model`] compiles to the same browser code it always
+/// has.
+#[cfg(all(feature = "models", feature = "physics"))]
+macro_rules! collider_mesh {
+    ($expanded:expr, $src:ident, $model:ident) => {{
+        let expanded = $expanded;
+        let used = expanded.nodes.values().any(|n| {
+            n.body.as_ref().is_some_and(|b| b.collider.is_some())
+                && matches!(
+                    n.mesh.as_ref().map(|m| &m.geometry),
+                    Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == $src.trim()
+                )
+        });
+        used.then(|| {
+            let md = $model.select(None, None);
+            let vertices = md
+                .vertices
+                .iter()
+                .map(|v| glam::Vec3::from(v.position))
+                .collect::<Vec<_>>();
+            let triangles = md
+                .indices
+                .chunks_exact(3)
+                .map(|c| [c[0], c[1], c[2]])
+                .collect::<Vec<_>>();
+            motion_sdk_core::physics::ColliderMesh {
+                vertices,
+                triangles,
+            }
+        })
+    }};
+}
+
 /// Upload texture `name` of the expanded `scene` (returns early on error).
 /// A macro rather than a function so [`Renderer::load_texture`] compiles to
 /// the same browser code it always has.
@@ -1283,7 +1283,7 @@ impl Renderer {
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
         #[cfg(feature = "physics")]
-        let collider_mesh = collider_mesh(&scene.expanded(), src, &model);
+        let collider_mesh = collider_mesh!(scene.expanded(), src, model);
         self.meshes.insert_model(src, model);
         #[cfg(feature = "physics")]
         if let Some(cm) = collider_mesh {
@@ -1333,7 +1333,7 @@ impl Renderer {
             match model {
                 Ok(model) => {
                     #[cfg(feature = "physics")]
-                    if let Some(cm) = collider_mesh(&expanded, src, &model) {
+                    if let Some(cm) = collider_mesh!(&*expanded, src, model) {
                         colliders.push((src.clone(), cm));
                     }
                     self.meshes.insert_model(src, model);
