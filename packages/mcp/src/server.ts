@@ -62,7 +62,7 @@ export function createMotionServer(ctx: ServerContext): McpServer {
         "Motion SDK is a declarative 3D scene, timeline and state-machine spec for agents, rendered by a Rust/wgpu engine (browser WebGPU/WebGL2, headless PNG/MP4/GIF).",
         "Write scenes as typed TypeScript with @motion-sdk/scene (defineScene, mesh, material, track, key, ...; film() from @motion-sdk/scene/film), export the scene as `default` or `scene`.",
         "Loop: search_docs / read_doc and get_example for the shapes, typecheck_scene while writing, validate_scene on the JSON (fix every issue with its suggested_fix)" +
-          (mode === "local" ? ", build_scene to get the JSON, render_still to look at a frame, render_video for MP4/GIF." : ". This remote server is read-only; build and render with the local server (npx @motion-sdk/mcp)."),
+          (mode === "local" ? ", build_scene to get the JSON, render_still to look at a frame, studio_preview to check it from four sides, render_video for MP4/GIF, export_glb for a glTF file." : ". This remote server is read-only; build and render with the local server (npx @motion-sdk/mcp)."),
       ].join(" "),
     },
   );

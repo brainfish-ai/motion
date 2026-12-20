@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -29,7 +29,7 @@ process.env.MOTION_MCP_OUT = out;
 process.on("exit", () => rmSync(out, { recursive: true, force: true }));
 
 const REMOTE_TOOLS = ["get_example", "get_schema", "list_docs", "list_examples", "read_doc", "search_docs", "typecheck_scene", "validate_scene"];
-const LOCAL_TOOLS = [...REMOTE_TOOLS, "build_scene", "check_scene", "img2scene_compare", "render_still", "render_video"].sort();
+const LOCAL_TOOLS = [...REMOTE_TOOLS, "build_scene", "check_scene", "export_glb", "img2scene_compare", "render_still", "render_video", "studio_preview"].sort();
 
 const ORB_TS = `import { defineScene, key, material, mesh, track } from "@motion-sdk/scene";
 export default defineScene({
@@ -140,9 +140,11 @@ test("render tools explain what they need without the CLI", { skip: !!bin }, asy
   process.env.PATH = "/nonexistent";
   try {
     const c = await connect("local");
-    const r = await c.callTool({ name: "render_still", arguments: { scene: { nodes: {} } } });
-    assert.equal(r.isError, true);
-    assert.match(textOf(r), /MOTION_SDK_BIN/);
+    for (const name of ["render_still", "studio_preview", "export_glb"]) {
+      const r = await c.callTool({ name, arguments: { scene: { nodes: {} } } });
+      assert.equal(r.isError, true, name);
+      assert.match(textOf(r), /MOTION_SDK_BIN/, name);
+    }
     await c.close();
   } finally {
     process.env.PATH = saved;
@@ -185,6 +187,34 @@ test("render_video writes an MP4", { skip: !bin && "set MOTION_SDK_BIN" }, async
   const r = await c.callTool({ name: "render_video", arguments: { scene, width: 128, height: 128, fps: 12, duration: 0.5, out: file } });
   assert.equal(r.isError, undefined, textOf(r));
   assert.ok(statSync(file).size > 100);
+  await c.close();
+});
+
+test("studio_preview returns the four-view sheet", { skip: !bin && "set MOTION_SDK_BIN" }, async () => {
+  const c = await connect("local");
+  const scene = { nodes: { orb: { mesh: { geometry: { sphere: {} } } }, slab: { transform: { position: [0, -1, 0] }, mesh: { geometry: { box: { size: [3, 0.2, 3] } } } } } };
+  const r = await c.callTool({ name: "studio_preview", arguments: { scene, size: 192 } });
+  assert.equal(r.isError, undefined, textOf(r));
+  assert.match(textOf(r), /three-quarter/);
+  const img = ((r as { content: unknown }).content as { type: string; data?: string; mimeType?: string }[]).find((x) => x.type === "image");
+  const png = Buffer.from(img!.data!, "base64");
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [192, 192]);
+  await c.close();
+});
+
+test("export_glb writes the scene as binary glTF", { skip: !bin && "set MOTION_SDK_BIN" }, async () => {
+  const c = await connect("local");
+  const scene = { nodes: { a: { mesh: { geometry: { box: {} } } }, b: { transform: { position: [2, 0, 0] }, mesh: { geometry: { box: {} } } } } };
+  const file = join(out, "boxes.glb");
+  const r = await c.callTool({ name: "export_glb", arguments: { scene, out: file } });
+  assert.equal(r.isError, undefined, textOf(r));
+  const glb = readFileSync(file);
+  assert.equal(glb.subarray(0, 4).toString(), "glTF");
+  assert.equal(glb.readUInt32LE(8), glb.length);
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
+  assert.equal(json.nodes.length, 2);
+  assert.equal(json.meshes.length, 1, "both boxes share one mesh");
   await c.close();
 });
 

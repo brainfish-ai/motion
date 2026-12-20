@@ -23,6 +23,8 @@ description: Give any MCP client the Motion SDK docs, examples, schema, validato
 | `build_scene` | yes | no | Runs scene code in a child Node process and returns the JSON, validated and self-checked. |
 | `check_scene` | yes | no | The CPU [self-check](/docs/agents/self-check): open meshes, floating, clipping, framing and lighting, each with a fix and often a patch. |
 | `render_still` | yes | no | Renders one frame headless with the `motion-sdk` CLI and returns the PNG for the agent to look at. |
+| `studio_preview` | yes | no | Returns one PNG with the scene from the front, right, top and three-quarter angles, framed to its bounds in neutral clay shading. Checks proportions, placement and ground contact that the shot camera hides. |
+| `export_glb` | yes | no | Writes the scene evaluated at time `t` as a binary glTF file: one node per mesh instance, shared geometry written once. |
 | `render_video` | yes | no | Exports an MP4 or GIF with a preset or one of the scene's `exports`. |
 | `img2scene_compare` | yes | no | Scores a render against a reference photo with the [img2scene plugin](/docs/guides/plugins). |
 | `img2scene_mesh` | opt-in | no | Turns an image into a GLB with your image-to-3D backend. Listed only when `MOTION_IMG2MESH_CMD` or `MOTION_IMG2MESH_URL` is set. |

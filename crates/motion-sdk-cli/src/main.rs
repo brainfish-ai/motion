@@ -9,6 +9,8 @@
 //! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
+//! motion-sdk studio scene.json -o sheet.png                  # front/right/top/3/4 sheet
+//! motion-sdk glb scene.json -o scene.glb                     # evaluated scene as glTF
 //! motion-sdk lipsync line.wav --scene scene.json --track line --target hero -o scene.json
 //! motion-sdk assets search lamp post                         # the asset library
 //! motion-sdk plugins                                         # installed plugins
@@ -22,6 +24,7 @@
 
 mod assets;
 mod film;
+mod inspect;
 mod lipsync;
 
 use std::ffi::OsString;
@@ -132,6 +135,13 @@ enum Command {
     Film(film::FilmCommand),
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
+    /// A 2x2 inspection sheet of the scene at one time: front, right and
+    /// top orthographic views and a 3/4 perspective, framed on its bounds
+    /// and clay-lit. One GPU pass, or the software renderer without a GPU.
+    Studio(inspect::StudioArgs),
+    /// Write the scene at one time as a binary glTF (`.glb`): every drawn
+    /// mesh and instance with its world transform and material.
+    Glb(inspect::GlbArgs),
     /// Mouth cues (visemes) for a voice recording, for `timeline.lipsync`:
     /// printed as JSON, or written into a scene's track with `--scene`.
     /// Runs Rhubarb Lip Sync when it is installed, else a built-in
@@ -402,6 +412,8 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
         }
         Command::Film(cmd) => film::run(cmd),
         Command::Render(args) => render(args),
+        Command::Studio(args) => inspect::studio(args),
+        Command::Glb(args) => inspect::glb(args),
         Command::Lipsync(args) => lipsync::run(args),
         Command::Assets { command } => assets::run(command),
         Command::Plugins { json } => {
@@ -513,7 +525,7 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
         // Exit 2 like any other usage error from clap.
         let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
         eprintln!(
-            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, lipsync, plugins; plugins: {})",
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, studio, glb, lipsync, assets, plugins; plugins: {})",
             if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
         );
         return Ok(ExitCode::from(2));

@@ -119,6 +119,8 @@ pub mod splat;
 mod sprites;
 #[cfg(feature = "face")]
 pub mod strands;
+#[cfg(feature = "studio")]
+pub mod studio;
 mod targets;
 pub mod text;
 #[cfg(feature = "text3d")]
