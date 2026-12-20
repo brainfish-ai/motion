@@ -295,7 +295,7 @@ pub(super) fn placement(ctx: &Context, out: &mut Vec<Diagnostic>) -> Placement {
     let supports: Vec<usize> = spatial.clone();
     let boxes: Vec<Aabb> = supports.iter().map(|&k| parts[k].aabb).collect();
     let bvh = Bvh::build(&boxes);
-    let results: Vec<Option<Resting>> = map_ordered(&groups, 64, |(_, g)| {
+    let results: Vec<Option<Resting>> = map_ordered(&groups, 16, |(_, g)| {
         resting(ctx, g, &ground, ground_y, &supports, &bvh)
     });
     for ((_, g), res) in groups.iter().zip(results) {
@@ -784,7 +784,7 @@ pub(super) fn camera(ctx: &Context, focus: &[String], out: &mut Vec<Diagnostic>)
     let aspect = canvas.width.max(1) as f32 / canvas.height.max(1) as f32;
     let vp = cam.projection(aspect) * cam.view();
     let rects: Vec<Option<Rect>> =
-        map_ordered(parts, 64, |p| p.spatial().then(|| part_rect(p, &vp)));
+        map_ordered(parts, 16, |p| p.spatial().then(|| part_rect(p, &vp)));
     let checks: Vec<Option<FramingCheck>> = rects
         .iter()
         .map(|rect| {

@@ -334,7 +334,7 @@ pub fn self_check_with(
     }
 
     // World bounds and area need every vertex and triangle: parallel per part.
-    let world_facts: Vec<(Aabb, f64)> = map_ordered(&parts, 64, |p| match (&p.topo, p.finite) {
+    let world_facts: Vec<(Aabb, f64)> = map_ordered(&parts, 16, |p| match (&p.topo, p.finite) {
         (Some(t), true) => world_facts(t, p.world),
         _ => (Aabb::EMPTY, 0.0),
     });
