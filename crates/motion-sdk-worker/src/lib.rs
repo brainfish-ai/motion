@@ -748,7 +748,10 @@ impl Worker {
             None => {
                 let ok = s.final_report().is_ok();
                 let report = match (ok, motion_sdk_verify::parse_checks(&checks)) {
-                    (true, Ok(c)) => motion_sdk_verify::verify(s.stream.scene(), &c),
+                    (true, Ok(c)) => {
+                        let (scene, eval) = s.scene_and_evaluator();
+                        motion_sdk_verify::verify_with(scene, &c, Some(eval))
+                    }
                     // Same report the CLI gives for bad checks or an invalid scene.
                     _ => motion_sdk_verify::verify_str(&s.stream.document().to_string(), &checks),
                 };

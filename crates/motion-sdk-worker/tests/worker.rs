@@ -367,3 +367,43 @@ fn warm_renders_match_cold_renders() {
     );
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// Verify on the warm evaluator, kept in sync patch by patch, reports what
+/// a fresh verify of the same document does.
+#[test]
+fn warm_verify_matches_a_fresh_one() {
+    let mut w = cpu();
+    let mut doc = grid(40);
+    call(&mut w, "open", json!({"scene": doc.clone()}));
+    let checks = json!({"checks": [
+        {"moves": {"node": "n0", "direction": "up"}},
+        {"stays_in_frame": {"node": "g1"}},
+        {"stays_still": {"node": "n13"}},
+        {"rotates": {"node": "n21", "degrees": 90, "axis": "y"}},
+        {"visible": {"node": "n7"}},
+    ]});
+    let patches = [
+        json!([{"op": "replace", "path": "/nodes/n13/transform/position", "value": [2, 1, 0]}]),
+        json!([{"op": "add", "path": "/timeline/tracks/spin", "value": {"target": "n21", "property": "rotation",
+            "keyframes": [{"t": 0, "value": [0, 0, 0]}, {"t": 2, "value": [0, 120, 0]}]}}]),
+        json!([{"op": "replace", "path": "/camera/position", "value": [0, 4, 12]}]),
+        json!([{"op": "replace", "path": "/nodes/n7/mesh/geometry", "value": {"sphere": {"radius": 3}}}]),
+        json!([{"op": "add", "path": "/nodes/n7/visible", "value": false}]),
+        json!([{"op": "add", "path": "/nodes/extra", "value": {"parent": "g1", "mesh": {"geometry": {"box": {}}}}}]),
+        json!([{"op": "replace", "path": "/nodes/g1/transform/position", "value": [40, 0, 0]}]),
+        json!([{"op": "remove", "path": "/nodes/n21/parent"}]),
+    ];
+    for p in patches {
+        let r = call(&mut w, "patch", json!({"patch": p.clone()}));
+        assert_eq!(r["ok"], true, "{p} {r}");
+        let warm = call(&mut w, "verify", json!({"checks": checks.clone()}));
+        assert_eq!(warm["stats"]["memo"], false);
+        motion_sdk_spec::apply_patch(
+            &mut doc,
+            &serde_json::from_value::<Vec<_>>(p.clone()).unwrap(),
+        )
+        .unwrap();
+        let cold = motion_sdk_verify::verify_str(&doc.to_string(), &checks.to_string());
+        assert_eq!(warm["report"], serde_json::to_value(&cold).unwrap(), "{p}");
+    }
+}

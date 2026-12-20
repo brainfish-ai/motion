@@ -160,6 +160,13 @@ impl Session {
         self.evaluator.as_mut().expect("set above")
     }
 
+    /// The scene and its evaluator, caught up with every change.
+    pub fn scene_and_evaluator(&mut self) -> (&motion_sdk_spec::Scene, &Evaluator) {
+        self.evaluator();
+        let e = self.evaluator.as_ref().expect("set by evaluator()");
+        (self.stream.scene(), e)
+    }
+
     /// The nearest node hit by a ray at time `t`. The ray is either
     /// `origin` + `direction` in world space or a point on the canvas
     /// (`x`, `y` in 0..1 from the top left) through the camera.
