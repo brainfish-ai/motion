@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Content } from "./content.ts";
-import { buildScene, imageToMesh, img2sceneCompare, meshBackend, motionBin, outPath, renderStill, renderVideo, sceneFile, type LocalOptions } from "./local.ts";
+import { buildScene, formatSelfCheck, imageToMesh, img2sceneCompare, meshBackend, motionBin, outPath, renderStill, renderVideo, sceneFile, selfCheck, type LocalOptions } from "./local.ts";
 import { fail, sceneArg, sceneText, text } from "./server.ts";
 import { formatIssues, type Validator } from "./validate.ts";
 
@@ -28,26 +28,55 @@ async function image(path: string, extra: string) {
 export function registerLocalTools(server: McpServer, content: Content, validator: Validator, o: LocalOptions = {}): void {
   server.registerTool("build_scene", {
     title: "Build a TypeScript scene to JSON",
-    description: "Bundle and run scene code (TypeScript importing @motion-sdk/scene and its subpaths) in a child Node process on this machine, return the scene JSON its `default` or `scene` export produces, and validate it. Optionally write the JSON to a file for render tools.",
+    description: "Bundle and run scene code (TypeScript importing @motion-sdk/scene and its subpaths) in a child Node process on this machine, return the scene JSON its `default` or `scene` export produces, and validate it. When the motion-sdk CLI is installed it also self-checks the result (see `check_scene`). Optionally write the JSON to a file for render tools.",
     inputSchema: {
       code: z.string().min(1).describe("The scene module (TypeScript)."),
       files: z.record(z.string(), z.string()).optional().describe("Other modules it imports by relative path, e.g. {\"./character.ts\": \"...\"}."),
-      out: z.string().optional().describe("Also write the JSON here (a path on this machine)."),
+      out: z.string().optional().describe("Also write the JSON here (a path on this machine; model paths in the scene resolve relative to it)."),
       cwd: z.string().optional().describe("Working directory for the scene code (if it reads files)."),
+      check: z.boolean().optional().describe("Self-check the built scene with the CLI (default true when the CLI is installed)."),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, async ({ code, files, out, cwd }) => {
+  }, async ({ code, files, out, cwd, check }) => {
     try {
       const r = await buildScene(content, code, files, { cwd });
       const report = await validator(r.json, true);
       let path = "";
+      let scene: string | undefined;
       if (out) {
-        const p = await outPath(o, out, "scene", "json");
-        await writeFile(p, r.json);
-        path = `\nWrote ${p}`;
+        scene = await outPath(o, out, "scene", "json");
+        await writeFile(scene, r.json);
+        path = `\nWrote ${scene}`;
       }
       const issues = report.issues.length ? `\nValidation: ${report.issues.length} issue(s):\n${formatIssues(report)}` : "\nValidation: no issues.";
-      return text(`Built in ${r.ms} ms (${Buffer.byteLength(r.json)} bytes).${path}${issues}\n\n${r.json}`);
+      let checked = "";
+      if (check !== false && motionBin(o) && !report.issues.some((i) => i.severity === "error")) {
+        const c = await selfCheck(o, scene ?? (await sceneFile(o, { json: r.json })));
+        checked = `\n${formatSelfCheck(c)}`;
+      }
+      return text(`Built in ${r.ms} ms (${Buffer.byteLength(r.json)} bytes).${path}${issues}${checked}\n\n${r.json}`);
+    } catch (e) {
+      return fail(String((e as Error).message ?? e));
+    }
+  });
+
+  server.registerTool("check_scene", {
+    title: "Self-check a scene (no GPU)",
+    description: "Check a scene on the CPU with the native motion-sdk CLI before rendering: per-part mesh topology (watertight, boundary and non-manifold edges with a point on the first hole, components, genus, volume, world bounds), placement (floating above or sunk into what should hold it, parts passing through each other, near gaps, zero or NaN transforms) and camera (share of each part in frame, cut frame edges, coverage, what the centre ray hits, focus nodes out of frame, cropped, tiny or blocked, nothing lit). Every diagnostic has a node, a JSON Pointer, a code, a fix and often a ready RFC 6902 patch. Fast (milliseconds for most scenes). Needs the motion-sdk CLI (MOTION_SDK_BIN or PATH).",
+    inputSchema: {
+      scene: sceneArg.optional(),
+      scenePath: scenePathArg,
+      t: z.number().min(0).optional().describe("Scene time in seconds (default 0)."),
+      focus: z.array(z.string()).optional().describe("Node ids that must be well framed (with their children)."),
+      parts: z.boolean().optional().describe("Include the per-part metrics (topology, world bounds, framing) in the JSON (default false: summary, camera and diagnostics only)."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    try {
+      const scene = await sceneInput(o, a);
+      const r = await selfCheck(o, scene, a);
+      const json = a.parts ? r : { ...r, parts: undefined };
+      return text(`${formatSelfCheck(r)}\n\n${JSON.stringify(json)}`);
     } catch (e) {
       return fail(String((e as Error).message ?? e));
     }

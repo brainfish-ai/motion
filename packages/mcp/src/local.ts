@@ -181,6 +181,43 @@ export async function renderVideo(o: LocalOptions, scene: string, a: { format?: 
 }
 
 // ---------------------------------------------------------------------------
+// Self-check through the native CLI (CPU only, no GPU).
+
+/** A trimmed view of the CLI's `SelfCheckReport` (schema/self-check.schema.json). */
+export interface SelfCheck {
+  ok: boolean;
+  summary: { parts: number; triangles: number; watertight: number; open: number; in_frame: number; errors: number; warnings: number };
+  diagnostics: { severity: string; code: string; path: string; node?: string; other?: string; message: string; suggested_fix: string; patch?: unknown[] }[];
+  parts: unknown[];
+  [key: string]: unknown;
+}
+
+export async function selfCheck(o: LocalOptions, scene: string, a: { t?: number; focus?: string[] } = {}): Promise<SelfCheck> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("check needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const args = ["check", scene, "--json", "--t", String(a.t ?? 0)];
+  if (a.focus?.length) args.push("--focus", a.focus.join(","));
+  const r = await run(bin, args, { timeout: 120_000 });
+  try {
+    return JSON.parse(r.stdout) as SelfCheck;
+  } catch {
+    throw new Error(`motion-sdk check failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  }
+}
+
+/** Diagnostics one per line with their fix and patch, then the totals. */
+export function formatSelfCheck(r: SelfCheck): string {
+  const lines = r.diagnostics.map((d) => {
+    const who = d.node ? ` ${d.node}${d.other ? ` / ${d.other}` : ""}` : "";
+    const patch = d.patch?.length ? `\n  patch: ${JSON.stringify(d.patch)}` : "";
+    return `${d.severity} ${d.code}${who} at ${d.path || "/"}: ${d.message}\n  fix: ${d.suggested_fix}${patch}`;
+  });
+  const s = r.summary;
+  lines.push(`Self-check ${r.ok ? "ok" : "failed"}: ${s.parts} parts, ${s.triangles} triangles, ${s.watertight} watertight, ${s.open} open, ${s.in_frame} in frame; ${s.errors} errors, ${s.warnings} warnings.`);
+  return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------
 // img2scene.
 
 export async function img2sceneCompare(o: LocalOptions, scene: string, reference: string, a: { t?: number; sheet?: string }): Promise<{ report: unknown; sheet: string }> {
