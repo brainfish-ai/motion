@@ -11,7 +11,10 @@ use motion_sdk_render::controlnet::{ControlNetFrame, ControlNetOptions};
 use motion_sdk_render::{Image, RenderOptions, Renderer};
 use motion_sdk_spec::{ExportFormat, ExportTarget, Quality, ResolvedExport, Scene};
 
-use crate::{gif, mp4_sink, png_seq, resolve, ExportError, ExportOptions, ExportReport, FrameSink};
+use crate::{
+    gif, mp4_sink, png_seq, resolve, ExportError, ExportOptions, ExportReport, FrameSink,
+    SinkThread,
+};
 
 /// Individual ControlNet pass selector.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -238,7 +241,7 @@ pub fn export_controlnet(
         }
     }
 
-    let mut sinks: Vec<(ControlNetPassKind, PathBuf, Box<dyn FrameSink>)> =
+    let mut sinks: Vec<(ControlNetPassKind, PathBuf, SinkThread)> =
         Vec::with_capacity(mode.passes.len());
     let mut encoder_name = String::new();
 
@@ -276,7 +279,7 @@ pub fn export_controlnet(
         if encoder_name.is_empty() {
             encoder_name = enc;
         }
-        sinks.push((pass, path, sink));
+        sinks.push((pass, path, SinkThread::spawn(sink, 2)));
     }
 
     for i in 0..frames {
@@ -284,9 +287,9 @@ pub fn export_controlnet(
         let t0 = Instant::now();
         let cf = renderer.render_controlnet(t, ro, &cn)?;
         render_secs += t0.elapsed().as_secs_f64();
+        // Each pass encodes on its own thread while the next frame renders.
         for (pass, _, sink) in &mut sinks {
-            let img = pass.extract(&cf, cn.gutter);
-            sink.push(&img)?;
+            sink.push(pass.extract(&cf, cn.gutter))?;
         }
     }
 

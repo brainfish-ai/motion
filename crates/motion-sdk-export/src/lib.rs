@@ -34,6 +34,11 @@ use motion_sdk_spec::{ExportFormat, ExportTarget, Quality, ResolvedExport, Scene
 /// Receives finished frames in order, on the encoder thread.
 pub trait FrameSink: Send {
     fn push(&mut self, frame: &Image) -> Result<(), ExportError>;
+    /// [`FrameSink::push`] for a frame the caller no longer needs, so sinks
+    /// that hand frames to other threads can skip the copy.
+    fn push_owned(&mut self, frame: Image) -> Result<(), ExportError> {
+        self.push(&frame)
+    }
     /// Flush and close the output.
     fn finish(self: Box<Self>) -> Result<(), ExportError>;
 }
@@ -230,38 +235,79 @@ fn gif_palette(
 fn run_pipeline(
     source: &mut FrameRenderer<'_>,
     frames: u64,
-    mut sink: Box<dyn FrameSink>,
+    sink: Box<dyn FrameSink>,
 ) -> Result<f64, ExportError> {
     // A few frames in flight bounds memory while keeping both sides busy.
-    let (tx, rx) = mpsc::sync_channel::<Image>(3);
-    std::thread::scope(|s| {
-        let encoder = s.spawn(move || -> Result<(), ExportError> {
+    let mut encoder = SinkThread::spawn(sink, 3);
+    let mut render_secs = 0.0;
+    for i in 0..frames {
+        let t = Instant::now();
+        let frame = match source.frame(i) {
+            Ok(f) => f,
+            Err(e) => {
+                // The render error is the one worth reporting.
+                let _ = encoder.finish();
+                return Err(e);
+            }
+        };
+        render_secs += t.elapsed().as_secs_f64();
+        encoder.push(frame)?;
+    }
+    encoder.finish().map(|()| render_secs)
+}
+
+/// A [`FrameSink`] running on its own thread behind a bounded queue, so
+/// encoding frame `n` overlaps rendering frame `n + 1`.
+pub(crate) struct SinkThread {
+    tx: Option<mpsc::SyncSender<Image>>,
+    thread: Option<std::thread::JoinHandle<Result<(), ExportError>>>,
+}
+
+impl SinkThread {
+    pub(crate) fn spawn(mut sink: Box<dyn FrameSink>, depth: usize) -> Self {
+        let (tx, rx) = mpsc::sync_channel::<Image>(depth);
+        let thread = std::thread::spawn(move || -> Result<(), ExportError> {
             for frame in rx {
-                sink.push(&frame)?;
+                sink.push_owned(frame)?;
             }
             sink.finish()
         });
-        let mut render_secs = 0.0;
-        let mut result = Ok(());
-        for i in 0..frames {
-            let t = Instant::now();
-            let frame = match source.frame(i) {
-                Ok(f) => f,
-                Err(e) => {
-                    result = Err(e);
-                    break;
-                }
-            };
-            render_secs += t.elapsed().as_secs_f64();
-            // A send error means the encoder stopped; its error is reported below.
-            if tx.send(frame).is_err() {
-                break;
-            }
+        Self {
+            tx: Some(tx),
+            thread: Some(thread),
         }
-        drop(tx);
-        let encoded = encoder
-            .join()
-            .unwrap_or_else(|_| Err(ExportError::Encode("encoder thread panicked".into())));
-        result.and(encoded).map(|()| render_secs)
-    })
+    }
+
+    pub(crate) fn push(&mut self, frame: Image) -> Result<(), ExportError> {
+        let sent = self.tx.as_ref().is_some_and(|tx| tx.send(frame).is_ok());
+        if sent {
+            return Ok(());
+        }
+        // The encoder stopped early: report why.
+        match self.join() {
+            Ok(()) => Err(ExportError::Encode("encoder stopped early".into())),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Wait for every queued frame to be encoded and close the output.
+    pub(crate) fn finish(mut self) -> Result<(), ExportError> {
+        self.join()
+    }
+
+    fn join(&mut self) -> Result<(), ExportError> {
+        self.tx = None;
+        match self.thread.take() {
+            Some(t) => t
+                .join()
+                .unwrap_or_else(|_| Err(ExportError::Encode("encoder thread panicked".into()))),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Drop for SinkThread {
+    fn drop(&mut self) {
+        let _ = self.join();
+    }
 }
