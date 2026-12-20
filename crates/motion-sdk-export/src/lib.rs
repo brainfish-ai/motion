@@ -13,6 +13,7 @@ pub mod controlnet;
 mod error;
 pub mod frames;
 pub mod gif;
+pub mod glb;
 pub mod lipsync;
 pub mod loop_check;
 pub mod mp4;

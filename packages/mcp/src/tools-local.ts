@@ -6,7 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Content } from "./content.ts";
-import { buildScene, imageToMesh, img2sceneCompare, meshBackend, motionBin, outPath, renderStill, renderVideo, sceneFile, type LocalOptions } from "./local.ts";
+import { buildScene, exportGlb, imageToMesh, img2sceneCompare, meshBackend, motionBin, outPath, renderStill, renderVideo, sceneFile, studioPreview, type LocalOptions } from "./local.ts";
 import { fail, sceneArg, sceneText, text } from "./server.ts";
 import { formatIssues, type Validator } from "./validate.ts";
 
@@ -70,6 +70,48 @@ export function registerLocalTools(server: McpServer, content: Content, validato
       const scene = await sceneInput(o, a);
       const r = await renderStill(o, scene, a);
       return image(r.path, `Rendered ${r.path} (${r.bytes} bytes). ${r.log.split("\n").pop() ?? ""}`);
+    } catch (e) {
+      return fail(String((e as Error).message ?? e));
+    }
+  });
+
+  server.registerTool("studio_preview", {
+    title: "Look at a scene from four sides",
+    description: "Render a 2x2 inspection sheet of the scene at time t: front, right and top orthographic views at one shared scale, plus a three-quarter perspective view, all framed to the scene bounds in neutral clay shading under a fixed studio light (materials only tint). Use it to check proportions, placement, contact with the ground and parts hidden from the scene camera; use render_still for the shot itself. Runs on the GPU in one pass, or on the CPU without one. Needs the motion-sdk CLI (MOTION_SDK_BIN or PATH).",
+    inputSchema: {
+      scene: sceneArg.optional(),
+      scenePath: scenePathArg,
+      t: z.number().min(0).optional().describe("Scene time in seconds (default 0)."),
+      size: z.number().int().min(64).max(2048).optional().describe("Sheet width and height in pixels (default 768)."),
+      labels: z.boolean().optional().describe("Label each quadrant (default true)."),
+      out: z.string().optional().describe("Write the PNG here (default a new file in MOTION_MCP_OUT or the temp dir)."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    try {
+      const scene = await sceneInput(o, a);
+      const r = await studioPreview(o, scene, a);
+      return image(r.path, `Studio sheet ${r.path} (${r.bytes} bytes). Quadrants: front (top left), right (top right), top (bottom left), three-quarter (bottom right).\n${JSON.stringify(r.summary)}`);
+    } catch (e) {
+      return fail(String((e as Error).message ?? e));
+    }
+  });
+
+  server.registerTool("export_glb", {
+    title: "Export the scene at a time as GLB",
+    description: "Write the scene evaluated at time t (animation, rigs and instancing applied) as a binary glTF 2.0 file on this machine: one node per mesh instance with its world matrix, shared geometry written once, base color, metalness, roughness and emissive per material. Text, particles and splats are not exported. Needs the motion-sdk CLI (MOTION_SDK_BIN or PATH).",
+    inputSchema: {
+      scene: sceneArg.optional(),
+      scenePath: scenePathArg,
+      t: z.number().min(0).optional().describe("Scene time in seconds (default 0)."),
+      out: z.string().optional().describe("Write the .glb here (default a new file in MOTION_MCP_OUT or the temp dir)."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    try {
+      const scene = await sceneInput(o, a);
+      const r = await exportGlb(o, scene, a);
+      return text(`Wrote ${r.path} (${r.bytes} bytes).\n${JSON.stringify(r.summary, null, 1)}`);
     } catch (e) {
       return fail(String((e as Error).message ?? e));
     }

@@ -834,12 +834,16 @@ name = "motion-sdk-export"
 version = "0.6.0"
 dependencies = [
  "ab_glyph",
+ "bytemuck",
  "color_quant 2.0.0",
+ "criterion",
  "gif",
+ "motion-sdk-assets",
  "motion-sdk-render",
  "motion-sdk-spec",
  "openh264",
  "serde_json",
+ "zmij",
 ]
 
 [[package]]

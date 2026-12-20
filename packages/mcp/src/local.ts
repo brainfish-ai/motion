@@ -164,6 +164,37 @@ export async function renderStill(o: LocalOptions, scene: string, a: { t?: numbe
   return { path: out, bytes: (await stat(out)).size, log: (r.stdout + r.stderr).trim() };
 }
 
+/** The 2x2 inspection sheet (front, right, top, three-quarter) from `motion-sdk studio`. */
+export async function studioPreview(o: LocalOptions, scene: string, a: { t?: number; size?: number; labels?: boolean; out?: string }): Promise<{ path: string; bytes: number; summary: unknown }> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("studio_preview needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const out = await outPath(o, a.out, "studio", "png");
+  const size = String(a.size ?? 768);
+  const args = ["studio", scene, "--t", String(a.t ?? 0), "-o", out, "--width", size, "--height", size, "--json"];
+  if (a.labels === false) args.push("--no-labels");
+  const r = await run(bin, args, { timeout: 180_000 });
+  if (r.code !== 0 || !existsSync(out)) throw new Error(`motion-sdk studio failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  return { path: out, bytes: (await stat(out)).size, summary: parseSummary(r.stdout) };
+}
+
+/** The scene evaluated at `t` as a binary glTF file, from `motion-sdk glb`. */
+export async function exportGlb(o: LocalOptions, scene: string, a: { t?: number; out?: string }): Promise<{ path: string; bytes: number; summary: unknown }> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("export_glb needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const out = await outPath(o, a.out, "scene", "glb");
+  const r = await run(bin, ["glb", scene, "--t", String(a.t ?? 0), "-o", out, "--json"], { timeout: 180_000 });
+  if (r.code !== 0 || !existsSync(out)) throw new Error(`motion-sdk glb failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  return { path: out, bytes: (await stat(out)).size, summary: parseSummary(r.stdout) };
+}
+
+function parseSummary(stdout: string): unknown {
+  try {
+    return JSON.parse(stdout);
+  } catch {
+    return stdout.trim();
+  }
+}
+
 export async function renderVideo(o: LocalOptions, scene: string, a: { format?: "mp4" | "gif"; preset?: string; export?: string; width?: number; height?: number; fps?: number; start?: number; duration?: number; out?: string }): Promise<{ path: string; bytes: number; log: string }> {
   const bin = motionBin(o);
   if (!bin) throw new Error("render needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
