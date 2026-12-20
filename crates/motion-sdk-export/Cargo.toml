@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "print", "shader-graph", "face", "film"] }
-motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "meshopt", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "splat", "contact", "outdoor", "model-materials", "gpu-skin", "humanoid", "shader-graph", "face", "film", "motion-blur", "lit-particles", "controlnet"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "meshopt", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "splat", "contact", "outdoor", "model-materials", "gpu-skin", "humanoid", "shader-graph", "face", "film", "motion-blur", "lit-particles", "controlnet", "studio"] }
 ab_glyph.workspace = true
 gif.workspace = true
 color_quant.workspace = true

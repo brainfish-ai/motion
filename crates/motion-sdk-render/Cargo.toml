@@ -28,7 +28,7 @@ jpeg-decoder = { version = "0.3", default-features = false }
 image-webp = "0.2"
 
 [features]
-default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet"]
+default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet", "studio"]
 # Sun-lit, shadowed volumetric particles (`particles.lit`, `preset: "dust"`).
 # Native, authoring, WebGL2 and opt-in browser bundles keep it; the lean player
 # leaves it out and the loader sends lit-particle scenes to the authoring bundle.
@@ -128,6 +128,9 @@ fur = ["motion-sdk-spec/fur", "models", "meshopt", "wireframe"]
 # `webgpu-controlnet`/`webgl-controlnet` bundles; left out of default browser
 # bundles so they stay at +0 bytes.
 controlnet = ["models", "motion-sdk-spec/humanoid"]
+# Studio 4-view inspection sheet (`studio` module) and the scene mesh
+# collection the GLB exporter shares. Native tools only; no browser bundle.
+studio = ["models"]
 
 [lints]
 workspace = true
