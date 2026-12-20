@@ -1305,25 +1305,7 @@ impl Renderer {
         // once, not after every model.
         let parsed: Vec<Result<crate::model::Model, String>> = missing
             .par_iter()
-            .map(|src| {
-                let path = base.join(src.trim());
-                let bytes = match src.trim().strip_prefix("data:") {
-                    Some(rest) => rest
-                        .split_once(";base64,")
-                        .and_then(|(_, d)| crate::texture::base64(d))
-                        .ok_or_else(|| "data URI is not base64".to_string()),
-                    None if src.starts_with("http://") || src.starts_with("https://") => Err(
-                        "URLs load in the browser only; download the model and use a path".into(),
-                    ),
-                    None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
-                };
-                let dir = path.parent().unwrap_or(base).to_path_buf();
-                let mut files = |uri: &str| {
-                    std::fs::read(dir.join(uri))
-                        .map_err(|e| format!("{}: {e}", dir.join(uri).display()))
-                };
-                bytes.and_then(|b| crate::model::Model::parse(&b, &mut files))
-            })
+            .map(|src| crate::model::Model::read(src, base))
             .collect();
         let expanded = scene.expanded();
         let mut changed = false;
