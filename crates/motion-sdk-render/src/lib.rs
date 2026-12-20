@@ -80,6 +80,8 @@ mod specialize_tests {
 mod bloom;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod bvh;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod bvh_compute;
 mod clip;
 #[cfg(feature = "controlnet")]
 pub mod controlnet;
