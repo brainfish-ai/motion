@@ -922,6 +922,7 @@ dependencies = [
  "glam",
  "motion-sdk-core",
  "motion-sdk-spec",
+ "rayon",
  "schemars",
  "serde",
  "serde_json",

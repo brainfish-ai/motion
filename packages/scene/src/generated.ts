@@ -10698,3 +10698,382 @@ export interface NodeTraceData {
    */
   scale: Vec3[];
 }
+
+/**
+ * Mesh topology, placement and camera diagnostics with fixes, from `motion-sdk check --json`
+ */
+export interface SelfCheckReport {
+  /**
+   * The camera at `t` and what it sees (absent when the scene does not
+   * validate).
+   */
+  camera?: CameraCheck | null;
+  /**
+   * Geometry, placement, framing and lighting problems: errors first,
+   * then warnings, each in node order.
+   */
+  diagnostics: Diagnostic[];
+  /**
+   * No errors: the scene validates and nothing blocks the shot.
+   * Warnings may remain.
+   */
+  ok: boolean;
+  /**
+   * One entry per mesh node, in node order.
+   */
+  parts: PartCheck[];
+  summary: SelfCheckSummary;
+  /**
+   * Scene time the spatial and camera checks ran at, in seconds.
+   */
+  t: number;
+  /**
+   * Final-mode validation issues of the scene document.
+   */
+  validation: Issue[];
+}
+
+/**
+ * The camera at `t`.
+ */
+export interface CameraCheck {
+  /**
+   * Distance to that hit, in metres.
+   */
+  center_distance?: number | null;
+  /**
+   * The part the ray through the centre of the frame hits first.
+   */
+  center_hit?: string | null;
+  far: number;
+  /**
+   * Vertical field of view in degrees (perspective).
+   */
+  fov: number;
+  /**
+   * A closed part the camera sits inside.
+   */
+  inside?: string | null;
+  near: number;
+  /**
+   * Visible parts at least partly in frame.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  parts_in_frame: number;
+  position: Vec3;
+  target: Vec3;
+}
+
+/**
+ * One problem, written for an agent to act on.
+ */
+export interface Diagnostic {
+  /**
+   * World point where it happens (a hole's rim, a crossing, a gap).
+   */
+  at?: Vec3 | null;
+  code: SelfCheckCode;
+  message: string;
+  /**
+   * The node it is about.
+   */
+  node?: string | null;
+  /**
+   * The other node involved (clipping, gaps, occlusion, support).
+   */
+  other?: string | null;
+  /**
+   * The fix as RFC 6902 operations, when it is a plain edit.
+   */
+  patch?: unknown[] | null;
+  /**
+   * JSON Pointer to what to change (`/nodes/<id>`, `/camera`,
+   * `/lighting`).
+   */
+  path: string;
+  severity: Severity;
+  /**
+   * A concrete correction.
+   */
+  suggested_fix: string;
+}
+
+export type FrameEdge = "left" | "right" | "top" | "bottom" | "near" | "far";
+
+/**
+ * Where a part lands in the frame.
+ */
+export interface FramingCheck {
+  /**
+   * Entirely behind the camera.
+   */
+  behind_camera: boolean;
+  /**
+   * Frame edges the part crosses: `left`, `right`, `top`, `bottom`, and
+   * `near` / `far` when the camera's clipping planes cut it.
+   */
+  clipped_edges: FrameEdge[];
+  /**
+   * Share of the frame the part's screen bounds cover, 0..1 (rough: the
+   * projected box, not the silhouette).
+   */
+  coverage: number;
+  /**
+   * Share of the part's screen bounds inside the frame, 0..1.
+   */
+  in_frame_pct: number;
+}
+
+/**
+ * Tier 1: topology from a welded edge map.
+ */
+export interface MeshCheck {
+  /**
+   * Edges used by one triangle: the rims of holes.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  boundary_edges: number;
+  /**
+   * Separate connected pieces.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  components: number;
+  /**
+   * Triangles dropped for repeated vertices, no area or bad indices.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  degenerate_triangles: number;
+  /**
+   * Handles of a closed mesh (0 for a sphere or box, 1 for a torus).
+   */
+  genus?: number | null;
+  /**
+   * Edges whose two faces wind the same way along them (one is flipped).
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  inconsistent_edges: number;
+  /**
+   * Vertices with NaN or infinite coordinates.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  non_finite_vertices: number;
+  /**
+   * Edges used by three or more triangles.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  non_manifold_edges: number;
+  /**
+   * Open by design (plane, terrain, blade, 2D shape, hair): holes and
+   * volume are not reported as problems.
+   */
+  surface: boolean;
+  /**
+   * Surface area in the geometry's own units.
+   */
+  surface_area: number;
+  /**
+   * Triangles kept (finite and with area).
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  triangles: number;
+  /**
+   * Vertices after welding equal positions.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  vertices: number;
+  /**
+   * Signed volume in the geometry's own units (closed meshes only;
+   * negative when the faces point inward).
+   */
+  volume?: number | null;
+  /**
+   * Closed: no boundary, non-manifold or inconsistently wound edges.
+   */
+  watertight: boolean;
+}
+
+/**
+ * One mesh node.
+ */
+export interface PartCheck {
+  /**
+   * Where it lands in the frame at `t`.
+   */
+  framing?: FramingCheck | null;
+  /**
+   * Geometry kind, e.g. `box` or `model`.
+   */
+  geometry: string;
+  /**
+   * Copies drawn by `mesh.instances` (spatial checks skip instanced
+   * nodes).
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  instances?: number | null;
+  /**
+   * Topology of the mesh in its own space (absent when the geometry
+   * could not be built, e.g. a missing model file).
+   */
+  mesh?: MeshCheck | null;
+  /**
+   * Animated around `t` (position, rotation or scale change), so
+   * resting checks and position fixes are skipped.
+   */
+  moving: boolean;
+  node: string;
+  /**
+   * JSON Pointer to the node, e.g. `/nodes/table_top`. Nodes generated
+   * by prefabs and repeats point at the node that made them.
+   */
+  path: string;
+  /**
+   * Drawn at `t` (visible, not fully transparent).
+   */
+  visible: boolean;
+  /**
+   * Placement in the world at `t`.
+   */
+  world?: WorldCheck | null;
+}
+
+/**
+ * Stable diagnostic codes.
+ *
+ * - `"invalid_scene"`: The scene does not validate, so nothing else was checked.
+ * - `"unknown_focus"`: A `focus` id is not a node of the scene.
+ * - `"non_finite_transform"`: A transform evaluates to NaN or infinity.
+ * - `"degenerate_transform"`: A scale of zero (or a flattening rotation) collapses the mesh.
+ * - `"missing_mesh"`: The geometry could not be built (e.g. a model file is missing).
+ * - `"open_mesh"`: A model has holes: boundary edges where it should be closed.
+ * - `"non_manifold_mesh"`: Edges shared by three or more faces.
+ * - `"inconsistent_winding"`: Neighbouring faces wind in opposite directions.
+ * - `"inside_out"`: A closed mesh's faces point inward (negative volume).
+ * - `"degenerate_triangles"`: Triangles with no area, repeated vertices or non-finite positions.
+ * - `"floating"`: An object hovers just above the surface below it.
+ * - `"below_ground"`: An object sinks into the ground.
+ * - `"clipping"`: Two separate objects pass through each other, or one is hidden inside the other.
+ * - `"near_gap"`: Two separate objects almost touch: a sliver of light shows between them.
+ * - `"nothing_in_frame"`: No visible part is in frame.
+ * - `"out_of_frame"`: A focus node is entirely out of frame.
+ * - `"cropped"`: A focus node is cut by a frame edge.
+ * - `"subject_too_small"`: A focus node covers a tiny share of the frame.
+ * - `"subject_occluded"`: Another part blocks the camera's view of a focus node.
+ * - `"near_clipped"`: The camera's near plane cuts into a part.
+ * - `"camera_inside_mesh"`: The camera sits inside a closed part.
+ * - `"unlit"`: Nothing lights the scene: no lights or rig, no sky, no emissive material.
+ */
+export type SelfCheckCode = "invalid_scene" | "unknown_focus" | "non_finite_transform" | "degenerate_transform" | "missing_mesh" | "open_mesh" | "non_manifold_mesh" | "inconsistent_winding" | "inside_out" | "degenerate_triangles" | "floating" | "below_ground" | "clipping" | "near_gap" | "nothing_in_frame" | "out_of_frame" | "cropped" | "subject_too_small" | "subject_occluded" | "near_clipped" | "camera_inside_mesh" | "unlit";
+
+/**
+ * Counts over the whole scene.
+ */
+export interface SelfCheckSummary {
+  /**
+   * Range: min 0.
+   * Integer.
+   */
+  errors: number;
+  /**
+   * Visible parts at least partly inside the frame.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  in_frame: number;
+  /**
+   * Distinct geometries analysed (parts sharing a geometry share one).
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  meshes: number;
+  /**
+   * Parts whose mesh has holes or bad edges and is not a surface by
+   * design.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  open: number;
+  /**
+   * Mesh nodes checked.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  parts: number;
+  /**
+   * Triangles over all distinct geometries.
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  triangles: number;
+  /**
+   * Range: min 0.
+   * Integer.
+   */
+  warnings: number;
+  /**
+   * Parts whose mesh is closed (every edge shared by exactly two
+   * consistently wound faces).
+   *
+   * Range: min 0.
+   * Integer.
+   */
+  watertight: number;
+}
+
+/**
+ * Placement in world space.
+ */
+export interface WorldCheck {
+  bbox_max: Vec3;
+  /**
+   * World axis-aligned bounds of the mesh.
+   */
+  bbox_min: Vec3;
+  /**
+   * Distance from the bottom of the part's object down to what holds it
+   * up, when it rests on something within reach.
+   */
+  floating_gap?: number | null;
+  /**
+   * A point on the first hole's rim, for open meshes that should be
+   * closed.
+   */
+  open_at?: Vec3 | null;
+  /**
+   * `bbox_max - bbox_min`: width, height and depth in metres.
+   */
+  size: Vec3;
+  /**
+   * Surface area in square metres.
+   */
+  surface_area: number;
+  /**
+   * Signed volume in cubic metres, for closed meshes (negative means
+   * the faces point inward).
+   */
+  volume?: number | null;
+}

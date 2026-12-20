@@ -17,6 +17,7 @@ serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
 serde_path_to_error.workspace = true
+rayon.workspace = true
 
 [lints]
 workspace = true
