@@ -1,0 +1,139 @@
+---
+title: Self-Check
+description: A CPU check of what a scene actually builds. It finds holes in meshes, props floating or sunk, objects passing through each other, subjects out of frame and missing light, and gives each one a fix and a patch.
+---
+
+`validate` checks that a scene is well formed and `verify` checks that it moves the way the brief asked. `check` looks at what the scene builds: the meshes, where they sit and what the camera sees. It catches the mistakes an agent can't see without rendering and looking. A mug hovers a few centimetres above the table. A chair is pushed into it. A model has a hole. The subject is behind the camera. Nothing lights the set.
+
+It runs on the CPU with no GPU, using the renderer's own geometry builders and glTF reader, so it sees the same triangles that get drawn. A typical scene checks in well under a millisecond once its meshes are analysed, so an agent can run it after every edit.
+
+## Run It
+
+```bash title="Terminal"
+motion-sdk check scene.json
+motion-sdk check scene.json --json --focus hero,title --t 2.5
+```
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Print the machine-readable report (schema: [`schema/self-check.schema.json`](https://github.com/brainfish-ai/motion/blob/main/schema/self-check.schema.json)). |
+| `--t <T>` | Scene time in seconds for placement and framing. Defaults to `0`. |
+| `--focus <a,b>` | Nodes that must be well framed, with their children. Each one gets warnings when it is out of frame, cropped, tiny or blocked. |
+| `--strict` | Exit `1` on warnings too. |
+| `--jobs <N>` | Threads for the checks. Defaults to one per core. The report does not depend on it. |
+
+The scene is validated in final mode first. If it doesn't validate, the report has one `invalid_scene` error and the validation issues. The exit code is `1` when there's an error (or any warning, with `--strict`).
+
+From Node, `selfCheck()` in `@motion-sdk/scene/verify` runs the CLI and returns the typed `SelfCheckReport`:
+
+```ts title="loop.ts"
+import { selfCheck, formatDiagnostics } from "@motion-sdk/scene/verify"
+
+const report = await selfCheck(scene, { focus: ["hero"] })
+if (report.diagnostics.length) agent.send(formatDiagnostics(report))
+```
+
+Agents on the [MCP server](/docs/agents/mcp) call `check_scene`, and `build_scene` runs the same check on what it builds.
+
+## A Report
+
+A mug 4 cm above a table, a chair pushed into the table, and a lamp the camera can't see:
+
+```text title="motion-sdk check room.json --focus table,lamp"
+warning[clipping] chair / table at `/nodes/chair`: `chair` and `table` pass through each other (overlap up to 0.150)
+  fix: move them apart until the surfaces just touch; if they are one object, parent them under one node (`"parent": "chair"`)
+warning[out_of_frame] lamp at `/nodes/lamp`: focus `lamp` is out of frame
+  fix: aim the camera at `lamp`
+warning[floating] mug / table at `/nodes/mug`: `mug` floats 0.040 above `table`
+  fix: lower it by 0.040 so it rests on what is below
+ok: 5 part(s), 5 mesh(es), 10202 triangle(s), 4 watertight, 0 open, 4 in frame; 0 error(s), 3 warning(s)
+```
+
+With `--json`, each diagnostic has a `severity`, a `code`, the `node` (and the `other` node for pairs), a JSON Pointer `path`, a `message`, a `suggested_fix`, the world point `at` where it happens and, when the fix is a single edit, a ready RFC 6902 `patch`:
+
+```jsonc title="diagnostics[2]"
+{
+  "severity": "warning",
+  "code": "floating",
+  "path": "/nodes/mug",
+  "node": "mug",
+  "other": "table",
+  "message": "`mug` floats 0.040 above `table`",
+  "suggested_fix": "lower it by 0.040 so it rests on what is below",
+  "at": [0.25, 0.84, 0.0],
+  "patch": [{ "op": "replace", "path": "/nodes/mug/transform/position", "value": [0.3, 0.86, 0.0] }]
+}
+```
+
+`parts` has the measurements behind every diagnostic, one entry per mesh node:
+
+```jsonc title="parts[] for the mug"
+{
+  "node": "mug",
+  "path": "/nodes/mug",
+  "geometry": "cylinder",
+  "visible": true,
+  "moving": false,
+  "mesh": {
+    "vertices": 578, "triangles": 1152, "watertight": true, "surface": false,
+    "boundary_edges": 0, "non_manifold_edges": 0, "inconsistent_edges": 0,
+    "degenerate_triangles": 0, "non_finite_vertices": 0,
+    "components": 1, "genus": 0, "volume": 0.000941, "surface_area": 0.0534
+  },
+  "world": {
+    "bbox_min": [0.25, 0.84, -0.05], "bbox_max": [0.35, 0.96, 0.05], "size": [0.1, 0.12, 0.1],
+    "volume": 0.000941, "surface_area": 0.0534, "floating_gap": 0.04
+  },
+  "framing": { "in_frame_pct": 100.0, "coverage": 0.0007, "clipped_edges": [], "behind_camera": false }
+}
+```
+
+`camera` has the evaluated camera, how many parts are in frame, and what the ray through the centre of the frame hits first (`center_hit`, `center_distance`).
+
+## How It Works
+
+The check runs in two tiers.
+
+**Tier 1: topology**, once per distinct geometry, in the mesh's own space. Vertices are welded by position first, because generated meshes split vertices along seams. Then it counts the edges each triangle shares: one face on an edge is a hole (`boundary_edges`, `open_at`), three or more is non-manifold, and two faces running the same way along an edge means one is flipped. It also measures connected components, the Euler characteristic and genus, signed volume and surface area, and builds a bounding volume hierarchy over the triangles for Tier 2.
+
+**Tier 2: placement and camera**, at time `t`. Every part's world box comes from its transformed vertices. Parts are grouped into objects by their authored parent, so a table's legs and top count as one table.
+
+- **Floating** casts rays straight down from the lowest vertices of each object and reports a gap of more than 1% of its height (up to half its height) above the surface or ground below. The patch moves the object's own root.
+- **Clipping** tests the triangles of two overlapping objects against each other through both hierarchies, and then checks whether one is buried inside the other.
+- **Near gap** looks for objects that almost touch side by side, confirmed by rays to both surfaces.
+- **Framing** projects each part's box (or its exact vertices) into the camera, clipped at the near plane. It reports how much is in frame, which frame edges cut it and how much of the frame it covers. A ray through the centre of the frame finds what the camera is looking at, and a ray to each focus node finds what blocks it.
+
+Distinct meshes, parts and pairs are checked in parallel on large scenes. Small scenes stay on one thread, because handing out tiny jobs costs more than it saves. The report is the same with any number of threads.
+
+## Codes
+
+| Code | Severity | Means |
+| --- | --- | --- |
+| `invalid_scene` | error | The scene doesn't validate, so nothing else was checked. |
+| `unknown_focus` | error | A `--focus` id is not a node. |
+| `non_finite_transform` | error | A transform evaluates to NaN or infinity. |
+| `nothing_in_frame` | error | No visible part is in frame. |
+| `degenerate_transform` | warning | A scale of zero collapses the mesh. |
+| `missing_mesh` | warning | The geometry couldn't be built, for example a model file is missing. |
+| `open_mesh` | warning | A model has holes. |
+| `non_manifold_mesh` | warning | Edges shared by three or more faces. |
+| `inconsistent_winding` | warning | Neighbouring faces wind in opposite directions. |
+| `inside_out` | warning | A closed model's faces point inward. |
+| `degenerate_triangles` | warning | Many triangles with no area or non-finite positions. |
+| `floating` | warning | An object hovers just above what is below it. |
+| `below_ground` | warning | An object sinks into the ground. |
+| `clipping` | warning | Two objects pass through each other, or one is buried in the other. |
+| `near_gap` | warning | Two objects almost touch, so a sliver of light shows between them. |
+| `out_of_frame` | warning | A focus node is entirely out of frame. |
+| `cropped` | warning | A frame edge cuts a focus node. |
+| `subject_too_small` | warning | A focus node covers a tiny share of the frame. |
+| `subject_occluded` | warning | Another part blocks the view of a focus node. |
+| `near_clipped` | warning | The camera's near plane cuts into a part. |
+| `camera_inside_mesh` | warning | The camera is inside a closed part. |
+| `unlit` | warning | Nothing lights the scene: no lights or rig, no sky, no emissive material. |
+
+Mesh warnings (`open_mesh` to `degenerate_triangles`) apply only to `model` geometry, because the built-in solids are closed by construction. Inverted spheres and boxes, such as a sky dome around the set, count as enclosures and are left out of placement.
+
+## Benchmark
+
+`cargo bench -p motion-sdk-verify --bench selfcheck` times each tier on generated small, medium and large scenes, on one thread and on every core, and prints the median and p95. See [`benchmarks/parallel`](https://github.com/brainfish-ai/motion/tree/main/benchmarks/parallel) for the numbers and the end-to-end CLI benchmark.

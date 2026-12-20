@@ -1,6 +1,6 @@
 ---
 name: motion-sdk-debugging
-description: Fix Motion SDK validation errors and warnings, failed motion checks, rejected patches, and renders that look wrong (black, blank, empty, wrong way up, flickering, jumping loops). Use when motion-sdk validate or motion-sdk verify reports issues, a patch is rejected, a render doesn't match what the scene should show, or an export fails.
+description: Fix Motion SDK validation errors and warnings, failed motion checks, self-check diagnostics (open meshes, floating or clipping props, subjects out of frame), rejected patches, and renders that look wrong (black, blank, empty, wrong way up, flickering, jumping loops). Use when motion-sdk validate, verify or check reports issues, a patch is rejected, a render doesn't match what the scene should show, or an export fails.
 ---
 
 # Debugging
@@ -115,6 +115,41 @@ Characters have four rig checks: `planted` (a foot slides at most 4 px in a wind
 
 Directions and sides are as seen from the camera. Overlap and frame checks use on-screen bounds. Times are seconds, and `[t, t]` checks one instant. See [Verify Motion](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/agents/verify.mdx) for every check and code.
 
+## Props That Float, Clip or Leave the Frame
+
+Before rendering, self-check what the scene builds. It runs on the CPU in milliseconds:
+
+```bash
+motion-sdk check scene.json --json --focus hero
+```
+
+Each diagnostic has a `code`, the `node` (and the `other` node for pairs), a JSON Pointer `path`, a `suggested_fix`, the world point `at`, and often a `patch` to apply as is:
+
+```text
+warning[floating] mug / table at `/nodes/mug`: `mug` floats 0.040 above `table`
+  fix: lower it by 0.040 so it rests on what is below
+```
+
+```jsonc
+{ "op": "replace", "path": "/nodes/mug/transform/position", "value": [0.3, 0.86, 0.0] }
+```
+
+| Code | Usual cause | Fix |
+| --- | --- | --- |
+| `floating` | A prop placed by eye, or its height measured from its centre | Apply the patch. A box of height `h` resting on `y` sits at `y + h/2`. |
+| `below_ground` | The same mistake the other way | Apply the patch, which raises it to the ground |
+| `clipping` | Two objects placed into each other, like a chair into a table | Move them apart. If they are one object, parent one to the other. |
+| `near_gap` | Two objects meant to touch, a hair apart | Close the gap, or open it clearly |
+| `open_mesh`, `non_manifold_mesh`, `inside_out` | A broken model | Re-export it closed, or flip its faces |
+| `missing_mesh` | A model `src` that doesn't load | Fix the path |
+| `out_of_frame`, `cropped`, `subject_too_small` | The camera aims elsewhere, or sits too far or close | Apply the `/camera/target` patch, or move the camera |
+| `subject_occluded` | Another part between the camera and the focus node | Move the blocker, or the camera |
+| `camera_inside_mesh`, `near_clipped` | The camera sits in or against a part | Move the camera out |
+| `nothing_in_frame` | Camera `target` points away from the set | Aim at the set |
+| `unlit` | No rig, no lights, no sky and nothing emissive | `"lighting": {"rig": "studio_soft"}` |
+
+`parts` in the report has each mesh's measurements: `watertight`, `boundary_edges` and `open_at` (where the first hole is), `components`, `genus`, `volume`, world `bbox_min`/`bbox_max`/`size`, `floating_gap`, and `in_frame_pct`, `coverage` and `clipped_edges` from the camera. From Node, use `selfCheck(scene, { focus })` in `@motion-sdk/scene/verify`; agents on the MCP server call `check_scene`. See [Self-Check](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/agents/self-check.mdx) for how each check measures.
+
 ## Renders That Look Wrong
 
 Render the frame and look at it: `motion-sdk render scene.json -t 2 -o debug.png`.
@@ -144,4 +179,4 @@ Render the frame and look at it: `motion-sdk render scene.json -t 2 -o debug.png
 
 ## Docs
 
-- [Validation](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/concepts/validation.mdx), [Error Codes](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/errors.mdx), [Patches](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/patch.mdx), [Player](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/player.mdx)
+- [Validation](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/concepts/validation.mdx), [Self-Check](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/agents/self-check.mdx), [Error Codes](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/errors.mdx), [Patches](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/patch.mdx), [Player](https://github.com/brainfish-ai/motion/blob/main/apps/docs/content/docs/reference/player.mdx)

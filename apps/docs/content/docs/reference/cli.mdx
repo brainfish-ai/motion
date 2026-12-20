@@ -12,6 +12,8 @@ motion-sdk --version
 
 Every command takes a scene file. Each one exits `0` on success and `1` on any error, so you can use it in scripts and CI.
 
+`--jobs <N>`, on any command, sets how many threads parallel work uses: loading textures and models, encoding frames, asset builds and scene checks. It defaults to one per core (or `RAYON_NUM_THREADS`). Output never depends on it.
+
 ## `validate`
 
 Check a scene. Prints each issue with its JSON Pointer path and a suggested fix.
@@ -46,6 +48,24 @@ motion-sdk verify scene.json --trace --fps 30 --nodes arm,head
 | `--nodes <a,b>` | With `--trace`, keep only these node ids. |
 
 The scene is validated in final mode first. Validation errors come back as one `invalid_scene` failure. The exit code is `1` when any check fails. See [Verify Motion](/docs/agents/verify) for every check and failure code, and for custom checks that read the trace.
+
+## `check`
+
+Self-check what the scene builds, on the CPU: mesh topology (holes, non-manifold edges, flipped faces, components, volume), placement (floating, sunk, clipping, near gaps, broken transforms) and the camera (framing, coverage, the centre ray, occlusion, lighting). Every diagnostic names the node, a JSON Pointer, a code and a fix, often with a ready patch.
+
+```bash title="Terminal"
+motion-sdk check scene.json
+motion-sdk check scene.json --json --focus hero,title --t 2.5
+```
+
+| Flag | Description |
+| --- | --- |
+| `--json` | Print the machine-readable report, `{"ok", "summary", "camera", "parts", "diagnostics", "validation"}`. |
+| `--t <T>` | Scene time in seconds. Defaults to `0`. |
+| `--focus <a,b>` | Nodes that must be well framed: warnings when out of frame, cropped, tiny or blocked. |
+| `--strict` | Exit `1` on warnings too. |
+
+The exit code is `1` when there's an error. See [Self-Check](/docs/agents/self-check) for every code and how each is measured.
 
 ## `film lint`
 
