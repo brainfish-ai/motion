@@ -135,10 +135,65 @@ pub fn self_check_str(
     report
 }
 
-/// Self-check an already validated scene.
+/// Self-check an already validated scene: [`analyze_meshes`] then
+/// [`self_check_with`].
 pub fn self_check(
     scene: &Scene,
     meshes: &dyn MeshSource,
+    opts: &SelfCheckOptions,
+) -> SelfCheckReport {
+    self_check_with(scene, &analyze_meshes(scene, meshes), opts)
+}
+
+/// Tier 1 for every distinct geometry of a scene, built and analysed on the
+/// thread pool. Reuse it to check the same scene at several times.
+pub struct MeshAnalysis {
+    topo: BTreeMap<String, Result<Arc<Topology>, String>>,
+}
+
+impl MeshAnalysis {
+    /// Distinct geometries analysed (including ones that failed to build).
+    pub fn len(&self) -> usize {
+        self.topo.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.topo.is_empty()
+    }
+}
+
+fn geometry_key(g: &Geometry) -> String {
+    serde_json::to_string(g).unwrap_or_default()
+}
+
+/// Build and analyse (Tier 1) each distinct geometry of `scene`'s mesh nodes.
+pub fn analyze_meshes(scene: &Scene, meshes: &dyn MeshSource) -> MeshAnalysis {
+    let expanded = scene.expanded();
+    let mut keys: BTreeMap<String, &Geometry> = BTreeMap::new();
+    for node in expanded.nodes.values() {
+        if let Some(mesh) = &node.mesh {
+            keys.entry(geometry_key(&mesh.geometry))
+                .or_insert(&mesh.geometry);
+        }
+    }
+    let geometries: Vec<(&String, &&Geometry)> = keys.iter().collect();
+    let built = map_ordered(&geometries, PAR_MIN_WORK, |(_, g)| {
+        meshes.mesh(g).map(|m| Arc::new(topology::analyze(&m)))
+    });
+    MeshAnalysis {
+        topo: geometries
+            .iter()
+            .map(|(k, _)| (*k).clone())
+            .zip(built)
+            .collect(),
+    }
+}
+
+/// Tier 2 (placement and camera at `opts.t`) over a [`MeshAnalysis`] of the
+/// same scene.
+pub fn self_check_with(
+    scene: &Scene,
+    analysis: &MeshAnalysis,
     opts: &SelfCheckOptions,
 ) -> SelfCheckReport {
     let expanded = scene.expanded();
@@ -166,26 +221,19 @@ pub fn self_check(
     eval.evaluate_into(at((t + step).min(duration)), &mut after);
     eval.evaluate_into(at(t), &mut frame);
 
-    // Distinct geometries, built and analysed in parallel.
-    let mut keys: BTreeMap<String, Geometry> = BTreeMap::new();
     let mut part_nodes = Vec::new();
     for i in 0..graph.len() {
         let Some(node) = graph.node(&expanded, i as _) else {
             continue;
         };
         let Some(mesh) = &node.mesh else { continue };
-        let key = serde_json::to_string(&mesh.geometry).unwrap_or_default();
-        keys.entry(key.clone())
-            .or_insert_with(|| mesh.geometry.clone());
-        part_nodes.push((i, key));
+        part_nodes.push((i, geometry_key(&mesh.geometry)));
     }
-    let geometries: Vec<(&String, &Geometry)> = keys.iter().collect();
-    let built: Vec<Result<Arc<Topology>, String>> =
-        map_ordered(&geometries, PAR_MIN_WORK, |(_, g)| {
-            meshes.mesh(g).map(|m| Arc::new(topology::analyze(&m)))
-        });
-    let topo: BTreeMap<&String, Result<Arc<Topology>, String>> =
-        geometries.iter().map(|(k, _)| *k).zip(built).collect();
+    let missing: Result<Arc<Topology>, String> = Err("not analysed".into());
+    let topo: BTreeMap<&String, &Result<Arc<Topology>, String>> = part_nodes
+        .iter()
+        .map(|(_, k)| (k, analysis.topo.get(k).unwrap_or(&missing)))
+        .collect();
 
     let mut diagnostics = Vec::new();
     let mut parts: Vec<spatial::Part> = Vec::with_capacity(part_nodes.len());
@@ -458,7 +506,19 @@ fn world_facts(t: &Topology, world: Mat4) -> (Aabb, f64) {
     let aabb = Aabb::of(t.positions.iter().map(|p| world.transform_point3(*p)));
     let m = Mat3::from_mat4(world).as_dmat3();
     let cof = m.inverse().transpose() * m.determinant();
-    let area = if cof.is_finite() {
+    // Rotation and uniform scale (almost every node) scale every triangle's
+    // area by the same s^2; only non-uniform scale and shear need each one.
+    let mtm = m.transpose() * m;
+    let s2 = mtm.x_axis.x;
+    let similar = [mtm.y_axis.y, mtm.z_axis.z]
+        .iter()
+        .all(|d| (d - s2).abs() <= s2 * 1e-9)
+        && [mtm.y_axis.x, mtm.z_axis.x, mtm.z_axis.y]
+            .iter()
+            .all(|o| o.abs() <= s2 * 1e-9);
+    let area = if similar && s2.is_finite() {
+        t.area * s2
+    } else if cof.is_finite() {
         t.triangles
             .iter()
             .map(|tri| {
@@ -747,6 +807,24 @@ mod tests {
         assert_eq!(f.in_frame_pct, 100.0);
         assert!(f.clipped_edges.is_empty() && f.coverage > 0.01);
         assert_eq!(r.summary.in_frame, 2);
+    }
+
+    #[test]
+    fn world_area_follows_rotation_and_scale() {
+        let node = |scale: [f32; 3]| {
+            json!({"mesh": {"geometry": {"box": {"size": [1, 1, 1]}}},
+                   "transform": {"position": [0, 2, 0], "rotation": [30, 45, 10], "scale": scale}})
+        };
+        let r = check(
+            &scene(json!({"u": node([2.0; 3]), "n": node([1.0, 2.0, 3.0])})),
+            &[],
+        );
+        let area = |id: &str| {
+            let p = r.parts.iter().find(|p| p.node == id).unwrap();
+            p.world.as_ref().unwrap().surface_area
+        };
+        assert_eq!(area("u"), 24.0);
+        assert_eq!(area("n"), 22.0);
     }
 
     #[test]

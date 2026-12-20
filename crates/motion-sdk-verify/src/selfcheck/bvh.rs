@@ -92,6 +92,15 @@ impl Aabb {
     }
 }
 
+/// Spread the low 10 bits of `v` to every third bit.
+fn morton(v: u32) -> u32 {
+    let mut v = v & 0x3ff;
+    v = (v | v << 16) & 0x0300_00ff;
+    v = (v | v << 8) & 0x0300_f00f;
+    v = (v | v << 4) & 0x030c_30c3;
+    (v | v << 2) & 0x0924_9249
+}
+
 #[derive(Debug, Clone)]
 struct Node {
     bounds: Aabb,
@@ -113,41 +122,42 @@ pub struct Bvh {
 const LEAF: usize = 4;
 
 impl Bvh {
-    /// Build over `boxes` by splitting at the median centroid of the
-    /// widest axis. Deterministic for the same input.
+    /// Build over `boxes`: order them along a Morton curve through their
+    /// centres, halve that order down to leaves, then fill in bounds bottom
+    /// up. Deterministic for the same input.
     pub fn build(boxes: &[Aabb]) -> Bvh {
-        let mut items: Vec<u32> = (0..boxes.len() as u32).collect();
-        let mut nodes = Vec::with_capacity(boxes.len().max(1) * 2 / LEAF + 1);
         if boxes.is_empty() {
             return Bvh::default();
         }
+        let spread = boxes.iter().fold(Aabb::EMPTY, |b, x| b.grow(x.center()));
+        let scale = Vec3::splat(1023.0) / spread.size().max(Vec3::splat(1e-30));
+        let mut keyed: Vec<(u32, u32)> = boxes
+            .iter()
+            .enumerate()
+            .map(|(i, b)| {
+                let q = ((b.center() - spread.min) * scale)
+                    .as_uvec3()
+                    .min(glam::UVec3::splat(1023));
+                (morton(q.x) | morton(q.y) << 1 | morton(q.z) << 2, i as u32)
+            })
+            .collect();
+        keyed.sort_unstable();
+        let items: Vec<u32> = keyed.into_iter().map(|(_, i)| i).collect();
+
+        let mut nodes = Vec::with_capacity(boxes.len() * 2 / LEAF + 2);
         nodes.push(Node {
             bounds: Aabb::EMPTY,
             first: 0,
             count: 0,
         });
-        // (node, start, end) still to split.
         let mut stack = vec![(0usize, 0usize, items.len())];
         while let Some((n, start, end)) = stack.pop() {
-            let slice = &mut items[start..end];
-            let bounds = slice
-                .iter()
-                .fold(Aabb::EMPTY, |b, &i| b.union(boxes[i as usize]));
-            nodes[n].bounds = bounds;
-            if slice.len() <= LEAF {
+            if end - start <= LEAF {
                 nodes[n].first = start as u32;
-                nodes[n].count = slice.len() as u32;
+                nodes[n].count = (end - start) as u32;
                 continue;
             }
-            let centers = slice
-                .iter()
-                .fold(Aabb::EMPTY, |b, &i| b.grow(boxes[i as usize].center()));
-            let axis = centers.size().max_position();
-            let mid = slice.len() / 2;
-            slice.select_nth_unstable_by(mid, |&a, &b| {
-                let (ca, cb) = (boxes[a as usize].center(), boxes[b as usize].center());
-                ca[axis].total_cmp(&cb[axis]).then(a.cmp(&b))
-            });
+            let mid = start + (end - start) / 2;
             let left = nodes.len();
             nodes[n].first = left as u32;
             for _ in 0..2 {
@@ -157,8 +167,20 @@ impl Bvh {
                     count: 0,
                 });
             }
-            stack.push((left + 1, start + mid, end));
-            stack.push((left, start, start + mid));
+            stack.push((left + 1, mid, end));
+            stack.push((left, start, mid));
+        }
+        // Children always come after their parent.
+        for n in (0..nodes.len()).rev() {
+            let Node { first, count, .. } = nodes[n];
+            let (first, count) = (first as usize, count as usize);
+            nodes[n].bounds = if count > 0 {
+                items[first..first + count]
+                    .iter()
+                    .fold(Aabb::EMPTY, |b, &i| b.union(boxes[i as usize]))
+            } else {
+                nodes[first].bounds.union(nodes[first + 1].bounds)
+            };
         }
         let boxes = items.iter().map(|&i| boxes[i as usize]).collect();
         Bvh {

@@ -164,13 +164,17 @@ pub fn analyze(mesh: &TriMesh) -> Topology {
             _ => non_manifold_edges += 1,
         }
     }
-    let open_at = triangles.iter().find_map(|t| {
-        (0..3).find_map(|k| {
-            let (a, b) = (t[k], t[(k + 1) % 3]);
-            (edges[&(a.min(b), a.max(b))].count == 1)
-                .then(|| (positions[a as usize] + positions[b as usize]) * 0.5)
+    let open_at = if boundary_edges == 0 {
+        None
+    } else {
+        triangles.iter().find_map(|t| {
+            (0..3).find_map(|k| {
+                let (a, b) = (t[k], t[(k + 1) % 3]);
+                (edges[&(a.min(b), a.max(b))].count == 1)
+                    .then(|| (positions[a as usize] + positions[b as usize]) * 0.5)
+            })
         })
-    });
+    };
 
     // Connected components over welded vertices that triangles use.
     let mut parent: Vec<u32> = (0..positions.len() as u32).collect();
