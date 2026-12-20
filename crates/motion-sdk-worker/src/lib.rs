@@ -1150,7 +1150,8 @@ mod tests {
             },
             "timeline": {"duration": 2}
         });
-        let edits: [(&str, fn(&mut Value)); 9] = [
+        type Edit = (&'static str, fn(&mut Value));
+        let edits: [Edit; 9] = [
             ("node field", |d| {
                 d["nodes"]["a"]["mesh"]["geometry"] = json!({"torus": {}})
             }),
