@@ -176,7 +176,10 @@ fn no_arguments_prints_usage_and_exits_2() {
     let o = cli(&scratch("noargs"), &[]);
     assert_eq!(code(&o), 2);
     let err = stderr(&o);
-    assert!(err.contains("Usage: motion-sdk [OPTIONS] <COMMAND>"), "{err}");
+    assert!(
+        err.contains("Usage: motion-sdk [OPTIONS] <COMMAND>"),
+        "{err}"
+    );
     for sub in ["validate", "expand", "render", "check", "--jobs"] {
         assert!(err.contains(sub), "{sub} missing from usage");
     }
