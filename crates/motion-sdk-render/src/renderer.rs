@@ -862,9 +862,8 @@ pub struct Renderer {
 }
 
 /// The triangle mesh a physics collider needs for model `$src`, when a body
-/// in the expanded scene collides with it. A macro so
-/// [`Renderer::insert_model`] compiles to the same browser code it always
-/// has.
+/// in the expanded scene collides with it. A macro rather than a function so
+/// sharing it with the native loader doesn't grow the browser bundles.
 #[cfg(all(feature = "models", feature = "physics"))]
 macro_rules! collider_mesh {
     ($expanded:expr, $src:ident, $model:ident) => {{
@@ -897,8 +896,8 @@ macro_rules! collider_mesh {
 }
 
 /// Upload texture `name` of the expanded `scene` (returns early on error).
-/// A macro rather than a function so [`Renderer::load_texture`] compiles to
-/// the same browser code it always has.
+/// A macro rather than a function so sharing it with the native loader
+/// doesn't grow the browser bundles.
 macro_rules! upload_texture {
     ($r:ident, $scene:ident, $name:ident, $image:ident) => {
         let src = $scene
@@ -1371,13 +1370,14 @@ impl Renderer {
     /// [`Renderer::missing_bvhs`]) and rebuild retargeted model clips.
     #[cfg(feature = "controlnet")]
     pub fn load_bvh(&mut self, scene: &Scene, src: &str, text: &str) -> Result<(), RenderError> {
-        self.insert_bvh(src, text)?;
+        let clip = crate::mocap::parse_bvh(text)
+            .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
+        self.meshes.insert_bvh(src, clip);
         self.refresh_meshes(&scene.expanded());
         Ok(())
     }
 
-    #[cfg(feature = "controlnet")]
-    #[inline(always)]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "controlnet"))]
     fn insert_bvh(&mut self, src: &str, text: &str) -> Result<(), RenderError> {
         let clip = crate::mocap::parse_bvh(text)
             .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
