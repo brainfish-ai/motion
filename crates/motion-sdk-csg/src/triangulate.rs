@@ -49,6 +49,16 @@ pub(crate) fn winding(pts: &[P2], ring: &[u32], p: P2) -> i32 {
     w
 }
 
+/// Buffers reused across calls.
+#[derive(Default)]
+pub(crate) struct Scratch {
+    ring: Vec<u32>,
+    spliced: Vec<u32>,
+    order: Vec<(usize, usize)>,
+    next: Vec<usize>,
+    prev: Vec<usize>,
+}
+
 /// Triangulate `outer` (CCW) with `holes` (CW). Triangles are CCW triples
 /// of the given vertex ids. `edges[v]` is the edge mask of point `v` (empty
 /// for no restriction).
@@ -56,28 +66,30 @@ pub(crate) fn triangulate(
     pts: &[P2],
     edges: &[u8],
     outer: &[u32],
-    holes: &[Vec<u32>],
+    holes: &[&[u32]],
+    s: &mut Scratch,
     out: &mut Vec<[u32; 3]>,
 ) {
     if holes.is_empty() {
         match outer.len() {
-            0..=2 => return,
-            3 => {
-                out.push([outer[0], outer[1], outer[2]]);
-                return;
-            }
-            _ => {}
+            0..=2 => {}
+            3 => out.push([outer[0], outer[1], outer[2]]),
+            _ => clip(pts, edges, outer, &mut s.next, &mut s.prev, out),
         }
+        return;
     }
-    let mut ring = outer.to_vec();
-    let mut order: Vec<(usize, usize)> = holes
-        .iter()
-        .enumerate()
-        .filter(|(_, h)| !h.is_empty())
-        .map(|(i, h)| (i, rightmost(pts, h)))
-        .collect();
+    s.ring.clear();
+    s.ring.extend_from_slice(outer);
+    s.order.clear();
+    s.order.extend(
+        holes
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| !h.is_empty())
+            .map(|(i, h)| (i, rightmost(pts, h))),
+    );
     // Bridge the rightmost holes first so later bridges see earlier ones.
-    order.sort_by(|a, b| {
+    s.order.sort_by(|a, b| {
         let pa = pts[holes[a.0][a.1] as usize];
         let pb = pts[holes[b.0][b.1] as usize];
         pb[0]
@@ -85,10 +97,10 @@ pub(crate) fn triangulate(
             .then(pa[1].total_cmp(&pb[1]))
             .then(a.0.cmp(&b.0))
     });
-    for (h, m) in order {
-        bridge(pts, &mut ring, &holes[h], m);
+    for &(h, m) in &s.order {
+        bridge(pts, &mut s.ring, &mut s.spliced, holes[h], m);
     }
-    clip(pts, edges, &ring, out);
+    clip(pts, edges, &s.ring, &mut s.next, &mut s.prev, out);
 }
 
 fn rightmost(pts: &[P2], ring: &[u32]) -> usize {
@@ -104,7 +116,7 @@ fn rightmost(pts: &[P2], ring: &[u32]) -> usize {
 
 /// Splice `hole` into `ring` through a vertex visible from the hole's
 /// rightmost vertex `m`.
-fn bridge(pts: &[P2], ring: &mut Vec<u32>, hole: &[u32], m: usize) {
+fn bridge(pts: &[P2], ring: &mut Vec<u32>, spliced: &mut Vec<u32>, hole: &[u32], m: usize) {
     let mp = pts[hole[m] as usize];
     let n = ring.len();
     // Nearest crossing of the +x ray from mp with the ring.
@@ -175,12 +187,12 @@ fn bridge(pts: &[P2], ring: &mut Vec<u32>, hole: &[u32], m: usize) {
         None => nearest(pts, ring, mp),
     };
     let pick = sector(pts, ring, pick, mp);
-    let mut spliced = Vec::with_capacity(ring.len() + hole.len() + 2);
+    spliced.clear();
     spliced.extend_from_slice(&ring[..=pick]);
     spliced.extend_from_slice(&hole[m..]);
     spliced.extend_from_slice(&hole[..=m]);
     spliced.extend_from_slice(&ring[pick..]);
-    *ring = spliced;
+    std::mem::swap(ring, spliced);
 }
 
 /// A vertex reached by earlier bridges appears in the ring more than once,
@@ -224,7 +236,14 @@ fn nearest(pts: &[P2], ring: &[u32], p: P2) -> usize {
 /// orientations within this much of zero are treated as zero.
 const TOLERANCE: f64 = 1e-13;
 
-fn clip(pts: &[P2], edges: &[u8], ring: &[u32], out: &mut Vec<[u32; 3]>) {
+fn clip(
+    pts: &[P2],
+    edges: &[u8],
+    ring: &[u32],
+    next: &mut Vec<usize>,
+    prev: &mut Vec<usize>,
+    out: &mut Vec<[u32; 3]>,
+) {
     let n = ring.len();
     if n < 3 {
         return;
@@ -238,14 +257,16 @@ fn clip(pts: &[P2], edges: &[u8], ring: &[u32], out: &mut Vec<[u32; 3]>) {
     let along_edge = |a: usize, c: usize| -> bool {
         !edges.is_empty() && edges[ring[a] as usize] & edges[ring[c] as usize] != 0
     };
-    let mut next: Vec<usize> = (0..n).map(|k| (k + 1) % n).collect();
-    let mut prev: Vec<usize> = (0..n).map(|k| (k + n - 1) % n).collect();
+    next.clear();
+    next.extend((0..n).map(|k| (k + 1) % n));
+    prev.clear();
+    prev.extend((0..n).map(|k| (k + n - 1) % n));
     let mut alive = n;
     let mut cur = 0;
     let mut stalled = 0;
     while alive > 3 {
         let (a, b, c) = (prev[cur], cur, next[cur]);
-        if !along_edge(a, c) && is_ear(pts, ring, &next, a, b, c, eps) {
+        if !along_edge(a, c) && is_ear(pts, ring, next, a, b, c, eps) {
             out.push([ring[a], ring[b], ring[c]]);
             next[a] = c;
             prev[c] = a;
@@ -362,7 +383,14 @@ mod tests {
             [3.0, 1.0],
         ];
         let mut out = Vec::new();
-        triangulate(&pts, &[], &[0, 1, 2, 3], &[vec![4, 5, 6, 7]], &mut out);
+        triangulate(
+            &pts,
+            &[],
+            &[0, 1, 2, 3],
+            &[&[4, 5, 6, 7]],
+            &mut Scratch::default(),
+            &mut out,
+        );
         assert_eq!(out.len(), 8);
         assert!((area(&pts, &out) - 12.0).abs() < 1e-12);
         assert!(out.iter().all(|t| ring_area(&pts, t) > 0.0));
@@ -372,7 +400,14 @@ mod tests {
     fn collinear_boundary_points() {
         let pts = vec![[0.0, 0.0], [0.5, 0.0], [1.0, 0.0], [0.0, 1.0]];
         let mut out = Vec::new();
-        triangulate(&pts, &[], &[0, 1, 2, 3], &[], &mut out);
+        triangulate(
+            &pts,
+            &[],
+            &[0, 1, 2, 3],
+            &[],
+            &mut Scratch::default(),
+            &mut out,
+        );
         assert_eq!(out.len(), 2);
         assert!((area(&pts, &out) - 0.5).abs() < 1e-12);
     }
@@ -380,7 +415,7 @@ mod tests {
     #[test]
     fn many_holes() {
         let mut pts = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
-        let mut holes = Vec::new();
+        let mut holes: Vec<Vec<u32>> = Vec::new();
         for i in 0..3 {
             for j in 0..3 {
                 let (cx, cy) = (2.0 + 3.0 * i as f64, 2.0 + 3.0 * j as f64);
@@ -393,7 +428,15 @@ mod tests {
             }
         }
         let mut out = Vec::new();
-        triangulate(&pts, &[], &[0, 1, 2, 3], &holes, &mut out);
+        let rings: Vec<&[u32]> = holes.iter().map(|h| &h[..]).collect();
+        triangulate(
+            &pts,
+            &[],
+            &[0, 1, 2, 3],
+            &rings,
+            &mut Scratch::default(),
+            &mut out,
+        );
         assert_eq!(out.len(), 4 - 2 + 9 * 8 + 2 * 9);
         let hole_area: f64 = holes.iter().map(|h| -ring_area(&pts, h) / 2.0).sum();
         assert!((area(&pts, &out) - (100.0 - hole_area)).abs() < 1e-9);
@@ -420,7 +463,14 @@ mod edge_tests {
         ];
         let edges = [0b101, 0b011, 0b110, 0b001, 0b001, 0, 0];
         let mut out = Vec::new();
-        triangulate(&pts, &edges, &[0, 3, 5, 6, 4, 1, 2], &[], &mut out);
+        triangulate(
+            &pts,
+            &edges,
+            &[0, 3, 5, 6, 4, 1, 2],
+            &[],
+            &mut Scratch::default(),
+            &mut out,
+        );
         assert_eq!(out.len(), 5);
         for t in &out {
             for k in 0..3 {
@@ -451,12 +501,17 @@ mod bridge_tests {
     #[test]
     fn holes_sharing_a_bridge_vertex_stay_unfolded() {
         let mut pts = vec![[0.4, 2.0], [0.4, 0.26], [4.0, 2.0]];
-        let holes = vec![
-            square(&mut pts, 2.4, 1.4, 0.15),
-            square(&mut pts, 2.4, 1.8, 0.15),
-        ];
+        let h0 = square(&mut pts, 2.4, 1.4, 0.15);
+        let h1 = square(&mut pts, 2.4, 1.8, 0.15);
         let mut out = Vec::new();
-        triangulate(&pts, &[], &[0, 1, 2], &holes, &mut out);
+        triangulate(
+            &pts,
+            &[],
+            &[0, 1, 2],
+            &[&h0, &h1],
+            &mut Scratch::default(),
+            &mut out,
+        );
         assert_eq!(out.len(), 3 - 2 + 8 + 4);
         for t in &out {
             assert!(ring_area(&pts, &t[..]) > 0.0, "inverted {t:?}");

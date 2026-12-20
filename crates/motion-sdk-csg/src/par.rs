@@ -22,6 +22,27 @@ pub(crate) fn map<R: Send>(
     (0..n).map(f).collect()
 }
 
+/// `map` with per-worker state from `init` (one for a sequential run).
+pub(crate) fn map_init<S, R: Send>(
+    par: bool,
+    n: usize,
+    grain: usize,
+    init: impl Fn() -> S + Sync + Send,
+    f: impl Fn(&mut S, usize) -> R + Sync + Send,
+) -> Vec<R> {
+    #[cfg(not(target_arch = "wasm32"))]
+    if par && n >= 2 * grain {
+        return (0..n)
+            .into_par_iter()
+            .with_min_len(grain)
+            .map_init(init, f)
+            .collect();
+    }
+    let _ = (par, grain);
+    let mut s = init();
+    (0..n).map(|i| f(&mut s, i)).collect()
+}
+
 /// Concatenate the per-index outputs of `f`.
 pub(crate) fn flat_map<R: Send>(
     par: bool,

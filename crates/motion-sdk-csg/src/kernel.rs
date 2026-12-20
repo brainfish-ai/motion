@@ -85,9 +85,27 @@ struct Face {
     /// Inside the other solid.
     inside: bool,
     conflict: bool,
-    /// Original corners of the split triangle in this face.
+    /// Original corners of the split triangle in this face, in `Split::corners`.
+    corners: (usize, usize),
+    /// Range in `Split::tris`.
+    tris: (usize, usize),
+}
+
+/// The faces of one split triangle, sharing two buffers.
+struct Split {
+    faces: Vec<Face>,
     corners: Vec<u32>,
     tris: Vec<[u32; 3]>,
+}
+
+impl Split {
+    fn corners(&self, f: &Face) -> &[u32] {
+        &self.corners[f.corners.0..f.corners.1]
+    }
+
+    fn tris(&self, f: &Face) -> &[[u32; 3]] {
+        &self.tris[f.tris.0..f.tris.1]
+    }
 }
 
 pub(crate) struct Context<'a> {
@@ -200,15 +218,15 @@ pub(crate) fn boolean(
         groups_a.len() + groups_b.len(),
         64,
         || {
-            par::map(par, groups_a.len(), 8, |g| {
+            par::map_init(par, groups_a.len(), 8, SplitScratch::default, |s, g| {
                 let (t, r) = groups_a[g];
-                geo.split(false, t, &by_t[r.0..r.1])
+                geo.split(s, false, t, &by_t[r.0..r.1])
             })
         },
         || {
-            par::map(par, groups_b.len(), 8, |g| {
+            par::map_init(par, groups_b.len(), 8, SplitScratch::default, |s, g| {
                 let (u, r) = groups_b[g];
-                geo.split(true, u, &by_u[r.0..r.1])
+                geo.split(s, true, u, &by_u[r.0..r.1])
             })
         },
     );
@@ -244,9 +262,9 @@ pub(crate) fn boolean(
         }
     });
     tris.extend(kept_a);
-    for faces in &faces_a {
-        for f in faces.iter().filter(|f| f.inside == want_a) {
-            tris.extend_from_slice(&f.tris);
+    for s in &faces_a {
+        for f in s.faces.iter().filter(|f| f.inside == want_a) {
+            tris.extend_from_slice(s.tris(f));
         }
     }
     let orient_b = |t: [u32; 3]| if flip_b { [t[0], t[2], t[1]] } else { t };
@@ -256,9 +274,9 @@ pub(crate) fn boolean(
         }
     });
     tris.extend(kept_b);
-    for faces in &faces_b {
-        for f in faces.iter().filter(|f| f.inside == want_b) {
-            tris.extend(f.tris.iter().map(|&t| orient_b(t)));
+    for s in &faces_b {
+        for f in s.faces.iter().filter(|f| f.inside == want_b) {
+            tris.extend(s.tris(f).iter().map(|&t| orient_b(t)));
         }
     }
 
@@ -586,7 +604,13 @@ struct Local {
 impl Geometry<'_> {
     /// Cut triangle `t` (of `B` when `is_b`) by its segments
     /// `(t, other, start, end)` into labelled, triangulated faces.
-    fn split(&self, is_b: bool, t: u32, segs: &[(u32, u32, u32, u32)]) -> Vec<Face> {
+    fn split(
+        &self,
+        s: &mut SplitScratch,
+        is_b: bool,
+        t: u32,
+        segs: &[(u32, u32, u32, u32)],
+    ) -> Split {
         let side = if is_b { &self.ctx.b } else { &self.ctx.a };
         let tv = side.mesh.triangles[t as usize];
         let tp = side.tri(t);
@@ -596,13 +620,28 @@ impl Geometry<'_> {
             0
         };
         let kind = if is_b { 1 } else { 0 };
+        let SplitScratch {
+            locals,
+            boundary,
+            edge_mask,
+            lookup,
+            seg_ends,
+            pts,
+            seen,
+            hes,
+            rings,
+            cycles,
+            host,
+            tri,
+            tris,
+        } = s;
 
         // Boundary: corners and the crossings on each edge, counter-clockwise.
-        let mut locals: Vec<Local> = Vec::new();
-        let mut boundary: Vec<u32> = Vec::new();
+        locals.clear();
+        boundary.clear();
         // Which of the triangle's edges each point lies on: corner k starts
         // edge k and ends edge k - 1.
-        let mut edge_mask: Vec<u8> = Vec::new();
+        edge_mask.clear();
         for k in 0..3 {
             let (a, b) = (tv[k], tv[(k + 1) % 3]);
             edge_mask.push((1 << k) | (1 << ((k + 2) % 3)));
@@ -630,13 +669,10 @@ impl Geometry<'_> {
             locals[l as usize].boundary = Some(i as u32);
         }
         // Interior crossings: the other mesh's edges through this triangle.
-        let mut lookup: Vec<(u32, u32)> = locals
-            .iter()
-            .enumerate()
-            .map(|(i, l)| (l.g, i as u32))
-            .collect();
+        lookup.clear();
+        lookup.extend(locals.iter().enumerate().map(|(i, l)| (l.g, i as u32)));
         lookup.sort_unstable();
-        let mut seg_ends: Vec<(u32, u32)> = Vec::with_capacity(segs.len());
+        seg_ends.clear();
         for &(_, _, s, e) in segs {
             let mut local_of = |id: u32| -> u32 {
                 let g = self.base + id;
@@ -681,17 +717,15 @@ impl Geometry<'_> {
         if n[axis] < 0.0 {
             std::mem::swap(&mut i0, &mut i1);
         }
-        let pts: Vec<P2> = locals
-            .iter()
-            .map(|l| {
-                let p = if l.g >= self.base {
-                    self.crossing_pos[(l.g - self.base) as usize]
-                } else {
-                    side.pos(l.g)
-                };
-                [p[i0], p[i1]]
-            })
-            .collect();
+        pts.clear();
+        pts.extend(locals.iter().map(|l| {
+            let p = if l.g >= self.base {
+                self.crossing_pos[(l.g - self.base) as usize]
+            } else {
+                side.pos(l.g)
+            };
+            [p[i0], p[i1]]
+        }));
 
         // Trace the faces. Half-edges: boundary i, then 2s (forward) / 2s+1.
         let nb = boundary.len() as u32;
@@ -735,19 +769,16 @@ impl Geometry<'_> {
                 l.seg_in.map(|s| nb + 2 * s + 1)
             }
         };
-        let mut seen = vec![false; nh as usize];
-        struct Cycle {
-            hes: Vec<u32>,
-            ring: Vec<u32>,
-            boundary: bool,
-            area: f64,
-        }
-        let mut cycles: Vec<Cycle> = Vec::new();
+        seen.clear();
+        seen.resize(nh as usize, false);
+        hes.clear();
+        rings.clear();
+        cycles.clear();
         for h0 in 0..nh {
             if seen[h0 as usize] {
                 continue;
             }
-            let mut hes = Vec::new();
+            let start = hes.len();
             let mut h = h0;
             loop {
                 if seen[h as usize] {
@@ -764,30 +795,33 @@ impl Geometry<'_> {
                     }
                 }
             }
-            let ring: Vec<u32> = hes.iter().map(|&h| origin(h)).collect();
-            let boundary = hes.iter().any(|&h| h < nb);
-            let area = if ring.len() >= 3 {
-                triangulate::ring_area(&pts, &ring)
-            } else {
-                0.0
-            };
+            let ring_start = rings.len();
+            rings.extend(hes[start..].iter().map(|&h| origin(h)));
+            let ring = &rings[ring_start..];
             cycles.push(Cycle {
-                hes,
-                ring,
-                boundary,
-                area,
+                hes: (start, hes.len()),
+                ring: (ring_start, rings.len()),
+                boundary: hes[start..].iter().any(|&h| h < nb),
+                area: if ring.len() >= 3 {
+                    triangulate::ring_area(pts, ring)
+                } else {
+                    0.0
+                },
             });
         }
+        let ring_of = |c: &Cycle| &rings[c.ring.0..c.ring.1];
+        let hes_of = |c: &Cycle| &hes[c.hes.0..c.hes.1];
 
         // Faces are boundary cycles and counter-clockwise loops; clockwise
         // loops are holes of the smallest face around them.
         let is_face = |c: &Cycle| c.boundary || c.area > 0.0;
-        let mut holes_of: Vec<Vec<usize>> = (0..cycles.len()).map(|_| Vec::new()).collect();
+        host.clear();
+        host.resize(cycles.len(), usize::MAX);
         for (hi, h) in cycles.iter().enumerate() {
             if is_face(h) {
                 continue;
             }
-            let probe = h.ring[0];
+            let probe = ring_of(h)[0];
             let p = pts[probe as usize];
             let mut best: Option<(f64, usize)> = None;
             let mut largest: Option<(f64, usize)> = None;
@@ -798,34 +832,39 @@ impl Geometry<'_> {
                 if f.boundary && largest.is_none_or(|(a, _)| f.area > a) {
                     largest = Some((f.area, fi));
                 }
-                if f.ring.contains(&probe) {
+                if ring_of(f).contains(&probe) {
                     continue;
                 }
-                if triangulate::winding(&pts, &f.ring, p) != 0
+                if triangulate::winding(pts, ring_of(f), p) != 0
                     && best.is_none_or(|(a, _)| f.area < a)
                 {
                     best = Some((f.area, fi));
                 }
             }
             if let Some((_, fi)) = best.or(largest) {
-                holes_of[fi].push(hi);
+                host[hi] = fi;
             } else {
                 conflict = true;
             }
         }
 
-        let mut faces = Vec::new();
+        let host: &[usize] = host;
+        let mut out = Split {
+            faces: Vec::new(),
+            corners: Vec::new(),
+            tris: Vec::new(),
+        };
         for (fi, f) in cycles.iter().enumerate() {
             if !is_face(f) {
                 continue;
             }
+            let holes = || (0..cycles.len()).filter(move |&k| host[k] == fi);
             // Forward along a segment: the face is on its left, which is
             // inside B for A's faces and outside A for B's faces.
             let mut votes = [0usize; 2];
-            for &h in f
-                .hes
+            for &h in hes_of(f)
                 .iter()
-                .chain(holes_of[fi].iter().flat_map(|&k| cycles[k].hes.iter()))
+                .chain(holes().flat_map(|k| hes_of(&cycles[k]).iter()))
             {
                 if h >= nb {
                     let forward = (h - nb) % 2 == 0;
@@ -833,12 +872,9 @@ impl Geometry<'_> {
                 }
             }
             let inside = votes[1] > votes[0];
-            let holes: Vec<Vec<u32>> = holes_of[fi]
-                .iter()
-                .map(|&k| cycles[k].ring.clone())
-                .collect();
-            let mut tris = Vec::new();
-            triangulate::triangulate(&pts, &edge_mask, &f.ring, &holes, &mut tris);
+            let hole_rings: Vec<&[u32]> = holes().map(|k| ring_of(&cycles[k])).collect();
+            tris.clear();
+            triangulate::triangulate(pts, edge_mask, ring_of(f), &hole_rings, tri, tris);
             let map = |l: u32| -> u32 {
                 let g = locals[l as usize].g;
                 if g >= self.base {
@@ -847,20 +883,51 @@ impl Geometry<'_> {
                     g + off
                 }
             };
-            faces.push(Face {
-                inside,
-                conflict: conflict || (votes[0] > 0 && votes[1] > 0) || votes == [0, 0],
-                corners: f
-                    .ring
+            let (c0, t0) = (out.corners.len(), out.tris.len());
+            out.corners.extend(
+                ring_of(f)
                     .iter()
                     .filter(|&&l| locals[l as usize].g < self.base)
-                    .map(|&l| locals[l as usize].g)
-                    .collect(),
-                tris: tris.into_iter().map(|t| t.map(map)).collect(),
+                    .map(|&l| locals[l as usize].g),
+            );
+            out.tris.extend(tris.iter().map(|t| t.map(map)));
+            out.faces.push(Face {
+                inside,
+                conflict: conflict || (votes[0] > 0 && votes[1] > 0) || votes == [0, 0],
+                corners: (c0, out.corners.len()),
+                tris: (t0, out.tris.len()),
             });
         }
-        faces
+        out
     }
+}
+
+/// Buffers a worker reuses across the triangles it splits.
+#[derive(Default)]
+struct SplitScratch {
+    locals: Vec<Local>,
+    boundary: Vec<u32>,
+    edge_mask: Vec<u8>,
+    lookup: Vec<(u32, u32)>,
+    seg_ends: Vec<(u32, u32)>,
+    pts: Vec<P2>,
+    seen: Vec<bool>,
+    hes: Vec<u32>,
+    rings: Vec<u32>,
+    cycles: Vec<Cycle>,
+    /// The face each hole cycle belongs to.
+    host: Vec<usize>,
+    tri: triangulate::Scratch,
+    tris: Vec<[u32; 3]>,
+}
+
+/// A traced cycle of a split triangle: ranges into the scratch half-edge
+/// and ring buffers.
+struct Cycle {
+    hes: (usize, usize),
+    ring: (usize, usize),
+    boundary: bool,
+    area: f64,
 }
 
 /// Union-find over mesh vertices.
@@ -898,7 +965,7 @@ fn classify(
     ctx: &Context,
     is_b: bool,
     groups: &[(u32, (usize, usize))],
-    faces: &[Vec<Face>],
+    faces: &[Split],
 ) -> (Vec<Option<bool>>, ClassifyInfo) {
     let side = if is_b { &ctx.b } else { &ctx.a };
     let mesh = side.mesh;
@@ -912,12 +979,15 @@ fn classify(
         }
     }
     let mut label: Vec<i8> = vec![0; mesh.positions.len()];
-    for f in faces.iter().flatten() {
+    for (s, f) in faces
+        .iter()
+        .flat_map(|s| s.faces.iter().map(move |f| (s, f)))
+    {
         if f.conflict {
             info.conflicts += 1;
         }
         let l = if f.inside { 1 } else { -1 };
-        for &v in &f.corners {
+        for &v in s.corners(f) {
             let r = dsu.find(v) as usize;
             if label[r] == 0 {
                 label[r] = l;
