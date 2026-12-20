@@ -29,6 +29,12 @@ path-trace = ["motion-sdk-render/path-trace"]
 
 [dev-dependencies]
 gif.workspace = true
+criterion.workspace = true
+motion-sdk-assets.workspace = true
+
+[[bench]]
+name = "glb"
+harness = false
 
 [lints]
 workspace = true

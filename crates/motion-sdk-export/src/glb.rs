@@ -13,6 +13,7 @@
 
 use std::fmt::{self, Write as _};
 
+use motion_sdk_render::studio::SceneMeshes;
 
 /// `glTF`, little-endian.
 pub const MAGIC: u32 = 0x4654_6C67;
@@ -345,6 +346,65 @@ pub fn write_with(doc: &Document<'_>, opts: WriteOptions) -> Result<Vec<u8>, Glb
     }
     debug_assert_eq!(out.len(), total);
     Ok(out)
+}
+
+/// A document for the evaluated scene: one glTF mesh per (geometry,
+/// material) pair, borrowing the collected streams, and one root node per
+/// drawn mesh or instance carrying its world matrix.
+pub fn scene_document(scene: &SceneMeshes) -> Document<'_> {
+    let materials = scene
+        .materials
+        .iter()
+        .map(|m| Material {
+            name: m.name.clone(),
+            base_color: m.color,
+            metallic: m.metalness,
+            roughness: m.roughness,
+            emissive: m.emissive,
+            double_sided: false,
+        })
+        .collect();
+    let mut pairs = std::collections::HashMap::new();
+    let mut meshes = Vec::new();
+    let mut nodes = Vec::with_capacity(scene.draws.len());
+    let mut seen_names = std::collections::HashMap::<&str, u32>::new();
+    for d in &scene.draws {
+        let mesh = *pairs.entry((d.mesh, d.material)).or_insert_with(|| {
+            let m = &scene.meshes[d.mesh];
+            meshes.push(MeshStreams {
+                name: &scene.mesh_names[d.mesh],
+                positions: &m.positions,
+                normals: &m.normals,
+                uvs: &m.uvs,
+                triangles: &m.triangles,
+                material: Some(d.material as u32),
+            });
+            meshes.len() as u32 - 1
+        });
+        let k = seen_names.entry(&d.node).or_insert(0);
+        let name = if *k == 0 {
+            d.node.clone()
+        } else {
+            format!("{}.{k}", d.node)
+        };
+        *k += 1;
+        let m = d.world.to_cols_array();
+        let identity = std::array::from_fn(|i| if i % 5 == 0 { 1.0 } else { 0.0 });
+        let matrix = (m != identity).then_some(m);
+        nodes.push(Node {
+            name,
+            mesh: Some(mesh),
+            matrix,
+            children: Vec::new(),
+        });
+    }
+    Document {
+        generator: "",
+        meshes,
+        materials,
+        roots: (0..nodes.len() as u32).collect(),
+        nodes,
+    }
 }
 
 fn check_references(doc: &Document<'_>) -> Result<(), GlbError> {
