@@ -13,6 +13,7 @@
 
 use std::fmt::{self, Write as _};
 
+
 /// `glTF`, little-endian.
 pub const MAGIC: u32 = 0x4654_6C67;
 const CHUNK_JSON: u32 = 0x4E4F_534A;
@@ -22,9 +23,10 @@ const ELEMENT_ARRAY_BUFFER: u32 = 34963;
 const FLOAT: u32 = 5126;
 const UNSIGNED_INT: u32 = 5125;
 
-/// Below this many BIN bytes everything stays on the calling thread: spawning
-/// costs more than it saves.
-const PARALLEL_MIN_BYTES: usize = 1 << 20;
+/// Below this many BIN bytes everything stays on the calling thread: thread
+/// start-up and the zero fill the parallel copy needs cost more than the
+/// threads save (measured break-even is near 3 MB on 4 cores).
+const PARALLEL_MIN_BYTES: usize = 4 << 20;
 /// Copies and scans are cut into pieces of about this many bytes, so a
 /// single big mesh still spreads over the threads.
 const PIECE_BYTES: usize = 1 << 20;
@@ -320,23 +322,28 @@ pub fn write_with(doc: &Document<'_>, opts: WriteOptions) -> Result<Vec<u8>, Glb
         });
     }
 
-    // Zeroed up front (lazily zeroed pages for big files), so every padding
-    // byte is already 0 and the copies below can run on any thread.
-    let mut out = vec![0u8; total];
-    let (head, rest) = out.split_at_mut(20);
-    head[0..4].copy_from_slice(&MAGIC.to_le_bytes());
-    head[4..8].copy_from_slice(&2u32.to_le_bytes());
-    head[8..12].copy_from_slice(&(total as u32).to_le_bytes());
-    head[12..16].copy_from_slice(&(json.len() as u32).to_le_bytes());
-    head[16..20].copy_from_slice(&CHUNK_JSON.to_le_bytes());
-    let (json_dst, rest) = rest.split_at_mut(json.len());
-    json_dst.copy_from_slice(json.as_bytes());
+    let mut out = Vec::with_capacity(total);
+    out.extend_from_slice(&MAGIC.to_le_bytes());
+    out.extend_from_slice(&2u32.to_le_bytes());
+    out.extend_from_slice(&(total as u32).to_le_bytes());
+    out.extend_from_slice(&(json.len() as u32).to_le_bytes());
+    out.extend_from_slice(&CHUNK_JSON.to_le_bytes());
+    out.extend_from_slice(json.as_bytes());
     if bin_len > 0 {
-        let (bin_head, bin) = rest.split_at_mut(8);
-        bin_head[0..4].copy_from_slice(&(bin_len as u32).to_le_bytes());
-        bin_head[4..8].copy_from_slice(&CHUNK_BIN.to_le_bytes());
-        fill_bin(bin, &streams, &layouts, threads);
+        out.extend_from_slice(&(bin_len as u32).to_le_bytes());
+        out.extend_from_slice(&CHUNK_BIN.to_le_bytes());
+        if threads > 1 {
+            // Workers need disjoint initialized ranges, so this path pays
+            // for one zero fill; it only runs where the threads win it back.
+            let start = out.len();
+            out.resize(total, 0);
+            fill_bin(&mut out[start..], &streams, &layouts, threads);
+        } else {
+            append_bin(&mut out, &streams, &layouts);
+            out.resize(total, 0);
+        }
     }
+    debug_assert_eq!(out.len(), total);
     Ok(out)
 }
 
@@ -446,6 +453,29 @@ fn mesh_stats(streams: &[MeshStreams<'_>], threads: usize) -> Vec<Stats> {
         stats[mesh].merge(&s);
     }
     stats
+}
+
+/// The BIN chunk appended to `out` in one pass: no zero fill beyond the
+/// alignment padding.
+fn append_bin(out: &mut Vec<u8>, streams: &[MeshStreams<'_>], layouts: &[Layout]) {
+    let base = out.len();
+    for (m, l) in streams.iter().zip(layouts) {
+        let sources: [(Option<usize>, &[u8]); 4] = [
+            (Some(l.positions), bytemuck::cast_slice(m.positions)),
+            (l.normals, bytemuck::cast_slice(m.normals)),
+            (l.uvs, bytemuck::cast_slice(m.uvs)),
+            (Some(l.indices), bytemuck::cast_slice(m.triangles)),
+        ];
+        for (offset, src) in sources {
+            let Some(offset) = offset else { continue };
+            out.resize(base + offset, 0);
+            out.extend_from_slice(src);
+            #[cfg(target_endian = "big")]
+            for word in out[base + offset..].chunks_exact_mut(4) {
+                word.reverse();
+            }
+        }
+    }
 }
 
 fn fill_bin(bin: &mut [u8], streams: &[MeshStreams<'_>], layouts: &[Layout], threads: usize) {
