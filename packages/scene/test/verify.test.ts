@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { checks, defineScene, expect, expectIn, key, shape, track } from "../src/index.ts";
-import { formatFailures, verify } from "../src/verify.ts";
+import { checks, defineScene, expect, expectIn, key, shape, track, type Node } from "../src/index.ts";
+import { formatDiagnostics, formatFailures, selfCheck, verify } from "../src/verify.ts";
 
 test("check builders emit the JSON form", () => {
   const doc = checks(
@@ -79,4 +79,18 @@ test("verify() runs the CLI and returns failures with hints", { skip: !bin && "n
     { bin },
   );
   assert.equal(fixed.ok, true, formatFailures(fixed));
+});
+
+test("selfCheck() reports placement problems with patches", { skip: !bin && "no motion-sdk binary (set MOTION_SDK_BIN)" }, async () => {
+  const crate = (y: number): Node => ({ transform: { position: [0, y, 0] }, mesh: { geometry: { box: {} } } });
+  const floating = defineScene({ ground: { y: 0 }, camera: { position: [0, 2, 6], target: [0, 0.5, 0] }, nodes: { crate: crate(0.7) } });
+  const report = await selfCheck(floating, { bin, focus: ["crate"] });
+  const d = report.diagnostics.find((x) => x.code === "floating");
+  assert.ok(d, formatDiagnostics(report));
+  assert.equal(d.node, "crate");
+  assert.deepEqual(d.patch?.[0], { op: "replace", path: "/nodes/crate/transform/position", value: [0, 0.5, 0] });
+  assert.equal(report.parts[0].mesh?.watertight, true);
+  assert.match(formatDiagnostics(report), /floats 0\.200 above the ground/);
+  const fixed = await selfCheck({ ...floating, nodes: { crate: crate(0.5) } }, { bin });
+  assert.equal(fixed.diagnostics.length, 0, formatDiagnostics(fixed));
 });

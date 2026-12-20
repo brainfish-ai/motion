@@ -13,16 +13,19 @@
  *   custom("ball bounces 3 times", (trace) => trace.node("ball").valleys("y").length === 3),
  * ]));
  * if (!report.ok) console.log(formatFailures(report)); // feed back to the agent
+ *
+ * const check = await selfCheck(scene, { focus: ["hero"] }); // no GPU needed
+ * console.log(formatDiagnostics(check)); // floating, clipping, open meshes, framing...
  * ```
  */
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Checks, TraceData, VerifyReport } from "./generated.ts";
+import type { Checks, SelfCheckReport, TraceData, VerifyReport } from "./generated.ts";
 import { customChecksOf, runCustomChecks, Trace } from "./index.ts";
 
-export type { Checks, TraceData, VerifyReport };
+export type { Checks, SelfCheckReport, TraceData, VerifyReport };
 
 export interface VerifyOptions {
   /** The `motion-sdk` binary (default: `$MOTION_SDK_BIN`, else `motion-sdk` on PATH). */
@@ -122,5 +125,48 @@ export function formatFailures(report: VerifyReport): string {
     return `${idx}${what} ${f.code}: ${f.message}${f.hint ? `\n  fix: ${f.hint}` : ""}`;
   });
   lines.push(`${report.passed} of ${report.checks} checks passed`);
+  return lines.join("\n");
+}
+
+export interface SelfCheckOptions {
+  /** The `motion-sdk` binary (default: `$MOTION_SDK_BIN`, else `motion-sdk` on PATH). */
+  bin?: string;
+  /** Scene time in seconds for placement and framing (default 0). */
+  t?: number;
+  /** Nodes that must be well framed, with their children. */
+  focus?: string[];
+}
+
+/**
+ * Self-check a scene on the CPU (`motion-sdk check --json`): mesh topology
+ * per part (watertight, holes and where, volume, bounds), placement
+ * (floating, sunk, clipping, near gaps, broken transforms) and camera
+ * (framing, coverage, occlusion, lighting), each diagnostic with a node, a
+ * JSON Pointer, a code, a fix and often a ready patch. Pass a path when the
+ * scene loads models by relative path. Resolves with the report whether or
+ * not it found problems; rejects only when the CLI can't run.
+ */
+export async function selfCheck(scene: object | string, options: SelfCheckOptions = {}): Promise<SelfCheckReport> {
+  return withScene(scene, async (path) => {
+    const args = ["check", path, "--json", "--t", String(options.t ?? 0)];
+    if (options.focus?.length) args.push("--focus", options.focus.join(","));
+    const { stdout, stderr, error } = await run(binOf(options), args);
+    try {
+      return JSON.parse(stdout) as SelfCheckReport;
+    } catch {
+      throw new Error(`motion-sdk check failed: ${stderr.trim() || error?.message || "no output"}`);
+    }
+  });
+}
+
+/** One line per diagnostic plus its fix: compact feedback for an agent. */
+export function formatDiagnostics(report: SelfCheckReport): string {
+  const lines = report.diagnostics.map((d) => {
+    const who = d.node ? ` ${d.node}${d.other ? ` / ${d.other}` : ""}` : "";
+    const patch = d.patch?.length ? `\n  patch: ${JSON.stringify(d.patch)}` : "";
+    return `${d.severity} ${d.code}${who} at ${d.path || "/"}: ${d.message}\n  fix: ${d.suggested_fix}${patch}`;
+  });
+  const s = report.summary;
+  lines.push(`${report.ok ? "ok" : "failed"}: ${s.parts} parts, ${s.triangles} triangles, ${s.watertight} watertight, ${s.open} open, ${s.in_frame} in frame; ${s.errors} errors, ${s.warnings} warnings`);
   return lines.join("\n");
 }
