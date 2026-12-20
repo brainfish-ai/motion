@@ -962,9 +962,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn local_patches_match_the_full_path() {
-        let scene = json!({
+    /// Every kind of unit: nodes, materials, sections and a track.
+    fn mixed_scene() -> Value {
+        json!({
             "materials": {"red": {"color": "#ff0000"}, "steel": {"preset": "chrome"}},
             "camera": {"position": [0, 2, 8]},
             "nodes": {
@@ -973,7 +973,12 @@ mod tests {
             },
             "timeline": {"duration": 2, "tracks": {"t": {"target": "a", "property": "opacity",
                 "keyframes": [{"t": 0, "value": 0}, {"t": 1, "value": 1}]}}}
-        });
+        })
+    }
+
+    #[test]
+    fn local_patches_match_the_full_path() {
+        let scene = mixed_scene();
         let patches = [
             json!([{"op": "replace", "path": "/camera/position", "value": [1, 2.5, 9]}]),
             json!([{"op": "replace", "path": "/materials/red/color", "value": "#00ff00"}]),
@@ -999,11 +1004,15 @@ mod tests {
             assert_eq!(fast.document(), full.document(), "{p:?}");
             assert_eq!(fast.scene(), full.scene(), "{p:?}");
         }
-        // A semantic error is reported the same way and changes nothing. The
-        // lean player's validator doesn't range-check opacity.
-        if !cfg!(feature = "authoring") {
-            return;
-        }
+    }
+
+    /// A semantic error is reported the same way and changes nothing. The
+    /// lean player's validator doesn't range-check opacity.
+    #[cfg(feature = "authoring")]
+    #[test]
+    fn local_semantic_errors_match_the_full_path() {
+        let mut fast = SceneStream::from_value(&mixed_scene()).unwrap();
+        let mut full = fast.clone();
         let bad = ops(json!([{"op": "add", "path": "/nodes/a/opacity", "value": 3}]));
         let before = fast.clone();
         let a = fast
@@ -1104,9 +1113,11 @@ mod tests {
         let full = s.apply(&ops(
             json!([{"op": "add", "path": "/nodes/a/bogus", "value": 1}]),
         ));
-        let issue = &full.unwrap_err().issues[0];
         // The lean player reports structural errors without a path.
-        assert!(!cfg!(feature = "authoring") || issue.path.contains("bogus"));
+        #[cfg(feature = "authoring")]
+        assert!(full.unwrap_err().issues[0].path.contains("bogus"));
+        #[cfg(not(feature = "authoring"))]
+        assert!(full.is_err());
     }
 
     #[test]
