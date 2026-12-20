@@ -16,6 +16,7 @@ ab_glyph.workspace = true
 gif.workspace = true
 color_quant.workspace = true
 serde_json.workspace = true
+bytemuck.workspace = true
 # Cisco's OpenH264 (BSD-2-Clause), compiled from source. See README "Licensing".
 openh264 = { workspace = true, optional = true, features = ["source"] }
 

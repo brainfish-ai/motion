@@ -834,6 +834,7 @@ name = "motion-sdk-export"
 version = "0.6.0"
 dependencies = [
  "ab_glyph",
+ "bytemuck",
  "color_quant 2.0.0",
  "gif",
  "motion-sdk-render",
