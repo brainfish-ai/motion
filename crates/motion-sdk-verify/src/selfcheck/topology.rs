@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use glam::{DVec3, Vec3};
 
 use super::bvh::{ray_triangle, Aabb, Bvh};
-use super::TriMesh;
+use super::TriangleMesh;
 
 /// Everything the self-check needs about one unique geometry.
 #[derive(Debug, Clone)]
@@ -91,7 +91,7 @@ struct EdgeUse {
 
 /// Analyse `mesh`. Linear in its size (one hash map of welded vertices and
 /// one of edges); no step depends on hash order, so it is deterministic.
-pub fn analyze(mesh: &TriMesh) -> Topology {
+pub fn analyze(mesh: &TriangleMesh) -> Topology {
     let mut non_finite_vertices = 0u32;
     let finite: Vec<Option<Vec3>> = mesh
         .positions
@@ -286,8 +286,8 @@ pub(crate) mod tests {
 
     /// A unit cube with split corners per face (like generated meshes), or
     /// with its top face left out.
-    pub(crate) fn cube(open_top: bool) -> TriMesh {
-        let mut m = TriMesh::default();
+    pub(crate) fn cube(open_top: bool) -> TriangleMesh {
+        let mut m = TriangleMesh::default();
         let faces: [(Vec3, Vec3, Vec3); 6] = [
             (Vec3::X, Vec3::Y, Vec3::Z),
             (Vec3::NEG_X, Vec3::Y, Vec3::NEG_Z),

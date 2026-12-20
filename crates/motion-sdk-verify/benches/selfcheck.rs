@@ -8,11 +8,11 @@ use std::time::Instant;
 
 use motion_sdk_spec::{Geometry, Scene};
 use motion_sdk_verify::{
-    analyze_meshes, self_check_with, MeshAnalysis, SelfCheckOptions, SelfCheckReport, TriMesh,
+    analyze_meshes, self_check_with, MeshAnalysis, SelfCheckOptions, SelfCheckReport, TriangleMesh,
 };
 use serde_json::{json, Map, Value};
 
-fn uv_sphere(radius: f32, segments: u32) -> TriMesh {
+fn uv_sphere(radius: f32, segments: u32) -> TriangleMesh {
     let lon = segments.max(3);
     let lat = (segments / 2).max(2);
     let mut positions = vec![[0.0, radius, 0.0]];
@@ -46,10 +46,10 @@ fn uv_sphere(radius: f32, segments: u32) -> TriMesh {
             indices.extend([a, b, c, b, d, c]);
         }
     }
-    TriMesh { positions, indices }
+    TriangleMesh { positions, indices }
 }
 
-fn cuboid(size: [f32; 3]) -> TriMesh {
+fn cuboid(size: [f32; 3]) -> TriangleMesh {
     let h = size.map(|s| s / 2.0);
     let positions = (0..8)
         .map(|i| {
@@ -65,10 +65,10 @@ fn cuboid(size: [f32; 3]) -> TriMesh {
         0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4,
         2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5,
     ];
-    TriMesh { positions, indices }
+    TriangleMesh { positions, indices }
 }
 
-fn meshes(g: &Geometry) -> Result<TriMesh, String> {
+fn meshes(g: &Geometry) -> Result<TriangleMesh, String> {
     match g {
         Geometry::Box { size } => Ok(cuboid(*size)),
         Geometry::Sphere {

@@ -32,7 +32,7 @@ pub use film_lint::{lint as film_lint, render_issues, FilmLint, LintIssue, ShotL
 pub use report::*;
 pub use selfcheck::{
     analyze_meshes, self_check, self_check_str, self_check_with, MeshAnalysis, MeshSource,
-    SelfCheckOptions, SelfCheckReport, TriMesh,
+    SelfCheckOptions, SelfCheckReport, TriangleMesh,
 };
 pub use trace::{trace, trace_str, NodeTraceData, TraceData};
 

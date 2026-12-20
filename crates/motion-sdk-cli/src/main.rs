@@ -315,8 +315,9 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             let text = read_scene(&scene)?;
             let base = scene.parent().unwrap_or(Path::new("."));
             let meshes = |g: &motion_sdk_spec::Geometry| {
-                motion_sdk_render::geometry::triangles(g, base)
-                    .map(|(positions, indices)| motion_sdk_verify::TriMesh { positions, indices })
+                motion_sdk_render::geometry::triangles(g, base).map(|(positions, indices)| {
+                    motion_sdk_verify::TriangleMesh { positions, indices }
+                })
             };
             let opts = motion_sdk_verify::SelfCheckOptions { t, focus };
             let report = motion_sdk_verify::self_check_str(&text, &meshes, &opts);

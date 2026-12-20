@@ -42,7 +42,7 @@ use topology::Topology;
 
 /// Triangles of one geometry in its own space.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct TriMesh {
+pub struct TriangleMesh {
     pub positions: Vec<[f32; 3]>,
     pub indices: Vec<u32>,
 }
@@ -50,14 +50,14 @@ pub struct TriMesh {
 /// Builds the triangles of a geometry as the renderer would draw them.
 /// Called once per distinct geometry, from several threads.
 pub trait MeshSource: Sync {
-    fn mesh(&self, geometry: &Geometry) -> Result<TriMesh, String>;
+    fn mesh(&self, geometry: &Geometry) -> Result<TriangleMesh, String>;
 }
 
 impl<F> MeshSource for F
 where
-    F: Fn(&Geometry) -> Result<TriMesh, String> + Sync,
+    F: Fn(&Geometry) -> Result<TriangleMesh, String> + Sync,
 {
-    fn mesh(&self, geometry: &Geometry) -> Result<TriMesh, String> {
+    fn mesh(&self, geometry: &Geometry) -> Result<TriangleMesh, String> {
         self(geometry)
     }
 }
@@ -739,13 +739,13 @@ mod tests {
 
     /// Boxes from the unit cube, `{"model": {"src": "open"}}` for a box with
     /// no top, anything else fails to build.
-    fn meshes(g: &Geometry) -> Result<TriMesh, String> {
+    fn meshes(g: &Geometry) -> Result<TriangleMesh, String> {
         let (cube, size) = match g {
             Geometry::Box { size } => (topology::tests::cube(false), *size),
             Geometry::Model(m) if m.src == "open" => (topology::tests::cube(true), [1.0; 3]),
             _ => return Err("no test mesh".into()),
         };
-        Ok(TriMesh {
+        Ok(TriangleMesh {
             positions: cube
                 .positions
                 .iter()
