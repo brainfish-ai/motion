@@ -1,0 +1,37 @@
+[package]
+name = "motion-sdk-accel"
+description = "Motion SDK spatial acceleration: parallel PLOC BVH, compressed 8-wide BVH and a stackless GPU layout for batch ray queries."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+bytemuck.workspace = true
+# PLOC BVH2 builder and compressed 8-wide BVH (MIT OR Apache-2.0).
+obvhs = { version = "0.4", default-features = false }
+
+# Multi-core builds and batch queries on native only; wasm32 stays sequential.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+obvhs = { version = "0.4", default-features = false, features = ["parallel"] }
+rayon = "1"
+
+[features]
+# The pre-PLOC binned SAH builder and its fixed-stack traversal, kept only
+# as the benchmark baseline.
+baseline = []
+
+[dev-dependencies]
+criterion.workspace = true
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bvh"
+harness = false
+required-features = ["baseline"]
