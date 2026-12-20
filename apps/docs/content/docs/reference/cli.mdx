@@ -156,6 +156,53 @@ Exports with `seamless_loop` are checked after rendering. The first and last fra
 
 A GIF over 15 MB prints a warning, since X rejects it. Lower `--width`, `--fps` or `--gif-colors`.
 
+## `studio`
+
+Write one PNG that shows the scene at time `t` from four sides. The quadrants are front (top left), right (top right), top (bottom left) and a three-quarter perspective view (bottom right). The three orthographic views share one scale, so sizes compare across them. Every view is framed to the scene's bounds and uses neutral clay shading under a fixed studio light, with each material's color as a tint. Use it to check proportions, placement and ground contact, and parts the shot camera never sees.
+
+```bash title="Terminal"
+motion-sdk studio scene.json -t 2 -o sheet.png
+motion-sdk studio scene.json --width 768 --height 768 --no-labels
+motion-sdk studio scene.json --bench 30 --compare --json
+```
+
+On a GPU it draws all four views in one render pass, into one texture with a viewport and scissor rectangle per quadrant. Without a GPU, or with `--cpu`, a multithreaded software rasteriser draws the same views.
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-t`, `--t <SECONDS>` | `0` | Scene time. |
+| `-o`, `--output <FILE>` | `<scene>-studio.png` | The PNG to write. |
+| `--width <PX>`, `--height <PX>` | `1024` | Sheet size, 16 to 8192. |
+| `--gutter <PX>` | `2` | Space between the views. |
+| `--no-labels` | off | Leave out the view names. |
+| `--cpu` | off | Use the software renderer even when a GPU is available. |
+| `--strategy <S>` | `single` | `single` is one pass with four viewports. `separate` is four passes into four textures, stitched on the CPU, kept for comparison. |
+| `--msaa <N>` | `4` | GPU samples per pixel, `1` or `4`. |
+| `--bench <N>` | off | Time `N` more sheets after one warm-up run and report the median and minimum. Each GPU timing includes submission and readback. |
+| `--compare` | off | With `--bench`, time the single pass, the four separate passes and the software renderer on the same views. |
+| `--json` | off | Print the summary as JSON: backend, draws, triangles, timings. |
+
+Mesh nodes and instances are drawn. Text, particles and splats are not.
+
+## `glb`
+
+Write the scene evaluated at time `t` as a binary glTF 2.0 file. Animation, rigs, paths and instancing are applied. Each mesh instance becomes one node with its world matrix. Each geometry and material pair is written once and shared by every node that draws it. Materials carry base color, metalness, roughness and emissive.
+
+```bash title="Terminal"
+motion-sdk glb scene.json -t 1.5 -o pose.glb
+motion-sdk glb scene.json --bench 50 --json
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-t`, `--t <SECONDS>` | `0` | Scene time. |
+| `-o`, `--output <FILE>` | `<scene>.glb` | The file to write. |
+| `--threads <N>` | `0` (all cores) | Writer threads for large files. The bytes are the same for any count. |
+| `--bench <N>` | off | Time `N` more writes of the same document and report the median, MB/s and million triangles per second. |
+| `--json` | off | Print the summary as JSON: nodes, meshes, materials, triangles, bytes, timings. |
+
+The writer copies each contiguous position, normal, texture coordinate and index stream into the BIN chunk as raw bytes, with no per-vertex work. Files from 4 MiB up are copied on several threads at fixed offsets, so the output stays byte-identical. Text, particles and splats are not exported.
+
 ## `lipsync`
 
 Write mouth cues (visemes) for a voice or singing recording, for a `timeline.lipsync` track. See [Faces](/docs/features/faces).
