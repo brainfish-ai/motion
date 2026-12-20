@@ -96,6 +96,40 @@ struct PostUniform {
 
 /// The pixel-art grid for a frame: art pixels across and down, and the
 /// samples per art pixel along each axis. `None` without `post.pixel_art`.
+/// The triangle mesh a physics collider needs for model `src`, when a body
+/// in the expanded `scene` collides with it.
+#[cfg(all(feature = "models", feature = "physics"))]
+fn collider_mesh(
+    scene: &Scene,
+    src: &str,
+    model: &crate::model::Model,
+) -> Option<motion_sdk_core::physics::ColliderMesh> {
+    let used = scene.nodes.values().any(|n| {
+        n.body.as_ref().is_some_and(|b| b.collider.is_some())
+            && matches!(
+                n.mesh.as_ref().map(|m| &m.geometry),
+                Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
+            )
+    });
+    used.then(|| {
+        let md = model.select(None, None);
+        let vertices = md
+            .vertices
+            .iter()
+            .map(|v| glam::Vec3::from(v.position))
+            .collect::<Vec<_>>();
+        let triangles = md
+            .indices
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect::<Vec<_>>();
+        motion_sdk_core::physics::ColliderMesh {
+            vertices,
+            triangles,
+        }
+    })
+}
+
 #[cfg(feature = "stylise")]
 fn pixel_grid(p: &motion_sdk_spec::PostFx, w: u32, h: u32) -> Option<(u32, u32, u32)> {
     let a = p.pixel_art.as_ref()?;
@@ -1144,6 +1178,19 @@ impl Renderer {
         image: &Image,
     ) -> Result<(), RenderError> {
         let scene = &*scene.expanded();
+        self.insert_texture(scene, name, image)?;
+        self.refresh_meshes(scene);
+        Ok(())
+    }
+
+    /// Upload texture `name` of the expanded `scene` without rebuilding the
+    /// draw items ([`Renderer::refresh_meshes`] does that).
+    fn insert_texture(
+        &mut self,
+        scene: &Scene,
+        name: &str,
+        image: &Image,
+    ) -> Result<(), RenderError> {
         let src = scene
             .textures
             .get(name)
@@ -1165,6 +1212,12 @@ impl Renderer {
             );
             self.sized = None;
         }
+        Ok(())
+    }
+
+    /// Rebuild the draw items of the expanded `scene` after textures,
+    /// models or clips arrived.
+    fn refresh_meshes(&mut self, scene: &Scene) {
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
@@ -1173,7 +1226,6 @@ impl Renderer {
         );
         #[cfg(feature = "film")]
         self.film_refresh();
-        Ok(())
     }
 
     /// glTF models the scene uses that are not loaded yet (their `src`s).
@@ -1211,47 +1263,15 @@ impl Renderer {
     /// Store an already parsed model for `src` (tests that tweak models).
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
+        let expanded = scene.expanded();
         #[cfg(feature = "physics")]
-        let collider_mesh = {
-            let expanded = scene.expanded();
-            let used = expanded.nodes.values().any(|n| {
-                n.body.as_ref().is_some_and(|b| b.collider.is_some())
-                    && matches!(
-                        n.mesh.as_ref().map(|m| &m.geometry),
-                        Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
-                    )
-            });
-            used.then(|| {
-                let md = model.select(None, None);
-                let vertices = md
-                    .vertices
-                    .iter()
-                    .map(|v| glam::Vec3::from(v.position))
-                    .collect::<Vec<_>>();
-                let triangles = md
-                    .indices
-                    .chunks_exact(3)
-                    .map(|c| [c[0], c[1], c[2]])
-                    .collect::<Vec<_>>();
-                motion_sdk_core::physics::ColliderMesh {
-                    vertices,
-                    triangles,
-                }
-            })
-        };
+        let collider_mesh = collider_mesh(&expanded, src, &model);
         self.meshes.insert_model(src, model);
         #[cfg(feature = "physics")]
         if let Some(cm) = collider_mesh {
             self.evaluator.insert_collider_mesh(scene, src, cm);
         }
-        self.meshes.rebuild(
-            &self.gpu.device,
-            &self.gpu.queue,
-            &scene.expanded(),
-            self.evaluator.graph(),
-        );
-        #[cfg(feature = "film")]
-        self.film_refresh();
+        self.refresh_meshes(&expanded);
     }
 
     /// Load every missing model: data URIs, and files relative to `base`
@@ -1259,29 +1279,54 @@ impl Renderer {
     /// Returns one error per model that failed; those draw nothing.
     #[cfg(all(not(target_arch = "wasm32"), feature = "models"))]
     pub fn load_models(&mut self, scene: &Scene, base: &std::path::Path) -> Vec<RenderError> {
+        use rayon::prelude::*;
         let mut errors = Vec::new();
-        for src in self.missing_models().to_vec() {
-            let err = |m: String| RenderError::Model(format!("`{src}`: {m}"));
-            let path = base.join(src.trim());
-            let bytes = match src.trim().strip_prefix("data:") {
-                Some(rest) => rest
-                    .split_once(";base64,")
-                    .and_then(|(_, d)| crate::texture::base64(d))
-                    .ok_or_else(|| "data URI is not base64".to_string()),
-                None if src.starts_with("http://") || src.starts_with("https://") => {
-                    Err("URLs load in the browser only; download the model and use a path".into())
+        let missing = self.missing_models().to_vec();
+        // Files are read and parsed in parallel; models are then inserted in
+        // the scene's order and the draw items (and baked physics) rebuilt
+        // once, not after every model.
+        let parsed: Vec<Result<crate::model::Model, String>> = missing
+            .par_iter()
+            .map(|src| {
+                let path = base.join(src.trim());
+                let bytes = match src.trim().strip_prefix("data:") {
+                    Some(rest) => rest
+                        .split_once(";base64,")
+                        .and_then(|(_, d)| crate::texture::base64(d))
+                        .ok_or_else(|| "data URI is not base64".to_string()),
+                    None if src.starts_with("http://") || src.starts_with("https://") => Err(
+                        "URLs load in the browser only; download the model and use a path".into(),
+                    ),
+                    None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
+                };
+                let dir = path.parent().unwrap_or(base).to_path_buf();
+                let mut files = |uri: &str| {
+                    std::fs::read(dir.join(uri))
+                        .map_err(|e| format!("{}: {e}", dir.join(uri).display()))
+                };
+                bytes.and_then(|b| crate::model::Model::parse(&b, &mut files))
+            })
+            .collect();
+        let expanded = scene.expanded();
+        let mut changed = false;
+        #[cfg(feature = "physics")]
+        let mut colliders = Vec::new();
+        for (src, model) in missing.iter().zip(parsed) {
+            match model {
+                Ok(model) => {
+                    #[cfg(feature = "physics")]
+                    if let Some(cm) = collider_mesh(&expanded, src, &model) {
+                        colliders.push((src.clone(), cm));
+                    }
+                    self.meshes.insert_model(src, model);
+                    changed = true;
                 }
-                None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
-            };
-            let dir = path.parent().unwrap_or(base).to_path_buf();
-            let mut files = |uri: &str| {
-                std::fs::read(dir.join(uri))
-                    .map_err(|e| format!("{}: {e}", dir.join(uri).display()))
-            };
-            match bytes.and_then(|b| crate::model::Model::parse(&b, &mut files)) {
-                Ok(model) => self.insert_model(scene, &src, model),
-                Err(m) => errors.push(err(m)),
+                Err(m) => errors.push(RenderError::Model(format!("`{src}`: {m}"))),
             }
+        }
+        #[cfg(feature = "physics")]
+        if !colliders.is_empty() {
+            self.evaluator.insert_collider_meshes(scene, colliders);
         }
         #[cfg(feature = "controlnet")]
         for src in self.missing_bvhs().to_vec() {
@@ -1300,14 +1345,13 @@ impl Renderer {
                     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
                 }
             };
-            match text {
-                Ok(t) => {
-                    if let Err(e) = self.load_bvh(scene, &src, &t) {
-                        errors.push(e);
-                    }
-                }
-                Err(m) => errors.push(err(m)),
+            match text.map_err(err).and_then(|t| self.insert_bvh(&src, &t)) {
+                Ok(()) => changed = true,
+                Err(e) => errors.push(e),
             }
+        }
+        if changed {
+            self.refresh_meshes(&expanded);
         }
         errors
     }
@@ -1322,17 +1366,16 @@ impl Renderer {
     /// [`Renderer::missing_bvhs`]) and rebuild retargeted model clips.
     #[cfg(feature = "controlnet")]
     pub fn load_bvh(&mut self, scene: &Scene, src: &str, text: &str) -> Result<(), RenderError> {
+        self.insert_bvh(src, text)?;
+        self.refresh_meshes(&scene.expanded());
+        Ok(())
+    }
+
+    #[cfg(feature = "controlnet")]
+    fn insert_bvh(&mut self, src: &str, text: &str) -> Result<(), RenderError> {
         let clip = crate::mocap::parse_bvh(text)
             .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
         self.meshes.insert_bvh(src, clip);
-        self.meshes.rebuild(
-            &self.gpu.device,
-            &self.gpu.queue,
-            &scene.expanded(),
-            self.evaluator.graph(),
-        );
-        #[cfg(feature = "film")]
-        self.film_refresh();
         Ok(())
     }
 
@@ -1409,16 +1452,25 @@ impl Renderer {
         if let Some(f) = self.film.as_mut() {
             f.base = Some(base.to_path_buf());
         }
-        for (name, src) in self.missing_textures() {
-            let loaded = crate::texture::decode(&src, base)
-                .and_then(|img| self.load_texture(scene, &name, &img));
-            match loaded {
+        let missing = self.missing_textures();
+        if missing.is_empty() {
+            return errors;
+        }
+        let expanded = scene.expanded();
+        let mut loaded = false;
+        // Uploads keep the scene's order; the draw items are rebuilt once at
+        // the end rather than after every texture.
+        crate::texture::decode_each(&missing, base, |name, _, image| {
+            match image.and_then(|img| self.insert_texture(&expanded, name, &img)) {
+                Ok(()) => loaded = true,
                 Err(RenderError::Texture(m)) => {
                     errors.push(RenderError::Texture(format!("`{name}`: {m}")))
                 }
                 Err(e) => errors.push(e),
-                Ok(()) => {}
             }
+        });
+        if loaded {
+            self.refresh_meshes(&expanded);
         }
         errors
     }

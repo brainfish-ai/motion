@@ -26,6 +26,7 @@ jpeg-decoder = { version = "0.3", default-features = false }
 # Lossy and lossless WebP (the asset library's textures); MIT OR Apache-2.0.
 # Browsers decode WebP themselves, so the wasm bundles never carry it.
 image-webp = "0.2"
+rayon.workspace = true
 
 [features]
 default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet"]

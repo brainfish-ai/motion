@@ -459,7 +459,21 @@ impl Evaluator {
         src: &str,
         mesh: crate::physics::ColliderMesh,
     ) {
-        std::sync::Arc::make_mut(&mut self.collider_meshes).insert(src.to_string(), mesh);
+        self.insert_collider_meshes(scene, [(src.to_string(), mesh)]);
+    }
+
+    /// [`Evaluator::insert_collider_mesh`] for several models at once, baking
+    /// the simulation once.
+    #[cfg(feature = "physics")]
+    pub fn insert_collider_meshes(
+        &mut self,
+        scene: &Scene,
+        meshes: impl IntoIterator<Item = (String, crate::physics::ColliderMesh)>,
+    ) {
+        let known = std::sync::Arc::make_mut(&mut self.collider_meshes);
+        for (src, mesh) in meshes {
+            known.insert(src, mesh);
+        }
         let expanded = scene.expanded();
         self.bake_physics(&expanded);
     }
