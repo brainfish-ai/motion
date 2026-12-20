@@ -24,6 +24,8 @@ description: Give any MCP client the Motion SDK docs, examples, schema, validato
 | `render_still` | yes | no | Renders one frame headless with the `motion-sdk` CLI and returns the PNG for the agent to look at. |
 | `studio_preview` | yes | no | Returns one PNG with the scene from the front, right, top and three-quarter angles, framed to its bounds in neutral clay shading. Checks proportions, placement and ground contact that the shot camera hides. |
 | `export_glb` | yes | no | Writes the scene evaluated at time `t` as a binary glTF file: one node per mesh instance, shared geometry written once. |
+| `verify_scene` | yes | no | Checks a scene against expected motion with the [verifier](/docs/agents/verify) and returns failures with a fix hint. |
+| `patch_scene` | yes | no | Applies RFC 6902 operations to the scene the warm worker holds and reports issues and what changed. |
 | `render_video` | yes | no | Exports an MP4 or GIF with a preset or one of the scene's `exports`. |
 | `img2scene_compare` | yes | no | Scores a render against a reference photo with the [img2scene plugin](/docs/guides/plugins). |
 | `img2scene_mesh` | opt-in | no | Turns an image into a GLB with your image-to-3D backend. Listed only when `MOTION_IMG2MESH_CMD` or `MOTION_IMG2MESH_URL` is set. |
@@ -49,8 +51,15 @@ The local server has no sign-in. Once the package is published, `npx -y @motion-
 | --- | --- |
 | `MOTION_SDK_BIN` | Path to the `motion-sdk` CLI for render and img2scene tools. Default: `motion-sdk` on `PATH`. |
 | `MOTION_MCP_OUT` | Where renders and built scenes are written. Default: a `motion-mcp` folder in the system temp directory. |
+| `MOTION_MCP_WORKER` | `0` turns the warm worker off, and the render and verify tools start the CLI for every call. |
 | `MOTION_IMG2MESH_CMD` | Image-to-3D backend run as `<command> <image> <out.glb>`. Turns on `img2scene_mesh`. |
 | `MOTION_IMG2MESH_URL` | Or an HTTP endpoint that takes the image as the POST body and returns a GLB. `MOTION_IMG2MESH_TOKEN` is sent as a bearer token. |
+
+### Warm Worker
+
+The first `render_still`, `verify_scene` or `patch_scene` call starts one [`motion-sdk worker`](/docs/reference/cli#worker) process, and later calls reuse it. It keeps the GPU device, compiled pipelines, the scene and its built geometry between calls, so an edit costs only what it changed: moving a node and verifying again takes a millisecond or two instead of a new process and a full load. Pass the same `session` on each call, either with the whole edited scene (the worker applies only the difference) or with `patch_scene` operations and no `scene`. Each result ends with the worker's `elapsed_ms`, cache hits and misses and dirty nodes.
+
+The worker restarts after a crash or a timed-out call and retries the cut-off call once. It stops when the MCP server exits. With a CLI built before worker mode, the tools start the CLI per call as before.
 
 ### Cursor
 

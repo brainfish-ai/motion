@@ -14,6 +14,7 @@
 //! motion-sdk lipsync line.wav --scene scene.json --track line --target hero -o scene.json
 //! motion-sdk assets search lamp post                         # the asset library
 //! motion-sdk plugins                                         # installed plugins
+//! motion-sdk worker                                          # warm JSON-RPC over stdio
 //! motion-sdk img2scene compare scene.json ref.png            # a plugin command
 //! ```
 //!
@@ -133,6 +134,23 @@ enum Command {
         /// Print `[{"name", "path"}]` as JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Stay running and answer newline-delimited JSON-RPC on stdin/stdout
+    /// (open, patch, verify, render, raycast, ...), keeping the GPU, scenes
+    /// and built geometry warm between calls. Exits when stdin closes.
+    Worker {
+        /// Never open a GPU device; `render` answers with an error.
+        #[arg(long)]
+        cpu: bool,
+        /// Skip the warm-up render that compiles pipelines at start.
+        #[arg(long)]
+        no_warmup: bool,
+        /// MiB of cached geometry and BVHs kept after no scene uses them.
+        #[arg(long, default_value_t = 512, value_name = "MIB")]
+        cache_mb: usize,
+        /// Sessions kept at once; the least recently used closes beyond it.
+        #[arg(long, default_value_t = 16, value_name = "N")]
+        max_sessions: usize,
     },
     #[command(external_subcommand)]
     Plugin(Vec<OsString>),
@@ -369,6 +387,30 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        Command::Worker {
+            cpu,
+            no_warmup,
+            cache_mb,
+            max_sessions,
+        } => {
+            let opts = motion_sdk_worker::Options {
+                gpu: !cpu,
+                warmup: !no_warmup,
+                cache_bytes: cache_mb << 20,
+                max_sessions: max_sessions.max(1),
+            };
+            let loader: motion_sdk_worker::Loader = Box::new(|doc, base| {
+                let (any, assets) = needs_prepare(doc);
+                if !any {
+                    return Ok(Vec::new());
+                }
+                prepare_doc(doc, base, assets).map_err(|e| e.to_string())
+            });
+            let mut worker = motion_sdk_worker::Worker::new(opts, loader);
+            eprintln!("motion-sdk worker: ready {}", worker.info());
+            motion_sdk_worker::serve(&mut worker, std::io::stdin().lock(), std::io::stdout())?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Plugin(args) => run_plugin(args),
     }
 }
@@ -461,7 +503,7 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
         // Exit 2 like any other usage error from clap.
         let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
         eprintln!(
-            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, studio, glb, lipsync, assets, plugins; plugins: {})",
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, studio, glb, lipsync, assets, plugins, worker; plugins: {})",
             if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
         );
         return Ok(ExitCode::from(2));
@@ -505,11 +547,43 @@ fn read_scene_checked(
     let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&text) else {
         return Ok((text, Vec::new())); // the validator reports the syntax error
     };
+    let base = path.parent().unwrap_or(std::path::Path::new("."));
+    let issues = prepare_doc(&mut doc, base, assets)?;
+    Ok((serde_json::to_string(&doc)?, issues))
+}
+
+/// Whether a parsed document has anything [`prepare_doc`] rewrites: `svg`,
+/// `html` or `asset` keys, or a library material reference.
+fn needs_prepare(v: &serde_json::Value) -> (bool, bool) {
+    use serde_json::Value;
+    let (mut markup, mut assets) = (false, false);
+    let mut stack = vec![v];
+    while let Some(v) = stack.pop() {
+        match v {
+            Value::Object(o) => {
+                markup |= o.contains_key("svg") || o.contains_key("html");
+                assets |= o.contains_key("asset");
+                stack.extend(o.values());
+            }
+            Value::Array(a) => stack.extend(a),
+            Value::String(s) => assets |= s.starts_with("materials/"),
+            _ => {}
+        }
+    }
+    (markup || assets, assets)
+}
+
+/// Inline `svg.src` / `html.src` files and resolve library `asset`
+/// references in a parsed document, relative to `base`.
+fn prepare_doc(
+    doc: &mut serde_json::Value,
+    base: &Path,
+    assets: bool,
+) -> Result<Vec<motion_sdk_spec::Issue>, BoxError> {
     let mut issues = Vec::new();
     if assets {
-        let base = path.parent().unwrap_or(std::path::Path::new("."));
         let r = motion_sdk_assets::resolve(
-            &mut doc,
+            doc,
             &motion_sdk_assets::Library::locate(),
             &motion_sdk_assets::ResolveOptions {
                 relative_to: Some(base.to_path_buf()),
@@ -529,7 +603,6 @@ fn read_scene_checked(
         }
         issues = r.issues;
     }
-    let base = path.parent().unwrap_or(std::path::Path::new("."));
     let mut nodes: Vec<&mut serde_json::Value> = doc
         .get_mut("nodes")
         .and_then(|n| n.as_object_mut())
@@ -549,7 +622,7 @@ fn read_scene_checked(
             *src = serde_json::Value::String(markup);
         }
     }
-    Ok((serde_json::to_string(&doc)?, issues))
+    Ok(issues)
 }
 
 fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {

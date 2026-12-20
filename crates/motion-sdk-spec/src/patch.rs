@@ -24,6 +24,9 @@ use serde_json::Value;
 use crate::validate::{escape_pointer, validate_value, Issue, Mode, Report, Severity};
 use crate::Scene;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod local;
+
 /// One RFC 6902 operation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
@@ -649,6 +652,13 @@ impl SceneStream {
     pub fn apply(&mut self, patch: &[PatchOp]) -> Result<Applied, Report> {
         if let Some(applied) = self.apply_transforms(patch) {
             return Ok(applied);
+        }
+        // Browser bundles leave the local path out: the parsers and
+        // serializers it adds per part cost tens of kB of wasm, and the full
+        // path gives the same result.
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(result) = self.apply_local(patch) {
+            return result;
         }
         self.apply_full(patch)
     }
