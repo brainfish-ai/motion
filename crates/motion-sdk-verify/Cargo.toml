@@ -19,5 +19,9 @@ schemars.workspace = true
 serde_path_to_error.workspace = true
 rayon.workspace = true
 
+[[bench]]
+name = "selfcheck"
+harness = false
+
 [lints]
 workspace = true
