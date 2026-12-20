@@ -46,6 +46,11 @@ use motion_sdk_spec::{
     after_help = "Plugins: `motion-sdk <plugin> ...` runs the `motion-sdk-<plugin>` executable found next to this binary or on PATH. `motion-sdk plugins` lists them."
 )]
 struct Cli {
+    /// Threads for parallel work: loading textures and models, encoding
+    /// frames, asset builds and scene checks. Default: one per core (or
+    /// `RAYON_NUM_THREADS`). Output does not depend on it.
+    #[arg(long, global = true, value_name = "N")]
+    jobs: Option<usize>,
     #[command(subcommand)]
     command: Command,
 }
@@ -228,7 +233,16 @@ struct RenderArgs {
 }
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let cli = Cli::parse();
+    if let Some(n) = cli.jobs {
+        if let Err(e) = rayon::ThreadPoolBuilder::new()
+            .num_threads(n.max(1))
+            .build_global()
+        {
+            eprintln!("warning: --jobs {n}: {e}");
+        }
+    }
+    match run(cli) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("error: {e}");
