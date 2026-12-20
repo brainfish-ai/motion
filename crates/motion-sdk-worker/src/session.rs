@@ -27,6 +27,9 @@ pub struct Session {
     /// Hash of the last document opened as is (no patch since), to answer a
     /// resend of the same document without validating it again.
     pub input: Option<Hash>,
+    /// That document as loaded (before defaults are filled in), so a resend
+    /// can be diffed against it and applied as a patch.
+    pub raw: Option<Value>,
     /// Issues from opening (asset resolution and streaming validation).
     pub open_issues: Vec<motion_sdk_spec::Issue>,
     /// Final-mode report for `revision`.
@@ -91,6 +94,7 @@ impl Session {
             dag: Dag::default(),
             revision: 0,
             input: None,
+            raw: None,
             open_issues: Vec::new(),
             final_report: None,
             renderer: None,
@@ -115,6 +119,7 @@ impl Session {
 
     pub fn after_patch(&mut self, patch: &[PatchOp], changes: &ChangeSet) {
         self.input = None;
+        self.raw = None;
         self.changed(changes, transform_only(patch));
     }
 

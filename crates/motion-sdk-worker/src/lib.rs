@@ -64,7 +64,7 @@ use glam::Vec3;
 use motion_sdk_export::FrameRenderer;
 use motion_sdk_render::{Gpu, Output, Renderer};
 use motion_sdk_spec::{
-    parse_patch, ChangeSet, Dirty, ExportTarget, Issue, Mode, Patch, SceneStream, Severity,
+    parse_patch, ChangeSet, Dirty, ExportTarget, Issue, Mode, Patch, PatchOp, SceneStream, Severity,
 };
 use serde_json::{json, Map, Value};
 
@@ -563,6 +563,40 @@ impl Worker {
         }
         let mut issues = (self.loader)(&mut doc, &base).map_err(RpcError::params)?;
         stats.ms("load_ms", stats.t0);
+        let clock = self.clock;
+        if let Some(s) = self.sessions.get_mut(&name) {
+            // A resend of a document opened before: apply the difference
+            // as a patch, so only what changed is parsed and rehashed. If
+            // that fails for any reason, open it whole as below, which
+            // reports exactly what a fresh open would.
+            let ops = match &s.raw {
+                Some(raw) if s.base == base => resend_ops(raw, &doc),
+                _ => None,
+            };
+            if let Some(ops) = ops.filter(|o| !o.is_empty()) {
+                let t_apply = Instant::now();
+                if let Ok(applied) = s.stream.apply(&ops) {
+                    stats.ms("apply_ms", t_apply);
+                    let t_dag = Instant::now();
+                    let up = s.dag.update(
+                        s.stream.document(),
+                        s.stream.scene(),
+                        &Touched::from_patch(&ops),
+                        &mut self.cache,
+                    );
+                    stats.ms("dag_ms", t_dag);
+                    s.after_patch(&ops, &applied.changes);
+                    s.input = Some(input);
+                    s.raw = Some(doc);
+                    s.open_issues = issues;
+                    s.last_used = clock;
+                    stats.add(up);
+                    stats.extra.insert("diff_ops".into(), json!(ops.len()));
+                    stats.changes = Some(applied.changes);
+                    return Ok(Opened::Ready(name));
+                }
+            }
+        }
         let t_validate = Instant::now();
         let stream = match SceneStream::from_value(&doc) {
             Ok(s) => s,
@@ -573,7 +607,6 @@ impl Worker {
         };
         stats.ms("validate_ms", t_validate);
         let t_dag = Instant::now();
-        let clock = self.clock;
         let changes = match self.sessions.get_mut(&name) {
             Some(s) => {
                 let before = s.dag.snapshot();
@@ -591,6 +624,7 @@ impl Worker {
                 }
                 s.changed(&changes, false);
                 s.input = Some(input);
+                s.raw = Some(doc);
                 s.open_issues = issues;
                 s.last_used = clock;
                 stats.add(up);
@@ -608,6 +642,7 @@ impl Worker {
                 let changes = all_changed();
                 s.changed(&changes, false);
                 s.input = Some(input);
+                s.raw = Some(doc);
                 s.open_issues = issues;
                 s.last_used = clock;
                 stats.add(up);
@@ -951,6 +986,84 @@ fn bad_patch(e: serde_json::Error) -> Issue {
     }
 }
 
+/// Top-level objects diffed field by field on a resend (the rest are
+/// replaced whole when they change).
+const FIELDWISE: [&str; 6] = [
+    "camera",
+    "lighting",
+    "environment",
+    "post",
+    "canvas",
+    "timeline",
+];
+
+/// The patch that turns document `old` into `new`: changed nodes and
+/// materials field by field, the sections in [`FIELDWISE`] field by field,
+/// anything else whole. `None` unless both are objects.
+fn resend_ops(old: &Value, new: &Value) -> Option<Vec<PatchOp>> {
+    fn esc(k: &str) -> String {
+        k.replace('~', "~0").replace('/', "~1")
+    }
+    /// `add` sets a member whether or not it exists (RFC 6902).
+    fn set(ops: &mut Vec<PatchOp>, path: String, v: &Value) {
+        ops.push(PatchOp::Add {
+            path,
+            value: v.clone(),
+        });
+    }
+    fn fields(ops: &mut Vec<PatchOp>, at: &str, a: &Value, b: &Value) {
+        let (Some(a), Some(b)) = (a.as_object(), b.as_object()) else {
+            set(ops, at.to_string(), b);
+            return;
+        };
+        for (k, v) in b {
+            if a.get(k) != Some(v) {
+                set(ops, format!("{at}/{}", esc(k)), v);
+            }
+        }
+        for k in a.keys().filter(|k| !b.contains_key(*k)) {
+            ops.push(PatchOp::Remove {
+                path: format!("{at}/{}", esc(k)),
+            });
+        }
+    }
+    let (a, b) = (old.as_object()?, new.as_object()?);
+    let mut ops = Vec::new();
+    for (key, bv) in b {
+        let at = format!("/{}", esc(key));
+        match a.get(key) {
+            Some(av) if av == bv => {}
+            Some(av) if FIELDWISE.contains(&key.as_str()) => fields(&mut ops, &at, av, bv),
+            Some(av) if key == "nodes" || key == "materials" => {
+                let (Some(am), Some(bm)) = (av.as_object(), bv.as_object()) else {
+                    set(&mut ops, at, bv);
+                    continue;
+                };
+                for (id, v) in bm {
+                    let path = format!("{at}/{}", esc(id));
+                    match am.get(id) {
+                        Some(old) if old == v => {}
+                        Some(old) => fields(&mut ops, &path, old, v),
+                        None => set(&mut ops, path, v),
+                    }
+                }
+                for id in am.keys().filter(|id| !bm.contains_key(*id)) {
+                    ops.push(PatchOp::Remove {
+                        path: format!("{at}/{}", esc(id)),
+                    });
+                }
+            }
+            _ => set(&mut ops, at, bv),
+        }
+    }
+    for key in a.keys().filter(|k| !b.contains_key(*k)) {
+        ops.push(PatchOp::Remove {
+            path: format!("/{}", esc(key)),
+        });
+    }
+    Some(ops)
+}
+
 fn session_name(p: &Value) -> String {
     p.get("session")
         .and_then(Value::as_str)
@@ -1012,6 +1125,73 @@ pub fn serve(worker: &mut Worker, input: impl BufRead, mut output: impl Write) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn cpu() -> Worker {
+        Worker::new(
+            Options {
+                gpu: false,
+                warmup: false,
+                ..Options::default()
+            },
+            plain_loader(),
+        )
+    }
+
+    /// Resending edited documents lands on the state a fresh open of each
+    /// one gives, whether the difference applies as a patch or not.
+    #[test]
+    fn resends_match_a_fresh_open() {
+        let mut doc = json!({
+            "materials": {"red": {"color": "#ff0000"}, "blue": {"color": "#0000ff"}},
+            "camera": {"position": [0, 2, 8]},
+            "nodes": {
+                "a": {"mesh": {"geometry": {"box": {}}, "material": "red"}},
+                "b": {"parent": "a", "opacity": 0.5, "mesh": {"geometry": {"sphere": {}}}},
+                "c": {"transform": {"position": [1, 0, 0]}}
+            },
+            "timeline": {"duration": 2}
+        });
+        let edits: [(&str, fn(&mut Value)); 9] = [
+            ("node field", |d| d["nodes"]["a"]["mesh"]["geometry"] = json!({"torus": {}})),
+            ("camera", |d| d["camera"]["fov"] = json!(30)),
+            ("material", |d| d["materials"]["blue"]["roughness"] = json!(0.2)),
+            ("add node", |d| d["nodes"]["d"] = json!({"parent": "c"})),
+            ("remove node", |d| {
+                d["nodes"].as_object_mut().unwrap().remove("b");
+            }),
+            ("remove field", |d| {
+                d["nodes"]["c"].as_object_mut().unwrap().remove("transform");
+            }),
+            ("new section", |d| d["lighting"] = json!({"rig": "studio_soft"})),
+            ("drop section", |d| {
+                d.as_object_mut().unwrap().remove("camera");
+            }),
+            ("several", |d| {
+                d["nodes"]["a"]["opacity"] = json!(0.25);
+                d["timeline"]["duration"] = json!(3);
+                d["seed"] = json!(9);
+            }),
+        ];
+        let mut w = cpu();
+        w.open(&json!({"scene": doc.clone()})).unwrap();
+        for (what, edit) in edits {
+            edit(&mut doc);
+            let r = w.open(&json!({"scene": doc.clone()})).unwrap();
+            assert_eq!(r["ok"], true, "{what}: {r}");
+            assert!(r["stats"]["diff_ops"].as_u64().is_some(), "{what}: {r}");
+            let mut fresh = cpu();
+            fresh.open(&json!({"scene": doc.clone()})).unwrap();
+            let (a, b) = (&w.sessions["default"], &fresh.sessions["default"]);
+            assert_eq!(a.stream.document(), b.stream.document(), "{what}");
+            assert_eq!(a.stream.scene(), b.stream.scene(), "{what}");
+            assert_eq!(a.dag.root(), b.dag.root(), "{what}");
+        }
+        // A resend that cannot apply as a patch opens whole and still ends
+        // up the same.
+        doc["nodes"]["a"]["opacity"] = json!(7);
+        let bad = w.open(&json!({"scene": doc.clone()})).unwrap();
+        assert_eq!(bad["ok"], false, "{bad}");
+    }
 
     #[test]
     fn base64_matches_rfc4648() {
