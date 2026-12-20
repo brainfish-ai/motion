@@ -146,6 +146,10 @@ serde_json.workspace = true
 # Zlib AND (MIT OR Apache-2.0)).
 bevy_mikktspace = "1"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+motion-sdk-accel = { workspace = true, features = ["baseline"] }
+rayon = "1"
+
 [[bench]]
 name = "frame"
 harness = false
@@ -154,6 +158,15 @@ harness = false
 name = "studio"
 harness = false
 required-features = ["studio"]
+
+[[bench]]
+name = "bvh_gpu"
+harness = false
+required-features = ["path-trace"]
+
+[[example]]
+name = "bvh_report"
+required-features = ["path-trace"]
 
 [[example]]
 name = "skinning_bench"

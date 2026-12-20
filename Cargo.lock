@@ -999,6 +999,7 @@ dependencies = [
  "motion-sdk-spec",
  "png",
  "pollster",
+ "rayon",
  "serde_json",
  "wgpu",
 ]
