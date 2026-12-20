@@ -29,7 +29,7 @@ process.env.MOTION_MCP_OUT = out;
 process.on("exit", () => rmSync(out, { recursive: true, force: true }));
 
 const REMOTE_TOOLS = ["get_example", "get_schema", "list_docs", "list_examples", "read_doc", "search_docs", "typecheck_scene", "validate_scene"];
-const LOCAL_TOOLS = [...REMOTE_TOOLS, "build_scene", "export_glb", "img2scene_compare", "render_still", "render_video", "studio_preview"].sort();
+const LOCAL_TOOLS = [...REMOTE_TOOLS, "build_scene", "export_glb", "img2scene_compare", "patch_scene", "render_still", "render_video", "studio_preview", "verify_scene"].sort();
 
 const ORB_TS = `import { defineScene, key, material, mesh, track } from "@motion-sdk/scene";
 export default defineScene({
@@ -140,8 +140,8 @@ test("render tools explain what they need without the CLI", { skip: !!bin }, asy
   process.env.PATH = "/nonexistent";
   try {
     const c = await connect("local");
-    for (const name of ["render_still", "studio_preview", "export_glb"]) {
-      const r = await c.callTool({ name, arguments: { scene: { nodes: {} } } });
+    for (const name of ["render_still", "studio_preview", "export_glb", "verify_scene", "patch_scene"]) {
+      const r = await c.callTool({ name, arguments: { scene: { nodes: {} }, checks: { checks: [] }, patch: [] } });
       assert.equal(r.isError, true, name);
       assert.match(textOf(r), /MOTION_SDK_BIN/, name);
     }
@@ -160,6 +160,46 @@ test("render_still returns a PNG", { skip: !bin && "set MOTION_SDK_BIN" }, async
   const img = ((r as { content: unknown }).content as { type: string; data?: string; mimeType?: string }[]).find((x) => x.type === "image");
   assert.equal(img?.mimeType, "image/png");
   assert.equal(Buffer.from(img!.data!, "base64").subarray(1, 4).toString(), "PNG");
+  await c.close();
+});
+
+test("render_still reuses the warm worker and rebuilds only what changed", { skip: !bin && "set MOTION_SDK_BIN" }, async () => {
+  const c = await connect("local");
+  const scene = { canvas: { width: 128, height: 128 }, nodes: { a: { mesh: { geometry: { sphere: {} } } }, b: { transform: { position: [1.5, 0, 0] }, mesh: { geometry: { box: {} } } } } };
+  const first = textOf(await c.callTool({ name: "render_still", arguments: { scene, session: "reuse" } }));
+  assert.match(first, /on the warm worker: .* 2 dirty node\(s\), cache \d+ hit\(s\) \/ \d+ miss\(es\)/, first);
+  scene.nodes.b.transform.position = [-1.5, 0, 0];
+  const second = textOf(await c.callTool({ name: "render_still", arguments: { scene, session: "reuse" } }));
+  assert.match(second, /1 dirty node\(s\), cache 2 hit\(s\) \/ 0 miss\(es\), warm renderer/, second);
+  const patched = await c.callTool({ name: "patch_scene", arguments: { session: "reuse", patch: [{ op: "replace", path: "/nodes/a/transform/position", value: [0, 1, 0] }] } });
+  assert.equal(patched.isError, undefined, textOf(patched));
+  assert.match(textOf(patched), /changed: transform \(nodes a\)/);
+  const third = await c.callTool({ name: "render_still", arguments: { session: "reuse" } });
+  assert.equal(third.isError, undefined, textOf(third));
+  const bad = await c.callTool({ name: "patch_scene", arguments: { session: "reuse", patch: [{ op: "replace", path: "/nodes/zzz/transform/position", value: [0, 0, 0] }] } });
+  assert.equal(bad.isError, true);
+  assert.match(textOf(bad), /Patch rejected/);
+  await c.close();
+});
+
+test("verify_scene reports like motion-sdk verify --json", { skip: !bin && "set MOTION_SDK_BIN" }, async () => {
+  const c = await connect("local");
+  const scene = { canvas: { width: 128, height: 128, fps: 30 }, timeline: { duration: 1, tracks: { up: { target: "ball", property: "position", keyframes: [{ t: 0, value: [0, 0, 0] }, { t: 1, value: [0, 2, 0] }] } } }, nodes: { ball: { mesh: { geometry: { sphere: {} } } } } };
+  const pass = textOf(await c.callTool({ name: "verify_scene", arguments: { scene, checks: [{ moves: { node: "ball", direction: "up" } }] } }));
+  assert.match(pass, /^PASS: 1\/1 checks \(warm worker/, pass);
+  const again = textOf(await c.callTool({ name: "verify_scene", arguments: { scene, checks: [{ moves: { node: "ball", direction: "up" } }] } }));
+  assert.match(again, /answered from memory/);
+  const fail = textOf(await c.callTool({ name: "verify_scene", arguments: { scene, checks: { checks: [{ moves: { node: "ball", direction: "down" } }] } } }));
+  assert.match(fail, /^FAIL: 0\/1/, fail);
+  process.env.MOTION_MCP_WORKER = "0";
+  try {
+    const cold = textOf(await c.callTool({ name: "verify_scene", arguments: { scene, checks: [{ moves: { node: "ball", direction: "down" } }] } }));
+    assert.match(cold, /^FAIL: 0\/1 checks passed \(motion-sdk verify/, cold);
+    const report = (t: string) => JSON.parse(t.slice(t.indexOf("\n")));
+    assert.deepEqual(report(cold), report(fail), "same report warm and cold");
+  } finally {
+    delete process.env.MOTION_MCP_WORKER;
+  }
   await c.close();
 });
 
