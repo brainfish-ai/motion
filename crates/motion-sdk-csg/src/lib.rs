@@ -233,6 +233,8 @@ fn reduce(meshes: &[&Mesh], op: Op, opts: &Options) -> Mesh {
             let total: usize = meshes.iter().map(|m| m.triangles.len()).sum();
             let (l, r) = par::join(
                 opts.par_for(total),
+                meshes.len(),
+                1,
                 || reduce(&meshes[..mid], op, opts),
                 || reduce(&meshes[mid..], op, opts),
             );

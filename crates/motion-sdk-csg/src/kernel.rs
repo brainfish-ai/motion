@@ -115,7 +115,8 @@ pub(crate) fn boolean(
     if !box_a.overlaps(&box_b) {
         return (trivial(a, b, op), Vec::new());
     }
-    let (sa, sb) = par::join(par, || Side::new(par, a), || Side::new(par, b));
+    let tris = a.triangles.len() + b.triangles.len();
+    let (sa, sb) = par::join(par, tris, 4096, || Side::new(par, a), || Side::new(par, b));
     let ctx = Context {
         a: sa,
         b: sb,
@@ -135,7 +136,7 @@ pub(crate) fn boolean(
             .filter(|&t| s.boxes[t as usize].overlaps(&overlap))
             .collect()
     };
-    let (cand_a, cand_b) = par::join(par, || cand(&ctx.a), || cand(&ctx.b));
+    let (cand_a, cand_b) = par::join(par, tris, 4096, || cand(&ctx.a), || cand(&ctx.b));
     stats.localized_a = cand_a.len();
     stats.localized_b = cand_b.len();
     let bvh = Bvh::build(par, &ctx.b.boxes, cand_b);
@@ -181,6 +182,8 @@ pub(crate) fn boolean(
         by_t.iter().map(|&(t, u, s, e)| (u, t, s, e)).collect();
     par::join(
         par,
+        2 * by_t.len(),
+        4096,
         || par::sort(par, &mut by_t),
         || par::sort(par, &mut by_u),
     );
@@ -194,6 +197,8 @@ pub(crate) fn boolean(
     };
     let (faces_a, faces_b) = par::join(
         par,
+        groups_a.len() + groups_b.len(),
+        64,
         || {
             par::map(par, groups_a.len(), 8, |g| {
                 let (t, r) = groups_a[g];
@@ -213,6 +218,8 @@ pub(crate) fn boolean(
     // 5. Classify.
     let ((keep_a, extra_a), (keep_b, extra_b)) = par::join(
         par,
+        tris,
+        2048,
         || classify(&ctx, false, &groups_a, &faces_a),
         || classify(&ctx, true, &groups_b, &faces_b),
     );

@@ -61,16 +61,19 @@ pub(crate) fn sort<T: Ord + Send>(par: bool, v: &mut [T]) {
     v.sort_unstable();
 }
 
+/// Run `a` and `b`, which hold `n` items of work between them.
 pub(crate) fn join<A: Send, B: Send>(
     par: bool,
+    n: usize,
+    grain: usize,
     a: impl FnOnce() -> A + Send,
     b: impl FnOnce() -> B + Send,
 ) -> (A, B) {
     #[cfg(not(target_arch = "wasm32"))]
-    if par {
+    if par && n >= 2 * grain {
         return rayon::join(a, b);
     }
-    let _ = par;
+    let _ = (par, n, grain);
     (a(), b())
 }
 
