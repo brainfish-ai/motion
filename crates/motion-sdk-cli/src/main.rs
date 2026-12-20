@@ -50,6 +50,11 @@ use motion_sdk_spec::{
     after_help = "Plugins: `motion-sdk <plugin> ...` runs the `motion-sdk-<plugin>` executable found next to this binary or on PATH. `motion-sdk plugins` lists them."
 )]
 struct Cli {
+    /// Threads for parallel work: loading textures and models, encoding
+    /// frames, asset builds and scene checks. Default: one per core (or
+    /// `RAYON_NUM_THREADS`). Output does not depend on it.
+    #[arg(long, global = true, value_name = "N")]
+    jobs: Option<usize>,
     #[command(subcommand)]
     command: Command,
 }
@@ -100,6 +105,28 @@ enum Command {
         /// With `--trace`: only these node ids (comma separated; default all).
         #[arg(long, value_delimiter = ',')]
         nodes: Vec<String>,
+    },
+    /// Self-check a scene on the CPU, without a GPU: mesh topology
+    /// (watertight, holes, flipped faces, components, volume), placement
+    /// (floating, sunk, clipping, near gaps, broken transforms) and camera
+    /// (framing, coverage, centre ray, occlusion, lighting). Every
+    /// diagnostic names a node, a JSON Pointer, a code and a fix; exits 1
+    /// on errors (and on warnings with `--strict`).
+    Check {
+        scene: PathBuf,
+        /// Print the machine-readable report.
+        #[arg(long)]
+        json: bool,
+        /// Scene time in seconds for placement and framing.
+        #[arg(long, default_value_t = 0.0)]
+        t: f64,
+        /// Nodes that must be well framed, with their children (comma
+        /// separated): warnings when out of frame, cropped, tiny or blocked.
+        #[arg(long, value_delimiter = ',')]
+        focus: Vec<String>,
+        /// Exit 1 on warnings too.
+        #[arg(long)]
+        strict: bool,
     },
     /// Film tools: `film lint scene.json [--render]` checks a film's edit
     /// and staging (screen direction, remaps, dissolves, continuity, void,
@@ -256,7 +283,16 @@ struct RenderArgs {
 }
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let cli = Cli::parse();
+    if let Some(n) = cli.jobs {
+        if let Err(e) = rayon::ThreadPoolBuilder::new()
+            .num_threads(n.max(1))
+            .build_global()
+        {
+            eprintln!("warning: --jobs {n}: {e}");
+        }
+    }
+    match run(cli) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("error: {e}");
@@ -295,6 +331,34 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
+            })
+        }
+        Command::Check {
+            scene,
+            json,
+            t,
+            focus,
+            strict,
+        } => {
+            let text = read_scene(&scene)?;
+            let base = scene.parent().unwrap_or(Path::new("."));
+            let meshes = |g: &motion_sdk_spec::Geometry| {
+                motion_sdk_render::geometry::triangles(g, base).map(|(positions, indices)| {
+                    motion_sdk_verify::TriangleMesh { positions, indices }
+                })
+            };
+            let opts = motion_sdk_verify::SelfCheckOptions { t, focus };
+            let report = motion_sdk_verify::self_check_str(&text, &meshes, &opts);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", report.to_text());
+            }
+            let failed = !report.ok || (strict && report.summary.warnings > 0);
+            Ok(if failed {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
             })
         }
         Command::Expand { scene, output } => {

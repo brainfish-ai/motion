@@ -464,6 +464,22 @@ impl Evaluator {
         self.bake_physics(&expanded);
     }
 
+    /// [`Evaluator::insert_collider_mesh`] for several models at once, baking
+    /// the simulation once.
+    #[cfg(feature = "physics")]
+    pub fn insert_collider_meshes(
+        &mut self,
+        scene: &Scene,
+        meshes: impl IntoIterator<Item = (String, crate::physics::ColliderMesh)>,
+    ) {
+        let known = std::sync::Arc::make_mut(&mut self.collider_meshes);
+        for (src, mesh) in meshes {
+            known.insert(src, mesh);
+        }
+        let expanded = scene.expanded();
+        self.bake_physics(&expanded);
+    }
+
     /// Access the baked rigid-body poses (for profiling / inspection).
     #[cfg(feature = "physics")]
     pub fn physics_baked(&self) -> &crate::physics::Baked {

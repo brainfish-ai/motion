@@ -490,6 +490,26 @@ fn raster(sample: impl Fn(f32, f32) -> [f32; 4]) -> Image {
     }
 }
 
+/// [`decode`] every `(name, src)` texture on the thread pool and hand the
+/// results to `each` in the given order. A few images per thread are
+/// decoded at a time, so memory stays bounded on scenes with many large
+/// textures.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn decode_each(
+    textures: &[(String, String)],
+    base: &std::path::Path,
+    mut each: impl FnMut(&str, &str, Result<Image, RenderError>),
+) {
+    use rayon::prelude::*;
+    let batch = 2 * rayon::current_num_threads().max(1);
+    for chunk in textures.chunks(batch) {
+        let decoded: Vec<_> = chunk.par_iter().map(|(_, src)| decode(src, base)).collect();
+        for ((name, src), image) in chunk.iter().zip(decoded) {
+            each(name, src, image);
+        }
+    }
+}
+
 /// Decode a texture `src` (data URI or file path relative to `base`) to
 /// RGBA8. PNG, JPEG and WebP. URLs are left to the browser loader.
 #[cfg(not(target_arch = "wasm32"))]

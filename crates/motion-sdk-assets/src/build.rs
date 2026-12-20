@@ -271,8 +271,14 @@ pub fn build_dir(dir: &Path, cache: Option<&Path>) -> Result<Vec<String>, String
     let lib = crate::library::Library::from_dir(dir)?;
     let mut changed = Vec::new();
     let mut assets = Vec::new();
-    for mut m in lib.assets.clone() {
-        let b = compute(&m, cache)?;
+    // Generators are independent and deterministic, so they run in
+    // parallel; files are written in the library's order afterwards.
+    let built: Vec<Result<Build, String>> = {
+        use rayon::prelude::*;
+        lib.assets.par_iter().map(|m| compute(m, cache)).collect()
+    };
+    for (mut m, b) in lib.assets.clone().into_iter().zip(built) {
+        let b = b?;
         let path = lib.manifest_path(&m.id).ok_or("no manifest path")?;
         if m.schema.is_none() {
             m.schema = Some("../../../schema/asset.schema.json".into());

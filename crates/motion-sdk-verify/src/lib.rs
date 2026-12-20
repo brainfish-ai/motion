@@ -24,11 +24,16 @@ pub mod checks;
 pub mod film_lint;
 pub mod report;
 mod sample;
+pub mod selfcheck;
 pub mod trace;
 
 pub use checks::*;
 pub use film_lint::{lint as film_lint, render_issues, FilmLint, LintIssue, ShotLint, ShotRender};
 pub use report::*;
+pub use selfcheck::{
+    analyze_meshes, self_check, self_check_str, self_check_with, MeshAnalysis, MeshSource,
+    SelfCheckOptions, SelfCheckReport, TriangleMesh,
+};
 pub use trace::{trace, trace_str, NodeTraceData, TraceData};
 
 use glam::{Vec2, Vec3};
@@ -1106,6 +1111,14 @@ pub fn schemas() -> Vec<(&'static str, Value)> {
                 "checks.schema.json",
                 "Motion SDK Checks",
                 "Expectations about a scene's motion, checked by `motion-sdk verify`",
+            ),
+        ),
+        (
+            "self-check.schema.json",
+            generate::<SelfCheckReport>(
+                "self-check.schema.json",
+                "Motion SDK Self-Check Report",
+                "Mesh topology, placement and camera diagnostics with fixes, from `motion-sdk check --json`",
             ),
         ),
         (

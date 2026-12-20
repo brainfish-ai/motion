@@ -117,6 +117,30 @@ pub fn build_shape(s: &motion_sdk_spec::Shape, keep: &dyn Fn([f32; 4]) -> bool) 
     m.finish()
 }
 
+/// Positions and triangle indices of `g` as the renderer draws it, with
+/// models read relative to `base` (fitted and filtered like the renderer
+/// does). For tools that inspect geometry without a GPU.
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(not(feature = "models"), allow(unused_variables))]
+pub fn triangles(
+    g: &Geometry,
+    base: &std::path::Path,
+) -> Result<(Vec<[f32; 3]>, Vec<u32>), String> {
+    let data = match g {
+        #[cfg(feature = "models")]
+        Geometry::Model(m) => {
+            crate::model::Model::read(&m.src, base)?.select(m.mesh.as_deref(), m.fit)
+        }
+        #[cfg(not(feature = "models"))]
+        Geometry::Model(_) => return Err("this build has no model support".into()),
+        g => build(g),
+    };
+    Ok((
+        data.vertices.iter().map(|v| v.position).collect(),
+        data.indices,
+    ))
+}
+
 /// Build the mesh for a geometry. Segment counts are fixed per variant so the
 /// output is deterministic.
 #[allow(unreachable_patterns)]

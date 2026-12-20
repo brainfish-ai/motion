@@ -173,14 +173,15 @@ impl Renderer {
                 .missing_textures()
                 .map(|(n, s)| (n.to_string(), s.to_string()))
                 .collect();
-            for (name, src) in &missing {
-                let loaded = crate::texture::decode(src, base)
-                    .and_then(|img| self.meshes.insert_texture(device, queue, name, src, &img));
+            let meshes = &mut self.meshes;
+            crate::texture::decode_each(&missing, base, |name, src, image| {
+                let loaded =
+                    image.and_then(|img| meshes.insert_texture(device, queue, name, src, &img));
                 if let Err(e) = loaded {
                     f.errors
                         .push(RenderError::Texture(format!("`{name}`: {e}")));
                 }
-            }
+            });
             if !missing.is_empty() {
                 self.meshes
                     .rebuild(device, queue, &v, self.evaluator.graph());

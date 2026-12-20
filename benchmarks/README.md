@@ -4,6 +4,7 @@ Motion SDK has to beat Three.js on performance.
 
 - **Browser vs Three.js:** [`vs-threejs/`](vs-threejs/) is the harness that runs identical scenes in both engines (WebGPU and WebGL2), plus the Three.js-docs and Blender parity audits. See that README for how to build the wasm, run, and interpret the caveats.
 - **Native micro-benchmarks:** `cargo bench -p motion-sdk-render` (below).
+- **Parallel native work and the self-check:** [`parallel/`](parallel/) times CLI renders, exports, asset builds and the MCP content build before and after, on one thread and on every core, and the self-check's two tiers in process (`cargo bench -p motion-sdk-verify --bench selfcheck`).
 - **Warm worker vs cold CLI per edit:** [`warm-worker/`](warm-worker/) measures build, verify and preview after each agent edit on 10 to 1000 node scenes (`cargo run --release -p motion-sdk-worker --example warm_bench`).
 - **Rigid-body physics scale benchmarks (10k / 50k / 100k):**
   - Native: `cargo run --release -p motion-sdk-core --features physics --example physics_bench -- --scenarios domino,tower,rocks --counts 10000,50000,100000 --duration 2.0 --threads 1,4`

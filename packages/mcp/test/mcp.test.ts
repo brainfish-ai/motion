@@ -29,7 +29,7 @@ process.env.MOTION_MCP_OUT = out;
 process.on("exit", () => rmSync(out, { recursive: true, force: true }));
 
 const REMOTE_TOOLS = ["get_example", "get_schema", "list_docs", "list_examples", "read_doc", "search_docs", "typecheck_scene", "validate_scene"];
-const LOCAL_TOOLS = [...REMOTE_TOOLS, "build_scene", "export_glb", "img2scene_compare", "patch_scene", "render_still", "render_video", "studio_preview", "verify_scene"].sort();
+const LOCAL_TOOLS = [...REMOTE_TOOLS, "build_scene", "check_scene", "export_glb", "img2scene_compare", "patch_scene", "render_still", "render_video", "studio_preview", "verify_scene"].sort();
 
 const ORB_TS = `import { defineScene, key, material, mesh, track } from "@motion-sdk/scene";
 export default defineScene({
@@ -160,6 +160,23 @@ test("render_still returns a PNG", { skip: !bin && "set MOTION_SDK_BIN" }, async
   const img = ((r as { content: unknown }).content as { type: string; data?: string; mimeType?: string }[]).find((x) => x.type === "image");
   assert.equal(img?.mimeType, "image/png");
   assert.equal(Buffer.from(img!.data!, "base64").subarray(1, 4).toString(), "PNG");
+  await c.close();
+});
+
+test("check_scene returns diagnostics with fixes and patches", { skip: !bin && "set MOTION_SDK_BIN" }, async () => {
+  const c = await connect("local");
+  const crate = (x: number, y: number) => ({ transform: { position: [x, y, 0] }, mesh: { geometry: { box: {} } } });
+  const scene = { ground: { y: 0 }, camera: { position: [0, 2, 7], target: [0, 0.5, 0] }, nodes: { a: crate(0, 0.5), b: crate(0.5, 0.5), hover: crate(3, 0.6) } };
+  const r = await c.callTool({ name: "check_scene", arguments: { scene, focus: ["hover"] } });
+  const t = textOf(r);
+  assert.equal(r.isError, undefined, t);
+  assert.match(t, /warning clipping a \/ b at \/nodes\/a/);
+  assert.match(t, /warning floating hover .*\n  fix: lower it by 0\.100.*\n  patch: \[\{"op":"replace","path":"\/nodes\/hover\/transform\/position","value":\[3,0\.5,0\]\}\]/);
+  const json = JSON.parse(t.slice(t.indexOf("\n\n{") + 2));
+  assert.equal(json.summary.parts, 3);
+  assert.equal(json.parts, undefined);
+  const built = textOf(await c.callTool({ name: "build_scene", arguments: { code: ORB_TS } }));
+  assert.match(built, /Self-check (ok|failed): 1 parts/);
   await c.close();
 });
 
