@@ -2,27 +2,61 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
-## Unreleased
+## 0.7.0 (2026-12-20)
 
-### Added: parallel exact-filtered CSG kernel (`motion-sdk-csg`)
+`@motion-sdk/scene` and `@motion-sdk/core` 0.7.0 on npm (plus `@motion-sdk/shader` 0.7.0 and the private `@motion-sdk/mesh-gen` 0.7.0 in the workspace). A minor release of native performance and agent tooling: a zero-copy GLB writer and single-pass 4-view studio sheet, a parallel exact-filtered CSG kernel, parallel PLOC BVH builds with stackless GPU traversal, a warm `motion-sdk worker` with a content-addressed scene cache, parallel native loading and export, and a structured self-check (`motion-sdk check`). The Bharatanatyam and Kalaripayattu demos now play pose-locked BVH clips extracted from human dance video, beside a photorealistic human clip. Everything new runs in native builds (CLI, export, verify, MCP) or the docs site: the wasm crate is unchanged, the default browser bundles are unchanged (+0 B), and no `size-limit.json` or `size-budget.json` cap was raised.
+
+### Added: zero-copy GLB writer and single-pass 4-view studio sheet (#260)
+
+- **`motion-sdk glb scene.json`:** writes the evaluated scene as binary glTF (one mesh per geometry and material pair with shared accessors, one node per instance with its world matrix, base color, metalness, roughness and emissive per material). Each Pod vertex and index stream is cast straight into the BIN chunk with `bytemuck`, with no per-vertex serialisation and no `unsafe`; files from 4 MiB up are copied on scoped threads at fixed offsets, so the bytes are identical for any thread count. 7.6x to 16.4x faster than a per-element writer from 1k to 500k triangles, and the output passes the Khronos glTF Validator with no errors or warnings.
+- **`motion-sdk studio scene.json`** (render feature `studio`): a 2x2 front / right / top / three-quarter sheet drawn in one GPU pass into one texture with a viewport per quadrant (4x MSAA, `shaders/studio.wgsl`); the three orthographic views share one scale. Without an adapter (or with `--cpu`) a multithreaded software rasteriser draws the same sheet. Both commands take `--bench N` and `--json`; `studio --bench N --compare` times the one-pass, four-pass and software paths.
+- **MCP (local):** `studio_preview` returns the sheet as an image and `export_glb` writes the file.
+- **Benchmarks:** `cargo bench -p motion-sdk-export --bench glb` and `cargo bench -p motion-sdk-render --bench studio`; golden sheet in `crates/motion-sdk-render/tests/golden/studio-sheet.png`.
+
+### Added: parallel exact-filtered CSG kernel (`motion-sdk-csg`, #261)
 
 - **New crate `motion-sdk-csg`:** watertight mesh booleans (union, difference, intersection) and N-ary batches (`union_all`, `difference_all`, `intersection_all`) in safe Rust (`#![forbid(unsafe_code)]`). Only triangles where the operands' bounds overlap reach a Morton-code BVH. Each topological decision is the sign of an exact-filtered determinant, with Simulation of Simplicity breaking ties, so flush cutters, stacked boxes, tangent cylinders and concentric shells come out closed and two-manifold. Cut triangles are retriangulated locally, and the untouched parts are classified by connectivity.
 - **Parallel when it pays:** rayon runs above 512 input triangles, with a separate grain for each loop. Sequential and parallel runs give identical output. wasm32 builds are sequential, depend only on `robust`, and no browser bundle links the crate (+0 B).
 - **Benchmarks:** a Criterion suite (`cargo bench -p motion-sdk-csg --bench csg`) and a table report (`cargo run --release -p motion-sdk-csg --example csg_report`). They cover a 32-part procedural CAD suite and dense and coplanar stress meshes of 10k to 100k triangles, including 64-way N-ary union and difference. Every run is compared with a Rust port of the `csg.ts` BSP and checked for watertightness.
 - New dependencies: `robust` and `rayon` (both MIT OR Apache-2.0). No `size-limit.json` cap raised.
 
-### Changed: PLOC BVH builds and stackless compute traversal for the path tracer
+### Changed: PLOC BVH builds and stackless compute traversal for the path tracer (#262)
 
 - **`motion-sdk-accel`:** a new native crate with parallel PLOC BVH builds (`obvhs`, MIT/Apache-2.0), a compressed 8-wide tree for batched CPU ray queries (closest hit, any-hit occlusion, downward support rays), and a flat stackless layout with escape links that the CPU and WGSL compute shaders walk identically.
 - **Path tracer:** builds its BVH with PLOC and traverses it without a per-thread stack, so deep trees can no longer overflow it. The smoke render is unchanged.
 - **`GpuRaycaster`** (`motion-sdk-render`, `path-trace`): batched closest-hit and occlusion queries in a compute shader, checked against the CPU walk on lavapipe in CI.
-- Browser bundles unchanged (+0 B); no `size-limit.json` cap raised.
+- **Watertight triangle test:** the CPU and both WGSL traversals accept a few roundings of slack on the edge tests, so a ray along an edge shared by two triangles always hits one of them, even when the driver fuses multiply-adds.
+- **Faster, better trees:** at 500k triangles the build drops from 780 ms (binned SAH, one thread) to 125 ms (PLOC flat, four threads), and the SAH cost from 1072 to 46. Benchmarks: `cargo bench -p motion-sdk-accel --features baseline --bench bvh`, `cargo bench -p motion-sdk-render --features path-trace --bench bvh_gpu` and `cargo run --release -p motion-sdk-render --features path-trace --example bvh_report`.
+- New dependency: `obvhs` (MIT OR Apache-2.0), native only. Browser bundles unchanged (+0 B); no `size-limit.json` cap raised.
 
-### Changed: Bharatanatyam and Kalaripayattu demos match the X launch triptych
+### Added: warm `motion-sdk worker` with a content-addressed scene cache (#263)
 
-- **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** the left panel now defaults to the photorealistic human clip from the v0.6.0 X launch (`showcase/indian-dance/*-human.mp4`), framed with a blurred letterbox fill and frame-locked to the shared triptych clock (Play / Pause / Scrub / Replay / loop). The dressed 3D figure stays available behind a **Video / 3D figure** toggle; the mannequin and OpenPose panels remain live ControlNet renders.
+- **`motion-sdk worker`** (`crates/motion-sdk-worker`): a long-lived process answering newline-delimited JSON-RPC 2.0 on stdio (`hello`, `open`, `patch`, `verify`, `render`, `raycast`, `stats`, `close`, `clear`, `shutdown`). It keeps one wgpu device (CPU-only without an adapter), a renderer per session whose pipelines survive edits, and each session's document, scene, report and evaluator.
+- **Content-addressed DAG cache:** each node's blake3 hash covers its own fields and its children's hashes, and procedural geometry is keyed by its parameters, so an edit rehashes only the touched nodes and their ancestors. Triangles and BVHs are built on the first raycast and shared across edits, undos and sessions. Every answer reports `cache_hits`, `cache_misses`, `dirty_nodes`, `elapsed_ms` and per-stage times.
+- **Incremental patches:** in native builds, `SceneStream` patches parse and re-serialize only the nodes, materials or sections they touch; a resent document is diffed into a patch. Verify runs on the session's warm evaluator (`motion_sdk_verify::verify_with`) and samples in parallel over time for scenes without state machines or shots. The browser bundles keep the full patch path.
+- **`@motion-sdk/mcp`:** `render_still` and `verify_scene` reuse one worker (restarted after a crash or timeout, with a CLI fallback), and the new `patch_scene` tool edits a live session. `MOTION_MCP_WORKER=0` turns the worker off.
+- **Speed:** moving one node in a 1000-node scene rebuilds in 0.39 ms against 14.2 ms for a CLI process per edit (36x). Benchmark: `cargo run --release -p motion-sdk-worker --example warm_bench` (`benchmarks/warm-worker/`).
+- New dependency: `blake3` (CC0-1.0 OR Apache-2.0), worker only.
+
+### Added: parallel native loading and export, and a structured self-check (#264)
+
+- **Parallel native work with identical output:** texture decoding, glTF model parsing, mesh builds, asset checks, builds and thumbnails, PNG-sequence encoding and ControlNet pass writing spread over every core with rayon. Results keep scene order and are byte-identical to the sequential path. Small batches stay on one thread (`map_ordered` in `motion-sdk-verify`). The global `--jobs N` (or `RAYON_NUM_THREADS`) caps the threads; `--jobs 1` is the old single-threaded behaviour. End to end on 4 cores: PNG-sequence export 1.87x, asset builds and checks about 2x, a still frame 1.4x. Benchmark: `benchmarks/parallel/`.
+- **Self-check (`motion-sdk check scene.json [--json] [--t 2.5] [--focus a,b] [--strict]`):** a CPU-only report an agent runs after building a scene. Tier 1 analyses each distinct mesh once (watertight, boundary, non-manifold and inconsistent edges, components, genus, volume, surface area); tier 2 checks placement and the camera at a time `t` (floating, below ground, clipping, near gaps, zero scale, NaN transforms, in-frame %, clipped edges, centre ray, occlusion of focus nodes, missing light). Every diagnostic has a `severity`, a `code`, a JSON Pointer `path`, a `suggested_fix` and, where possible, a ready-made RFC 6902 `patch`. Reports are identical at any thread count.
+- **Everywhere an agent works:** `selfCheck()` in `@motion-sdk/scene/verify` (report types `SelfCheckReport` in `schema/self-check.schema.json` and `generated.ts`), the MCP `check_scene` tool, and `build_scene` output is self-checked too. Docs: `apps/docs/content/docs/agents/self-check.mdx`.
+- **Benchmark:** `cargo bench -p motion-sdk-verify --bench selfcheck`.
+- New dependency: `rayon` (MIT OR Apache-2.0), native only. The default browser bundles are byte-identical and the physics bundles are 32 bytes smaller.
+
+### Changed: Indian dance demos play human-extracted BVH clips beside a photorealistic human clip (#255, #258)
+
+- **Human-extracted BVH clips (#255):** the Bharatanatyam and Kalaripayattu clips in `/demos`, the playground (`?example=bharatanatyam`, `?example=kalaripayattu`) and `examples/{bharatanatyam,kalaripayattu}-controlnet-demo.json` are now pose-locked 19-bone BVH clips extracted from human dance video (193 frames at 24 fps, an exact 8.0 s loop, MIT OR Apache-2.0), replacing the procedural clips. Shots split on whole frames, the triptych cameras are widened so full extensions and kicks stay framed and grounded, and posters and OG cards are regenerated.
+- **`/demos/bharatanatyam` and `/demos/kalaripayattu` (#258):** the left panel now defaults to the photorealistic human clip from the v0.6.0 X launch (`showcase/indian-dance/*-human.mp4`), framed with a blurred letterbox fill and frame-locked to the shared triptych clock (Play / Pause / Scrub / Replay / loop). The dressed 3D figure stays available behind a **Video / 3D figure** toggle; the mannequin and OpenPose panels remain live ControlNet renders.
 - **Toolbar:** the demo control bar wraps at desktop widths so **Three-quarter** and the right-side hint no longer clip at 1440px.
 - Default bundles unchanged (+0 B); no `size-limit.json` cap raised.
+
+### Dependencies
+
+- **TypeScript 7.0.2** for builds and type checks (#256). TypeScript 7 ships no JavaScript compiler API, so the MCP `typecheck_scene` tool now embeds TypeScript 6's API from `@typescript/typescript6`, and the scene examples test type-checks committed scenes with the `tsc` CLI.
+- **taffy 0.16.1** for HTML layout in `motion-sdk-spec` (#257) and **fumadocs-mdx 16.1.2** for the docs site (#254).
 
 ## 0.6.0 (2026-12-18)
 
@@ -32,7 +66,7 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 
 - **ControlNet 4-pass previz (`controlnet` feature):** synchronized studio clay, adaptive inverse linear depth, camera-space normal and OpenPose COCO-18 skeleton passes rendered from one evaluation of the scene, with 4x MSAA MRT and a nearest-depth foreground resolve on native and WebGPU and a single-sample path on WebGL2. CLI: `--controlnet quad|all|clay|depth|normal|pose` (a 2x2 quad, all four as separate files, or one pass) and `--controlnet-mood studio|void|rembrandt|noir|overhead`, through the existing MP4, GIF and PNG-sequence export.
 - **3×3 storyboard contact sheets (`--contact-sheet`, `--sheet-cols`, `--sheet-rows`, `--tile-width`):** shot-aware sampling across `scene.shots` (uniform timeline midpoints otherwise), low-res tiles with a `#181818` gutter, for both PBR and `--controlnet` renders.
-- **BVH mocap import and 19-bone humanoid retargeting:** a BVH parser (any channel order, units normalised to metres, left/right mirroring) and a canonical 19-bone alias map covering Mixamo, Rigify, VRM, Unreal Engine, CMU and Quaternius skeletons. Any rigged glTF model plays a clip with `"clip": "bvh:<path>"` or `"bvh-mirror:<path>"`; no spec or schema changes.
+- **BVH mocap import and 19-bone humanoid retargeting:** a BVH parser (any channel order, units normalised to metres, left/right mirroring) and a canonical 19-bone alias map covering Mixamo, Rigify, VRM, CMU and Quaternius skeletons. Any rigged glTF model plays a clip with `"clip": "bvh:<path>"` or `"bvh-mirror:<path>"`; no spec or schema changes.
 - **Opt-in `@motion-sdk/core/controlnet`:** a browser entry backed by the new `webgpu-controlnet` and `webgl-controlnet` bundles, with their own `size-limit.json` caps.
 - **Demo scene:** `examples/controlnet-bvh-demo.json` with the CC0 Quaternius mannequins and an original procedural `examples/assets/mocap/studio-kata.bvh` clip (MIT OR Apache-2.0).
 
@@ -369,7 +403,7 @@ Scenes that set these fields explicitly render exactly as before. Scenes that re
 
 - **Prompt library redo.** `/prompts` now has 34 copy-paste prompts in 8 categories, including a slides and presentations category, one shared art direction for every reference scene, and a poster rendered by our own CLI for each. The reference scenes build their own lights, so they no longer need `rig: null`.
 - **20 Agent Skills** for `npx skills add brainfish-ai/motion`: overview, product showcase, data viz, slides, physics, splats and worlds, web embed, three.js migration, camera, look-dev, motion, export, debugging and more, plus two new migration skills, **Remotion to Motion** and **HyperFrames to Motion**. Skills now keep `neutral` tone mapping except in neon and fire examples.
-- **Learn section and Start page.** Nine in-depth articles under `/docs/learn` (agent-built product scenes, headless 3D video in CI, Blender to Motion SDK, MCP with Claude, Cursor and ChatGPT, physics and splats, why LLMs get three.js scenes wrong, deterministic rendering, one renderer for WebGPU, WebGL2 and native, and a comparison with three.js and Blender) and a 5-minute `/start` guide, each with diagrams, FAQ and structured data, all listed in `llms.txt`. `/start.md` is the same guide as Markdown.
+- **Learn section and Start page.** Nine in-depth articles under `/docs/learn` (agent-built product scenes, headless 3D video in CI, moving a desktop 3D workflow to Motion SDK with an agent, MCP with Claude, Cursor and ChatGPT, physics and splats, why LLMs get three.js scenes wrong, deterministic rendering, one renderer for WebGPU, WebGL2 and native, and a comparison with three.js and desktop 3D tools) and a 5-minute `/start` guide, each with diagrams, FAQ and structured data, all listed in `llms.txt`. `/start.md` is the same guide as Markdown.
 - **X link** in the site header.
 - **Search discovery.** `sitemap.xml` has `<lastmod>` per page, and every production deploy pings IndexNow (Bing, Yandex and others) with the sitemap URLs.
 - **Docs now say the packages install from npm.** `npm install @motion-sdk/scene @motion-sdk/core`. `@motion-sdk/mcp` is still repository-only.

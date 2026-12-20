@@ -938,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-accel"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bytemuck",
  "criterion 0.8.2",
@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-assets"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "libm",
  "motion-sdk-render",
@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "clap",
  "motion-sdk-assets",
@@ -979,7 +979,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "glam",
  "motion-sdk-spec",
@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-csg"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "criterion 0.8.2",
  "rayon",
@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-export"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -1015,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-img2scene"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "clap",
  "motion-sdk-export",
@@ -1028,7 +1028,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-render"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "ab_glyph",
  "allocation-counter",
@@ -1050,7 +1050,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-spec"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1061,7 +1061,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-verify"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "glam",
  "motion-sdk-core",
@@ -1075,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-wasm"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "glam",
  "motion-sdk-core",
@@ -1090,7 +1090,7 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-worker"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "blake3",
  "glam",

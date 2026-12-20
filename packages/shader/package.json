@@ -1,6 +1,6 @@
 {
   "name": "@motion-sdk/shader",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "TSL-like shader nodes that compile to Motion SDK custom_shader WGSL hooks. Pure TypeScript — zero wasm bytes.",
   "license": "MIT OR Apache-2.0",
   "repository": {
