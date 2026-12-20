@@ -1235,6 +1235,11 @@ impl Renderer {
 
     /// Rebuild the draw items of the expanded `scene` after textures,
     /// models or clips arrived.
+    #[cfg(any(
+        not(target_arch = "wasm32"),
+        feature = "models",
+        feature = "controlnet"
+    ))]
     #[inline(always)]
     fn refresh_meshes(&mut self, scene: &Scene) {
         self.meshes.rebuild(
