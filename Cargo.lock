@@ -994,6 +994,7 @@ dependencies = [
  "glam",
  "image-webp",
  "jpeg-decoder",
+ "motion-sdk-accel",
  "motion-sdk-core",
  "motion-sdk-spec",
  "png",
