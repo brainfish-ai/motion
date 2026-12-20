@@ -39,7 +39,7 @@ impl Rect {
 }
 
 /// One node at one time.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sample {
     /// World position of the node's origin.
     pub pos: Vec3,
@@ -90,89 +90,37 @@ impl Sample {
     }
 }
 
-/// Sampled timeline for the nodes the checks mention.
-pub struct Timeline {
-    pub times: Vec<f64>,
-    pub duration: f64,
-    /// Canvas width over height.
-    pub aspect: f32,
-    /// Canvas height in pixels.
-    pub height_px: f32,
-    nodes: BTreeMap<String, Vec<Sample>>,
-    /// Ids of nodes that exist in the evaluated scene.
-    known: Vec<String>,
+/// Node evaluations (times by nodes) worth one more sampling thread.
+const PARALLEL_WORK: usize = 20_000;
+
+/// A checked node: its index, the shown parts under it and its base color.
+struct Target {
+    id: String,
+    index: NodeIndex,
+    parts: Vec<NodeIndex>,
+    color: Color,
 }
 
-impl Timeline {
-    /// Evaluate `scene` at every `fps` step of its timeline plus `extra`
-    /// times, recording samples for `ids` (unknown ids are skipped).
-    pub fn sample(scene: &Scene, ids: &[&str], fps: u32, extra: &[f64]) -> Self {
-        let duration = scene.timeline.duration.max(0.0);
-        let mut times: Vec<f64> = Vec::new();
-        let n = (duration * fps.max(1) as f64).ceil() as usize;
-        for k in 0..=n {
-            times.push((k as f64 / fps.max(1) as f64).min(duration));
-        }
-        times.extend(extra.iter().copied().filter(|t| t.is_finite() && *t >= 0.0));
-        times.sort_by(f64::total_cmp);
-        times.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+/// What sampling a run of times needs, shared by every thread.
+struct Cx<'a> {
+    duration: f64,
+    aspect: f32,
+    camera: &'a motion_sdk_spec::Camera,
+    targets: &'a [Target],
+    local_boxes: &'a [Option<[Vec3; 2]>],
+}
 
-        let expanded = scene.expanded();
-        let mut eval = Evaluator::new(scene);
-        let graph = eval.graph().clone();
-        let mut children: Vec<Vec<NodeIndex>> = vec![Vec::new(); graph.len()];
-        for (i, p) in graph.parents.iter().enumerate() {
-            if let Some(p) = p {
-                children[*p as usize].push(i as NodeIndex);
-            }
-        }
-        let local_boxes: Vec<Option<[Vec3; 2]>> = (0..graph.len())
-            .map(|i| graph.node(&expanded, i as NodeIndex).and_then(local_bounds))
-            .collect();
-        let base_colors: Vec<Color> = (0..graph.len())
-            .map(|i| {
-                graph
-                    .node(&expanded, i as NodeIndex)
-                    .map(|n| base_color(&expanded, n))
-                    .unwrap_or(Color::WHITE)
-            })
-            .collect();
-
-        struct Target {
-            id: String,
-            index: NodeIndex,
-            parts: Vec<NodeIndex>,
-        }
-        let mut targets = Vec::new();
-        for id in ids {
-            let Some(index) = graph.index_of(id) else {
-                continue;
-            };
-            if targets.iter().any(|t: &Target| t.id == *id) {
-                continue;
-            }
-            let mut parts = Vec::new();
-            let mut stack = vec![index];
-            while let Some(i) = stack.pop() {
-                if local_boxes[i as usize].is_some() {
-                    parts.push(i);
-                }
-                stack.extend(children[i as usize].iter().copied());
-            }
-            targets.push(Target {
-                id: id.to_string(),
-                index,
-                parts,
-            });
-        }
-
-        let aspect = scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32;
-        let mut frame = FrameState::default();
-        let mut nodes: BTreeMap<String, Vec<Sample>> = targets
+impl Cx<'_> {
+    /// Samples of every target at `times` (in order), one list per target.
+    fn run(&self, eval: &mut Evaluator, times: &[f64]) -> Vec<Vec<Sample>> {
+        let mut out: Vec<Vec<Sample>> = self
+            .targets
             .iter()
-            .map(|t| (t.id.clone(), Vec::with_capacity(times.len())))
+            .map(|_| Vec::with_capacity(times.len()))
             .collect();
-        for &t in &times {
+        let mut frame = FrameState::default();
+        let duration = self.duration;
+        for &t in times {
             // A looping timeline is back at its first pose exactly at
             // `duration`; checks mean the last pose ("ends at").
             let te = if duration > 0.0 && (t - duration).abs() < 1e-9 {
@@ -183,16 +131,16 @@ impl Timeline {
             eval.evaluate_into(te, &mut frame);
             let cam = frame
                 .camera
-                .unwrap_or_else(|| CameraState::from_spec(&expanded.camera));
+                .unwrap_or_else(|| CameraState::from_spec(self.camera));
             let view = cam.view();
-            let vp = cam.projection(aspect) * view;
+            let vp = cam.projection(self.aspect) * view;
             let toward = (cam.position - cam.target).normalize_or(Vec3::Z);
             let right = view
                 .inverse()
                 .transform_vector3(Vec3::X)
                 .normalize_or(Vec3::X);
             let up = toward.cross(right).normalize_or(Vec3::Y);
-            for target in &targets {
+            for (target, samples) in self.targets.iter().zip(&mut out) {
                 let i = target.index as usize;
                 let world = frame.world[i];
                 let pos = world.w_axis.truncate();
@@ -211,7 +159,7 @@ impl Timeline {
                     if !frame.world_visible[pi] || frame.world_opacity[pi] <= 0.01 {
                         continue;
                     }
-                    let [lo, hi] = local_boxes[pi].unwrap_or_default();
+                    let [lo, hi] = self.local_boxes[pi].unwrap_or_default();
                     for c in 0..8 {
                         let corner = Vec3::new(
                             if c & 1 == 0 { lo.x } else { hi.x },
@@ -230,13 +178,13 @@ impl Timeline {
                     }
                 }
                 let shown = frame.world_visible[i];
-                let s = Sample {
+                samples.push(Sample {
                     pos,
                     world,
                     rot: frame.local[i].rotation,
                     scale: frame.local[i].scale,
                     opacity: if shown { frame.world_opacity[i] } else { 0.0 },
-                    color: frame.local[i].color.unwrap_or(base_colors[i]),
+                    color: frame.local[i].color.unwrap_or(target.color),
                     rect,
                     behind,
                     anchor,
@@ -245,19 +193,175 @@ impl Timeline {
                     right,
                     up,
                     toward,
-                };
-                if let Some(v) = nodes.get_mut(&target.id) {
-                    v.push(s);
-                }
+                });
             }
         }
+        out
+    }
+}
+
+/// Sampled timeline for the nodes the checks mention.
+pub struct Timeline {
+    pub times: Vec<f64>,
+    pub duration: f64,
+    /// Canvas width over height.
+    pub aspect: f32,
+    /// Canvas height in pixels.
+    pub height_px: f32,
+    nodes: BTreeMap<String, Vec<Sample>>,
+    /// Ids of nodes that exist in the evaluated scene.
+    known: Vec<String>,
+}
+
+impl Timeline {
+    /// Evaluate `scene` at every `fps` step of its timeline plus `extra`
+    /// times, recording samples for `ids` (unknown ids are skipped).
+    pub fn sample(scene: &Scene, ids: &[&str], fps: u32, extra: &[f64]) -> Self {
+        Self::sample_on(scene, ids, fps, extra, None, None)
+    }
+
+    /// [`Timeline::sample`] starting from a copy of `warm`, an evaluator
+    /// already compiled from `scene`, instead of compiling one. Scenes with
+    /// state machines or shots carry state from earlier evaluations, so
+    /// they still compile their own.
+    pub fn sample_warm(
+        scene: &Scene,
+        ids: &[&str],
+        fps: u32,
+        extra: &[f64],
+        warm: &Evaluator,
+    ) -> Self {
+        Self::sample_on(scene, ids, fps, extra, None, Some(warm))
+    }
+
+    /// [`Timeline::sample`] on `threads` threads (`None`: as many as the
+    /// work is worth). State machines and shots only move forward in time,
+    /// so scenes with them are always sampled in order on one thread;
+    /// everything else evaluates each time on its own, so the split never
+    /// changes a sample.
+    fn sample_on(
+        scene: &Scene,
+        ids: &[&str],
+        fps: u32,
+        extra: &[f64],
+        threads: Option<usize>,
+        warm: Option<&Evaluator>,
+    ) -> Self {
+        let duration = scene.timeline.duration.max(0.0);
+        let mut times: Vec<f64> = Vec::new();
+        let n = (duration * fps.max(1) as f64).ceil() as usize;
+        for k in 0..=n {
+            times.push((k as f64 / fps.max(1) as f64).min(duration));
+        }
+        times.extend(extra.iter().copied().filter(|t| t.is_finite() && *t >= 0.0));
+        times.sort_by(f64::total_cmp);
+        times.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+
+        let expanded = scene.expanded();
+        let ordered = !scene.state_machines.is_empty() || !scene.shots.is_empty();
+        let mut eval = match warm {
+            Some(e) if !ordered => e.clone(),
+            _ => Evaluator::new(scene),
+        };
+
+        // Bounds are only needed under the checked nodes, so large scenes
+        // pay for what the checks look at.
+        let mut local_boxes: Vec<Option<[Vec3; 2]>> = Vec::new();
+        let mut targets = Vec::new();
+        let known = {
+            let graph = eval.graph();
+            let mut children: Vec<Vec<NodeIndex>> = vec![Vec::new(); graph.len()];
+            for (i, p) in graph.parents.iter().enumerate() {
+                if let Some(p) = p {
+                    children[*p as usize].push(i as NodeIndex);
+                }
+            }
+            local_boxes.resize(graph.len(), None);
+            let mut boxed = vec![false; graph.len()];
+            for id in ids {
+                let Some(index) = graph.index_of(id) else {
+                    continue;
+                };
+                if targets.iter().any(|t: &Target| t.id == *id) {
+                    continue;
+                }
+                let mut parts = Vec::new();
+                let mut stack = vec![index];
+                while let Some(i) = stack.pop() {
+                    let iu = i as usize;
+                    if !boxed[iu] {
+                        boxed[iu] = true;
+                        local_boxes[iu] = graph.node(&expanded, i).and_then(local_bounds);
+                    }
+                    if local_boxes[iu].is_some() {
+                        parts.push(i);
+                    }
+                    stack.extend(children[iu].iter().copied());
+                }
+                let color = graph
+                    .node(&expanded, index)
+                    .map(|n| base_color(&expanded, n))
+                    .unwrap_or(Color::WHITE);
+                targets.push(Target {
+                    id: id.to_string(),
+                    index,
+                    parts,
+                    color,
+                });
+            }
+            graph.ids.clone()
+        };
+
+        let cx = Cx {
+            duration,
+            aspect: scene.canvas.width.max(1) as f32 / scene.canvas.height.max(1) as f32,
+            camera: &expanded.camera,
+            targets: &targets,
+            local_boxes: &local_boxes,
+        };
+        let threads = match threads {
+            _ if ordered => 1,
+            Some(n) => n,
+            None => {
+                let work = times.len() * known.len();
+                let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+                cores.min(8).min(work / PARALLEL_WORK)
+            }
+        }
+        .clamp(1, times.len().max(1));
+        let samples = if threads == 1 {
+            cx.run(&mut eval, &times)
+        } else {
+            let chunk = times.len().div_ceil(threads);
+            let eval = &eval;
+            let cx = &cx;
+            let parts: Vec<Vec<Vec<Sample>>> = std::thread::scope(|s| {
+                let handles: Vec<_> = times
+                    .chunks(chunk)
+                    .map(|ts| s.spawn(move || cx.run(&mut eval.clone(), ts)))
+                    .collect();
+                handles
+                    .into_iter()
+                    .map(|h| h.join().expect("sampling thread"))
+                    .collect()
+            });
+            let mut joined: Vec<Vec<Sample>> = (0..targets.len())
+                .map(|_| Vec::with_capacity(times.len()))
+                .collect();
+            for part in parts {
+                for (all, some) in joined.iter_mut().zip(part) {
+                    all.extend(some);
+                }
+            }
+            joined
+        };
         Self {
             times,
             duration,
-            aspect,
+            aspect: cx.aspect,
             height_px: scene.canvas.height.max(1) as f32,
-            nodes,
-            known: graph.ids.clone(),
+            nodes: targets.iter().map(|t| t.id.clone()).zip(samples).collect(),
+            known,
         }
     }
 
@@ -448,4 +552,39 @@ fn edit_distance(a: &str, b: &str) -> usize {
 
 pub fn r3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Splitting the times across threads gives the samples one thread
+    /// gives, for every example that can be split.
+    #[test]
+    fn threads_sample_what_one_thread_does() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| Some(e.ok()?.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "json"))
+            .collect();
+        files.sort();
+        let mut split = 0;
+        for file in files {
+            let text = std::fs::read_to_string(&file).unwrap();
+            let Ok(scene) = serde_json::from_str::<Scene>(&text) else {
+                continue;
+            };
+            if !scene.state_machines.is_empty() || !scene.shots.is_empty() {
+                continue;
+            }
+            let ids: Vec<&str> = scene.nodes.keys().map(String::as_str).take(64).collect();
+            let one = Timeline::sample_on(&scene, &ids, 10, &[0.05], Some(1), None);
+            let three = Timeline::sample_on(&scene, &ids, 10, &[0.05], Some(3), None);
+            assert_eq!(one.times, three.times, "{}", file.display());
+            assert!(one.nodes == three.nodes, "{}", file.display());
+            split += 1;
+        }
+        assert!(split >= 10, "only {split} examples split");
+    }
 }
