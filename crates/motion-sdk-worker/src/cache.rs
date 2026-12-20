@@ -9,7 +9,6 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
-use std::time::Instant;
 
 use glam::Vec3;
 use motion_sdk_spec::Geometry;
@@ -17,71 +16,75 @@ use motion_sdk_spec::Geometry;
 use crate::bvh::{Aabb, Bvh};
 use crate::hash::Hash;
 
-/// Triangles for one geometry, and their BVH once a raycast needs it.
+/// One geometry's triangles and BVH, built the first time a raycast needs
+/// them and then shared by every node and session using that geometry.
 #[derive(Debug)]
 pub struct Artifact {
+    geometry: Geometry,
+    mesh: OnceLock<Mesh>,
+    bvh: OnceLock<Bvh>,
+}
+
+/// Triangles of a geometry in its local space.
+#[derive(Debug)]
+pub struct Mesh {
     pub positions: Vec<Vec3>,
     pub triangles: Vec<[u32; 3]>,
-    bounds: Aabb,
-    bvh: OnceLock<Bvh>,
-    /// Bounding sphere radius the renderer culls with.
-    pub radius: f32,
+    pub bounds: Aabb,
 }
 
 impl Artifact {
-    pub fn build(g: &Geometry) -> Artifact {
-        Self::build_timed(g, &mut Counts::default())
-    }
-
-    /// [`Artifact::build`], adding the triangle build time to `counts`.
-    pub fn build_timed(g: &Geometry, counts: &mut Counts) -> Artifact {
-        let t0 = Instant::now();
-        let data = motion_sdk_render::geometry::build(g);
-        let positions: Vec<Vec3> = data.vertices.iter().map(|v| v.position.into()).collect();
-        let triangles: Vec<[u32; 3]> = data
-            .indices
-            .chunks_exact(3)
-            .filter(|t| t.iter().all(|&i| (i as usize) < positions.len()))
-            .map(|t| [t[0], t[1], t[2]])
-            .collect();
-        let mut bounds = Aabb::EMPTY;
-        for t in &triangles {
-            for &i in t {
-                bounds.grow(positions[i as usize]);
-            }
-        }
-        counts.mesh_us += t0.elapsed().as_micros() as u64;
+    pub fn new(g: &Geometry) -> Artifact {
         Artifact {
-            positions,
-            triangles,
-            bounds,
+            geometry: g.clone(),
+            mesh: OnceLock::new(),
             bvh: OnceLock::new(),
-            radius: data.radius,
         }
     }
 
-    /// Bounds of the triangles, in the geometry's local space.
-    pub fn bounds(&self) -> Aabb {
-        self.bounds
+    pub fn mesh(&self) -> &Mesh {
+        self.mesh.get_or_init(|| {
+            let data = motion_sdk_render::geometry::build(&self.geometry);
+            let positions: Vec<Vec3> = data.vertices.iter().map(|v| v.position.into()).collect();
+            let triangles: Vec<[u32; 3]> = data
+                .indices
+                .chunks_exact(3)
+                .filter(|t| t.iter().all(|&i| (i as usize) < positions.len()))
+                .map(|t| [t[0], t[1], t[2]])
+                .collect();
+            let mut bounds = Aabb::EMPTY;
+            for t in &triangles {
+                for &i in t {
+                    bounds.grow(positions[i as usize]);
+                }
+            }
+            Mesh {
+                positions,
+                triangles,
+                bounds,
+            }
+        })
     }
 
-    /// The BVH, built on first use.
     pub fn bvh(&self) -> &Bvh {
-        self.bvh
-            .get_or_init(|| Bvh::build(&self.positions, &self.triangles))
+        self.bvh.get_or_init(|| {
+            let m = self.mesh();
+            Bvh::build(&m.positions, &m.triangles)
+        })
     }
 
-    pub fn has_bvh(&self) -> bool {
-        self.bvh.get().is_some()
+    /// Whether the triangles and the BVH are built.
+    pub fn built(&self) -> (bool, bool) {
+        (self.mesh.get().is_some(), self.bvh.get().is_some())
     }
 
-    /// Bytes held, counting the BVH before it is built so the cache's
-    /// budget does not move under it.
+    /// Bytes held now.
     pub fn bytes(&self) -> usize {
         std::mem::size_of::<Self>()
-            + self.positions.len() * 12
-            + self.triangles.len() * 12
-            + Bvh::typical_bytes(self.triangles.len())
+            + self.mesh.get().map_or(0, |m| {
+                m.positions.capacity() * 12 + m.triangles.capacity() * 12
+            })
+            + self.bvh.get().map_or(0, Bvh::bytes)
     }
 }
 
@@ -89,21 +92,17 @@ struct Entry {
     artifact: Arc<Artifact>,
     users: u32,
     last_used: u64,
-    bytes: usize,
 }
 
-/// Lookups and builds during one request.
+/// Cache lookups during one request.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Counts {
     pub hits: u32,
     pub misses: u32,
-    /// Time spent building triangles on misses.
-    pub mesh_us: u64,
 }
 
 pub struct ArtifactCache {
     entries: HashMap<Hash, Entry>,
-    bytes: usize,
     budget: usize,
     clock: u64,
     built: u64,
@@ -114,7 +113,6 @@ impl ArtifactCache {
     pub fn new(budget: usize) -> Self {
         Self {
             entries: HashMap::new(),
-            bytes: 0,
             budget,
             clock: 0,
             built: 0,
@@ -122,7 +120,7 @@ impl ArtifactCache {
         }
     }
 
-    /// The artifact for `key`, built from `g` on a miss. Adds a user.
+    /// The artifact for `key`, made from `g` on a miss. Adds a user.
     pub fn acquire(&mut self, key: Hash, g: &Geometry, counts: &mut Counts) -> Arc<Artifact> {
         self.clock += 1;
         if let Some(e) = self.entries.get_mut(&key) {
@@ -133,16 +131,13 @@ impl ArtifactCache {
         }
         counts.misses += 1;
         self.built += 1;
-        let artifact = Arc::new(Artifact::build_timed(g, counts));
-        let bytes = artifact.bytes();
-        self.bytes += bytes;
+        let artifact = Arc::new(Artifact::new(g));
         self.entries.insert(
             key,
             Entry {
                 artifact: artifact.clone(),
                 users: 1,
                 last_used: self.clock,
-                bytes,
             },
         );
         artifact
@@ -157,7 +152,8 @@ impl ArtifactCache {
 
     /// Drop unused entries, least recently used first, until within budget.
     pub fn trim(&mut self) {
-        if self.bytes <= self.budget {
+        let mut bytes = self.bytes();
+        if bytes <= self.budget {
             return;
         }
         let mut idle: Vec<(u64, Hash)> = self
@@ -168,11 +164,11 @@ impl ArtifactCache {
             .collect();
         idle.sort_unstable();
         for (_, k) in idle {
-            if self.bytes <= self.budget {
+            if bytes <= self.budget {
                 break;
             }
             if let Some(e) = self.entries.remove(&k) {
-                self.bytes -= e.bytes;
+                bytes -= e.artifact.bytes();
                 self.evicted += 1;
             }
         }
@@ -183,7 +179,6 @@ impl ArtifactCache {
         let before = self.entries.len();
         self.entries.retain(|_, e| e.users > 0);
         self.evicted += (before - self.entries.len()) as u64;
-        self.bytes = self.entries.values().map(|e| e.bytes).sum();
     }
 
     pub fn len(&self) -> usize {
@@ -194,14 +189,15 @@ impl ArtifactCache {
         self.entries.is_empty()
     }
 
+    /// Bytes held by the artifacts (built ones grow as raycasts need them).
     pub fn bytes(&self) -> usize {
-        self.bytes
+        self.entries.values().map(|e| e.artifact.bytes()).sum()
     }
 
     pub fn stats(&self) -> serde_json::Value {
         serde_json::json!({
             "entries": self.entries.len(),
-            "bytes": self.bytes,
+            "bytes": self.bytes(),
             "budget_bytes": self.budget,
             "built": self.built,
             "evicted": self.evicted,
@@ -228,7 +224,10 @@ mod tests {
         assert!(Arc::ptr_eq(&x, &y));
         c.acquire(kb, &b, &mut n);
         assert_eq!((n.hits, n.misses), (1, 2));
-        assert!(x.triangles.len() > 100 && x.bounds().max.x > 0.99);
+        assert_eq!(x.built(), (false, false), "nothing built until asked");
+        assert!(x.mesh().triangles.len() > 100 && x.mesh().bounds.max.x > 0.99);
+        assert!(x.bvh().node_count() > 1);
+        assert_eq!(y.built(), (true, true), "shared");
         // Budget 0: only idle entries go.
         c.release(&kb);
         c.trim();

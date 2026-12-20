@@ -13,15 +13,19 @@
 //!   recycled for the next one. Without an adapter the worker runs CPU-only
 //!   (everything but `render`).
 //! - **The scene.** Each session keeps its document, typed scene, final
-//!   validation report and evaluator. Patches apply in place; a resent
-//!   document is diffed against the previous one into the same change set a
-//!   patch would have produced, so the renderer syncs only what changed.
+//!   validation report and evaluator. Patches apply in place, parsing and
+//!   re-serializing only the parts they touch; a resent document is diffed
+//!   against the previous one and applied as the same kind of patch, so
+//!   only what changed is parsed, rehashed and synced to the renderer.
+//!   Verify samples on the session's evaluator.
 //! - **The content-addressed DAG cache** ([`dag`], [`cache`]). Nodes hash
 //!   their own parameters plus their children's hashes; procedural geometry
-//!   is keyed by its parameters alone. An edit rebuilds only dirty nodes, and
-//!   triangles and BVHs ([`bvh`]) of unchanged geometry are reused across
-//!   edits, undos and sessions. Every response reports `cache_hits`,
-//!   `cache_misses`, `dirty_nodes` and `elapsed_ms`.
+//!   is keyed by its parameters alone. An edit rehashes only dirty nodes.
+//!   Triangles and BVHs ([`bvh`]) are built the first time a raycast needs
+//!   them and reused across edits, undos and sessions while the geometry's
+//!   hash is unchanged. Every response reports `cache_hits`,
+//!   `cache_misses`, `dirty_nodes` and `elapsed_ms`, with a per-stage
+//!   breakdown (`load_ms`, `validate_ms`, `apply_ms`, `dag_ms`).
 //!
 //! ## Protocol
 //!
@@ -174,7 +178,6 @@ impl Stats {
     fn add(&mut self, up: Update) {
         self.counts.hits += up.counts.hits;
         self.counts.misses += up.counts.misses;
-        self.counts.mesh_us += up.counts.mesh_us;
         self.dirty.extend(up.dirty);
         self.removed += up.removed;
         self.full |= up.full;
@@ -189,10 +192,6 @@ impl Stats {
         o.insert("elapsed_ms".into(), json!(ms(self.t0)));
         o.insert("cache_hits".into(), json!(self.counts.hits));
         o.insert("cache_misses".into(), json!(self.counts.misses));
-        if self.counts.misses > 0 {
-            let ms = self.counts.mesh_us as f64 / 1e3;
-            o.insert("mesh_build_ms".into(), json!(ms));
-        }
         o.insert("dirty_nodes".into(), json!(self.dirty.len()));
         if !self.dirty.is_empty() {
             let shown: Vec<&String> = self.dirty.iter().take(16).collect();
@@ -1152,9 +1151,13 @@ mod tests {
             "timeline": {"duration": 2}
         });
         let edits: [(&str, fn(&mut Value)); 9] = [
-            ("node field", |d| d["nodes"]["a"]["mesh"]["geometry"] = json!({"torus": {}})),
+            ("node field", |d| {
+                d["nodes"]["a"]["mesh"]["geometry"] = json!({"torus": {}})
+            }),
             ("camera", |d| d["camera"]["fov"] = json!(30)),
-            ("material", |d| d["materials"]["blue"]["roughness"] = json!(0.2)),
+            ("material", |d| {
+                d["materials"]["blue"]["roughness"] = json!(0.2)
+            }),
             ("add node", |d| d["nodes"]["d"] = json!({"parent": "c"})),
             ("remove node", |d| {
                 d["nodes"].as_object_mut().unwrap().remove("b");
@@ -1162,7 +1165,9 @@ mod tests {
             ("remove field", |d| {
                 d["nodes"]["c"].as_object_mut().unwrap().remove("transform");
             }),
-            ("new section", |d| d["lighting"] = json!({"rig": "studio_soft"})),
+            ("new section", |d| {
+                d["lighting"] = json!({"rig": "studio_soft"})
+            }),
             ("drop section", |d| {
                 d.as_object_mut().unwrap().remove("camera");
             }),

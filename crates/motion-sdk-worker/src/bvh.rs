@@ -149,12 +149,6 @@ impl Bvh {
         2 * triangles.div_ceil(LEAF).max(1)
     }
 
-    /// Typical bytes of a tree over `triangles`, so a cache can budget for
-    /// it before it is built.
-    pub fn typical_bytes(triangles: usize) -> usize {
-        Self::typical_nodes(triangles) * std::mem::size_of::<Node>() + triangles * 4
-    }
-
     pub fn bounds(&self) -> Aabb {
         self.nodes.first().map_or(Aabb::EMPTY, |n| n.bounds)
     }

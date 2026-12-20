@@ -152,15 +152,15 @@ fn cpu_protocol_and_incremental_stats() {
         json!({"origin": [-3, 0, 10], "direction": [0, 0, -1]}),
     );
     assert_eq!(hit["hit"]["node"], "n0", "{hit}");
-    // BVHs are built by the first ray that reaches a geometry, then reused.
-    assert_eq!(hit["bvh_builds"], 1, "{hit}");
+    // Triangles and BVHs are built by the first ray that needs them.
+    assert!(hit["builds"].as_u64().unwrap() >= 1, "{hit}");
     let again = call(
         &mut w,
         "raycast",
         json!({"origin": [-3, 0, 10], "direction": [0, 0, -1]}),
     );
     assert_eq!(
-        (again["hit"].clone(), again["bvh_builds"].clone()),
+        (again["hit"].clone(), again["builds"].clone()),
         (hit["hit"].clone(), json!(0))
     );
 

@@ -249,20 +249,20 @@ impl Session {
                 // An unnormalized local direction keeps `t` in world units.
                 let (lo, ld) = (inv.transform_point3(origin), inv.transform_vector3(dir));
                 let limit = best.map_or(f32::INFINITY, |b| b.0);
-                if art.bounds().hit(lo, ld.recip(), limit).is_none() {
-                    continue;
-                }
-                tested += 1;
-                if !art.has_bvh() {
-                    let t0 = Instant::now();
-                    art.bvh();
+                let (t0, before) = (Instant::now(), art.built());
+                let mesh = art.mesh();
+                let hit = if mesh.bounds.hit(lo, ld.recip(), limit).is_some() {
+                    tested += 1;
+                    art.bvh()
+                        .raycast(&mesh.positions, &mesh.triangles, lo, ld, limit)
+                } else {
+                    None
+                };
+                if art.built() != before {
                     built += 1;
                     build_ms += t0.elapsed().as_secs_f64() * 1e3;
                 }
-                if let Some(h) = art
-                    .bvh()
-                    .raycast(&art.positions, &art.triangles, lo, ld, limit)
-                {
+                if let Some(h) = hit {
                     if best.is_none_or(|b| h.t < b.0) {
                         best = Some((h.t, i, h.triangle));
                     }
@@ -282,8 +282,8 @@ impl Session {
             "hit": hit,
             "ray": {"origin": v3(origin), "direction": v3(dir)},
             "tested": tested,
-            "bvh_builds": built,
-            "bvh_build_ms": (build_ms * 1e3).round() / 1e3,
+            "builds": built,
+            "build_ms": (build_ms * 1e3).round() / 1e3,
         }))
     }
 }

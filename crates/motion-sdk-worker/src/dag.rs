@@ -4,13 +4,13 @@
 //! geometry, material reference, parent, ...) and a *subtree* hash (own
 //! hash, the content of its material, and its children's subtree hashes in
 //! id order). Procedural geometry is keyed by the hash of its parameters
-//! alone, so two nodes with the same sphere share one build, and moving or
-//! recolouring a node never rebuilds its triangles or BVH.
+//! alone, so two nodes with the same sphere share one artifact, and moving
+//! or recolouring a node never rebuilds its triangles or BVH.
 //!
 //! An update rehashes only what the edit touched (the nodes a patch named,
 //! the nodes using a changed material) and walks up their ancestors; a full
-//! document or a structural edit rehashes every node but still rebuilds
-//! geometry only where the geometry hash changed. The authored document's
+//! document or a structural edit rehashes every node but still makes new
+//! geometry artifacts only where the geometry hash changed. The authored document's
 //! per-section, per-material and per-node hashes also give [`diff`], the
 //! [`ChangeSet`] that turns one document into another, so a renderer kept
 //! warm across full-document edits does the same minimum work as for a
