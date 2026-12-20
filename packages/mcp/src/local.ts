@@ -211,6 +211,27 @@ export async function renderVideo(o: LocalOptions, scene: string, a: { format?: 
   return { path: out, bytes: (await stat(out)).size, log: (r.stdout + r.stderr).trim() };
 }
 
+/** `motion-sdk verify scene checks --json`: the report, whether it passed or not. */
+export async function verifyCold(o: LocalOptions, scene: string, checks: string, a: { fps?: number } = {}): Promise<{ report: unknown; ms: number }> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("verify needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const file = join(await outDir(o), `${stamp("checks")}.json`);
+  await writeFile(file, checks);
+  const t0 = Date.now();
+  try {
+    const args = ["verify", scene, file, "--json"];
+    if (a.fps) args.push("--fps", String(a.fps));
+    const r = await run(bin, args, { timeout: 180_000 });
+    try {
+      return { report: JSON.parse(r.stdout), ms: Date.now() - t0 };
+    } catch {
+      throw new Error(`motion-sdk verify failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+    }
+  } finally {
+    await rm(file, { force: true });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Self-check through the native CLI (CPU only, no GPU).
 

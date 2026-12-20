@@ -329,9 +329,9 @@ fn check_lights(cx: &mut Ctx) {
     };
     for (what, active) in sets {
         let view = if active.is_empty() {
-            scene.clone()
+            std::borrow::Cow::Borrowed(scene)
         } else {
-            film::view(scene, &active)
+            std::borrow::Cow::Owned(film::view(scene, &active))
         };
         let rig = view.lighting.effective_rig().map_or(0, |r| {
             r.lights()

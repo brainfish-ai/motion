@@ -288,6 +288,46 @@ motion-sdk plugins --json
 
 Any other first word runs a plugin. `motion-sdk img2scene compare scene.json ref.png` runs `motion-sdk-img2scene compare scene.json ref.png` with the same stdio and exit code, and with `MOTION_SDK_BIN` set to this binary. An unknown name exits `2`, like other usage errors, and lists the commands and installed plugins. See [Plugins](/docs/guides/plugins).
 
+## `worker`
+
+Stay running and answer newline-delimited JSON-RPC 2.0 on stdin and stdout, for a tool that edits one scene many times. A new process per command pays for process start, device creation and a full load and validation on every edit. The worker pays for them once and then keeps the GPU device, compiled pipelines, open scenes, their evaluators and built geometry between calls. The [MCP server](/docs/agents/mcp) starts it for you.
+
+```bash title="Terminal"
+motion-sdk worker
+motion-sdk worker --cpu --cache-mb 256
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--cpu` | off | Never open a GPU device. Everything but `render` works. Without an adapter the worker falls back to this on its own. |
+| `--no-warmup` | off | Skip the warm-up render that compiles the common pipelines at start. |
+| `--cache-mb <MIB>` | `512` | Cached geometry and BVHs kept after no open scene uses them. |
+| `--max-sessions <N>` | `16` | Scenes held at once. Beyond it the least recently used one closes. |
+
+Each line is one request, and each answer is one line, in order. Logs go to stderr. The worker exits on `shutdown` or when stdin closes.
+
+```json title="One request and its answer"
+{"jsonrpc": "2.0", "id": 1, "method": "patch", "params": {"session": "hero", "patch": [{"op": "replace", "path": "/nodes/cube/transform/position", "value": [1, 0, 0]}]}}
+{"jsonrpc": "2.0", "id": 1, "result": {"ok": true, "issues": [], "changes": {"dirty": ["transform"]}, "stats": {"elapsed_ms": 0.08, "cache_hits": 12, "cache_misses": 0, "dirty_nodes": 1}}}
+```
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `hello` | | Protocol version, `mode` (`gpu` or `cpu`) and the adapter. |
+| `open` | `scene` (object or JSON text) or `path`, `base` | `ok`, `issues`, `changes`, `stats`. Resending a session's scene applies only the difference. |
+| `patch` | `patch` (RFC 6902 operations) | `ok`, `issues`, `changes`, `stats`. |
+| `verify` | `checks`, `fps` | `report`, the same as `motion-sdk verify --json`, and `stats`. |
+| `render` | `t`, `width`, `height`, `out` | A PNG at `out`, or `png_base64`, and `stats`. |
+| `raycast` | `t`, and `x` and `y` (0 to 1 across the canvas) or `origin` and `direction` | The nearest `hit`: node, point, distance and triangle. |
+| `stats` | | Sessions, cache size and counters. |
+| `close` | `session` | Drops one scene. |
+| `clear` | | Drops every scene and unused cache entry. |
+| `shutdown` | | Answers, then exits. |
+
+Every method takes `session` (default `"default"`), and every method that reads a scene also takes `scene` or `path` to open or update it first. Each `stats` reports `elapsed_ms`, `cache_hits`, `cache_misses` and `dirty_nodes`.
+
+Nodes are hashed from their own fields plus their children's hashes, and procedural geometry from its parameters alone. An edit rehashes only the nodes it touched and their ancestors, so moving or recolouring a node never rebuilds its geometry. Triangles and BVHs are built the first time a raycast needs them and are shared by every node and session with the same geometry. Measured timings are in [`benchmarks/warm-worker`](https://github.com/brainfish-ai/motion/tree/main/benchmarks/warm-worker).
+
 ## Headless GPUs
 
 The CLI uses wgpu. On a machine without a GPU it runs on a software Vulkan adapter such as llvmpipe.

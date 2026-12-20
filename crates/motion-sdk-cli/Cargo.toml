@@ -15,6 +15,7 @@ motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", 
 motion-sdk-export.workspace = true
 motion-sdk-verify.workspace = true
 motion-sdk-assets.workspace = true
+motion-sdk-worker.workspace = true
 png.workspace = true
 rayon.workspace = true
 clap.workspace = true

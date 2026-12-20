@@ -96,6 +96,17 @@ pub fn verify_str(scene_json: &str, checks_json: &str) -> VerifyReport {
 
 /// Verify a parsed, valid scene.
 pub fn verify(scene: &Scene, checks: &Checks) -> VerifyReport {
+    verify_with(scene, checks, None)
+}
+
+/// [`verify`] reusing `warm`, an evaluator compiled from `scene` and kept up
+/// to date with it, so a long-lived host skips compiling one per call.
+/// The report is the one [`verify`] gives.
+pub fn verify_with(
+    scene: &Scene,
+    checks: &Checks,
+    warm: Option<&motion_sdk_core::Evaluator>,
+) -> VerifyReport {
     let mut ids: Vec<&str> = Vec::new();
     let mut extra: Vec<f64> = Vec::new();
     for c in &checks.checks {
@@ -106,7 +117,10 @@ pub fn verify(scene: &Scene, checks: &Checks) -> VerifyReport {
         }
         extra.extend(c.at());
     }
-    let tl = Timeline::sample(scene, &ids, checks.fps, &extra);
+    let tl = match warm {
+        Some(e) => Timeline::sample_warm(scene, &ids, checks.fps, &extra, e),
+        None => Timeline::sample(scene, &ids, checks.fps, &extra),
+    };
     let mut report = VerifyReport {
         checks: checks.checks.len() as u32,
         ..VerifyReport::default()
