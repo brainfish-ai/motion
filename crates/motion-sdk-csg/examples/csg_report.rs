@@ -37,16 +37,28 @@ fn valid(m: &Mesh) -> bool {
     m.topology().is_watertight() && m.volume() > 0.0
 }
 
+/// One warm-up run, then the median of at least 15 runs and 0.5 s; a case
+/// whose single run takes over a second is reported from that run alone.
 fn time(mut f: impl FnMut() -> Mesh) -> Outcome {
+    let t = Instant::now();
+    let mut out = f();
+    let first = t.elapsed();
     let mut runs = Vec::new();
-    let start = Instant::now();
-    let mut out;
-    loop {
-        let t = Instant::now();
-        out = f();
-        runs.push(t.elapsed().as_secs_f64() * 1e3);
-        if runs.len() >= 15 || (runs.len() >= 3 && start.elapsed() > Duration::from_secs(2)) {
-            break;
+    if first > Duration::from_secs(1) {
+        runs.push(first.as_secs_f64() * 1e3);
+    } else {
+        let start = Instant::now();
+        loop {
+            let t = Instant::now();
+            out = f();
+            runs.push(t.elapsed().as_secs_f64() * 1e3);
+            let spent = start.elapsed();
+            if runs.len() >= 1000
+                || (runs.len() >= 15 && spent >= Duration::from_millis(500))
+                || (runs.len() >= 3 && spent >= Duration::from_secs(2))
+            {
+                break;
+            }
         }
     }
     runs.sort_by(f64::total_cmp);
@@ -123,10 +135,8 @@ fn out_dir() -> PathBuf {
 fn bsp_child(group: &str, index: usize) {
     let all = groups();
     let case = &all.iter().find(|g| g.0 == group).expect("group").1[index];
-    let t = Instant::now();
-    let m = case.expr.eval_bsp();
-    let ms = t.elapsed().as_secs_f64() * 1e3;
-    println!("{ms} {} {}", m.triangles.len(), valid(&m));
+    let o = time(|| case.expr.eval_bsp());
+    println!("{} {} {}", o.ms, o.triangles, o.ok);
 }
 
 fn bsp_parent(group: &str, index: usize, timeout: Duration) -> Option<Outcome> {

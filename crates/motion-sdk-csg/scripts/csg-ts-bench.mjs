@@ -9,7 +9,8 @@
 //
 // Each case runs in its own Node process (a deep BSP can exhaust the stack
 // or run for minutes) and is cut off after --timeout seconds. Times are
-// medians of up to 15 runs within about 2 s, like the Rust report. `ok`
+// sampled like the Rust report: one warm-up run, then the median of at
+// least 15 runs and 0.5 s (a run over 1 s is reported alone). `ok`
 // means every polygon edge is matched by exactly one opposite edge (closed,
 // consistently wound, no T-junctions) and the volume is positive.
 
@@ -46,14 +47,22 @@ async function child(key) {
     }
     throw new Error("unknown expression");
   };
+  // The same sampling as `time` in examples/csg_report.rs.
+  let t = performance.now();
+  let out = evaluate(expr);
+  const first = performance.now() - t;
   const runs = [];
-  const start = performance.now();
-  let out;
-  for (;;) {
-    const t = performance.now();
-    out = evaluate(expr);
-    runs.push(performance.now() - t);
-    if (runs.length >= 15 || (runs.length >= 3 && performance.now() - start > 2000)) break;
+  if (first > 1000) {
+    runs.push(first);
+  } else {
+    const start = performance.now();
+    for (;;) {
+      t = performance.now();
+      out = evaluate(expr);
+      runs.push(performance.now() - t);
+      const spent = performance.now() - start;
+      if (runs.length >= 1000 || (runs.length >= 15 && spent >= 500) || (runs.length >= 3 && spent >= 2000)) break;
+    }
   }
   runs.sort((a, b) => a - b);
   const triangles = out.faces.reduce((n, f) => n + Math.max(f.length - 2, 0), 0);
