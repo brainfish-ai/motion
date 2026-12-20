@@ -33,6 +33,7 @@ mod par;
 mod predicates;
 mod triangulate;
 
+pub mod bsp;
 pub mod shapes;
 
 pub use mesh::{Mesh, Topology};
