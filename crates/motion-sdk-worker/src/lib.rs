@@ -174,6 +174,7 @@ impl Stats {
     fn add(&mut self, up: Update) {
         self.counts.hits += up.counts.hits;
         self.counts.misses += up.counts.misses;
+        self.counts.mesh_us += up.counts.mesh_us;
         self.dirty.extend(up.dirty);
         self.removed += up.removed;
         self.full |= up.full;
@@ -188,6 +189,10 @@ impl Stats {
         o.insert("elapsed_ms".into(), json!(ms(self.t0)));
         o.insert("cache_hits".into(), json!(self.counts.hits));
         o.insert("cache_misses".into(), json!(self.counts.misses));
+        if self.counts.misses > 0 {
+            let ms = self.counts.mesh_us as f64 / 1e3;
+            o.insert("mesh_build_ms".into(), json!(ms));
+        }
         o.insert("dirty_nodes".into(), json!(self.dirty.len()));
         if !self.dirty.is_empty() {
             let shown: Vec<&String> = self.dirty.iter().take(16).collect();
@@ -557,6 +562,8 @@ impl Worker {
             }
         }
         let mut issues = (self.loader)(&mut doc, &base).map_err(RpcError::params)?;
+        stats.ms("load_ms", stats.t0);
+        let t_validate = Instant::now();
         let stream = match SceneStream::from_value(&doc) {
             Ok(s) => s,
             Err(report) => {
@@ -564,6 +571,8 @@ impl Worker {
                 return Ok(Opened::Failed(self.failure(&name, issues, stats)));
             }
         };
+        stats.ms("validate_ms", t_validate);
+        let t_dag = Instant::now();
         let clock = self.clock;
         let changes = match self.sessions.get_mut(&name) {
             Some(s) => {
@@ -606,6 +615,7 @@ impl Worker {
                 changes
             }
         };
+        stats.ms("dag_ms", t_dag);
         stats.changes = Some(changes);
         Ok(Opened::Ready(name))
     }
@@ -676,16 +686,20 @@ impl Worker {
             }
         };
         let s = self.sessions.get_mut(&name).expect("ensured");
+        let t_apply = Instant::now();
         let applied = match s.stream.apply(&ops) {
             Ok(a) => a,
             Err(report) => return Ok(self.failure(&name, report.issues, &stats)),
         };
+        stats.ms("apply_ms", t_apply);
+        let t_dag = Instant::now();
         let up = s.dag.update(
             s.stream.document(),
             s.stream.scene(),
             &Touched::from_patch(&ops),
             &mut self.cache,
         );
+        stats.ms("dag_ms", t_dag);
         s.after_patch(&ops, &applied.changes);
         stats.add(up);
         stats.changes = Some(applied.changes);

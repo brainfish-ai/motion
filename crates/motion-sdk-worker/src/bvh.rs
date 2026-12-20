@@ -47,7 +47,7 @@ impl Aabb {
     }
 
     /// Entry distance of the ray (`inv` = 1 / direction) within `[0, t_max]`.
-    fn hit(&self, origin: Vec3, inv: Vec3, t_max: f32) -> Option<f32> {
+    pub fn hit(&self, origin: Vec3, inv: Vec3, t_max: f32) -> Option<f32> {
         let a = (self.min - origin) * inv;
         let b = (self.max - origin) * inv;
         let near = a.min(b).max_element().max(0.0);
@@ -88,58 +88,71 @@ impl Bvh {
         }
         let mut boxes = Vec::with_capacity(n);
         let mut centers = Vec::with_capacity(n);
+        let (mut bounds, mut cbounds) = (Aabb::EMPTY, Aabb::EMPTY);
         for t in triangles {
             let mut b = Aabb::EMPTY;
             for &i in t {
                 b.grow(positions[i as usize]);
             }
-            centers.push((b.min + b.max) * 0.5);
+            let c = (b.min + b.max) * 0.5;
+            bounds.merge(&b);
+            cbounds.grow(c);
+            centers.push(c);
             boxes.push(b);
         }
         let mut bvh = Bvh {
-            nodes: Vec::with_capacity(2 * n / LEAF + 1),
+            nodes: Vec::with_capacity(Self::typical_nodes(n)),
             order: (0..n as u32).collect(),
         };
         bvh.nodes.push(Node {
-            bounds: Aabb::EMPTY,
+            bounds,
             start: 0,
             count: n as u32,
         });
         // Explicit stack: deep trees must not overflow the thread's stack.
-        let mut stack = vec![0usize];
-        while let Some(at) = stack.pop() {
-            let (start, count) = (bvh.nodes[at].start as usize, bvh.nodes[at].count as usize);
-            let tris = &mut bvh.order[start..start + count];
-            let mut bounds = Aabb::EMPTY;
-            let mut cbounds = Aabb::EMPTY;
-            for &t in tris.iter() {
-                bounds.merge(&boxes[t as usize]);
-                cbounds.grow(centers[t as usize]);
-            }
-            bvh.nodes[at].bounds = bounds;
+        let mut stack = vec![(0usize, cbounds)];
+        while let Some((at, cbounds)) = stack.pop() {
+            let Node {
+                bounds,
+                start,
+                count,
+            } = bvh.nodes[at];
+            let (start, count) = (start as usize, count as usize);
             if count <= LEAF {
                 continue;
             }
-            let Some(mid) = split(tris, &boxes, &centers, &cbounds, bounds.area()) else {
+            let tris = &mut bvh.order[start..start + count];
+            let Some(s) = split(tris, &boxes, &centers, &cbounds, bounds.area()) else {
                 continue;
             };
             let left = bvh.nodes.len();
             bvh.nodes.push(Node {
-                bounds: Aabb::EMPTY,
+                bounds: s.left.0,
                 start: start as u32,
-                count: mid as u32,
+                count: s.mid as u32,
             });
             bvh.nodes.push(Node {
-                bounds: Aabb::EMPTY,
-                start: (start + mid) as u32,
-                count: (count - mid) as u32,
+                bounds: s.right.0,
+                start: (start + s.mid) as u32,
+                count: (count - s.mid) as u32,
             });
             bvh.nodes[at].start = left as u32;
             bvh.nodes[at].count = 0;
-            stack.push(left + 1);
-            stack.push(left);
+            stack.push((left + 1, s.right.1));
+            stack.push((left, s.left.1));
         }
         bvh
+    }
+
+    /// Typical node count: one leaf per [`LEAF`] triangles.
+    fn typical_nodes(triangles: usize) -> usize {
+        2 * triangles.div_ceil(LEAF).max(1)
+    }
+
+    /// Typical bytes of a tree over `triangles`, so a cache can budget for
+    /// it before it is built.
+    pub fn typical_bytes(triangles: usize) -> usize {
+        Self::typical_nodes(triangles) * std::mem::size_of::<Node>() + triangles * 4
     }
 
     pub fn bounds(&self) -> Aabb {
@@ -218,6 +231,21 @@ impl Bvh {
     }
 }
 
+/// A split: where the right half starts in the partitioned slice, and the
+/// bounds and centroid bounds of each half.
+struct Split {
+    mid: usize,
+    left: (Aabb, Aabb),
+    right: (Aabb, Aabb),
+}
+
+#[derive(Clone, Copy)]
+struct Bin {
+    bounds: Aabb,
+    centers: Aabb,
+    count: usize,
+}
+
 /// Partition `tris` by the cheapest binned SAH split; `None` when a leaf
 /// is cheaper (or every centroid coincides).
 fn split(
@@ -226,33 +254,50 @@ fn split(
     centers: &[Vec3],
     cbounds: &Aabb,
     parent_area: f32,
-) -> Option<usize> {
+) -> Option<Split> {
     let extent = cbounds.max - cbounds.min;
-    let mut best: Option<(f32, usize, usize)> = None;
-    for axis in 0..3 {
-        if extent[axis] <= f32::EPSILON {
-            continue;
+    let scale = Vec3::select(
+        extent.cmpgt(Vec3::splat(f32::EPSILON)),
+        Vec3::splat(BINS as f32) / extent,
+        Vec3::ZERO,
+    );
+    let bin_of = |c: Vec3| {
+        let b = ((c - cbounds.min) * scale).as_uvec3();
+        b.min(glam::UVec3::splat(BINS as u32 - 1))
+    };
+    let empty = Bin {
+        bounds: Aabb::EMPTY,
+        centers: Aabb::EMPTY,
+        count: 0,
+    };
+    let mut bins = [[empty; BINS]; 3];
+    for &t in tris.iter() {
+        let c = centers[t as usize];
+        let at = bin_of(c);
+        for axis in 0..3 {
+            let b = &mut bins[axis][at[axis] as usize];
+            b.bounds.merge(&boxes[t as usize]);
+            b.centers.grow(c);
+            b.count += 1;
         }
-        let scale = BINS as f32 / extent[axis];
-        let bin_of = |c: Vec3| (((c[axis] - cbounds.min[axis]) * scale) as usize).min(BINS - 1);
-        let mut bins = [(Aabb::EMPTY, 0usize); BINS];
-        for &t in tris.iter() {
-            let b = &mut bins[bin_of(centers[t as usize])];
-            b.0.merge(&boxes[t as usize]);
-            b.1 += 1;
+    }
+    let mut best: Option<(f32, usize, usize)> = None;
+    for (axis, bins) in bins.iter().enumerate() {
+        if scale[axis] == 0.0 {
+            continue;
         }
         // Sweep from the right to get each split's right-side cost.
         let mut right = [0.0f32; BINS];
         let (mut acc, mut n) = (Aabb::EMPTY, 0usize);
         for i in (1..BINS).rev() {
-            acc.merge(&bins[i].0);
-            n += bins[i].1;
+            acc.merge(&bins[i].bounds);
+            n += bins[i].count;
             right[i] = acc.area() * n as f32;
         }
         let (mut acc, mut n) = (Aabb::EMPTY, 0usize);
         for i in 0..BINS - 1 {
-            acc.merge(&bins[i].0);
-            n += bins[i].1;
+            acc.merge(&bins[i].bounds);
+            n += bins[i].count;
             if n == 0 || n == tris.len() {
                 continue;
             }
@@ -267,24 +312,33 @@ fn split(
     if tris.len() <= LEAF * 4 && cost >= parent_area * tris.len() as f32 {
         return None;
     }
-    let scale = BINS as f32 / extent[axis];
-    let left_of = |t: u32| {
-        (((centers[t as usize][axis] - cbounds.min[axis]) * scale) as usize).min(BINS - 1) <= at
+    let side = |range: &[Bin]| {
+        range
+            .iter()
+            .fold((Aabb::EMPTY, Aabb::EMPTY), |(mut b, mut c), bin| {
+                b.merge(&bin.bounds);
+                c.merge(&bin.centers);
+                (b, c)
+            })
     };
-    // Stable partition keeps the order deterministic.
-    let mut left: Vec<u32> = Vec::with_capacity(tris.len());
-    let mut right: Vec<u32> = Vec::with_capacity(tris.len());
-    for &t in tris.iter() {
-        if left_of(t) {
-            left.push(t);
+    let (left, right) = (side(&bins[axis][..=at]), side(&bins[axis][at + 1..]));
+    // In-place two-pointer partition: not order preserving, but the same
+    // input always gives the same order.
+    let left_of = |t: u32| bin_of(centers[t as usize])[axis] as usize <= at;
+    let (mut i, mut j) = (0, tris.len());
+    while i < j {
+        if left_of(tris[i]) {
+            i += 1;
         } else {
-            right.push(t);
+            j -= 1;
+            tris.swap(i, j);
         }
     }
-    let mid = left.len();
-    tris[..mid].copy_from_slice(&left);
-    tris[mid..].copy_from_slice(&right);
-    (mid > 0 && mid < tris.len()).then_some(mid)
+    (i > 0 && i < tris.len()).then_some(Split {
+        mid: i,
+        left,
+        right,
+    })
 }
 
 /// Ray / triangle distance (Möller–Trumbore), double-sided.

@@ -3,6 +3,7 @@
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use glam::{Mat4, Vec3, Vec4};
 use motion_sdk_core::Evaluator;
@@ -191,7 +192,7 @@ impl Session {
         let scene = self.stream.scene();
         let expanded = scene.expanded();
         let mut best: Option<(f32, usize, u32)> = None;
-        let mut tested = 0u32;
+        let (mut tested, mut built, mut build_ms) = (0u32, 0u32, 0.0f64);
         let mut scratch = Vec::new();
         for (i, id) in graph.ids.iter().enumerate() {
             if !frame.world_visible.get(i).copied().unwrap_or(false) {
@@ -233,12 +234,21 @@ impl Session {
                 if !inv.is_finite() {
                     continue;
                 }
-                tested += 1;
                 // An unnormalized local direction keeps `t` in world units.
                 let (lo, ld) = (inv.transform_point3(origin), inv.transform_vector3(dir));
                 let limit = best.map_or(f32::INFINITY, |b| b.0);
+                if art.bounds().hit(lo, ld.recip(), limit).is_none() {
+                    continue;
+                }
+                tested += 1;
+                if !art.has_bvh() {
+                    let t0 = Instant::now();
+                    art.bvh();
+                    built += 1;
+                    build_ms += t0.elapsed().as_secs_f64() * 1e3;
+                }
                 if let Some(h) = art
-                    .bvh
+                    .bvh()
                     .raycast(&art.positions, &art.triangles, lo, ld, limit)
                 {
                     if best.is_none_or(|b| h.t < b.0) {
@@ -260,6 +270,8 @@ impl Session {
             "hit": hit,
             "ray": {"origin": v3(origin), "direction": v3(dir)},
             "tested": tested,
+            "bvh_builds": built,
+            "bvh_build_ms": (build_ms * 1e3).round() / 1e3,
         }))
     }
 }

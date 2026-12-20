@@ -593,13 +593,7 @@ mod tests {
         );
         assert!(!up.full);
         assert_eq!(up.dirty, vec!["n3"]);
-        assert_eq!(
-            up.counts,
-            Counts {
-                hits: 20,
-                misses: 0
-            }
-        );
+        assert_eq!((up.counts.hits, up.counts.misses), (20, 0));
         assert_ne!(*d.root(), root);
         assert_ne!(*d.subtree("group").unwrap(), group, "ancestors change");
         assert_eq!(*d.subtree("n7").unwrap(), other, "siblings do not");
