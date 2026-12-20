@@ -61,11 +61,15 @@ pub fn rigs(min: Vec3, max: Vec3, aspect: f32) -> [StudioView; 4] {
         1.0
     };
     let (min, max) = (min.min(max), min.max(max));
+    // One scale for the three orthographic views, so a unit is as long in
+    // each of them and sizes compare across the sheet.
+    let half_height = [ViewKind::Front, ViewKind::Right, ViewKind::Top]
+        .map(|k| Ortho::new(k, min, max).half_height(aspect))
+        .into_iter()
+        .fold(0.0f32, f32::max);
     ViewKind::ALL.map(|kind| match kind {
-        ViewKind::Front => ortho(kind, Vec3::NEG_Z, Vec3::Y, min, max, aspect),
-        ViewKind::Right => ortho(kind, Vec3::NEG_X, Vec3::Y, min, max, aspect),
-        ViewKind::Top => ortho(kind, Vec3::NEG_Y, Vec3::NEG_Z, min, max, aspect),
         ViewKind::ThreeQuarter => perspective(kind, min, max, aspect),
+        _ => Ortho::new(kind, min, max).view(half_height, aspect),
     })
 }
 
@@ -110,35 +114,70 @@ fn finish(
     }
 }
 
-fn ortho(kind: ViewKind, forward: Vec3, up: Vec3, min: Vec3, max: Vec3, aspect: f32) -> StudioView {
-    let center = (min + max) * 0.5;
-    let radius = ((max - min).length() * 0.5).max(1e-3);
-    let eye = center - forward * (radius * 2.0 + 1.0);
-    let view = glam::camera::rh::view::look_to_mat4(eye, forward, up);
-    let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
-    for c in corners(min, max) {
-        let v = view.transform_point3(c);
-        lo = lo.min(v);
-        hi = hi.max(v);
+/// An orthographic view along one axis, before its scale is chosen.
+struct Ortho {
+    kind: ViewKind,
+    forward: Vec3,
+    up: Vec3,
+    radius: f32,
+    eye: Vec3,
+    view: Mat4,
+    /// The bounds in view space.
+    lo: Vec3,
+    hi: Vec3,
+}
+
+impl Ortho {
+    fn new(kind: ViewKind, min: Vec3, max: Vec3) -> Self {
+        let (forward, up) = match kind {
+            ViewKind::Right => (Vec3::NEG_X, Vec3::Y),
+            ViewKind::Top => (Vec3::NEG_Y, Vec3::NEG_Z),
+            _ => (Vec3::NEG_Z, Vec3::Y),
+        };
+        let center = (min + max) * 0.5;
+        let radius = ((max - min).length() * 0.5).max(1e-3);
+        let eye = center - forward * (radius * 2.0 + 1.0);
+        let view = glam::camera::rh::view::look_to_mat4(eye, forward, up);
+        let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
+        for c in corners(min, max) {
+            let v = view.transform_point3(c);
+            lo = lo.min(v);
+            hi = hi.max(v);
+        }
+        Self {
+            kind,
+            forward,
+            up,
+            radius,
+            eye,
+            view,
+            lo,
+            hi,
+        }
     }
-    let (cx, cy) = ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5);
-    let mut hw = ((hi.x - lo.x) * 0.5 * MARGIN).max(radius * 1e-3);
-    let mut hh = ((hi.y - lo.y) * 0.5 * MARGIN).max(radius * 1e-3);
-    if hw / hh < aspect {
-        hw = hh * aspect;
-    } else {
-        hh = hw / aspect;
+
+    /// Half the view height that fits the bounds with [`MARGIN`].
+    fn half_height(&self, aspect: f32) -> f32 {
+        let hw = (self.hi.x - self.lo.x) * 0.5 * MARGIN;
+        let hh = (self.hi.y - self.lo.y) * 0.5 * MARGIN;
+        hh.max(hw / aspect).max(self.radius * 1e-3)
     }
-    let pad = radius * 0.02 + 1e-3;
-    let proj = glam::camera::rh::proj::directx::orthographic(
-        cx - hw,
-        cx + hw,
-        cy - hh,
-        cy + hh,
-        (-hi.z - pad).max(1e-4),
-        -lo.z + pad,
-    );
-    finish(kind, eye, forward, up, view, proj)
+
+    fn view(&self, half_height: f32, aspect: f32) -> StudioView {
+        let (lo, hi) = (self.lo, self.hi);
+        let (cx, cy) = ((lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5);
+        let (hw, hh) = (half_height * aspect, half_height);
+        let pad = self.radius * 0.02 + 1e-3;
+        let proj = glam::camera::rh::proj::directx::orthographic(
+            cx - hw,
+            cx + hw,
+            cy - hh,
+            cy + hh,
+            (-hi.z - pad).max(1e-4),
+            -lo.z + pad,
+        );
+        finish(self.kind, self.eye, self.forward, self.up, self.view, proj)
+    }
 }
 
 fn perspective(kind: ViewKind, min: Vec3, max: Vec3, aspect: f32) -> StudioView {
@@ -182,6 +221,7 @@ mod tests {
     fn every_view_frames_the_whole_box() {
         let (min, max) = (Vec3::new(-3.0, 0.0, -1.0), Vec3::new(1.0, 5.0, 2.0));
         for aspect in [1.0, 16.0 / 9.0, 0.5] {
+            let mut tight = [0.0f32; 4];
             for v in rigs(min, max, aspect) {
                 let mut touches = 0.0f32;
                 for c in corners(min, max) {
@@ -190,9 +230,20 @@ mod tests {
                     assert!((0.0..=1.0).contains(&p.z), "{:?} depth {p}", v.kind);
                     touches = touches.max(p.x.abs()).max(p.y.abs());
                 }
-                assert!(touches > 0.75, "{:?} frames tightly: {touches}", v.kind);
+                tight[v.kind as usize] = touches;
             }
+            assert!(tight[3] > 0.75, "3/4 frames tightly: {tight:?}");
+            assert!(tight[..3].iter().any(|&t| t > 0.75), "{tight:?}");
         }
+    }
+
+    #[test]
+    fn orthographic_views_share_one_scale() {
+        // Wide and shallow: the top view alone would zoom in on the depth.
+        let v = rigs(Vec3::new(-4.0, 0.0, -0.3), Vec3::new(4.0, 2.0, 0.3), 1.0);
+        let unit = |s: &StudioView| s.proj.y_axis.y;
+        assert_eq!(unit(&v[0]), unit(&v[1]));
+        assert_eq!(unit(&v[0]), unit(&v[2]));
     }
 
     #[test]
