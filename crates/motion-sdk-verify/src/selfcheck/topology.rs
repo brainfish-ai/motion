@@ -114,7 +114,7 @@ pub fn analyze(mesh: &TriangleMesh) -> Topology {
     // ring) can land either side of a cell face, so a vertex near a face
     // also looks in the cell across it.
     let cell = (diag as f64 * 1e-5).max(1e-9);
-    let near = 0.25;
+    let near = 0.1;
     let mut welded: HashMap<[i64; 3], u32> = HashMap::with_capacity(mesh.positions.len());
     let mut positions: Vec<Vec3> = Vec::new();
     let remap: Vec<Option<u32>> = finite
