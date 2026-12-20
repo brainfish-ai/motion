@@ -193,6 +193,20 @@ of Morten S. Mikkelsen's MikkTSpace reference implementation (Zlib AND
 (MIT OR Apache-2.0)), as a dev-dependency. It is not part of any shipped
 binary or bundle, and none of its code is copied.
 
+## obvhs
+
+`crates/motion-sdk-accel` builds its BVHs with the
+[obvhs](https://crates.io/crates/obvhs) crate
+([DGriffin91/obvhs](https://github.com/DGriffin91/obvhs), MIT OR Apache-2.0):
+PLOC clustering over a Morton sort, reinsertion, and the compressed 8-wide
+layout with its traversal. It is a native dependency of the path tracer only;
+no browser bundle links it. Its new transitive crates (rayon, crossbeam, rdst,
+half, partition, arbitrary-chunks, thread_local, static_assertions, log) are
+all MIT OR Apache-2.0. The stackless flat layout with escape links and its CPU
+and WGSL traversal are our own code, after the rope-based traversal in
+Prokopenko and Lebrun-Grandié, "Revising Apetrei's bounding volume hierarchy
+construction algorithm to allow stackless traversal" (2024, arXiv:2402.00665).
+
 ## Rhubarb Lip Sync (external tool)
 
 `motion-sdk lipsync` runs [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync)

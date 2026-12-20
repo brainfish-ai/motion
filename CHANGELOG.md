@@ -11,6 +11,13 @@ Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a ch
 - **Benchmarks:** a Criterion suite (`cargo bench -p motion-sdk-csg --bench csg`) and a table report (`cargo run --release -p motion-sdk-csg --example csg_report`). They cover a 32-part procedural CAD suite and dense and coplanar stress meshes of 10k to 100k triangles, including 64-way N-ary union and difference. Every run is compared with a Rust port of the `csg.ts` BSP and checked for watertightness.
 - New dependencies: `robust` and `rayon` (both MIT OR Apache-2.0). No `size-limit.json` cap raised.
 
+### Changed: PLOC BVH builds and stackless compute traversal for the path tracer
+
+- **`motion-sdk-accel`:** a new native crate with parallel PLOC BVH builds (`obvhs`, MIT/Apache-2.0), a compressed 8-wide tree for batched CPU ray queries (closest hit, any-hit occlusion, downward support rays), and a flat stackless layout with escape links that the CPU and WGSL compute shaders walk identically.
+- **Path tracer:** builds its BVH with PLOC and traverses it without a per-thread stack, so deep trees can no longer overflow it. The smoke render is unchanged.
+- **`GpuRaycaster`** (`motion-sdk-render`, `path-trace`): batched closest-hit and occlusion queries in a compute shader, checked against the CPU walk on lavapipe in CI.
+- Browser bundles unchanged (+0 B); no `size-limit.json` cap raised.
+
 ### Changed: Bharatanatyam and Kalaripayattu demos match the X launch triptych
 
 - **`/demos/bharatanatyam` and `/demos/kalaripayattu`:** the left panel now defaults to the photorealistic human clip from the v0.6.0 X launch (`showcase/indian-dance/*-human.mp4`), framed with a blurred letterbox fill and frame-locked to the shared triptych clock (Play / Pause / Scrub / Replay / loop). The dressed 3D figure stays available behind a **Video / 3D figure** toggle; the mannequin and OpenPose panels remain live ControlNet renders.
