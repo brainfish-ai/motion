@@ -844,6 +844,8 @@ jobs:
         run: npx tsc -p packages/scene && npx tsc -p packages/mesh-gen && npx tsc -p examples/ts && npx tsc -p examples/ts/prompts && npx tsc -p packages/plugin-img2scene
       - name: Docs TypeScript examples are up to date
         run: node scripts/gen-docs-ts.mjs --check
+      - name: Agent reference (packages/scene/llms.txt) is up to date
+        run: npm run gen:llms -- --check
       - run: npm run test:scene
       - run: npm run test:mesh-gen
       - name: Baked cpp-styles .glb meshes are deterministic and up to date
