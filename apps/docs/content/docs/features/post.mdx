@@ -20,7 +20,7 @@ description: Bloom, mist, exposure, tone mapping, colour grading, depth of field
 
 ## Ambient Occlusion & Contact Shadows
 
-`ao` enables screen-space Ground-Truth Ambient Occlusion (GTAO) and screen-space ray-marched contact shadows (opt-in `print` bundle) before tone mapping and stylisation. Tune `strength`, `radius`, `bias`, `power`, `contact_shadows` and `contact_length` to ground characters, miniatures and architectural crevices.
+`ao` enables screen-space Ground-Truth Ambient Occlusion (GTAO) and screen-space ray-marched contact shadows before tone mapping and stylisation. Native renders, every WebGL2 bundle and the WebGPU `print` bundle have it. Tune `strength`, `radius`, `bias`, `power`, `contact_shadows` and `contact_length` to ground characters, miniatures and architectural crevices. Leaving `ao` out, or setting both `strength` and `contact_shadows` to 0, skips the extra pass entirely.
 
 ## Grade
 
