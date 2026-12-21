@@ -70,35 +70,37 @@ for bundle in "${bundles[@]}"; do
     # Authoring and the WebGL2 fallback include SVG drawings, shader graphs and
     # the stylise pass. HTML, physics and motion blur are opt-in features and
     # are left out so these bundles stay under size-limit.json (authoring
-    # 475 kB, WebGL2 950 kB).
+    # 475 kB, WebGL2 950 kB). Every WebGL2 bundle carries `ao` (`post.ao`
+    # screen-space occlusion and contact shadows), since the loader may pick
+    # any of them for a scene that uses it.
     webgpu-authoring) features=webgpu,authoring,svg,stylise,shader-graph ;;
-    webgl) features=webgl,authoring,svg,stylise,shader-graph ;;
+    webgl) features=webgl,authoring,svg,stylise,shader-graph,ao ;;
     # WebXR (opt-in, loaded only by @motion-sdk/core/xr): the lean WebGPU
     # player and the WebGL2 build, each plus per-eye views. Same feature
     # sets as the non-XR bundles so the XR pair stays under the same caps.
     webgpu-xr) features=webgpu,xr ;;
-    webgl-xr) features=webgl,authoring,svg,stylise,xr,shader-graph ;;
+    webgl-xr) features=webgl,authoring,svg,stylise,xr,shader-graph,ao ;;
     # Gaussian splats (opt-in, picked by the loader for scenes with `splats`):
     # webgpu bundle with splats but no shader graphs; authoring WebGL2 fallback
     # with shader graphs. Separate bundles so the default ones stay under their caps.
     webgpu-splat) features=webgpu,authoring,svg,stylise,splat ;;
-    webgl-splat) features=webgl,authoring,svg,stylise,splat,shader-graph ;;
+    webgl-splat) features=webgl,authoring,svg,stylise,splat,shader-graph,ao ;;
     # Physics (opt-in, picked by the loader for scenes with rigid bodies,
     # shatter, cloth, flood water or joints): the authoring and WebGL2
     # feature sets plus the physics simulation and live `post.motion_blur`
     # (same opt-in download; keeps lean/XR under their caps). Separate so the
     # default ones stay physics/motion-blur-free.
     webgpu-physics) features=webgpu,authoring,svg,stylise,physics,shader-graph,motion-blur ;;
-    webgl-physics) features=webgl,authoring,svg,stylise,physics,shader-graph,motion-blur ;;
+    webgl-physics) features=webgl,authoring,svg,stylise,physics,shader-graph,motion-blur,ao ;;
     # Outdoor worlds (opt-in, picked by the loader for blades, wind, height
     # fog, valleys/bowls, hemisphere lights): authoring plus outdoor shading
     # (grass transmission/rim, spectral haze, dual-lobe water glitter).
     webgpu-outdoor) features=webgpu,authoring,svg,stylise,outdoor,shader-graph ;;
-    webgl-outdoor) features=webgl,authoring,svg,stylise,outdoor,shader-graph ;;
+    webgl-outdoor) features=webgl,authoring,svg,stylise,outdoor,shader-graph,ao ;;
     # Real-time motion blur alone (size / clippy matrix; the loader uses the
     # physics pair, which also enables this feature).
     webgpu-motion-blur) features=webgpu,authoring,svg,stylise,shader-graph,motion-blur ;;
-    webgl-motion-blur) features=webgl,authoring,svg,stylise,shader-graph,motion-blur ;;
+    webgl-motion-blur) features=webgl,authoring,svg,stylise,shader-graph,motion-blur,ao ;;
     # Visual language / print (opt-in, picked by the loader for G-buffer ink,
     # cel upgrades, halftone/riso, 1-bit/Bayer dither, pixel-art depth contours,
     # tilt-shift DOF, hidden-line wireframes, wet streets, hold_fps, post passes).
@@ -108,13 +110,13 @@ for bundle in "${bundles[@]}"; do
     # @motion-sdk/core/fur): authoring + meshopt + shell/fin fur + quad wireframe
     # (+ GPU compute skinning on WebGPU). Default bundles add 0 bytes.
     webgpu-fur) features=webgpu,authoring,svg,stylise,fur,gpu-skin ;;
-    webgl-fur) features=webgl,authoring,svg,stylise,fur ;;
+    webgl-fur) features=webgl,authoring,svg,stylise,fur,ao ;;
     # ControlNet 4-pass previz + BVH mocap retargeting (opt-in, loaded only by
     # @motion-sdk/core/controlnet): synchronized clay/depth/normal/OpenPose
     # (4x MSAA nearest-depth resolve on WebGPU; single-sample MRT on WebGL2) +
     # runtime `.bvh` retargeting. Default bundles add 0 bytes.
     webgpu-controlnet) features=webgpu,authoring,svg,stylise,controlnet ;;
-    webgl-controlnet) features=webgl,authoring,svg,stylise,controlnet ;;
+    webgl-controlnet) features=webgl,authoring,svg,stylise,controlnet,ao ;;
     *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
