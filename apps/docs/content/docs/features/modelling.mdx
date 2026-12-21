@@ -32,13 +32,31 @@ A `Poly` has shared vertices and n-gon faces (`measure`, `isWatertight`, `weld`,
 
 - `sedan({ style: "sedan" | "wagon" })`: a body lofted through cross-sections with wheel arches, glass, window frames, panel gaps, sills, bumpers, lamps, grille, mirrors, plates and four wheels (lathe tyre, rim, spokes, brake disc). It faces -z and sits on y = 0.
 - `humanoid({ sex, height, pose, outfit })`: a smooth skin mesh from blended signed-distance limbs, with separate hands, head, eyes, hair, clothes and shoes. `poses.standing`, `poses.seated`, `poses.smoking` and `poses.walking` place the joints with two-bone IK, or give your own `Pose`. It faces +z.
+- `studioScene(scene, { tone, size })`: a product studio around the scene. It adds a seamless cyclorama (a floor curving into the wall through a round cove, so there is no horizon line), a warm key with soft shadows, a cool fill, a rim, a wash on the wall, a long-lens camera and AgX exposure that keeps white paper below clipping. `tone` is `white`, `grey`, `charcoal` or `black`; `size` is the subject's height in metres, and the set, lights and camera scale with it. `studio(options)` returns the pieces, `cyclorama(options)` the backdrop polygon and `cycloramaNode(options)` a ready node. Everything it writes works in every build unless `print: true`, which adds contact shadows and soft penumbras. See [`examples/ts/studio-product.ts`](https://github.com/brainfish-ai/motion/blob/main/examples/ts/studio-product.ts).
 - Outdoor worlds: `ART` (twenty looks from [world-taste](https://github.com/StarKnightt/world-taste) by Prasenjit ([@prasenx](https://x.com/prasenx)), MIT licensed), `artLights`, `grassMesh` / `grassNodes` (`blade` cards on terrain with `mesh.wind`) and `treeStand` (paired trunk + crown `on_terrain` draws). See the world-taste valley and meadow demos.
 
 Both return `parts`: meshes with a material *role* (`paint`, `glass`, `skin`, `top`...). `partNodes(parts, { id, materials })` turns them into nodes under one group, `withUv(parts, roles)` gives chosen roles box UVs so a material `map` can detail them, and `partSplatMesh(parts, look)` turns them into a splat model (below).
 
 ## Surface detail
 
-`detailTexture("weave" | "pores" | "flake" | "grain")` returns a small seamless PNG data URI of near-white detail to put in `textures` and map onto a material (`map: { texture, repeat }`): cloth weave on a dress, pores on skin, sparkle in car paint. The engine supports base-colour maps; normal and roughness maps are not implemented, so detail is in the colour.
+Six seamless procedural tiles, with no image files:
+
+- `brushed`: long fine grooves along u, for brushed or anodised metal.
+- `stone`: soft mottling, small round pits and pale flecks, for limestone, sandstone and concrete.
+- `weave`: cloth weave.
+- `pores`: skin pores.
+- `flake`: the sparkle in car paint.
+- `grain`: leather and wood.
+
+`detailMaterial(kind, { id, color, repeat })` is the quickest way in. It returns `{ textures, material }`: three tiles built from one relief (a colour multiplier, a normal map and a roughness map), and a material that maps all three with a finish tuned for the kind. Spread both into the scene:
+
+```ts
+const metal = detailMaterial("brushed", { id: "metal", color: "#a3a9b0" });
+const stone = detailMaterial("stone", { id: "stone" });
+// { textures: { ...metal.textures, ...stone.textures }, materials: { metal: metal.material, stone: stone.material } }
+```
+
+`detailMaps(kind)` returns the three tiles alone and `detailTexture(kind)` the colour tile alone (`map: { texture, repeat }`). The maps need UVs: `modelMesh(poly, { uv: "box" })` and `withUv(parts, roles)` give one UV unit per metre, so `repeat` is tiles per metre. On a built-in cylinder the brushed grain wraps around it, giving a lathe-turned finish; `rotation: 90` runs it along the height. A 64 px material is about 50 kB of base64 in the scene; `size: 32` is a quarter of that.
 
 ## Importing glTF
 

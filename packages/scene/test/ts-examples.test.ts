@@ -26,6 +26,11 @@ test("examples/ts/xr-gallery.ts emits examples/xr-gallery.json", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(xrGallery)), committed("examples/xr-gallery.json"));
 });
 
+test("examples/ts/studio-product.ts emits examples/studio-product.json", async () => {
+  const { default: studioProduct } = await import("../../../examples/ts/studio-product.ts");
+  assert.deepEqual(JSON.parse(JSON.stringify(studioProduct)), committed("examples/studio-product.json"));
+});
+
 test("examples/ts/film-little-star.ts emits examples/film-little-star.json", async () => {
   const { default: filmLittleStar } = await import("../../../examples/ts/film-little-star.ts");
   assert.deepEqual(JSON.parse(JSON.stringify(filmLittleStar)), committed("examples/film-little-star.json"));

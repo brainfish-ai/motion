@@ -17,6 +17,8 @@ test("print visual-language fields trigger the opt-in print bundle", () => {
     { timeline: { duration: 4, hold_fps: 12 } },
     { environment: { fog: { density: 0.02, color: "#22122c", height: 0, max_opacity: 0.8 } } },
     { environment: { fog: { density: 0.02, shafts: 1, shaft_color: "#ffd9a0", anisotropy: 0.7 } } },
+    { post: { ao: { strength: 0, contact_shadows: 0.7 } } },
+    { lighting: { shadows: { light_size: 3 } } },
   ];
   for (const s of cases) {
     assert.equal(needsPrint(JSON.stringify(s)), true, JSON.stringify(s));
@@ -26,7 +28,7 @@ test("print visual-language fields trigger the opt-in print bundle", () => {
 test("plain PBR and basic stylise scenes stay off the print bundle", () => {
   const plain = {
     materials: { m: { color: "#e07a5f", shading: "toon", bands: 3 } },
-    post: { bloom: 0.2, stylise: { ink: 0.8, halftone: 0.4 } },
+    post: { bloom: 0.2, tone_mapping: "agx", stylise: { ink: 0.8, halftone: 0.4 } },
     timeline: { duration: 4 },
   };
   assert.equal(needsPrint(JSON.stringify(plain)), false);

@@ -19,7 +19,7 @@ export interface TreeLook {
   bark: Color;
 }
 
-/** Species sizes and colours from world-taste (MIT). */
+/** Species sizes and colours. Numbers from world-taste (MIT). */
 export const TREE_SPECIES: Record<TreeSpecies, TreeLook> = {
   pine: {
     kind: "conifer",
