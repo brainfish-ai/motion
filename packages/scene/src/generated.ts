@@ -193,7 +193,8 @@ export type AimAxis = "x" | "y";
 export type AnimValue = number | Vec3 | Color;
 
 /**
- * Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).
+ * Screen-space ambient occlusion (GTAO) and contact shadows: native renders,
+ * every WebGL2 browser bundle and the WebGPU print bundle.
  */
 export interface Ao {
   /**

@@ -60,6 +60,11 @@ stylise = ["authoring", "motion-sdk-render/stylise"]
 # XR bundles (`webgpu-xr`, `webgl-xr`) that `@motion-sdk/core/xr` loads, so
 # the player, authoring and WebGL2 bundles do not grow.
 xr = ["motion-sdk-render/xr"]
+# Screen-space ambient occlusion and contact shadows (`post.ao`): a
+# single-sample G-buffer pass and a few composite taps. In every WebGL2
+# bundle (any of them may load a `post.ao` scene) and the print pair; the
+# WebGPU player and authoring bundles leave it out (their caps are tighter).
+ao = ["motion-sdk-render/ao", "motion-sdk-spec/ao"]
 # Real-time motion blur (`post.motion_blur`). Opt-in browser bundles only
 # (physics pair and `webgpu-motion-blur` / `webgl-motion-blur`), not authoring, player or XR.
 motion-blur = ["motion-sdk-render/motion-blur", "motion-sdk-spec/motion-blur"]

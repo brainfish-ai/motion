@@ -98,7 +98,7 @@
     },
     "Ao": {
       "additionalProperties": false,
-      "description": "Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).",
+      "description": "Screen-space ambient occlusion (GTAO) and contact shadows: native renders,\nevery WebGL2 browser bundle and the WebGPU print bundle.",
       "properties": {
         "bias": {
           "default": 0.03999999910593033,

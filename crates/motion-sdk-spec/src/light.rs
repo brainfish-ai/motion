@@ -736,13 +736,14 @@ pub struct PostFx {
     pub passes: Vec<CustomPostPassSchema>,
     /// Screen-space ambient occlusion (GTAO) and screen-space contact shadows
     /// computed from the G-buffer before tone mapping and stylisation.
-    #[cfg(feature = "print")]
+    #[cfg(feature = "ao")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ao: Option<Ao>,
 }
 
-/// Screen-space ambient occlusion (GTAO) and contact shadows (`print` builds).
-#[cfg(feature = "print")]
+/// Screen-space ambient occlusion (GTAO) and contact shadows: native renders,
+/// every WebGL2 browser bundle and the WebGPU print bundle.
+#[cfg(feature = "ao")]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct Ao {
@@ -766,7 +767,7 @@ pub struct Ao {
     pub contact_length: f32,
 }
 
-#[cfg(feature = "print")]
+#[cfg(feature = "ao")]
 impl Default for Ao {
     fn default() -> Self {
         Self {
@@ -1101,7 +1102,7 @@ impl Default for PostFx {
             pixel_art: None,
             #[cfg(feature = "shader-graph")]
             passes: Vec::new(),
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             ao: None,
         }
     }

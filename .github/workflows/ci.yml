@@ -96,19 +96,19 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,xr --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,xr --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,xr,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,physics --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,physics,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,outdoor --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,outdoor --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,outdoor,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,fur,gpu-skin --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,fur --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,fur,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,shader-graph,motion-blur --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,shader-graph,motion-blur --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,shader-graph,motion-blur,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,controlnet --locked -- -D warnings
-          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,controlnet --locked -- -D warnings
+          cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,controlnet,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-path-trace-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 
   # The workspace tests split in three by nextest's hash partition: each part

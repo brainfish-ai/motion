@@ -73,7 +73,11 @@ stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
 # object/light-space halftone, riso spot inks, 1-bit/Bayer dither, pixel-art
 # depth contours, tilt-shift DOF, hidden-line wireframe, wet-street reflections,
 # and rich custom post passes. Native tools and opt-in `webgpu-print`/`webgl-print`.
-print = ["stylise", "motion-sdk-spec/print", "motion-sdk-core/print"]
+print = ["stylise", "ao", "motion-sdk-spec/print", "motion-sdk-core/print"]
+# Screen-space ambient occlusion and contact shadows (`post.ao`) from a
+# single-sample G-buffer pass. Native tools, every WebGL2 browser bundle and
+# the print pair; the WebGPU player and authoring bundles leave it out.
+ao = ["motion-sdk-spec/ao"]
 # Shaders for the WebGL2 bundles (set by motion-sdk-wasm's `webgl`): leaves
 # out WGSL that naga can't translate to GLSL (the print PCSS blocker search
 # reads the shadow depth map with `textureLoad`), falling back to plain PCF.

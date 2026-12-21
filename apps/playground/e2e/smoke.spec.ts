@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { stillShot } from "./capture";
-import { lumaSpread } from "./png";
+import { decodePng, lumaSpread } from "./png";
 
 // Set SCREENSHOT_DIR to keep the screenshots somewhere (CI uploads them).
 const outDir = process.env.SCREENSHOT_DIR ?? join(import.meta.dirname, "..", "test-results", "screenshots");
@@ -104,6 +104,59 @@ test.describe("playground", () => {
     expect(stats.drawCalls).toBeGreaterThanOrEqual(30);
     expect(stats.drawCalls).not.toBe(viral);
     expect(await shoot(page, `${backend}-svg-painter`)).toBeGreaterThan(8);
+    expect(errors).toEqual([]);
+  });
+
+  test("grounds resting objects with post.ao on WebGL2", async ({ page }, info) => {
+    test.skip(info.project.metadata.backend !== "webgl2", "every WebGL2 bundle carries post.ao; the lean WebGPU ones do not");
+    const scene = (ao?: object) => ({
+      camera: { position: [0, 1.5, 4.4], target: [0, 0.55, 0], fov: 40 },
+      environment: { background: { solid: "#9aa4b0" } },
+      lighting: {
+        rig: null,
+        lights: {
+          amb: { ambient: { color: "#ffffff", intensity: 0.75 } },
+          sun: { directional: { color: "#fff5e0", intensity: 1.5, direction: [-0.5, -1.0, -0.3], cast_shadows: false } },
+        },
+      },
+      materials: { m: { color: "#e6e2da", roughness: 0.9 } },
+      nodes: {
+        floor: { mesh: { geometry: { plane: { size: [12, 12] } }, material: "m" }, transform: { rotation: [-90, 0, 0] } },
+        plinth: { mesh: { geometry: { box: { size: [1, 0.8, 1] } }, material: "m" }, transform: { position: [0, 0.4, 0] } },
+        ball: { mesh: { geometry: { sphere: { radius: 0.35 } }, material: "m" }, transform: { position: [0, 1.15, 0] } },
+        foot: { mesh: { geometry: { cylinder: { radius: 0.22, height: 0.5 } }, material: "m" }, transform: { position: [1.15, 0.25, 0.3] } },
+      },
+      post: { bloom: 0, vignette: 0, tone_mapping: "neutral", ...(ao ? { ao } : {}) },
+    });
+    const errors = await open(page, "webgl2", "viral-x-loop");
+    const frame = async (s: object, name: string) => {
+      await page.evaluate((s) => window.motion.player!.load(s), s);
+      const loaded = await page.evaluate(() => window.motion.frames);
+      await page.waitForFunction((f) => window.motion.frames > f + 3, loaded);
+      expect(await page.evaluate(() => window.motion.error ?? "")).toBe("");
+      expect(await page.evaluate(() => window.motion.player!.stats.rejected)).toBe(0);
+      return decodePng(await stillShot(page, "main", { path: join(outDir, `${name}.png`) }));
+    };
+    const flat = await frame(scene(), "webgl2-ao-off");
+    const off = await frame(scene({ strength: 0, contact_shadows: 0 }), "webgl2-ao-zero");
+    const grounded = await frame(scene({ strength: 1.1, radius: 0.8, contact_shadows: 0.8, contact_length: 0.6 }), "webgl2-ao-on");
+    const luma = (img: ReturnType<typeof decodePng>, i: number) =>
+      0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2];
+    let darker = 0;
+    let lighter = 0;
+    let zeroDiff = 0;
+    for (let i = 0; i < flat.data.length; i += flat.channels) {
+      const d = luma(flat, i) - luma(grounded, i);
+      if (d > 12) darker++;
+      if (d < -3) lighter++;
+      zeroDiff = Math.max(zeroDiff, Math.abs(luma(flat, i) - luma(off, i)));
+    }
+    const pixels = flat.data.length / flat.channels;
+    // Contact darkening is local: a visible band under the objects, nothing brightened, open floor and sky untouched.
+    expect(darker / pixels).toBeGreaterThan(0.002);
+    expect(darker / pixels).toBeLessThan(0.15);
+    expect(lighter / pixels).toBeLessThan(0.001);
+    expect(zeroDiff).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   });
 

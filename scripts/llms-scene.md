@@ -29,7 +29,8 @@ Native tools (CLI, export, verify, MCP) accept every field. In the browser the l
 
 | Fields | Feature | Browser |
 | --- | --- | --- |
-| `post.ao`, `lighting.shadows.light_size` | `print` | print bundle (picked automatically, or `createPlayer(canvas, scene, { print: true })`) |
+| `post.ao` | `ao` | every WebGL2 bundle and the print bundles (picked automatically, or `createPlayer(canvas, scene, { print: true })`) |
+| `lighting.shadows.light_size` | `print` | print bundle (picked automatically, or `createPlayer(canvas, scene, { print: true })`) |
 | `tone_mapping: "filmic"` / `"reinhard"` | `print` | print bundle: pass `createPlayer(canvas, scene, { print: true })` |
 | `post.stylise`, `post.rays`, `post.pixel_art` | `stylise` | authoring, WebGL2 and every opt-in bundle; not the lean player |
 | `post.passes` | `shader-graph` | authoring bundles |
@@ -148,7 +149,8 @@ On a cylinder the brushed grain wraps around it, giving a lathe-turned finish. S
     { "pointer": "/post/msaa", "values": [1, 2, 4, 8] }
   ],
   "builds": {
-    "print": ["/post/ao", "/lighting/shadows/light_size"],
+    "ao": ["/post/ao"],
+    "print": ["/lighting/shadows/light_size"],
     "stylise": ["/post/stylise", "/post/rays", "/post/pixel_art"],
     "shader-graph": ["/post/passes"],
     "motion-blur": ["/post/motion_blur"]

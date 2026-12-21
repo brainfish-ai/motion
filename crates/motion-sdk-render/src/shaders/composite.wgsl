@@ -26,8 +26,9 @@ struct Post {
     // levels, dither), (palette length, vote, outline, _), then per palette
     // colour its OKLab and its linear rgb.
     pix: array<vec4<f32>, 66>,
-    // #if print
-    // Print/visual-language extensions (see renderer.rs `print_uniform`).
+    // #if ao
+    // AO and print/visual-language extensions (see renderer.rs `ao_uniform`
+    // and `print_uniform`).
     prt: array<vec4<f32>, 26>,
     // #endif
 };
@@ -42,7 +43,7 @@ struct Post {
 @group(0) @binding(6) var overlay_tex: texture_2d<f32>;
 // #endif
 @group(0) @binding(7) var light_tex: texture_2d<f32>;
-// #if print
+// #if ao
 @group(0) @binding(8) var gbuf_norm: texture_2d<f32>;
 @group(0) @binding(9) var gbuf_local: texture_2d<f32>;
 // #if lit-particles
@@ -799,7 +800,7 @@ fn rays(uv: vec2<f32>) -> vec3<f32> {
 }
 // #endif
 
-// #if print
+// #if ao
 fn gbuf_world(uv: vec2<f32>, d: f32) -> vec3<f32> {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let wn = post.inv_vp * vec4<f32>(ndc, 0.0, 1.0);
@@ -814,6 +815,33 @@ fn gbuf_world(uv: vec2<f32>, d: f32) -> vec3<f32> {
     return post.cam.xyz + rd * (d / cv);
 }
 
+// Unfiltered G-buffer read: filtering would blend depths across silhouettes
+// and with the background (`0.0`).
+fn gbuf_texel(q: vec2<f32>) -> vec2<i32> {
+    let sz = vec2<f32>(textureDimensions(gbuf_local));
+    return vec2<i32>(clamp(q * sz, vec2<f32>(0.0), sz - 1.0));
+}
+
+// Horizon elevation of the G-buffer sample at `q` above the plane of `p0`.
+// `eps` is the world size of one half-float depth step at `p0`: two steps of
+// noise between samples on one flat face must not read as occlusion.
+fn ao_horizon(q: vec2<f32>, p0: vec3<f32>, n0: vec3<f32>, rad: f32, bias: f32, eps: f32) -> f32 {
+    if (any(q <= vec2<f32>(0.0)) || any(q >= vec2<f32>(1.0))) {
+        return 0.0;
+    }
+    let dq = textureLoad(gbuf_local, gbuf_texel(q), 0).w;
+    if (dq <= 0.001) {
+        return 0.0;
+    }
+    let v = gbuf_world(q, dq) - p0;
+    let dist = length(v);
+    if (dist <= 1e-4 || dist >= rad) {
+        return 0.0;
+    }
+    let fall = 1.0 - (dist / rad) * (dist / rad);
+    return clamp(dot(v / dist, n0) - bias - 2.0 * eps / dist, 0.0, 1.0) * fall;
+}
+
 // Ground-truth horizon-based ambient occlusion (GTAO) + screen-space contact shadows.
 fn compute_ao(uv: vec2<f32>) -> f32 {
     let ao_str = post.prt[15].x;
@@ -821,12 +849,12 @@ fn compute_ao(uv: vec2<f32>) -> f32 {
     if (ao_str <= 0.001 && cs_str <= 0.001) {
         return 1.0;
     }
-    let d0 = textureSampleLevel(gbuf_local, samp, uv, 0.0).w;
+    let d0 = textureLoad(gbuf_local, gbuf_texel(uv), 0).w;
     if (d0 <= 0.001) {
         return 1.0;
     }
     let p0 = gbuf_world(uv, d0);
-    let n0 = normalize(textureSampleLevel(gbuf_norm, samp, uv, 0.0).xyz + vec3<f32>(1e-5));
+    let n0 = normalize(textureLoad(gbuf_norm, gbuf_texel(uv), 0).xyz + vec3<f32>(1e-5));
     let px = uv * post.size.xy;
     let ign = fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715))));
     var vis = 1.0;
@@ -838,6 +866,7 @@ fn compute_ao(uv: vec2<f32>) -> f32 {
         let focal = max(post.prt[18].y, 64.0);
         let is_ortho = post.prt[17].w > 0.5;
         let rad_px = clamp(rad * focal / select(max(d0, 0.25), 1.0, is_ortho), 4.0, 52.0);
+        let eps = length(gbuf_world(uv, d0 * 1.0009766) - p0);
         let inv_sz = post.size.zw;
         let phi0 = ign * 3.14159265;
         var occ = 0.0;
@@ -849,34 +878,8 @@ fn compute_ao(uv: vec2<f32>) -> f32 {
             for (var r = 1; r <= 3; r = r + 1) {
                 let frac = (f32(r) - 0.35 + 0.3 * fract(ign * 7.3 + f32(s) * 0.37)) / 3.0;
                 let off = dir * (rad_px * frac * frac);
-                // +direction
-                let qp = uv + off;
-                if (all(qp > vec2<f32>(0.0)) && all(qp < vec2<f32>(1.0))) {
-                    let dq = textureSampleLevel(gbuf_local, samp, qp, 0.0).w;
-                    if (dq > 0.001) {
-                        let v = gbuf_world(qp, dq) - p0;
-                        let dist = length(v);
-                        if (dist > 1e-4 && dist < rad) {
-                            let fall = 1.0 - (dist / rad) * (dist / rad);
-                            let h = clamp(dot(v / dist, n0) - bias, 0.0, 1.0) * fall;
-                            h_pos = max(h_pos, h);
-                        }
-                    }
-                }
-                // -direction
-                let qn = uv - off;
-                if (all(qn > vec2<f32>(0.0)) && all(qn < vec2<f32>(1.0))) {
-                    let dq = textureSampleLevel(gbuf_local, samp, qn, 0.0).w;
-                    if (dq > 0.001) {
-                        let v = gbuf_world(qn, dq) - p0;
-                        let dist = length(v);
-                        if (dist > 1e-4 && dist < rad) {
-                            let fall = 1.0 - (dist / rad) * (dist / rad);
-                            let h = clamp(dot(v / dist, n0) - bias, 0.0, 1.0) * fall;
-                            h_neg = max(h_neg, h);
-                        }
-                    }
-                }
+                h_pos = max(h_pos, ao_horizon(uv + off, p0, n0, rad, bias, eps));
+                h_neg = max(h_neg, ao_horizon(uv - off, p0, n0, rad, bias, eps));
             }
             occ = occ + 0.5 * (h_pos + h_neg);
         }
@@ -900,11 +903,12 @@ fn compute_ao(uv: vec2<f32>) -> f32 {
                 if (qc.w > 1e-4) {
                     let quv = (qc.xy / qc.w) * vec2<f32>(0.5, -0.5) + 0.5;
                     if (all(quv > vec2<f32>(0.0)) && all(quv < vec2<f32>(1.0))) {
-                        let gd = textureSampleLevel(gbuf_local, samp, quv, 0.0).w;
+                        let gd = textureLoad(gbuf_local, gbuf_texel(quv), 0).w;
                         if (gd > 0.001) {
                             let qd = select(qc.w, 0.5 + (qc.z / qc.w) * 100.0, is_ortho);
                             let diff = qd - gd;
-                            let min_t = 0.018 * max(qd * 0.06, 1.0);
+                            // At least two half-float steps of the stored depth.
+                            let min_t = max(0.018 * max(qd * 0.06, 1.0), gd * 0.002);
                             let max_t = clen * 0.65;
                             if (diff > min_t && diff < max_t) {
                                 let fade = (1.0 - frac) * smoothstep(max_t, min_t * 2.0, diff);
@@ -940,13 +944,15 @@ fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
     /*#endif*/
     var a = clamp(hdr.a, 0.0, 1.0);
     var scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
-    // #if print
+    // #if ao
+    /*#if ao*/
     if (a > 1e-4) {
         let ao_v = compute_ao(uv);
         // Subtle multi-bounce colour preservation so AO deepens crevices naturally.
         let ao_tint = mix(vec3<f32>(ao_v * ao_v), vec3<f32>(ao_v), 0.75);
         scene = scene * ao_tint;
     }
+    /*#endif*/
     // #if lit-particles
     let lp = textureSampleLevel(lit_tex, samp, uv, 0.0);
     let la = clamp(lp.a, 0.0, 1.0);

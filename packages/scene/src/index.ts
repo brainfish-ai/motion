@@ -2007,7 +2007,7 @@ export interface AmbientOcclusionOptions {
   contactLength?: number;
 }
 
-/** Screen-space GTAO and contact shadows (`post.ao`, `print` builds). */
+/** Screen-space GTAO and contact shadows (`post.ao`: native, WebGL2 and `print` builds). */
 export function ambientOcclusion(options: AmbientOcclusionOptions = {}): Ao {
   return {
     strength: options.strength ?? 0.75,
