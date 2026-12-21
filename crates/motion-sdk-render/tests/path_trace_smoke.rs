@@ -2,14 +2,17 @@
 
 //! Path tracer against the rasterizer on one small scene: the primary-hit
 //! silhouette must match the raster coverage (IoU >= 0.99) and the mean
-//! luminance must stay close. Outputs go to `target/path-trace-smoke/`.
+//! luminance must stay close; the CPU port must match it. Outputs go to
+//! `target/path-trace-smoke/`.
 
 mod common;
 
 use std::path::PathBuf;
 
 use motion_sdk_core::{CameraState, Evaluator};
-use motion_sdk_render::{path_trace::PathTracer, path_trace_scene, Gpu, Image, RenderOptions};
+use motion_sdk_render::{
+    path_trace::PathTracer, path_trace_cpu, path_trace_scene, Gpu, Image, RenderOptions,
+};
 use motion_sdk_spec::{Background, Scene};
 
 const W: u32 = 64;
@@ -149,6 +152,50 @@ fn path_trace_smoke() {
         "luminance ratio {lum_ratio:.2} outside [0.8, 1.2]"
     );
     eprintln!("path_trace_smoke: PASS (IoU {iou:.3} >= 0.99, luminance ratio {lum_ratio:.2})");
+}
+
+/// The CPU port (`path_trace_cpu`, the npm `path-trace` bundle) draws the same
+/// random numbers as the shader, so only float rounding separates the two.
+#[test]
+fn cpu_matches_gpu() {
+    let scene: Scene = serde_json::from_str(SCENE).expect("parse scene");
+    let Some(renderer) = common::renderer(&scene) else {
+        return;
+    };
+    let gpu = renderer.gpu().clone();
+    drop(renderer);
+    let (gpu_img, _) = path_trace(&gpu, &scene, 4, 3);
+    let mut opts = path_trace_cpu::CpuPathTrace::new(W, H);
+    (opts.samples, opts.max_bounces) = (4, 3);
+    let cpu_img = path_trace_cpu::render(&scene, &opts);
+
+    let diffs: Vec<u8> = gpu_img
+        .data
+        .iter()
+        .zip(&cpu_img.data)
+        .map(|(a, b)| a.abs_diff(*b))
+        .collect();
+    let close = diffs
+        .chunks_exact(4)
+        .filter(|d| d.iter().all(|&c| c <= 2))
+        .count() as f32
+        / (W * H) as f32;
+    let mean = diffs.iter().map(|&d| d as f32).sum::<f32>() / diffs.len() as f32;
+    let dir = out_dir();
+    std::fs::create_dir_all(&dir).expect("create output dir");
+    side_by_side(&gpu_img, &cpu_img)
+        .save_png(dir.join("gpu_vs_cpu.png"))
+        .expect("save gpu vs cpu");
+    eprintln!(
+        "cpu_matches_gpu: {:.1}% of pixels within 2, mean difference {mean:.2}",
+        close * 100.0
+    );
+    assert!(
+        close >= 0.98,
+        "only {:.1}% of pixels within 2 levels",
+        close * 100.0
+    );
+    assert!(mean < 0.5, "mean channel difference {mean:.2} >= 0.5");
 }
 
 /// BT.601 luma of an sRGB8 pixel, 0..255.

@@ -2,6 +2,16 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## Unreleased
+
+### Added: path-traced stills from TypeScript (`@motion-sdk/core/path-trace`)
+
+- **`renderPathTraced(scene, options)` and `renderPathTracedPng(scene, options)`:** path-trace a scene on the CPU in Node or the browser, with no GPU and no Rust toolchain, and get sRGB RGBA8 pixels or PNG bytes. Options: `width`, `height` (default: the scene canvas), `samples` (16), `bounces` (4), `time` (0) and a partial `camera` override (`position`, `target`, `fov`). Invalid scenes reject with the validator's issues. Docs: `apps/docs/content/docs/features/path-tracing.mdx`.
+- **Same integrator as the GPU path tracer:** `path_trace_cpu` in `motion-sdk-render` (feature `path-trace-cpu`) draws the same random numbers as `path_trace.wgsl`; on lavapipe 99.9% of pixels match within 2 levels (`cpu_matches_gpu`). Deterministic on every machine; rows run on every core natively.
+- **Scene extraction (both tracers):** hidden nodes are left out and `mesh.instances` copies are traced.
+- **Opt-in bundle:** a new `path-trace` wasm bundle from its own crate (`motion-sdk-path-trace-wasm`), 419 kB brotli, loaded on first call, with its own 425 kB cap in `size-limit.json`. The other 19 bundles are byte-identical (+0 B); no existing cap raised.
+- **Fixed:** `motion-sdk-accel` BVH builds no longer panic on wasm32 (the upstream build helpers read the wall clock); native trees are byte-identical.
+
 ## 0.7.0 (2026-12-20)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.7.0 on npm (plus `@motion-sdk/shader` 0.7.0 and the private `@motion-sdk/mesh-gen` 0.7.0 in the workspace). A minor release of native performance and agent tooling: a zero-copy GLB writer and single-pass 4-view studio sheet, a parallel exact-filtered CSG kernel, parallel PLOC BVH builds with stackless GPU traversal, a warm `motion-sdk worker` with a content-addressed scene cache, parallel native loading and export, and a structured self-check (`motion-sdk check`). The Bharatanatyam and Kalaripayattu demos now play pose-locked BVH clips extracted from human dance video, beside a photorealistic human clip. Everything new runs in native builds (CLI, export, verify, MCP) or the docs site: the wasm crate is unchanged, the default browser bundles are unchanged (+0 B), and no `size-limit.json` or `size-budget.json` cap was raised.

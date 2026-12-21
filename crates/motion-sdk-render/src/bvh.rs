@@ -1,4 +1,4 @@
-#![cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+#![cfg(feature = "path-trace-cpu")]
 
 //! Bounding volume hierarchy for the path tracer and the compute raycaster.
 //!
