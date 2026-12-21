@@ -153,13 +153,16 @@ jobs:
           mkdir -p packed
           npm pack -w @motion-sdk/scene --pack-destination packed
           npm pack -w @motion-sdk/core --pack-destination packed
-          # Ensure @motion-sdk/core includes the compiled wasm bundles
+          # Ensure @motion-sdk/core includes the compiled wasm bundles.
+          # List once: piping tar into `grep -q` lets grep exit on the first
+          # match, tar dies of SIGPIPE and pipefail fails the check.
           core_tgz="$(ls packed/motion-sdk-core-*.tgz)"
-          if ! tar -tzf "$core_tgz" | grep -q '^package/wasm/webgpu/motion_sdk_bg\.wasm$'; then
+          core_files="$(tar -tzf "$core_tgz")"
+          if ! grep -q '^package/wasm/webgpu/motion_sdk_bg\.wasm$' <<<"$core_files"; then
             echo "::error::@motion-sdk/core tarball is missing compiled wasm bundles"
             exit 1
           fi
-          if ! tar -tzf "$core_tgz" | grep -q '^package/wasm/path-trace/motion_sdk_bg\.wasm$'; then
+          if ! grep -q '^package/wasm/path-trace/motion_sdk_bg\.wasm$' <<<"$core_files"; then
             echo "::error::@motion-sdk/core tarball is missing the path-trace wasm bundle"
             exit 1
           fi
