@@ -1,7 +1,7 @@
 use glam::{Vec3, Vec3A};
 use obvhs::cwbvh::CwBvh;
 
-use crate::build::{prepare, Quality};
+use crate::build::{cwbvh, prepare, Quality};
 use crate::ray::{hit_triangle, Hit, Ray};
 use crate::{for_each_chunk, for_each_seq};
 
@@ -33,9 +33,7 @@ impl Bvh {
         if prims.is_empty() {
             return Self::default();
         }
-        let mut core = std::time::Duration::ZERO;
-        let tree =
-            obvhs::cwbvh::builder::build_cwbvh_from_tris(&prims, quality.params(), &mut core);
+        let tree = cwbvh(&prims, quality);
         let tris = tree
             .primitive_indices
             .iter()

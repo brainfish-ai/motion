@@ -139,6 +139,7 @@ jobs:
       - name: Run @motion-sdk/core tests
         run: |
           npm run test:validate -w @motion-sdk/core
+          npm run test:path-trace -w @motion-sdk/core
           npm run test:xr -w @motion-sdk/core
           npm run test:controls -w @motion-sdk/core
           npm run test:gaze -w @motion-sdk/core
@@ -156,6 +157,10 @@ jobs:
           core_tgz="$(ls packed/motion-sdk-core-*.tgz)"
           if ! tar -tzf "$core_tgz" | grep -q '^package/wasm/webgpu/motion_sdk_bg\.wasm$'; then
             echo "::error::@motion-sdk/core tarball is missing compiled wasm bundles"
+            exit 1
+          fi
+          if ! tar -tzf "$core_tgz" | grep -q '^package/wasm/path-trace/motion_sdk_bg\.wasm$'; then
+            echo "::error::@motion-sdk/core tarball is missing the path-trace wasm bundle"
             exit 1
           fi
           npm publish -w @motion-sdk/scene --dry-run --access public

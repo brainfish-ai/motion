@@ -2,7 +2,7 @@ import type { V2, V3 } from "./vec.ts";
 
 type P = number[];
 
-/** Points on a Catmull-Rom spline through `pts` (2D or 3D), `samples` per span. Centripetal by default (no loops or overshoot). */
+/** Points on a Catmull-Rom curve through `pts` (2D or 3D), `samples` per span. Centripetal by default (no loops or overshoot). */
 export function catmullRom<T extends P>(pts: T[], o: { closed?: boolean; samples?: number; alpha?: number } = {}): T[] {
   const n = pts.length;
   if (n < 3) return pts.map((p) => [...p] as T);

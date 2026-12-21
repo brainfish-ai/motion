@@ -18,6 +18,9 @@ wgpu.workspace = true
 png.workspace = true
 ab_glyph.workspace = true
 serde_json = { workspace = true, optional = true }
+# PLOC BVH builds for the path tracers (`path-trace-cpu`, `path-trace`) and
+# the compute raycaster.
+motion-sdk-accel = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }
@@ -27,8 +30,6 @@ jpeg-decoder = { version = "0.3", default-features = false }
 # Browsers decode WebP themselves, so the wasm bundles never carry it.
 image-webp = "0.2"
 rayon.workspace = true
-# PLOC BVH builds for the path tracer and the compute raycaster (`path-trace`).
-motion-sdk-accel = { workspace = true, optional = true }
 
 [features]
 default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet", "studio"]
@@ -110,7 +111,12 @@ shader-graph = ["motion-sdk-spec/shader-graph"]
 # Progressive path tracing for physically accurate offline rendering with
 # global illumination, refraction, and realistic materials. Native/CLI only;
 # never included in browser bundles due to size and compute requirements.
-path-trace = ["models", "dep:motion-sdk-accel"]
+path-trace = ["models", "path-trace-cpu"]
+# The same path tracer on the CPU (`path_trace_cpu`), on every target: rows
+# on every core natively, in order on wasm32. Only the opt-in `path-trace`
+# npm bundle (`motion-sdk-path-trace-wasm`) and native tools enable it; no
+# player bundle links it.
+path-trace-cpu = ["dep:motion-sdk-accel"]
 # A glTF model's own materials and textures (base colour, normal,
 # metal/rough, emissive, occlusion, `KHR_texture_transform`) shade it when
 # its node sets no `material`. Native builds; not in the browser bundles.

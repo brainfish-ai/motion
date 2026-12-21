@@ -1027,6 +1027,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "motion-sdk-path-trace-wasm"
+version = "0.7.0"
+dependencies = [
+ "glam",
+ "motion-sdk-render",
+ "motion-sdk-spec",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "motion-sdk-render"
 version = "0.7.0"
 dependencies = [

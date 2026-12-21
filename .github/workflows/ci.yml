@@ -109,6 +109,7 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,shader-graph,motion-blur,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,controlnet --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,controlnet,ao --locked -- -D warnings
+          cargo clippy -p motion-sdk-path-trace-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 
   # The workspace tests split in three by nextest's hash partition: each part
   # builds every test binary (~1.5 min warm) and runs its third of the tests in
@@ -194,7 +195,7 @@ jobs:
       - name: Test the spec as the lean player sees it (no authoring)
         run: cargo test -p motion-sdk-spec --no-default-features --locked
 
-  # The path tracer is native only and behind the `path-trace` feature, which
+  # The GPU path tracer is native only and behind the `path-trace` feature, which
   # the workspace test run does not enable.
   test-path-trace:
     name: test (path-trace)
@@ -617,7 +618,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-motion-blur, webgl-motion-blur, webgpu-print, webgl-print, webgpu-fur, webgl-fur, webgpu-controlnet, webgl-controlnet]
+        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-motion-blur, webgl-motion-blur, webgpu-print, webgl-print, webgpu-fur, webgl-fur, webgpu-controlnet, webgl-controlnet, path-trace]
     env:
       # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
       MOTION_TOOLS: ${{ github.workspace }}/.web-tools
@@ -691,6 +692,8 @@ jobs:
       - run: npm run typecheck
       - name: Validate from Node with the authoring wasm (@motion-sdk/core/validate)
         run: npm run test:validate -w @motion-sdk/core
+      - name: CPU path tracing from Node (@motion-sdk/core/path-trace)
+        run: npm run test:path-trace -w @motion-sdk/core
       - name: MCP server (content, wasm validator, tools in memory, over stdio and Streamable HTTP; remote bundle)
         run: |
           npm run build -w @motion-sdk/mcp
@@ -844,6 +847,8 @@ jobs:
         run: npx tsc -p packages/scene && npx tsc -p packages/mesh-gen && npx tsc -p examples/ts && npx tsc -p examples/ts/prompts && npx tsc -p packages/plugin-img2scene
       - name: Docs TypeScript examples are up to date
         run: node scripts/gen-docs-ts.mjs --check
+      - name: Agent reference (packages/scene/llms.txt) is up to date
+        run: npm run gen:llms -- --check
       - run: npm run test:scene
       - run: npm run test:mesh-gen
       - name: Baked cpp-styles .glb meshes are deterministic and up to date

@@ -10,7 +10,8 @@
 #                                    # opt-in Gaussian splat pair webgpu-splat / webgl-splat, and the
 #                                    # opt-in physics pair webgpu-physics / webgl-physics, and the
 #                                    # opt-in outdoor pair webgpu-outdoor / webgl-outdoor, and the
-#                                    # opt-in motion-blur pair webgpu-motion-blur / webgl-motion-blur)
+#                                    # opt-in motion-blur pair webgpu-motion-blur / webgl-motion-blur, and the
+#                                    # opt-in CPU path tracer path-trace for @motion-sdk/core/path-trace)
 #   scripts/build-wasm.sh webgpu     # one bundle
 #   PROFILE=dev scripts/build-wasm.sh webgpu   # fast debug build, no wasm-opt
 set -euo pipefail
@@ -23,7 +24,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 tools="${MOTION_TOOLS:-$target_dir/web-tools}"
 profile="${PROFILE:-wasm-release}"
 out="$root/packages/core/wasm"
-bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-motion-blur webgl-motion-blur webgpu-print webgl-print webgpu-fur webgl-fur webgpu-controlnet webgl-controlnet}")
+bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-motion-blur webgl-motion-blur webgpu-print webgl-print webgpu-fur webgl-fur webgpu-controlnet webgl-controlnet path-trace}")
 read -r -a bundles <<<"${bundles[*]}"
 
 mkdir -p "$tools"
@@ -65,6 +66,7 @@ if [[ "$profile" != "dev" && ( -z "$wasm_opt" || "$("$wasm_opt" --version)" != *
 fi
 
 for bundle in "${bundles[@]}"; do
+  crate=motion-sdk-wasm
   case "$bundle" in
     webgpu) features=webgpu ;;
     # Authoring and the WebGL2 fallback include SVG drawings, shader graphs and
@@ -117,16 +119,26 @@ for bundle in "${bundles[@]}"; do
     # runtime `.bvh` retargeting. Default bundles add 0 bytes.
     webgpu-controlnet) features=webgpu,authoring,svg,stylise,controlnet ;;
     webgl-controlnet) features=webgl,authoring,svg,stylise,controlnet,ao ;;
-    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet)" >&2; exit 1 ;;
+    # CPU path tracer (opt-in, loaded only by @motion-sdk/core/path-trace):
+    # its own crate with no GPU code, so it runs in Node and browsers and no
+    # other bundle grows. Compiled for speed (opt-level 3, wasm-opt -O3):
+    # tracing time matters more than download size here.
+    path-trace) crate=motion-sdk-path-trace-wasm ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet | path-trace)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
-  cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
-    --profile "$profile" --no-default-features --features "$features" --locked
+  if [[ "$crate" == motion-sdk-wasm ]]; then
+    cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
+      --profile "$profile" --no-default-features --features "$features" --locked
+  else
+    CARGO_PROFILE_WASM_RELEASE_OPT_LEVEL=3 cargo build -p "$crate" --lib --target wasm32-unknown-unknown \
+      --profile "$profile" --locked
+  fi
   dir_name="$profile"
   [[ "$profile" == "dev" ]] && dir_name=debug
   rm -rf "$out/$bundle"
   "$wasm_bindgen" --target web --out-dir "$out/$bundle" --out-name motion_sdk \
-    "$target_dir/wasm32-unknown-unknown/$dir_name/motion_sdk_wasm.wasm"
+    "$target_dir/wasm32-unknown-unknown/$dir_name/${crate//-/_}.wasm"
   if [[ "$profile" != "dev" ]]; then
     # wasm-opt inlines every function with a single caller by default, which
     # welds big functions together and compresses badly: capping it at small
@@ -140,6 +152,9 @@ for bundle in "${bundles[@]}"; do
     level=(-Os --converge)
     if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics || "$bundle" == webgpu-outdoor || "$bundle" == webgpu-motion-blur || "$bundle" == webgpu-print || "$bundle" == webgpu-fur ]]; then
       level=(-Oz --converge)
+    fi
+    if [[ "$bundle" == path-trace ]]; then
+      level=(-O3)
     fi
     "$wasm_opt" "${level[@]}" -ocimfs 20 --reorder-functions-by-name --low-memory-unused --zero-filled-memory --strip-debug --strip-producers \
       --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext \
