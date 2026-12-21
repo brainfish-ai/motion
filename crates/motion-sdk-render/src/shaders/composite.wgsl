@@ -26,8 +26,9 @@ struct Post {
     // levels, dither), (palette length, vote, outline, _), then per palette
     // colour its OKLab and its linear rgb.
     pix: array<vec4<f32>, 66>,
-    // #if print
-    // Print/visual-language extensions (see renderer.rs `print_uniform`).
+    // #if ao
+    // AO and print/visual-language extensions (see renderer.rs `ao_uniform`
+    // and `print_uniform`).
     prt: array<vec4<f32>, 26>,
     // #endif
 };
@@ -42,7 +43,7 @@ struct Post {
 @group(0) @binding(6) var overlay_tex: texture_2d<f32>;
 // #endif
 @group(0) @binding(7) var light_tex: texture_2d<f32>;
-// #if print
+// #if ao
 @group(0) @binding(8) var gbuf_norm: texture_2d<f32>;
 @group(0) @binding(9) var gbuf_local: texture_2d<f32>;
 // #if lit-particles
@@ -799,7 +800,7 @@ fn rays(uv: vec2<f32>) -> vec3<f32> {
 }
 // #endif
 
-// #if print
+// #if ao
 fn gbuf_world(uv: vec2<f32>, d: f32) -> vec3<f32> {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let wn = post.inv_vp * vec4<f32>(ndc, 0.0, 1.0);
@@ -940,13 +941,15 @@ fn shade(uv: vec2<f32>, guv: vec2<f32>) -> vec4<f32> {
     /*#endif*/
     var a = clamp(hdr.a, 0.0, 1.0);
     var scene = select(vec3<f32>(0.0), hdr.rgb / max(a, 1e-4), a > 1e-4) * post.extra.z;
-    // #if print
+    // #if ao
+    /*#if ao*/
     if (a > 1e-4) {
         let ao_v = compute_ao(uv);
         // Subtle multi-bounce colour preservation so AO deepens crevices naturally.
         let ao_tint = mix(vec3<f32>(ao_v * ao_v), vec3<f32>(ao_v), 0.75);
         scene = scene * ao_tint;
     }
+    /*#endif*/
     // #if lit-particles
     let lp = textureSampleLevel(lit_tex, samp, uv, 0.0);
     let la = clamp(lp.a, 0.0, 1.0);

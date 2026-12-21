@@ -1332,9 +1332,11 @@ fn fs_hidden_back(in: VsOut, @builtin(front_facing) front: bool) -> @location(0)
     let a = edge * 0.62;
     return vec4<f32>(col * a, a);
 }
+// #endif
 
-// Single-sample G-buffer pass for `print` effects: world normal + object ID,
-// local position + linear depth (`0.0` = background).
+// #if ao
+// Single-sample G-buffer pass for AO and `print` effects: world normal +
+// object ID, local position + linear depth (`0.0` = background).
 struct GbufOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) normal: vec3<f32>,

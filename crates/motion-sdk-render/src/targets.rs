@@ -25,12 +25,12 @@ pub struct Targets {
     /// frame is then drawn from it to the output with nearest sampling.
     #[cfg(feature = "stylise")]
     pub art: Option<wgpu::TextureView>,
-    /// Single-sample G-buffer for `print` effects: `(world_normal+id, local_pos+depth, depth)`.
-    #[cfg(feature = "print")]
+    /// Single-sample G-buffer for AO and `print` effects: `(world_normal+id, local_pos+depth, depth)`.
+    #[cfg(feature = "ao")]
     pub gbuf: Option<(wgpu::TextureView, wgpu::TextureView, wgpu::TextureView)>,
     /// Lit volumetric particles rendered against scene depth when `gbuf` / AO is
     /// active, so opaque-scene AO never stamps behind-dust crevices onto foreground plumes.
-    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    #[cfg(all(feature = "ao", feature = "lit-particles"))]
     pub lit: Option<(Option<wgpu::TextureView>, wgpu::TextureView)>,
     /// Intermediate target when `post.passes` includes `stage: "post"` passes
     /// that run after the main composite.
@@ -87,10 +87,10 @@ pub struct TargetSpec {
     #[cfg(feature = "stylise")]
     pub art: Option<((u32, u32), wgpu::TextureFormat)>,
     /// Allocate single-sample G-buffer (`gbuf_norm`, `gbuf_local`, `gbuf_depth`).
-    #[cfg(feature = "print")]
+    #[cfg(feature = "ao")]
     pub gbuf: bool,
     /// Allocate separate HDR target for lit particles when `gbuf` / AO is active.
-    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    #[cfg(all(feature = "ao", feature = "lit-particles"))]
     pub lit: bool,
     /// Allocate intermediate target for `stage: "post"` custom post passes.
     #[cfg(feature = "print")]
@@ -110,9 +110,9 @@ impl Targets {
             overlay,
             #[cfg(feature = "stylise")]
             art,
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             gbuf,
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             lit,
             #[cfg(feature = "print")]
             post_stage,
@@ -180,7 +180,7 @@ impl Targets {
         let light = light.then(|| pair("light"));
         #[cfg(feature = "stylise")]
         let overlay = overlay.then(|| pair("overlay"));
-        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        #[cfg(all(feature = "ao", feature = "lit-particles"))]
         let lit = lit.then(|| pair("lit-particles"));
         let output = headless.then(|| {
             let texture = tex(
@@ -220,7 +220,7 @@ impl Targets {
                 U::RENDER_ATTACHMENT | U::TEXTURE_BINDING,
             ))
         });
-        #[cfg(feature = "print")]
+        #[cfg(feature = "ao")]
         let gbuf = gbuf.then(|| {
             let norm = view(tex(
                 device,
@@ -276,9 +276,9 @@ impl Targets {
             output,
             #[cfg(feature = "stylise")]
             art,
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             gbuf,
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             lit,
             #[cfg(feature = "print")]
             post_stage,

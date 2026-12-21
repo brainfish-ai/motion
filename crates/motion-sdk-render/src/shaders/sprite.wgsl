@@ -39,7 +39,7 @@ struct Frame {
 @group(1) @binding(0) var atlas: texture_2d<f32>;
 @group(1) @binding(1) var samp: sampler;
 // #if lit-particles
-// #if print
+// #if ao
 @group(1) @binding(2) var depth_tex: texture_2d<f32>;
 // #endif
 // #endif
@@ -328,7 +328,7 @@ fn fs_sprite(in: VsOut) -> @location(0) vec4<f32> {
         wisp = clamp(n1 * 0.58 + n2 * 0.42, 0.0, 1.0);
         let rad = clamp(1.0 - d, 0.0, 1.0);
         cov = smoothstep(0.14, 0.84, rad * (0.28 + 1.32 * wisp)) * rad * (0.35 + 0.65 * wisp);
-// #if print
+// #if ao
         let gd = textureLoad(depth_tex, vec2<i32>(in.clip.xy), 0).w;
         if (gd > 0.001) {
             cov = cov * smoothstep(0.0, max(in.pmeta.x * 0.55, 0.35), gd - 1.0 / max(in.clip.w, 1e-5));
