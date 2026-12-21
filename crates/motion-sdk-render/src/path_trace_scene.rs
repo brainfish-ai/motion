@@ -7,7 +7,7 @@
 
 use glam::{Mat4, Vec3};
 use motion_sdk_core::{Evaluator, FrameState};
-use motion_sdk_spec::Scene;
+use motion_sdk_spec::{Geometry, Scene};
 
 use crate::bvh::Triangle;
 use crate::geometry;
@@ -20,6 +20,7 @@ pub fn extract_triangles(
     material_names: &[String],
 ) -> Vec<Triangle> {
     let mut triangles = Vec::new();
+    let mut copies = Vec::new();
     let graph = eval.graph();
 
     for (node, id) in graph.ids.iter().enumerate() {
@@ -30,6 +31,9 @@ pub fn extract_triangles(
         let Some(mesh_spec) = &node_spec.mesh else {
             continue;
         };
+        if !state.world_visible.get(node).copied().unwrap_or(true) {
+            continue;
+        }
 
         // Use node index for world matrix
         let world = state.world[node];
@@ -51,18 +55,33 @@ pub fn extract_triangles(
             0
         };
 
-        extract_geometry_triangles(&mesh_spec.geometry, world, mat_idx, &mut triangles);
+        let mesh_data = geometry::build(&mesh_spec.geometry);
+        let Some(inst) = &mesh_spec.instances else {
+            extract_geometry_triangles(&mesh_data, world, mat_idx, &mut triangles);
+            continue;
+        };
+        let terrain = |id: &str| match scene.nodes.get(id)?.mesh.as_ref()?.geometry {
+            Geometry::Terrain(ref t) => Some(t),
+            _ => None,
+        };
+        inst.expand_with(scene.seed, terrain, &mut copies);
+        let moving = state.path_instances(node as u32);
+        for (k, it) in copies.iter().enumerate() {
+            let local = moving.and_then(|m| m.get(k)).copied().unwrap_or_else(|| {
+                motion_sdk_core::graph::trs(it.position.into(), it.rotation.into(), it.scale.into())
+            });
+            extract_geometry_triangles(&mesh_data, world * local, mat_idx, &mut triangles);
+        }
     }
     triangles
 }
 
 fn extract_geometry_triangles(
-    geom: &motion_sdk_spec::Geometry,
+    mesh_data: &geometry::MeshData,
     world: Mat4,
     material_idx: u32,
     out: &mut Vec<Triangle>,
 ) {
-    let mesh_data = geometry::build(geom);
     let prim_base = out.len() as u32;
 
     for tri_idx in mesh_data.indices.chunks(3) {
