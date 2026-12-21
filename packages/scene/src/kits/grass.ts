@@ -22,7 +22,7 @@ export interface GrassOptions {
   segments?: number;
 }
 
-/** world-taste GRASS_PALETTE defaults (root → tip / dry). */
+/** Grass colours from root to tip, then dry tones. Defaults from world-taste GRASS_PALETTE. */
 export const GRASS_COLORS: Color[] = ["#2c3814", "#6f7d34", "#c2b46a", "#a48f52", "#5c6e2e"];
 
 const DEFAULT_COLORS = GRASS_COLORS;

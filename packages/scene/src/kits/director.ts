@@ -40,7 +40,7 @@ function rng(seed: number): () => number {
 }
 
 /**
- * Build a world-taste-style directed shot list: each preset becomes a shot
+ * Build a directed shot list: each preset becomes a shot
  * with a seeded hold length in `[minShot, maxShot]` and optional dolly `to`.
  * Pass `cuts` to match world-taste's random-cut director (`seed: 11`).
  *

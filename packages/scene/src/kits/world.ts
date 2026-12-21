@@ -43,8 +43,8 @@ const d = (
 });
 
 /**
- * Starting numbers from [world-taste](https://github.com/StarKnightt/world-taste)
- * (MIT, Prasenjit Nayak): sun, hemisphere fill, fog and exposure for twenty looks.
+ * Sun, hemisphere fill, fog and exposure for twenty looks. Starting numbers from
+ * [world-taste](https://github.com/StarKnightt/world-taste) (MIT, Prasenjit Nayak).
  */
 export const ART: Record<string, ArtDirection> = {
   goldenHourCoast: d(
@@ -408,8 +408,8 @@ export function landMaterials(dir: ArtDirection): Record<string, Material> {
 }
 
 /**
- * world-taste valley grade (ACES after): slight desat, gentle contrast,
- * cool shadow lift / warm highlight gain approximated via split toning.
+ * Valley colour grade (ACES after): slight desat, gentle contrast, cool shadow lift / warm
+ * highlight gain approximated via split toning. Numbers from world-taste.
  */
 export function valleyGrade(dir: ArtDirection = ART.mountainValleyRide) {
   return {
@@ -424,8 +424,8 @@ export function valleyGrade(dir: ArtDirection = ART.mountainValleyRide) {
 }
 
 /**
- * Golden-hour countryside look locked to world-taste TIME = 0.12
- * (sun elev 8.6°, warm sun `#ffba72`, hemi fill, aerial + valley mist, 0 EV).
+ * Golden-hour countryside look (sun elev 8.6°, warm sun `#ffba72`, hemi fill, aerial + valley
+ * mist, 0 EV). Locked to world-taste TIME = 0.12.
  */
 export function goldenHourValley(overrides: Partial<ArtDirection> = {}): ArtDirection {
   return {

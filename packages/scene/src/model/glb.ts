@@ -110,9 +110,9 @@ export function jointPositions(skeleton: GlbJoint[]): V3[] {
 }
 
 /**
- * Automatic skin weights, like Blender's "with automatic weights" but by distance: each vertex
- * follows the `bones` (joint names; a bone runs from its joint to its first child joint, like
- * a Blender bone from head to tail, or is a point) nearest to it, blended over `blend` metres. Returns `GlbPart.skin`.
+ * Automatic skin weights by distance: each vertex follows the `bones` (joint names; a bone runs
+ * from its joint to its first child joint, or is a point when it has none) nearest to it, blended
+ * over `blend` metres. Returns `GlbPart.skin`.
  */
 export function skinWeights(mesh: Mesh, skeleton: GlbJoint[], bones: string[], blend = 0.06): GlbSkin {
   const at = jointPositions(skeleton);
