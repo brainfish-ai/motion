@@ -18,5 +18,6 @@
   "@motion-sdk/core/fur (wasm, webgpu fur, brotli, opt-in)": 515000,
   "@motion-sdk/core/fur (wasm, webgl2 fur, brotli, opt-in)": 1010000,
   "@motion-sdk/core/controlnet (wasm, webgpu controlnet, brotli, opt-in)": 505000,
-  "@motion-sdk/core/controlnet (wasm, webgl2 controlnet, brotli, opt-in)": 975000
+  "@motion-sdk/core/controlnet (wasm, webgl2 controlnet, brotli, opt-in)": 975000,
+  "@motion-sdk/core/path-trace (wasm, cpu path tracer, brotli, opt-in)": 425000
 }
