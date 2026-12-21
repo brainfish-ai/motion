@@ -48,6 +48,7 @@
     "state-machines",
     "---Output---",
     "export",
+    "path-tracing",
     "motion-graphics"
   ]
 }
