@@ -65,6 +65,12 @@
 .demos-stage .demo-bar .demo-views { flex:1 1 auto; min-width:0; margin:0; padding:2px 0; flex-wrap:wrap; overflow-x:visible; justify-content:flex-start; row-gap:6px; }
 .demos-stage .demo-bar .button { padding:6px 12px; border-radius:999px; flex:none; }
 .demos-stage .demo-bar .demo-hint { flex:1 1 12rem; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+/* Multi-scene tabs (inverted-physics): keep a clean wrap at ~1440px desktop. */
+.demos-stage .demo-bar .demo-scene-tabs { flex:1 1 100%; order:-1; gap:6px; }
+.demos-stage .demo-bar .demo-scene-tabs .button[aria-selected=true] { background:var(--foreground); color:var(--background); border-color:var(--foreground); }
+@media (min-width: 1100px) {
+  .demos-stage .demo-bar .demo-scene-tabs { flex:1 1 auto; order:0; }
+}
 .demo-hint-line { margin:0; font-size:12px; }
 .demos-stage .demo-status { padding-top:10px; }
 

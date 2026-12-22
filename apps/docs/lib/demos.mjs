@@ -12,6 +12,8 @@
 // shots), `music` (a soundtrack the stage plays in step, behind a sound button) and `credit` (asset attribution shown under the stage). `pointer`
 // and `actions` read the example's exports of those names (lib/live.ts):
 // empties that follow the pointer, and buttons that patch the scene.
+// `scenes` reads a multi-scene `scenes` export (tabs that `player.load` a
+// sibling scene without tearing down the GPU device), e.g. inverted-physics.
 // Film demos set `video`: a committed MP4 of a scene too heavy for the live
 // stage (over the scene budget in lib/scene-budget.mjs), played in a native
 // <video> (the engine never loads). `source` links the scene on GitHub, `facts`
@@ -21,7 +23,8 @@
  * @typedef {{ id: string, file?: string, title: string, category: string, description: string, href: string, poster: string, gif?: [number, number], still?: number, aspect?: number, caption?: string,
  *   orbit?: View & { minDistance?: number, maxDistance?: number, maxPolar?: number, bounds?: { min: [number, number, number], max: [number, number, number] } },
  *   views?: (View & { label: string })[], director?: boolean, film?: boolean, fur?: boolean, triptych?: boolean, music?: string, gaze?: boolean, pointer?: boolean, actions?: boolean, walk?: boolean, hint?: string, credit?: { text: string, href: string, author?: { name: string, handle: string, href: string }, license: string, licenseHref: string, note?: string, label?: string },
- *   video?: { src: string, poster: string, width: number, height: number }, source?: string, facts?: [string, string][] }} Demo
+ *   video?: { src: string, poster: string, width: number, height: number }, source?: string, facts?: [string, string][],
+ *   scenes?: boolean }} Demo
  */
 
 // Littlest Tokyo (both showcase demos): camera limits and fly-to views.
@@ -176,6 +179,31 @@ export const demos = [
   { id: "depth-lane", title: "Depth lane", category: "Characters & Worlds", description: "A generated photo of a hillside lane and the depth map drawn from it, turned into a displaced glTF mesh by a small script. The camera drifts and pushes in, so the pots, steps and far houses slide past each other, while a spot light sweeps from the flowers to the door. Photo and depth map generated with Nano Banana 3.", href: "/docs/features/models#gltf-models", poster: "/renders/demos/depth-lane.webp", still: 2.5 },
   { id: "layered-puppet", title: "Layered puppet", category: "Characters & Worlds", description: "One generated character drawn as five separate parts (back hair, body, two arms, head) on planes at different depths, hung on a five-bone rig. She breathes and tilts her head while the camera arcs 50 degrees around her, and halfway through the layers slide apart in depth. Parts drawn with Nano Banana 3, one edit per part.", href: "/docs/features/rigging", poster: "/renders/demos/layered-puppet.webp", still: 3 },
   { id: "asset-sheet-level", title: "Asset sheet level", category: "Physics", description: "One generated asset sheet (a robot, two crate faces, a grass tile, a tree and a boulder) stood up as a small level. The crates are real boxes stacked as rigid bodies; the robot is a billboard on a heavy box body that drives in and knocks the stack over. Sheet drawn with Nano Banana 3.", href: "/docs/features/physics", poster: "/renders/demos/asset-sheet-level.webp", still: 3.4 },
+  {
+    id: "inverted-physics",
+    title: "Inverted physics",
+    category: "Physics",
+    description: "Four playable inverted-physics vignettes live in WebGL: a cast-iron anvil that shatters on a glass marble, a clay brick that jiggles like gelatin, a water droplet that crystallises on impact, and brass that drapes like warm taffy. Switch scenes, trigger the beat, orbit the camera, and flip PBR / Clay / Wireframe to see it's real-time code — not a film.",
+    href: "/docs/features/physics",
+    poster: "/renders/demos/inverted-physics.webp",
+    still: 1.6,
+    scenes: true,
+    actions: true,
+    orbit: { position: [2.4, 1.85, 4.2], target: [0, 0.55, 0], fov: 38, minDistance: 1.2, maxDistance: 9, maxPolar: 88 },
+    views: [
+      { label: "Overview", position: [2.4, 1.85, 4.2], target: [0, 0.55, 0], fov: 38 },
+      { label: "Hero", position: [1.1, 1.05, 2.6], target: [0, 0.55, 0], fov: 36 },
+      { label: "Low", position: [1.6, 0.45, 3.4], target: [0, 0.35, 0], fov: 40 },
+      { label: "Side", position: [4.2, 1.1, 0.2], target: [0, 0.55, 0], fov: 38 },
+    ],
+    hint: "Click the canvas or press Trigger · Keys 1–3 switch PBR / Clay / Wireframe · Tabs swap scenes",
+    facts: [
+      ["Scenes", "Four deterministic physics vignettes switched live via `player.load` without tearing down the GPU device"],
+      ["Solver", "Fixed 120 Hz XPBD bake on the opt-in physics bundle (`webgpu-physics` / `webgl-physics`): shatter, soft jelly pads, cloth melt"],
+      ["View modes", "Live PBR · Clay · Wireframe material patches (same pattern as Polar Explorer)"],
+      ["Bundle", "Physics is fetched only when the scene needs it — lean / authoring / WebGL2 caps stay +0 bytes"],
+    ],
+  },
   { id: "three-materials", title: "Three materials, one light", category: "Characters & Worlds", description: "Hammered copper on a sphere, worn leather on a torus knot and painted crate wood on a box, each with a colour, normal and roughness map drawn by Nano Banana 3. One point light circles them, with no environment map, so every dent and highlight comes from the maps.", href: "/docs/features/materials", poster: "/renders/demos/three-materials.webp", still: 1.5 },
   { id: "svg-painter", title: "SVG painter", category: "Characters & Worlds", description: "Vector drawings painted stroke by stroke inside a 3D scene.", href: "/docs/features/svg", poster: "/renders/demos/svg-painter.gif" },
   { id: "rig-octopus", title: "Rigged octopus", category: "Characters & Worlds", description: "IK chains and constraints animate eight tentacles from a few goals.", href: "/docs/guides/walk-cycle", poster: "/renders/demos/rig-octopus.gif" },
