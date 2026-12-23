@@ -1,4 +1,3 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useState } from "react";
 import { useStudio, type Mode } from "../store/studio";
 import { isDesktop, transport } from "../transport";
@@ -8,16 +7,28 @@ import { Popover } from "./Popover";
 
 export const modKey = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
-export function TrafficLights() {
-  const run = (action: "close" | "minimize" | "toggleMaximize") => () => {
-    if (isDesktop) void getCurrentWindow()[action]();
-  };
+const isMac = modKey === "⌘";
+
+/**
+ * The top-left corner of the window. The desktop app uses the platform's own frame: macOS
+ * overlays its controls on this bar, so room is left for them; Windows and Linux draw theirs
+ * above it. Only the browser preview on a Mac draws a picture of them.
+ */
+export function WindowCorner() {
+  if (!isMac) return null;
   return (
-    <div className="traffic-lights">
-      <button className="tl close" aria-label="Close window" onClick={run("close")} />
-      <button className="tl min" aria-label="Minimize window" onClick={run("minimize")} />
-      <button className="tl max" aria-label="Maximize window" onClick={run("toggleMaximize")} />
-    </div>
+    <>
+      {isDesktop ? (
+        <div className="traffic-space" data-tauri-drag-region />
+      ) : (
+        <div className="traffic-lights" aria-hidden="true">
+          <span className="tl close" />
+          <span className="tl min" />
+          <span className="tl max" />
+        </div>
+      )}
+      <div className="tb-divider" />
+    </>
   );
 }
 
@@ -127,13 +138,14 @@ export function Titlebar() {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="tb-left" data-tauri-drag-region>
-        <TrafficLights />
-        <div className="tb-divider" />
+        <WindowCorner />
         <button className="brand-mark" title="All projects" aria-label="All projects" onClick={goHome}>
           <Logo />
         </button>
           <div className="project-crumb">
-            <span className="proj">{snapshot.document.id}</span>
+            <span className="proj" title={snapshot.document.id}>
+              {snapshot.document.id}
+            </span>
             <span className="slash">/</span>
             <Popover
               open={popover === "branch"}
@@ -168,12 +180,13 @@ export function Titlebar() {
 
       <div className="tb-right">
         <button
-          className="btn btn-icon"
+          className="btn models-btn"
           title="Models and providers"
           aria-label="Models"
           onClick={() => set({ modal: "models", modelsSection: "roles", popover: null })}
         >
           <Icon name="cpu" />
+          <span className="models-label">Models</span>
         </button>
         <McpStatus />
         <button className="btn" onClick={() => set({ modal: "export", popover: null })}>

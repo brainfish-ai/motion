@@ -92,7 +92,7 @@ fn emit(diff: &mut SceneDiff, changes: Vec<Change>) {
     };
     let old = side(|c| &c.1);
     let new = side(|c| &c.2);
-    diff.added += changes.len();
+    // The counts are the rows a diff card shows, not the number of values in them.
     if !old.is_empty() {
         diff.removed += 1;
         diff.lines.push(DiffLine {
@@ -102,6 +102,7 @@ fn emit(diff: &mut SceneDiff, changes: Vec<Change>) {
         });
     }
     if !new.is_empty() {
+        diff.added += 1;
         let comment = if new.iter().any(|f| f.key == "knurlPitch") {
             Some("mm".to_string())
         } else if new.iter().any(|f| f.key == "post.ao") {

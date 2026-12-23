@@ -39,10 +39,6 @@ function Viewport() {
         ))}
       </div>
       <div className="vp-right-stats" title="The viewport shows a pre-rendered sample image with live scene adjustments">
-        <span className="num">
-          {render.path_tracer ? `${render.spp}/${render.max_spp} spp` : "raster preview"}
-        </span>
-        <span style={{ color: "var(--ink-4)" }}>·</span>
         <span>AgX</span>
         <span style={{ color: "var(--ink-4)" }}>·</span>
         <span style={{ color: "var(--sage)" }}>Sample render</span>

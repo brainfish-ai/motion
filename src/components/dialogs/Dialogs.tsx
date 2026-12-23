@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { verify } from "../../engine/verify";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { transport } from "../../transport";
 import type { ExportFormat } from "../../transport/types";
 import { Icon } from "../Icon";
+import { useModalLayer } from "../useModalLayer";
+import { assetUrl } from "../viewport/appearance";
 
 function Dialog({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
   const set = useStudio((s) => s.set);
   const ref = useRef<HTMLDivElement>(null);
   const close = () => set({ modal: null });
-  useEffect(() => ref.current?.focus(), []);
+  useModalLayer(ref, close);
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className={`dialog${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
@@ -72,13 +74,13 @@ export function FourViewDialog() {
   const { document: doc } = useSnapshot();
   const report = verify(doc);
   return (
-    <Dialog title="4-View verification" wide>
+    <Dialog title={doc.verify_asset ? "4-View verification" : "Scene rules"} wide>
       {doc.verify_asset && (
         <>
           <div className="fourview-frame">
-            <img src={`/${doc.verify_asset}`} alt="Front, side, top and perspective views of the sample" />
+            <img src={assetUrl(doc.verify_asset)} alt="Front, side, top and perspective views of the sample" />
           </div>
-          <p className="dialog-note">Sample 4-view sheet. It does not re-render after edits; the checks below run on the live scene.</p>
+          <p className="dialog-note">Reference, not updated. The rule checks below run on the current scene.</p>
         </>
       )}
       <ul className="check-list">

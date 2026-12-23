@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { defaultRouting, type Routing } from "../agent/routing";
+import { connectionKey, defaultRouting, type Routing } from "../agent/routing";
 import type { Template } from "../engine/templates";
 import type { Command, SceneObject, Snapshot } from "../engine/types";
 import { transport } from "../transport";
@@ -22,6 +22,8 @@ interface State {
   snapshot: Snapshot | null;
   routing: Routing;
   keys: Record<string, boolean>;
+  /** Endpoints that have answered this session, by `connectionKey`. */
+  connected: Record<string, boolean>;
   thread: string;
   tool: Tool;
   frame: number;
@@ -44,10 +46,11 @@ interface State {
   openFolder(): Promise<void>;
   createProject(template: Template, prompt: string, name: string, folder: string | null): Promise<void>;
   goHome(): void;
-  dispatch(command: Command, coalesce?: string): Promise<void>;
-  select(object: string | null): Promise<void>;
-  undo(): Promise<void>;
-  redo(): Promise<void>;
+  /** Resolves to why the command was rejected, or `null` when it applied. */
+  dispatch(command: Command, coalesce?: string): Promise<string | null>;
+  select(object: string | null): Promise<string | null>;
+  undo(): Promise<string | null>;
+  redo(): Promise<string | null>;
   send(prompt: string): Promise<void>;
   newThread(): Promise<void>;
   setMode(mode: Mode): void;
@@ -87,8 +90,10 @@ export const useStudio = create<State>((set, get) => {
     try {
       const snapshot = await action();
       if (snapshot) set({ snapshot });
+      return null;
     } catch (error) {
       get().notify(message(error), "error");
+      return message(error);
     }
   };
 
@@ -107,6 +112,7 @@ export const useStudio = create<State>((set, get) => {
     snapshot: null,
     routing: defaultRouting(),
     keys: {},
+    connected: {},
     thread: "",
     tool: "move",
     frame: 36,
@@ -145,6 +151,11 @@ export const useStudio = create<State>((set, get) => {
       if (!text || get().busy) return;
       set({ busy: true, popover: null });
       await guard(() => transport.botTurn(get().thread, text));
+      const { routing, connected, snapshot } = get();
+      const answered = snapshot?.turns.at(-1)?.provider.split("/")[0];
+      if (answered && routing.providers.some((p) => p.id === answered)) {
+        set({ connected: { ...connected, [connectionKey(routing, answered)]: true } });
+      }
       set({ busy: false });
     },
     async newThread() {

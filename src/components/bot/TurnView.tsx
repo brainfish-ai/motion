@@ -48,24 +48,26 @@ function VerifyCard({ turn }: { turn: Turn }) {
   const snapshot = useSnapshot();
   const set = useStudio((s) => s.set);
   const asset = snapshot.document.verify_asset;
-  const sample = turn.provider === "sample history";
   const passed = turn.verify.passed;
   return (
     <div className="verify-card">
       <div className="verify-split">
-        <button className="verify-grid" title="Open the 4-view sheet" onClick={() => set({ modal: "fourview" })}>
-          {asset ? (
-            <img src={assetUrl(asset)} alt="4-view verification render sheet" />
-          ) : (
-            <span className="verify-none">No 4-view sheet for this scene</span>
-          )}
-          <span className="vg-line-v" />
-          <span className="vg-line-h" />
-          <span className="vg-label q-tl">Front</span>
-          <span className="vg-label q-tr">Side</span>
-          <span className="vg-label q-bl">Top</span>
-          <span className="vg-label q-br">Detail</span>
-        </button>
+        {asset && (
+          <button
+            className="verify-grid"
+            title="Open the 4-view reference sheet. It does not re-render after edits."
+            onClick={() => set({ modal: "fourview" })}
+          >
+            <img src={assetUrl(asset)} alt="4-view reference sheet, not updated after edits" />
+            <span className="vg-line-v" />
+            <span className="vg-line-h" />
+            <span className="vg-label q-tl">Front</span>
+            <span className="vg-label q-tr">Side</span>
+            <span className="vg-label q-bl">Top</span>
+            <span className="vg-label q-br">Detail</span>
+            <span className="vg-stale">Reference, not updated</span>
+          </button>
+        )}
         <div className="verify-checks">
           <div>
             <div className="vc-title">Verification</div>
@@ -80,17 +82,15 @@ function VerifyCard({ turn }: { turn: Turn }) {
           </div>
           <div className={`vc-summary${passed ? "" : " failed"}`}>
             <Icon name={passed ? "checkCircle" : "close"} />
-            <span style={{ whiteSpace: "nowrap" }}>
-              {!passed ? "Scene checks failed" : sample ? "All 4 views passed" : "All checks passed"}
-            </span>
+            <span style={{ whiteSpace: "nowrap" }}>{passed ? "Scene rules passed" : "Scene rules failed"}</span>
           </div>
         </div>
       </div>
       <div className="verify-foot">
-        <span>{sample ? turn.verify_source : `${turn.verify_source} · sample sheet`}</span>
+        <span>{turn.verify_source}</span>
         <span className={passed ? "pass" : "fail"}>
           <Icon name={passed ? "checkCircle" : "close"} />
-          {passed ? "Geometry OK" : "Needs work"}
+          {passed ? "Rules OK" : "Needs work"}
         </span>
       </div>
     </div>
@@ -117,7 +117,7 @@ function DiffCard({ turn }: { turn: Turn }) {
         <span className="diff-file">
           <Icon name="fileCode" style={{ color: "var(--ink-3)" }} />
           <strong>{turn.file}</strong>
-          <span style={{ color: "var(--ink-4)" }}>
+          <span style={{ color: "var(--ink-3)" }}>
             · +{turn.added} −{turn.removed}
           </span>
           {turn.status !== "applied" && <span className="turn-state">{turn.status}</span>}
@@ -179,7 +179,7 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
           ) : (
             <span className="trace-ok">
               <Icon name="check" />
-              Verified · {turn.verify.clips} clips
+              Rules passed · {turn.verify.clips} clips
             </span>
           )}
         </button>
@@ -194,7 +194,7 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
           </ol>
         )}
         <Prose text={turn.reply} />
-        {latest && ops > 0 && <VerifyCard turn={turn} />}
+        {latest && ops > 0 && !(rejected && turn.verify.passed) && <VerifyCard turn={turn} />}
         {turn.diff.length > 0 && !rejected && <DiffCard turn={turn} />}
       </div>
     </>

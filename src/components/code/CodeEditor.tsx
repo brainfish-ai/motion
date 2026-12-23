@@ -3,7 +3,7 @@ import { findBlock } from "../../engine/script";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { highlight, lineChanges } from "./highlight";
 
-const LINE_HEIGHT = 19.61;
+const LINE_HEIGHT = 19.4;
 const APPLY_DELAY = 350;
 
 interface Props {
@@ -13,6 +13,13 @@ interface Props {
   /** Bumped when the graph asks for the block to be scrolled into view. */
   reveal: number;
   onCursor(line: number, lineText: string, offset: number): void;
+}
+
+function firstChangedLine(before: string, after: string): number {
+  const old = before.split("\n");
+  const next = after.split("\n");
+  const at = next.findIndex((line, i) => line !== old[i]);
+  return at < 0 ? next.length : at + 1;
 }
 
 const lineAt = (source: string, offset: number) => source.slice(0, offset).split("\n").length;
@@ -29,6 +36,7 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
   const [draft, setDraft] = useState(source);
   const [cursor, setCursor] = useState({ line: 19, column: 18 });
   const [elapsed, setElapsed] = useState(0);
+  const [rejected, setRejected] = useState<{ file: string; line: number; message: string } | null>(null);
   const sent = useRef(source);
   const pending = useRef<{ timer: number; flush(): void } | null>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -38,6 +46,7 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
     if (source !== sent.current) {
       sent.current = source;
       setDraft(source);
+      setRejected(null);
     }
   }, [source]);
   useLayoutEffect(() => {
@@ -55,9 +64,10 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
       pending.current = null;
       sent.current = next;
       const started = performance.now();
-      void dispatch({ type: "UpdateSceneScript", file, source: next }, `script-${file}`).then(() =>
-        setElapsed(Math.max(1, Math.round(performance.now() - started))),
-      );
+      void dispatch({ type: "UpdateSceneScript", file, source: next }, `script-${file}`).then((error) => {
+        setElapsed(Math.max(1, Math.round(performance.now() - started)));
+        setRejected(error === null ? null : { file, line: firstChangedLine(source, next), message: error });
+      });
     };
     pending.current = { flush, timer: window.setTimeout(flush, APPLY_DELAY) };
   };
@@ -95,6 +105,9 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
   };
 
   const diagnostics = snapshot.diagnostics.filter((d) => d.file === file);
+  // A rejected edit leaves the document as it was, so the draft stays ahead of it.
+  const refused = rejected?.file === file && draft !== source ? rejected : null;
+  const problem = refused ?? diagnostics[0];
 
   return (
     <section className="code-pane">
@@ -124,8 +137,12 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
           {lines.map((tokens, i) => {
             const change = changes[i];
             const marked = activeRange && i + 1 >= activeRange[0] && i + 1 <= activeRange[1];
+            const flagged = problem?.line === i + 1;
             return (
-              <div key={i} className={`cl${marked ? " active-line" : change ? " diff-add" : ""}`}>
+              <div
+                key={i}
+                className={`cl${flagged ? " error-line" : marked ? " active-line" : change ? " diff-add" : ""}`}
+              >
                 <span className="ln">{i + 1}</span>
                 <span className={`gut${change ? ` ${change}` : ""}`} />
                 <span className="tx">
@@ -167,10 +184,10 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
 
       <div className="ed-statusbar">
         <div className="ed-status-left">
-          <span className={`sync-pill${diagnostics.length ? " failed" : ""}`}>
-            <span className={diagnostics.length ? "dot-rust" : "dot-sage"} style={{ width: 5, height: 5 }} />
-            {diagnostics.length
-              ? `Line ${diagnostics[0].line}: ${diagnostics[0].message}`
+          <span className={`sync-pill${problem ? " failed" : ""}`} role="status">
+            <span className={problem ? "dot-rust" : "dot-sage"} style={{ width: 5, height: 5 }} />
+            {problem
+              ? `${refused ? "Not applied · line" : "Line"} ${problem.line}: ${problem.message}`
               : `Syntax-checked${elapsed ? ` · ${elapsed} ms` : ""}`}
           </span>
           <span style={{ color: "var(--ink-4)" }}>·</span>
@@ -183,7 +200,9 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
             Ln {cursor.line}, Col {cursor.column}
           </span>
           <span style={{ color: "var(--ink-4)" }}>·</span>
-          <span>{draft === source ? (diagnostics.length ? "Viewport holds last good state" : "Synced to viewport") : "Applying…"}</span>
+          <span>
+            {problem ? "Viewport holds last good state" : draft === source ? "Synced to viewport" : "Applying…"}
+          </span>
         </div>
       </div>
     </section>

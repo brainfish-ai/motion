@@ -308,8 +308,10 @@
 }
 
 .scope-bot .chat-rail {
-  width: 448px;
-  min-width: 448px;
+  width: clamp(360px, 31vw, 448px);
+  min-width: clamp(360px, 31vw, 448px);
+  min-height: 0;
+  container-type: inline-size;
   background: var(--bg-rail);
   border-left: 1px solid var(--line);
   display: flex;
@@ -632,9 +634,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
-  margin-top: auto;
-  padding-top: 2px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 0 16px 9px;
 }
 
 .scope-bot .chip {
@@ -727,6 +729,8 @@
 
 .scope-bot .rail-body { overflow-y: auto; scrollbar-width: none; }
 .scope-bot .rail-body > * { flex-shrink: 0; }
+/* Fades whatever is scrolled under the pinned suggestions. */
+.scope-bot .rail-body { min-height: 0; padding-bottom: 20px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
 .scope-bot .rail-empty { font-size: 12px; line-height: 1.55; color: var(--ink-3); }
 .scope-bot .history-list { list-style: none; margin-top: 4px; padding: 5px 7px 2px; border-top: 1px solid var(--line-subtle); max-width: 280px; }
 .scope-bot .history-list li { font-family: var(--font-mono); font-size: 10px; line-height: 1.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -751,3 +755,39 @@
 .scope-bot button.send-btn:hover:not(:disabled) { background: var(--brass-bright); }
 .scope-bot .scrubber-wrap { cursor: pointer; touch-action: none; }
 .scope-bot .knob-tag { pointer-events: none; }
+.scope-bot .vg-stale {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  background: rgba(14, 15, 17, 0.9);
+  color: var(--ink-1);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+.scope-bot .msg-user { overflow-wrap: anywhere; min-width: 0; }
+.scope-bot .thread-select { min-width: 0; max-width: 100%; }
+.scope-bot .rail-header > .popover-anchor { min-width: 0; }
+.scope-bot .thread-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope-bot .rail-actions { flex-shrink: 0; }
+
+@container (max-width: 420px) {
+  .scope-bot .verify-split { grid-template-columns: 44% minmax(0, 1fr); }
+  .scope-bot .verify-checks { min-width: 0; padding: 9px 8px; }
+  .scope-bot .vc-row { gap: 4px; font-size: 10px; }
+  .scope-bot .vc-row .val, .scope-bot .vc-row .ok { white-space: nowrap; }
+  .scope-bot .vg-stale { font-size: 8.5px; }
+  .scope-bot .verify-grid { width: 100%; height: auto; aspect-ratio: 1; align-self: center; }
+  .scope-bot .vc-summary { font-size: 10px; }
+  .scope-bot .budget-tag { display: none; }
+}
+.scope-bot .trace-left, .scope-bot .trace-ok { white-space: nowrap; }
+.scope-bot .viewport-col { container-type: inline-size; }
+
+/* The centred toolbar would otherwise cover the lens readout. */
+@container (max-width: 760px) {
+  .scope-bot .vp-cam-chip .num, .scope-bot .vp-cam-chip .num ~ *, .scope-bot .vp-cam-chip strong ~ span { display: none; }
+}

@@ -1,8 +1,9 @@
 // Drives every interaction in the browser preview and checks the result.
 //   node scripts/e2e.mjs                  run the checks
 //   node scripts/e2e.mjs --video <dir>    also record the run with a visible cursor and key labels
-import { mkdir } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { ensureServer, launch, newPage, open, ROOT } from "./lib/app.mjs";
 
 const videoAt = process.argv.indexOf("--video");
@@ -23,14 +24,19 @@ function overlay() {
     addEventListener("pointermove", (e) => Object.assign(cursor.style, { left: `${e.clientX}px`, top: `${e.clientY}px` }), true);
     addEventListener("pointerdown", () => (cursor.style.transform = "scale(.65)"), true);
     addEventListener("pointerup", () => (cursor.style.transform = "scale(1)"), true);
+    const named = new Map([
+      ["Enter", "↵ Enter"], ["Escape", "Esc"], ["Tab", "Tab"], ["Backspace", "⌫ Backspace"], ["Home", "Home"], ["End", "End"],
+      ["ArrowLeft", "←"], ["ArrowRight", "→"], ["ArrowUp", "↑"], ["ArrowDown", "↓"],
+    ]);
     let timer;
     addEventListener(
       "keydown",
       (e) => {
         if (e.target instanceof HTMLInputElement && e.target.type === "password") return;
-        const special = e.metaKey || e.ctrlKey || ["Enter", "Escape"].includes(e.key) || (e.key === " " && e.target === document.body);
+        const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
+        const special = e.metaKey || e.ctrlKey || named.has(e.key) || (e.key === " " && !typing);
         if (!special || ["Meta", "Control", "Shift"].includes(e.key)) return;
-        const name = { "\\": "\\", " ": "Space", Enter: "↵ Enter", Escape: "Esc" }[e.key] ?? e.key.toUpperCase();
+        const name = named.get(e.key) ?? (e.key === " " ? "Space" : e.key.toUpperCase());
         label.textContent = `${e.metaKey ? "⌘ " : e.ctrlKey ? "Ctrl " : ""}${e.shiftKey ? "⇧ " : ""}${name}`;
         label.style.display = "block";
         clearTimeout(timer);
@@ -73,7 +79,8 @@ const attr = (locator, name) => locator.getAttribute(name);
 const turns = () => page.locator("[data-turn]").count();
 const say = async (field, prompt) => {
   await click(field);
-  await field.pressSequentially(prompt, { delay: video ? 18 : 0 });
+  if (prompt.length > 100) await field.fill(prompt);
+  else await field.pressSequentially(prompt, { delay: video ? 18 : 0 });
   await field.press("Enter");
   await wait();
 };
@@ -263,6 +270,21 @@ async function nodes() {
   await page.waitForTimeout(700);
   check("fixing the error clears it", (await text(".sync-pill")).startsWith("Syntax-checked"));
 
+  const setRoughness = async (value) => {
+    await editor.evaluate((el) => {
+      const at = el.value.indexOf("roughness: ", el.value.indexOf("const brass")) + 11;
+      el.focus();
+      el.setSelectionRange(at, el.value.indexOf(",", at));
+    });
+    await page.keyboard.type(value, { delay: 60 });
+    await page.waitForTimeout(700);
+  };
+  await setRoughness("-5");
+  check("a rejected value is flagged", (await text(".sync-pill")).startsWith("Not applied"));
+  check("the rejected line is marked", (await page.locator(".cl.error-line").count()) === 1);
+  await setRoughness("0.24");
+  check("a valid value clears the flag", (await text(".sync-pill")).startsWith("Syntax-checked"));
+
   await click(page.getByRole("tab", { name: "materials.ts" }));
   check("switches script tabs", await page.getByLabel("Edit materials.ts").isVisible());
 
@@ -298,18 +320,163 @@ async function models() {
     check(`models section ${section}`, (await dialog.locator(".s-main .sec-title").first().textContent()) === section);
   }
   await click(dialog.getByRole("button", { name: "Save Routing" }));
-  check("save updates the composer pill", (await text(".model-pill")).includes("Fable 5.2"));
+  check("save updates the composer pill", (await attr(page.locator(".model-pill"), "title")).includes("Fable 5.2"));
+  check("preview labels its fallback", (await text(".model-pill")).includes("Local rules"));
+  check("no green dot without a connection", (await page.locator(".model-pill .dot-sage").count()) === 0);
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   check("stored routing holds no credentials", !/sk-|api[_-]?key"\s*:/i.test(stored));
 
   await click(mode("Studio"));
-  check("save updates the studio bar", (await text(".bot-bar-right")).includes("Fable 5.2"));
+  check("studio bar labels the fallback", (await text(".bot-bar-right")).includes("Local rules"));
   await click(button("All projects"));
   check("save updates the launcher pill", (await text(".hc-pill")).includes("Fable 5.2"));
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => document.querySelector(".hc-pill")?.textContent?.includes("Fable 5.2"));
   check("routing persists across reloads", true);
+}
+
+const focused = (selector) => page.evaluate((s) => !!document.activeElement?.closest(s), selector);
+const playing = () => button("Pause").count();
+
+async function keyboard() {
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await button("Rotate (R)").focus();
+  await page.keyboard.press("Space");
+  await wait();
+  check("space presses a focused button", (await attr(button("Rotate (R)"), "aria-pressed")) === "true");
+  check("space on a button does not start playback", (await playing()) === 0);
+  await click(button("Move (G)"));
+
+  const timeline = page.getByRole("slider", { name: "Timeline" });
+  await timeline.focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  check("arrow keys step the timeline", (await attr(timeline, "aria-valuenow")) === "1");
+  await page.keyboard.press("End");
+  check("End jumps to the last frame", (await attr(timeline, "aria-valuenow")) === "144");
+
+  await page.getByLabel("Message Motion Bot").focus();
+  const ring = await page.locator(".composer-box").evaluate((el) => getComputedStyle(el).outlineWidth);
+  check("composer shows a focus ring", ring === "2px", ring);
+
+  const opener = page.locator(".titlebar").getByRole("button", { name: "Models" });
+  await click(opener);
+  const dialog = page.getByRole("dialog", { name: "Models & Providers" });
+  let trapped = true;
+  for (let i = 0; i < 45; i++) {
+    await page.keyboard.press(i < 35 ? "Tab" : "Shift+Tab");
+    trapped &&= await focused(".sheet");
+  }
+  check("Tab stays inside the Models sheet", trapped);
+  check("the app behind a modal is inert", await page.locator(".app-content").evaluate((el) => el.inert));
+
+  await click(dialog.locator(".role-card", { hasText: "Fast Coder" }));
+  const fallback = dialog.locator(".popover-anchor button").last();
+  await click(fallback);
+  await page.keyboard.press("Escape");
+  await wait();
+  check("Escape closes the popover first", (await dialog.locator(".popover").count()) === 0 && (await dialog.isVisible()));
+
+  await click(dialog.getByRole("radio", { name: "Code Patch" }));
+  await page.keyboard.press("Escape");
+  const confirm = page.getByRole("alertdialog");
+  check("Escape asks before discarding edits", await confirm.isVisible());
+  await page.keyboard.press("Escape");
+  await wait();
+  check("Escape again keeps editing", (await confirm.count()) === 0 && (await dialog.isVisible()));
+  await page.mouse.click(40, 450);
+  await wait();
+  check("a backdrop click asks too", await confirm.isVisible());
+  await click(confirm.getByRole("button", { name: "Discard changes" }));
+  check("discard closes the sheet", (await dialog.count()) === 0);
+  check("focus returns to the opener", await opener.evaluate((el) => el === document.activeElement));
+}
+
+async function viewport() {
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await click(button("Move (G)"));
+  const handle = page.locator(".gizmo-handle");
+  const before = await handle.boundingBox();
+  const from = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y - 30, { steps: 12 });
+  await page.mouse.up();
+  await wait();
+  const after = await handle.boundingBox();
+  const moved = [after.x - before.x, after.y - before.y];
+  check("the object follows the pointer", Math.abs(moved[0] - 60) < 4 && Math.abs(moved[1] + 30) < 4, moved.join());
+  check("the preview is labelled approximate", (await text(".vp-approx")).startsWith("Approximate preview"));
+  await page.keyboard.press("Control+z");
+  await wait();
+
+  await open(page, "?project=architectural-desk-lamp&mode=studio");
+  await click(button("Lock Dimmer_Dial_Knurled"));
+  const roughness = page.getByRole("slider", { name: "Roughness" });
+  check("a locked object's material is read only", (await attr(roughness, "aria-disabled")) === "true");
+  await click(button("Unlock Dimmer_Dial_Knurled"));
+}
+
+async function limits() {
+  await open(page);
+  const folder = await mkdtemp(join(tmpdir(), "motion-folder-"));
+  const seed = `${ROOT}crates/studio-db/seeds/speaker/`;
+  const file = JSON.parse(await readFile(`${seed}project.json`, "utf8"));
+  await mkdir(join(folder, "scene"));
+  await writeFile(join(folder, "project.motion.json"), JSON.stringify({ name: "From disk", scripts: file.script_files }));
+  await writeFile(join(folder, "scene/scene.json"), JSON.stringify({ ...file.document, id: "speaker-from-disk" }));
+  for (const name of file.script_files) await writeFile(join(folder, "scene", name), await readFile(seed + name));
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), click(button("Open Folder…"))]);
+  await chooser.setFiles(folder);
+  await page.locator(".project-crumb").waitFor();
+  check("Open Folder… loads a project", (await text(".project-crumb .proj")) === "speaker-from-disk");
+  await rm(folder, { recursive: true, force: true });
+
+  await click(button("All projects"));
+  await page.getByLabel("Describe your project").fill(`Walnut ${"a".repeat(450)}`);
+  await click(button("Create Project"));
+  const slug = await text(".project-crumb .proj");
+  check("a very long name makes a short slug", slug.length <= 48, String(slug.length));
+  await say(page.getByLabel("Message Motion Bot"), "b".repeat(450));
+  const overflow = await page.evaluate(() =>
+    [".msg-user", ".chat-rail", ".titlebar"].filter((s) => {
+      const el = document.querySelector(s);
+      return !el || el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().right > innerWidth + 1;
+    }),
+  );
+  check("long text wraps instead of overflowing", overflow.length === 0, overflow.join());
+}
+
+/** True when the control is fully inside the window and nothing covers it. */
+const reachable = (locator) =>
+  locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && el.contains(hit);
+  });
+
+async function narrow() {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  for (const [label, locator] of [
+    ["Export", button("Export")],
+    ["MCP :7420", page.locator(".status-pill")],
+    ["send", page.locator(".send-btn")],
+    ["suggestion chip", page.locator(".chip").first()],
+  ]) {
+    check(`1024×700 keeps ${label} reachable`, await reachable(locator));
+  }
+  await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
+  const dialog = page.getByRole("dialog", { name: "Models & Providers" });
+  for (const name of ["Save Routing", "Test Connection"]) {
+    check(`1024×700 keeps ${name} reachable`, await reachable(dialog.getByRole("button", { name })));
+  }
+  await page.keyboard.press("Escape");
+  await wait();
+  await click(mode("Studio"));
+  check("1024×700 keeps inspector fields reachable", await reachable(page.getByLabel("Scale Z")));
+  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 async function createAndExport() {
@@ -333,7 +500,7 @@ async function createAndExport() {
 }
 
 try {
-  for (const step of [launcher, bot, studio, nodes, models, createAndExport]) {
+  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow]) {
     try {
       await step();
     } catch (error) {

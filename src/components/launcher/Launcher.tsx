@@ -2,11 +2,13 @@ import { useCallback, useState, type KeyboardEvent } from "react";
 import { PRESETS, applyPreset, fastLabel, modelName } from "../../agent/routing";
 import { PROJECT_IDS, loadSeed } from "../../engine/seeds";
 import { TEMPLATE_LABELS, nameFrom, type Template } from "../../engine/templates";
+import { lineCount } from "../../engine/script";
 import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
+import { useModelStatus } from "../model-status";
 import { Icon, Logo } from "../Icon";
 import { Popover } from "../Popover";
-import { McpStatus, TrafficLights } from "../Titlebar";
+import { McpStatus, WindowCorner } from "../Titlebar";
 
 const RECENT = PROJECT_IDS.filter((id) => id !== "empty-studio").map((id) => loadSeed(id)!);
 const DEFAULT_FOLDER = "~/Projects";
@@ -17,14 +19,15 @@ function ModelPair() {
   const set = useStudio((s) => s.set);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const model = useModelStatus();
   return (
     <Popover
       open={open}
       onClose={close}
       align="left"
       trigger={
-        <button className="hc-pill" aria-label="Model pair" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="dot-sage" style={{ width: 5, height: 5 }} />
+        <button className="hc-pill" aria-label="Model pair" aria-expanded={open} title={model.title} onClick={() => setOpen(!open)}>
+          <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
           <span>
             <strong>{modelName(routing.roles.planner.model)}</strong> + {fastLabel(routing)}
           </span>
@@ -87,7 +90,7 @@ function ProjectCard({ project }: { project: (typeof RECENT)[number] }) {
           <span style={{ color: "var(--ink-4)" }}>·</span>
           <span>{doc.updated}</span>
           <span style={{ color: "var(--ink-4)" }}>·</span>
-          <span>{doc.loc} LOC</span>
+          <span>{lineCount(doc)} LOC</span>
         </span>
       </span>
     </button>
@@ -135,8 +138,7 @@ export function Launcher() {
     <div className="scope scope-launcher">
       <header className="launcher-bar" data-tauri-drag-region>
         <div className="lb-left" data-tauri-drag-region>
-          <TrafficLights />
-          <div className="tb-divider" />
+          <WindowCorner />
           <div className="wordmark">
             <div className="brand-mark">
               <Logo />

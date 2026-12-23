@@ -1,4 +1,4 @@
-import { useEffect, type PointerEvent } from "react";
+import { useEffect, type KeyboardEvent, type PointerEvent } from "react";
 import { useSnapshot, useStudio } from "../store/studio";
 import { Icon } from "./Icon";
 
@@ -63,6 +63,36 @@ export function useScrub(frames: number) {
   };
 }
 
+/** Keyboard access for a timeline slider: arrows step a frame, with Shift ten; Page keys a second. */
+export function useTimelineKeys(frames: number, fps: number) {
+  const frame = useStudio((s) => s.frame);
+  const setFrame = useStudio((s) => s.setFrame);
+  return {
+    tabIndex: 0,
+    "aria-valuemin": 0,
+    "aria-valuemax": frames,
+    "aria-valuenow": frame,
+    "aria-valuetext": `${timecode(frame, fps)}, frame ${frame} of ${frames}`,
+    onKeyDown(event: KeyboardEvent) {
+      const step = event.shiftKey ? 10 : 1;
+      const moves: Record<string, number> = {
+        ArrowLeft: frame - step,
+        ArrowDown: frame - step,
+        ArrowRight: frame + step,
+        ArrowUp: frame + step,
+        PageDown: frame - fps,
+        PageUp: frame + fps,
+        Home: 0,
+        End: frames,
+      };
+      if (event.key === " ") togglePlayback();
+      else if (event.key in moves) setFrame(moves[event.key]);
+      else return;
+      event.preventDefault();
+    },
+  };
+}
+
 export function Transport({ loopButton }: { loopButton?: boolean }) {
   const playing = useStudio((s) => s.playing);
   const loop = useStudio((s) => s.loop);
@@ -107,6 +137,7 @@ export function PlaybackStrip() {
   const { timeline } = useSnapshot().document;
   const frame = useStudio((s) => s.frame);
   const scrub = useScrub(timeline.frames);
+  const keys = useTimelineKeys(timeline.frames, timeline.fps);
   const percent = (f: number) => `${(f / timeline.frames) * 100}%`;
   return (
     <div className="playback-strip">
@@ -118,9 +149,7 @@ export function PlaybackStrip() {
         className="scrubber-wrap"
         role="slider"
         aria-label="Timeline"
-        aria-valuemin={0}
-        aria-valuemax={timeline.frames}
-        aria-valuenow={frame}
+        {...keys}
         {...scrub}
       >
         <div className="scrubber-track">

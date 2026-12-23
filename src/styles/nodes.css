@@ -164,7 +164,7 @@
   left: 18px;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: var(--ink-4);
+  color: var(--ink-3);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -309,7 +309,7 @@
 .scope-nodes .cl .ln {
   text-align: right;
   padding-right: 10px;
-  color: #4b4f58;
+  color: var(--ink-3);
   font-size: 10.5px;
   user-select: none;
 }
@@ -393,8 +393,8 @@
 .scope-nodes button.ed-tab:hover:not(.active) { color: var(--ink-2); }
 .scope-nodes .code-body { overflow: auto; }
 .scope-nodes .code-inner { position: relative; width: max-content; min-width: 100%; }
-.scope-nodes .cl { height: 19.61px; line-height: 19.61px; }
-.scope-nodes .cl .gut { height: 19.61px; }
+.scope-nodes .cl { height: 19.4px; line-height: 19.4px; }
+.scope-nodes .cl .gut { height: 19.4px; }
 .scope-nodes .code-input {
   position: absolute;
   top: 0;
@@ -405,9 +405,10 @@
   white-space: pre;
   font-family: var(--font-mono);
   font-size: 11.4px;
-  line-height: 19.61px;
+  line-height: 19.4px;
   font-variant-numeric: tabular-nums;
   color: transparent;
   caret-color: var(--ink-1);
 }
 .scope-nodes .sync-pill.failed { color: var(--rust); }
+.scope-nodes .cl.error-line { background: rgba(196, 104, 104, 0.14); box-shadow: inset 2px 0 0 var(--rust); }

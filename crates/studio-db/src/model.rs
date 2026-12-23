@@ -92,8 +92,11 @@ pub struct CameraProps {
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct SizeMm {
+    /// The width when `rectangular`.
     pub diameter: f64,
     pub height: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rectangular: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

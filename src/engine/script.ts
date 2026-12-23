@@ -45,12 +45,16 @@ function codeMask(source: string): { mask: boolean[]; error?: { offset: number; 
   return { mask };
 }
 
+export const lineCount = (doc: SceneDocument) =>
+  doc.scripts.reduce((total, s) => total + s.source.trimEnd().split("\n").length, 0);
+
 const lineOf = (source: string, offset: number) => source.slice(0, offset).split("\n").length;
 
 export function checkSyntax(file: string, source: string): Diagnostic[] {
   const at = (offset: number, message: string): Diagnostic[] => [
     { file, line: lineOf(source, offset), message },
   ];
+  if (!source.trim()) return at(0, "file is empty, so the scene keeps its last values");
   const { mask, error } = codeMask(source);
   if (error) return at(error.offset, error.message);
   const close: Record<string, string> = { "{": "}", "(": ")", "[": "]" };
@@ -64,7 +68,9 @@ export function checkSyntax(file: string, source: string): Diagnostic[] {
     }
   }
   const open = stack.pop();
-  return open ? at(open.offset, `missing \`${open.expected}\``) : [];
+  if (open) return at(open.offset, `missing \`${open.expected}\``);
+  const exports = [...source.matchAll(/\bexport\b/g)].some((found) => mask[found.index]);
+  return exports ? [] : at(0, "nothing is exported, so the scene keeps its last values");
 }
 
 /** Character range of the statement or property block that starts at `anchor`. */

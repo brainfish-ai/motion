@@ -1,4 +1,5 @@
-// Captures the five reference screens and one live edit at 2880×1800.
+// Captures the five reference screens and one live edit at 2880×1800, then the two densest
+// screens in the smallest supported window.
 //   node scripts/screenshots.mjs [output-dir]
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -24,6 +25,8 @@ const SHOTS = [
       await page.waitForTimeout(900);
     },
   ],
+  ["bot-1024x700", `${LAMP}&mode=bot`, null, { width: 1024, height: 700 }],
+  ["models-1024x700", `${LAMP}&mode=bot&modal=models`, null, { width: 1024, height: 700 }],
 ];
 
 await mkdir(out, { recursive: true });
@@ -31,8 +34,8 @@ const stop = await ensureServer();
 const browser = await launch();
 let failed = false;
 try {
-  for (const [name, query, act] of SHOTS) {
-    const { context, page, errors } = await newPage(browser, { deviceScaleFactor: 2 });
+  for (const [name, query, act, viewport] of SHOTS) {
+    const { context, page, errors } = await newPage(browser, { deviceScaleFactor: 2, ...(viewport && { viewport }) });
     await open(page, query);
     await act?.(page);
     await page.mouse.move(0, 0);

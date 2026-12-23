@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { ConnectionReport, Routing } from "../../agent/routing";
+import { connectionKey, type ConnectionReport, type Routing } from "../../agent/routing";
+import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
 import { Icon } from "../Icon";
 
@@ -86,7 +87,12 @@ export function useConnectionTest(routing: Routing, provider: string) {
   const run = async () => {
     setState({ testing: true, report: null });
     try {
-      setState({ testing: false, report: await transport.testConnection(routing, provider) });
+      const report = await transport.testConnection(routing, provider);
+      setState({ testing: false, report });
+      if (isDesktop) {
+        const { connected, set } = useStudio.getState();
+        set({ connected: { ...connected, [connectionKey(routing, provider)]: report.ok } });
+      }
     } catch (error) {
       setState({ testing: false, report: { ok: false, message: String(error), latency_ms: 0 } });
     }
@@ -107,7 +113,10 @@ export function useConnectionTest(routing: Routing, provider: string) {
 
   const button = (
     <button className={`test-btn${report && !report.ok ? " failed" : ""}`} onClick={run} disabled={testing || !provider}>
-      <span className={report && !report.ok ? "dot-rust" : "dot-sage"} style={{ width: 5, height: 5 }} />
+      <span
+        className={!report ? "dot-muted" : !report.ok ? "dot-rust" : isDesktop ? "dot-sage" : "dot-muted"}
+        style={{ width: 5, height: 5 }}
+      />
       {label}
     </button>
   );

@@ -150,7 +150,7 @@
       "ops": ["Set Brushed Brass roughness → 0.24", "Set Radial Knurl pitch_mm → 0.8", "Move Softbox_Key → [-1.8, 2.6, 1.4]", "Set post ao → 0.48"],
       "duration_ms": 38,
       "provider": "sample history",
-      "verify_source": "4-view GPU check · gemini-3.8-flash",
+      "verify_source": "scene rule check · sample history",
       "verify": {
         "passed": true,
         "clips": 0,
@@ -164,7 +164,7 @@
         ]
       },
       "file": "lamp.scene.ts",
-      "added": 4,
+      "added": 3,
       "removed": 2,
       "diff": [
         { "sign": "-", "fields": [ { "key": "dial.roughness", "value": "0.42" }, { "key": "knurlPitch", "value": "0" } ] },

@@ -10,6 +10,10 @@ import { Titlebar } from "./components/Titlebar";
 import { useStudio, type Modal, type Mode, type Tool } from "./store/studio";
 import { isDesktop, transport } from "./transport";
 
+/** Controls that use Space themselves, so it must not also start playback. */
+const INTERACTIVE =
+  "button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [role=tab], [role=radio], [role=treeitem], [role=menuitem], [contenteditable=true]";
+
 const TOOL_KEYS: Record<string, Tool> = { v: "select", g: "move", r: "rotate", s: "scale" };
 
 function useShortcuts() {
@@ -21,10 +25,6 @@ function useShortcuts() {
       const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
       const key = event.key.toLowerCase();
 
-      if (event.key === "Escape" && (state.modal || state.popover)) {
-        state.set({ modal: null, popover: null });
-        return;
-      }
       if (state.screen !== "workspace" || state.modal) return;
       if (mod && event.key === "\\") {
         event.preventDefault();
@@ -35,7 +35,7 @@ function useShortcuts() {
       } else if (mod && key === "z" && !typing) {
         event.preventDefault();
         void (event.shiftKey ? state.redo() : state.undo());
-      } else if (!mod && !typing && event.key === " ") {
+      } else if (!mod && event.key === " " && !target.closest?.(INTERACTIVE)) {
         event.preventDefault();
         togglePlayback();
       } else if (!mod && !typing && TOOL_KEYS[key]) {
@@ -106,7 +106,9 @@ export function App() {
   return (
     <div className={`desktop-stage${isDesktop ? " native" : ""}`}>
       <div className="app-window">
-        {screen === "workspace" ? <Workspace /> : <Launcher />}
+        <div className="app-content" inert={modal !== null}>
+          {screen === "workspace" ? <Workspace /> : <Launcher />}
+        </div>
         {modal === "models" && <ModelsModal />}
         {modal === "export" && screen === "workspace" && <ExportDialog />}
         {modal === "fourview" && screen === "workspace" && <FourViewDialog />}

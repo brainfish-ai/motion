@@ -16,7 +16,7 @@ const TOOLS: { id: Tool; icon: IconName; label: string }[] = [
 const NEXT_SHADING: Record<Shading, Shading> = { path_trace: "solid", solid: "lit", lit: "path_trace" };
 
 function Toolbar() {
-  const { render } = useSnapshot().document;
+  const { render, verify_asset: hasSheet } = useSnapshot().document;
   const tool = useStudio((s) => s.tool);
   const set = useStudio((s) => s.set);
   const dispatch = useStudio((s) => s.dispatch);
@@ -35,16 +35,18 @@ function Toolbar() {
         </button>
       ))}
       <span className="tb-sep" />
-      <button className="tool-btn" onClick={() => set({ modal: "fourview" })}>
-        <Icon name="grid4" />
-        4-View
-      </button>
+      {hasSheet && (
+        <button className="tool-btn" onClick={() => set({ modal: "fourview" })}>
+          <Icon name="grid4" />
+          4-View
+        </button>
+      )}
       <button
         className="tool-btn accent-pill"
         title="Cycle viewport shading"
         onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: NEXT_SHADING[render.shading] })}
       >
-        {render.shading === "path_trace" ? `PT · ${render.spp} spp` : render.shading === "solid" ? "Solid" : "Lit"}
+        {render.shading === "path_trace" ? "Path Trace" : render.shading === "solid" ? "Solid" : "Lit"}
       </button>
     </div>
   );
@@ -85,7 +87,6 @@ export function BotWorkspace() {
             </div>
           </div>
           <div className="vp-live-badge" title="The viewport shows a pre-rendered sample image with live scene adjustments">
-            <span className="dot-sage" />
             <span>AgX · Sample render</span>
           </div>
         </div>

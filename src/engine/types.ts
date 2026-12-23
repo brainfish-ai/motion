@@ -33,7 +33,8 @@ export interface SceneObject {
   light?: { intensity: number; kelvin: number };
   camera?: { focal_mm: number; aperture: number; iso: number };
   anchor?: [number, number];
-  size_mm?: { diameter: number; height: number };
+  /** `diameter` holds the width when `rectangular`. */
+  size_mm?: { diameter: number; height: number; rectangular?: boolean };
   diff_key?: string;
 }
 

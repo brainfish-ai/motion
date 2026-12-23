@@ -9,7 +9,23 @@ export interface Plan {
   reply: string;
 }
 
-export const EXAMPLES = "“brass roughness 0.4”, “knurl pitch 1.2 mm”, “move the softbox left” or “AO 0.6”";
+/** Prompts the rules can act on in this scene, quoted for a sentence. */
+export function examples(doc: SceneDocument): string {
+  const knurled = doc.objects.find((o) => o.modifiers?.some((m) => m.kind === "radial_knurl"));
+  const editable = doc.materials.filter((m) => !doc.objects.some((o) => o.locked && o.material === m.id));
+  const material = editable.find((m) => m.id === knurled?.material) ?? editable[0];
+  const prompts = [
+    material && `${material.name.toLowerCase().split(" ").at(-1)} roughness 0.4`,
+    knurled && "knurl pitch 1.2 mm",
+    doc.objects.some((o) => o.id === "softbox_key") && "move the softbox left",
+    "AO 0.6",
+    "exposure 0.3",
+  ]
+    .filter((p): p is string => !!p)
+    .slice(0, 4)
+    .map((p) => `“${p}”`);
+  return `${prompts.slice(0, -1).join(", ")} or ${prompts.at(-1)}`;
+}
 
 const round = (v: number, places = 2) => Math.round(v * 10 ** places) / 10 ** places;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -114,7 +130,7 @@ function knurlSteps(text: string, doc: SceneDocument): Step[] {
       command: { type: "SetModifierParam", ...base, param: "teeth", value: nextTeeth },
       title: "Knurl teeth",
       sentence: fitted
-        ? `reduced the tooth count to \`${nextTeeth}\` so the teeth still fit the dial`
+        ? `reduced the tooth count to \`${nextTeeth}\` so the teeth still fit \`${object.name}\``
         : `set the tooth count to \`${nextTeeth}\``,
     });
   }
@@ -312,7 +328,7 @@ export function plan(prompt: string, doc: SceneDocument, selection: string | nul
     return {
       commands: [],
       title: null,
-      reply: `No model is connected, and the built-in rules don't cover that request. Try ${EXAMPLES}.`,
+      reply: `No model is connected, and the built-in rules don't cover that request. Try ${examples(doc)}.`,
     };
   }
   const sentences = unique.map((s) => s.sentence);

@@ -21,16 +21,25 @@ fn sample_for(template: &str, prompt: &str) -> Option<&'static str> {
     })
 }
 
+const SLUG_LIMIT: usize = 48;
+
+/// A safe folder name. A dot survives only between digits, so versions read `v2.1` and `..` cannot occur.
 pub fn slug(name: &str) -> String {
     let mut out = String::new();
-    for c in name.to_ascii_lowercase().chars() {
-        if c.is_ascii_alphanumeric() {
+    let lower = name.to_lowercase();
+    let mut chars = lower.chars().peekable();
+    while let Some(c) = chars.next() {
+        let version_dot = c == '.'
+            && out.ends_with(|p: char| p.is_ascii_digit())
+            && chars.peek().is_some_and(char::is_ascii_digit);
+        if c.is_ascii_alphanumeric() || version_dot {
             out.push(c);
         } else if !out.is_empty() && !out.ends_with('-') {
             out.push('-');
         }
     }
-    let out = out.trim_end_matches('-');
+    out.truncate(SLUG_LIMIT);
+    let out = out.trim_end_matches(['-', '.']);
     if out.is_empty() {
         "untitled-studio".to_string()
     } else {

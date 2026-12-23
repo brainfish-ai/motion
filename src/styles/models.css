@@ -27,8 +27,8 @@
 .scope-models .sheet {
   position: relative;
   z-index: 10;
-  width: 1040px;
-  height: 684px;
+  width: min(1040px, calc(100vw - 32px));
+  height: min(684px, calc(100vh - 16px));
   border-radius: 12px;
   background: #141518;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -119,7 +119,7 @@
   font-weight: 600;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: var(--ink-4);
+  color: var(--ink-3);
   padding: 0 8px 4px;
 }
 
@@ -492,3 +492,38 @@
 .scope-models .verify-sub .card-number { color: var(--ink-2); text-align: center; }
 .scope-models .key-row { display: flex; gap: 8px; }
 .scope-models .key-row .f-input { flex: 1; }
+.scope-models .sheet { position: relative; }
+.scope-models .discard-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: rgba(8, 9, 10, 0.7);
+}
+.scope-models .discard-box {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #17181b;
+  font-size: 12px;
+  color: var(--ink-1);
+}
+.scope-models .discard-box p { color: var(--ink-2); }
+.scope-models .discard-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.scope-models .keychain-pill { white-space: nowrap; min-width: 0; }
+.scope-models .sheet-foot { gap: 12px; }
+.scope-models .sheet-foot > div { flex-shrink: 0; }
+
+@media (max-width: 1100px) {
+  .scope-models .sheet-body { grid-template-columns: 196px minmax(0, 1fr); }
+  .scope-models .s-main { padding: 14px 16px 12px; }
+  .scope-models .keychain-pill { overflow: hidden; }
+  .scope-models .roles-grid, .scope-models .roles-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

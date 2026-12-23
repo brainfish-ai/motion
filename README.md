@@ -47,12 +47,29 @@ cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS key
 | Model providers (OpenAI-compatible, Anthropic, Gemini), routing, budgets, retry | Implemented and tested against fake servers; **not yet run against a live provider** |
 | MCP over stdio and `127.0.0.1:7420` | Real |
 | Viewport | **Pre-rendered sample images** with live adjustments. There is no 3D renderer yet |
-| Four-view sheet | Sample images. The checklist beside it is computed from the scene data |
+| Four-view sheet | A reference image that is not re-rendered after edits. The checklist beside it is computed from the scene data |
 | GLB, USD and MP4 export | Not implemented. TypeScript bundle export works |
 
 When no model can be used, prompts are handled by a small set of built-in rules, and the reply
 says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 mm",
 "move the softbox left" and "AO 0.6".
+
+## Limits of the sample viewport
+
+Edits change the scene and its scripts exactly, but the picture can only approximate them, and
+says so in a label over the viewport:
+
+- On the desk lamp, the dial and base are cut-out layers. Moving the dial shows a rebuilt stem
+  behind it. Knurl spacing is not redrawn, and rotation is shown as the ridges rolling.
+- In the other samples, object edits are not drawn at all.
+
+`python3 scripts/viewport_plates.py` (numpy and ffmpeg) rebuilds the cut-out layers.
+
+## Window
+
+The desktop app uses the system window frame. On macOS its buttons sit over the app's title
+bar (`src-tauri/tauri.macos.conf.json`); that layout has not been checked on a Mac. The smallest
+supported window is 1024×700.
 
 ## Layout
 

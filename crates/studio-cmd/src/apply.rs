@@ -12,6 +12,11 @@ pub struct Applied {
     pub inverse: Command,
 }
 
+/// Metres from the origin, per axis.
+const POSITION_LIMIT: f64 = 100.0;
+const SCALE_MIN: f64 = 0.01;
+const SCALE_MAX: f64 = 20.0;
+
 fn unit(name: &str, v: f64) -> Result<f64, CommandError> {
     range(name, v, 0.0, 1.0)
 }
@@ -87,6 +92,16 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
             param,
             value,
         } => {
+            let holder = store
+                .objects()
+                .find(|o| o.locked && o.material.as_deref() == Some(material.as_str()))
+                .map(|o| o.name.clone());
+            if let (Some(object), Some(found)) = (holder, store.material(material)) {
+                return Err(CommandError::LockedMaterial {
+                    object,
+                    material: found.name.clone(),
+                });
+            }
             let target = store
                 .material_mut(material)
                 .ok_or_else(|| CommandError::UnknownMaterial(material.clone()))?;
@@ -148,15 +163,20 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
         } => {
             let target = editable(store, object)?;
             let old = target.transform;
-            for values in [position, rotation, scale].into_iter().flatten() {
-                if values.iter().any(|v| !v.is_finite() || v.abs() > 1.0e6) {
-                    return Err(CommandError::Invalid("transform is out of range".into()));
-                }
+            for v in position.iter().flatten() {
+                range("position", *v, -POSITION_LIMIT, POSITION_LIMIT)?;
+            }
+            if rotation
+                .iter()
+                .flatten()
+                .any(|v| !v.is_finite() || v.abs() > 1.0e6)
+            {
+                return Err(CommandError::Invalid("rotation is out of range".into()));
+            }
+            for v in scale.iter().flatten() {
+                range("scale", *v, SCALE_MIN, SCALE_MAX)?;
             }
             if let Some(s) = scale {
-                if s.iter().any(|v| *v <= 0.0) {
-                    return Err(CommandError::Invalid("scale must be positive".into()));
-                }
                 target.transform.scale = *s;
             }
             if let Some(p) = position {

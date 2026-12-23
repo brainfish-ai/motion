@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ROLES, type Role, type Routing } from "../../agent/routing";
+import { connectionKey, ROLES, type Role, type Routing } from "../../agent/routing";
 import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
 import { Icon, Logo, type IconName } from "../Icon";
+import { useModalLayer } from "../useModalLayer";
 import { CustomEndpointPanel, PermissionsPanel, PresetsPanel, ProviderPanel } from "./Panels";
 import { RoleRouting } from "./RoleRouting";
 
@@ -11,6 +12,7 @@ type Section = "roles" | "presets" | "custom" | "permissions" | `provider:${stri
 export function ModelsModal() {
   const saved = useStudio((s) => s.routing);
   const keys = useStudio((s) => s.keys);
+  const connected = useStudio((s) => s.connected);
   const save = useStudio((s) => s.saveRouting);
   const set = useStudio((s) => s.set);
   const notify = useStudio((s) => s.notify);
@@ -19,28 +21,38 @@ export function ModelsModal() {
   const [role, setRole] = useState<Role>("fast_coder");
   const sheet = useRef<HTMLDivElement>(null);
   const close = () => set({ modal: null });
+  const [confirming, setConfirming] = useState(false);
+  // Escape and the backdrop are easy to hit by accident, so they ask before dropping edits.
+  const dismiss = () => {
+    if (confirming) setConfirming(false);
+    else if (JSON.stringify(draft) !== JSON.stringify(saved)) setConfirming(true);
+    else close();
+  };
+  useModalLayer(sheet, dismiss);
 
-  useEffect(() => sheet.current?.focus(), []);
+  useEffect(() => {
+    if (!confirming && !sheet.current?.contains(document.activeElement)) sheet.current?.focus();
+  }, [confirming]);
 
   const used = new Set(
     ROLES.flatMap((r) => [draft.roles[r].provider, ...draft.roles[r].fallback.map((f) => f.provider)]),
   );
 
-  const item = (id: Section, icon: IconName, label: string, dot?: { ready: boolean; title: string }) => (
+  const item = (id: Section, icon: IconName, label: string, dot?: { tone: "sage" | "brass" | "muted"; title: string }) => (
     <button key={id} className={`nav-item${section === id ? " active" : ""}`} aria-current={section === id} onClick={() => setSection(id)}>
       <span className="left">
         <Icon name={icon} />
         {label}
       </span>
-      {dot && <span className={dot.ready ? "dot-sage" : "dot-muted"} style={{ width: 5.5, height: 5.5 }} title={dot.title} />}
+      {dot && <span className={`dot-${dot.tone}`} style={{ width: 5.5, height: 5.5 }} title={dot.title} />}
     </button>
   );
 
   return (
     <div className="scope scope-models">
-      <div className="modal-backdrop" data-tauri-drag-region onPointerDown={(e) => e.target === e.currentTarget && close()}>
+      <div className="modal-backdrop" data-tauri-drag-region onPointerDown={(e) => e.target === e.currentTarget && dismiss()}>
         <div className="sheet" role="dialog" aria-modal="true" aria-label="Models & Providers" tabIndex={-1} ref={sheet}>
-          <header className="sheet-head">
+          <header className="sheet-head" inert={confirming}>
             <div className="sheet-title-group">
               <div className="brand-mark">
                 <Logo />
@@ -56,7 +68,7 @@ export function ModelsModal() {
             </button>
           </header>
 
-          <div className="sheet-body">
+          <div className="sheet-body" inert={confirming}>
             <nav className="s-nav">
               <div className="nav-group">
                 <span className="nav-lbl">Routing</span>
@@ -66,9 +78,14 @@ export function ModelsModal() {
               <div className="nav-group providers">
                 <span className="nav-lbl">Providers</span>
                 {draft.providers.map((p) => {
-                  const ready = isDesktop ? !p.needs_key || !!keys[p.id] : used.has(p.id);
-                  const title = isDesktop ? (ready ? "Ready" : "No key stored") : ready ? "Used by routing" : "Not used";
-                  return item(`provider:${p.id}`, p.icon === "cpu" ? "cpu" : "cloud", p.label, { ready, title });
+                  const dot = connected[connectionKey(draft, p.id)]
+                    ? { tone: "sage" as const, title: "Connected" }
+                    : used.has(p.id)
+                      ? { tone: "brass" as const, title: "Used by routing, not connected" }
+                      : isDesktop && keys[p.id]
+                        ? { tone: "muted" as const, title: "Key stored, not tested" }
+                        : { tone: "muted" as const, title: "Not used" };
+                  return item(`provider:${p.id}`, p.icon === "cpu" ? "cpu" : "cloud", p.label, dot);
                 })}
                 <button className={`nav-item nav-add${section === "custom" ? " active" : ""}`} onClick={() => setSection("custom")}>
                   <span className="left">
@@ -101,7 +118,7 @@ export function ModelsModal() {
             </div>
           </div>
 
-          <footer className="sheet-foot">
+          <footer className="sheet-foot" inert={confirming}>
             <span className="mono" style={{ fontSize: 10 }}>
               project.motion.json stores role profile IDs only · 0 secrets exposed
             </span>
@@ -122,6 +139,22 @@ export function ModelsModal() {
               </button>
             </div>
           </footer>
+          {confirming && (
+            <div className="discard-scrim">
+              <div className="discard-box" role="alertdialog" aria-label="Discard unsaved routing changes?">
+                <strong>Discard unsaved routing changes?</strong>
+                <p>Your edits in this sheet have not been saved.</p>
+                <div className="discard-actions">
+                  <button className="btn" autoFocus onClick={() => setConfirming(false)}>
+                    Keep editing
+                  </button>
+                  <button className="btn btn-brass" onClick={close}>
+                    Discard changes
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

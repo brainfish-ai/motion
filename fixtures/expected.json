@@ -83,7 +83,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -590,7 +590,7 @@
               "comment": "mm"
             }
           ],
-          "added": 2,
+          "added": 1,
           "removed": 1,
           "passed": true,
           "clips": 0,
@@ -1098,7 +1098,7 @@
               "comment": "mm"
             }
           ],
-          "added": 2,
+          "added": 1,
           "removed": 1,
           "passed": true,
           "clips": 0,
@@ -1607,7 +1607,7 @@
               "comment": "mm"
             }
           ],
-          "added": 2,
+          "added": 1,
           "removed": 1,
           "passed": true,
           "clips": 0,
@@ -2116,7 +2116,7 @@
               "comment": "mm"
             }
           ],
-          "added": 2,
+          "added": 1,
           "removed": 1,
           "passed": true,
           "clips": 0,
@@ -2625,7 +2625,7 @@
               "comment": "mm"
             }
           ],
-          "added": 2,
+          "added": 1,
           "removed": 1,
           "passed": true,
           "clips": 0,
@@ -3165,7 +3165,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -3701,7 +3701,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -4238,7 +4238,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -4776,7 +4776,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -5314,7 +5314,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -5853,7 +5853,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -6393,7 +6393,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -6946,7 +6946,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -7500,7 +7500,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -8052,7 +8052,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -8588,7 +8588,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -9125,7 +9125,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -9663,7 +9663,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -10202,7 +10202,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -10744,7 +10744,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -12775,7 +12775,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -13308,7 +13308,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -13843,7 +13843,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -14377,7 +14377,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -14913,7 +14913,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -15449,7 +15449,7 @@
               "comment": "contact occlusion"
             }
           ],
-          "added": 4,
+          "added": 3,
           "removed": 2,
           "passed": true,
           "clips": 0,
@@ -16001,7 +16001,8 @@
             ],
             "size_mm": {
               "diameter": 180.0,
-              "height": 52.0
+              "height": 52.0,
+              "rectangular": true
             }
           },
           {
@@ -16547,7 +16548,8 @@
             ],
             "size_mm": {
               "diameter": 180.0,
-              "height": 52.0
+              "height": 52.0,
+              "rectangular": true
             }
           },
           {

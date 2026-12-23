@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
-import { EXAMPLES } from "../../engine/planner";
+import { examples } from "../../engine/planner";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { Popover } from "../Popover";
+import { modKey } from "../Titlebar";
 import { Composer } from "./Composer";
 import { TurnView } from "./TurnView";
 
@@ -26,10 +27,10 @@ function RailHeader() {
         onClose={close}
         align="left"
         trigger={
-          <button className="thread-select" onClick={toggle("thread")}>
+          <button className="thread-select" title={title} onClick={toggle("thread")}>
             <span className="dot-brass" style={{ width: 5, height: 5 }} />
-            {title}
-            <Icon name="chevronDown" style={{ color: "var(--ink-3)" }} />
+            <span className="thread-title">{title}</span>
+            <Icon name="chevronDown" />
           </button>
         }
       >
@@ -56,10 +57,10 @@ function RailHeader() {
         >
           <div className="popover-title">Undo history</div>
           <button className="menu-item" disabled={!snapshot.undo.length} onClick={undo}>
-            Undo <span className="meta">⌘Z</span>
+            Undo <span className="meta">{modKey}Z</span>
           </button>
           <button className="menu-item" disabled={!snapshot.redo.length} onClick={redo}>
-            Redo <span className="meta">⇧⌘Z</span>
+            Redo <span className="meta">{modKey === "⌘" ? "⇧⌘Z" : "Ctrl+Shift+Z"}</span>
           </button>
           <ol className="history-list">
             {snapshot.undo.length === 0 && <li>Nothing to undo</li>}
@@ -80,27 +81,22 @@ function RailHeader() {
 }
 
 function Chips() {
-  const set = useStudio((s) => s.set);
   const send = useStudio((s) => s.send);
+  const busy = useStudio((s) => s.busy);
   const setMode = useStudio((s) => s.setMode);
   const isLamp = useSnapshot().document.verify_asset !== null;
   return (
     <div className="chips-row">
       {isLamp ? (
-        <>
-          <button className="chip" onClick={() => send("Match travertine warmth")}>
-            Match travertine warmth
-          </button>
-          <button className="chip" onClick={() => set({ modal: "export" })}>
-            Render 6s turntable
-          </button>
-        </>
+        <button className="chip" disabled={busy} onClick={() => send("Match travertine warmth")}>
+          Match travertine warmth
+        </button>
       ) : (
         <>
-          <button className="chip" onClick={() => send("Brighten the scene, exposure +0.3 EV")}>
+          <button className="chip" disabled={busy} onClick={() => send("Brighten the scene, exposure +0.3 EV")}>
             Brighten exposure
           </button>
-          <button className="chip" onClick={() => send("Warmer key light")}>
+          <button className="chip" disabled={busy} onClick={() => send("Warmer key light")}>
             Warmer key light
           </button>
         </>
@@ -136,7 +132,7 @@ export function ChatRail() {
       <div className="rail-body" ref={body}>
         {count === 0 && !busy && (
           <p className="rail-empty">
-            Describe a change to the scene. Without a model connected, the built-in rules handle edits such as {EXAMPLES}.
+            Describe a change to the scene. Without a model connected, the built-in rules handle edits such as {examples(snapshot.document)}.
           </p>
         )}
         {turns.map((turn, i) => (
@@ -147,8 +143,8 @@ export function ChatRail() {
             <span className="trace-left">Working on it…</span>
           </div>
         )}
-        <Chips />
       </div>
+      <Chips />
       <Composer />
     </aside>
   );

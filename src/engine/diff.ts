@@ -47,12 +47,13 @@ function emit(diff: SceneDiff, changes: Change[]) {
     changes.filter((c) => c[i] !== null).map((c) => ({ key: c[0], value: c[i]! }));
   const old = side(1);
   const next = side(2);
-  diff.added += changes.length;
+  // The counts are the rows a diff card shows, not the number of values in them.
   if (old.length) {
     diff.removed += 1;
     diff.lines.push({ sign: "-", fields: old });
   }
   if (next.length) {
+    diff.added += 1;
     const comment = next.some((f) => f.key === "knurlPitch")
       ? "mm"
       : next.some((f) => f.key === "post.ao")

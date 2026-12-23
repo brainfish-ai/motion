@@ -126,6 +126,12 @@ pub fn check_syntax(file: &str, source: &str) -> Vec<Diagnostic> {
         line: line_of(source, offset),
         message,
     };
+    if source.trim().is_empty() {
+        return vec![diagnostic(
+            0,
+            "file is empty, so the scene keeps its last values".to_string(),
+        )];
+    }
     let (mask, error) = code_mask(source);
     if let Some((offset, message)) = error {
         return vec![diagnostic(offset, message.to_string())];
@@ -153,7 +159,23 @@ pub fn check_syntax(file: &str, source: &str) -> Vec<Diagnostic> {
                 format!("missing `{}`", expected as char),
             )]
         }
-        None => Vec::new(),
+        None => {
+            let ident = |c: Option<&u8>| c.is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_');
+            let bytes = source.as_bytes();
+            let exports = source.match_indices("export").any(|(i, word)| {
+                mask[i]
+                    && !ident(i.checked_sub(1).and_then(|p| bytes.get(p)))
+                    && !ident(bytes.get(i + word.len()))
+            });
+            if exports {
+                Vec::new()
+            } else {
+                vec![diagnostic(
+                    0,
+                    "nothing is exported, so the scene keeps its last values".to_string(),
+                )]
+            }
+        }
     }
 }
 

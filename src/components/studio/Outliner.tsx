@@ -48,7 +48,6 @@ export function Outliner() {
   const { objects, tris } = snapshot.document;
   const select = useStudio((s) => s.select);
   const dispatch = useStudio((s) => s.dispatch);
-  const notify = useStudio((s) => s.notify);
   const [filter, setFilter] = useState("");
   const [collapsed, setCollapsed] = useState(new Set<string>());
   const list = rows(objects, filter, collapsed);
@@ -63,9 +62,6 @@ export function Outliner() {
     <aside className="outliner">
       <div className="panel-head">
         <span>Outliner</span>
-        <button aria-label="Add object" onClick={() => notify("Adding new objects is not supported yet")}>
-          <Icon name="plus" style={{ color: "var(--ink-3)" }} />
-        </button>
       </div>
       <div className="search-wrap">
         <label className="search-input">
@@ -97,7 +93,15 @@ export function Outliner() {
             ].join(" ")}
             onClick={() => select(object.id)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void select(object.id);
+              if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                e.preventDefault();
+                const row = e.key === "ArrowUp" ? "previousElementSibling" : "nextElementSibling";
+                (e.currentTarget[row] as HTMLElement | null)?.focus();
+              }
+              if (e.key === "Enter" || (e.key === " " && e.target === e.currentTarget)) {
+                e.preventDefault();
+                void select(object.id);
+              }
               if (parent && (e.key === "ArrowLeft" || e.key === "ArrowRight")) collapse(object.id);
             }}
           >
@@ -111,7 +115,7 @@ export function Outliner() {
                     collapse(object.id);
                   }}
                 >
-                  <Icon name={collapsed.has(object.id) ? "chevronRight" : "chevronDown"} style={{ color: "var(--ink-3)" }} />
+                  <Icon name={collapsed.has(object.id) ? "chevronRight" : "chevronDown"} />
                 </button>
               )}
               <span className="t-glyph">

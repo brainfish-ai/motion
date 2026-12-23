@@ -23,7 +23,8 @@
   /* Ink */
   --ink-1: #ededef;
   --ink-2: #9a9da5;
-  --ink-3: #636770;
+  --ink-3: #858993;
+  /* Decoration only: too faint for text. */
   --ink-4: #464951;
 
   /* Functional Accents (strictly restrained) */
@@ -74,8 +75,8 @@ html, body, #root {
 .desktop-stage {
   width: 100%;
   height: 100%;
-  min-width: 1180px;
-  min-height: 720px;
+  min-width: 1024px;
+  min-height: 640px;
   padding: 16px;
   display: flex;
   align-items: center;
@@ -134,6 +135,8 @@ html, body, #root {
   padding-right: 4px;
 }
 
+.traffic-space { width: 62px; align-self: stretch; }
+
 .tl {
   width: 11px;
   height: 11px;
@@ -173,6 +176,10 @@ html, body, #root {
 }
 
 .project-crumb .proj {
+  max-width: 260px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--ink-1);
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -452,8 +459,14 @@ html, body { overflow: auto; }
 ::placeholder { color: var(--ink-3); opacity: 1; }
 ::selection { background: rgba(201, 168, 106, 0.28); }
 
-:focus-visible { outline: 1px solid var(--line-focus); outline-offset: 1px; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
 textarea:focus-visible, .bare-input:focus-visible { outline: none; }
+.bare-input.card-number:focus-visible { outline: 2px solid var(--brass); }
+/* Borderless fields show their ring on the surrounding box. */
+.app-window .composer-box:focus-within,
+.app-window .hero-composer:focus-within,
+.app-window .bot-bar-left:focus-within { border-color: var(--brass); outline: 2px solid var(--brass); outline-offset: 0; }
+.app-content { display: contents; }
 
 button:disabled { opacity: 0.45; }
 
@@ -668,6 +681,7 @@ button.status-pill:hover, button.brand-mark:hover { border-color: var(--line-str
   color: var(--ink-3);
 }
 .toggle-sw { flex-shrink: 0; }
+.toggle-sw::before { content: ""; position: absolute; inset: -4px 0; }
 .toggle-sw.off { background: #2a2d33; }
 .toggle-sw.off::after { right: auto; left: 2px; background: var(--ink-2); }
 .bot-bar { flex-shrink: 0; }
@@ -683,3 +697,18 @@ button.toggle-sw { padding: 0; }
 .check-list li .mono { margin-left: auto; font-size: 10.5px; color: var(--ink-3); }
 .export-row { text-align: left; color: var(--ink-1); }
 .export-row:disabled { opacity: 0.55; cursor: default; }
+
+/* ---- Narrow windows ---- */
+/* Below the smallest supported window the app scrolls instead of clipping. */
+#root { overflow: auto; }
+
+@media (max-width: 1240px), (max-height: 760px) {
+  .desktop-stage { padding: 0; }
+  .desktop-stage .app-window { border: 0; border-radius: 0; }
+}
+
+@media (max-width: 1320px) {
+  .models-label { display: none; }
+  .titlebar { gap: 8px; padding: 0 10px; }
+  .project-crumb .proj { max-width: 130px; }
+}

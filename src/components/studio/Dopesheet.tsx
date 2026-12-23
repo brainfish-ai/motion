@@ -1,6 +1,6 @@
 import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
-import { timecode, Transport, useScrub } from "../Playback";
+import { timecode, Transport, useScrub, useTimelineKeys } from "../Playback";
 
 export function Dopesheet() {
   const snapshot = useSnapshot();
@@ -9,6 +9,7 @@ export function Dopesheet() {
   const select = useStudio((s) => s.select);
   const setFrame = useStudio((s) => s.setFrame);
   const scrub = useScrub(timeline.frames);
+  const keys = useTimelineKeys(timeline.frames, timeline.fps);
   const percent = (f: number) => `${(f / timeline.frames) * 100}%`;
   const seconds = Math.round(timeline.frames / timeline.fps);
   const active = snapshot.selection;
@@ -49,16 +50,8 @@ export function Dopesheet() {
             );
           })}
         </div>
-        <div
-          className="tl-lanes"
-          role="slider"
-          aria-label="Playhead"
-          aria-valuemin={0}
-          aria-valuemax={timeline.frames}
-          aria-valuenow={frame}
-          {...scrub}
-        >
-          <div className="tl-ruler">
+        <div className="tl-lanes" {...scrub}>
+          <div className="tl-ruler" role="slider" aria-label="Playhead" {...keys}>
             {Array.from({ length: seconds + 1 }, (_, i) => (
               <span
                 key={i}
@@ -78,10 +71,8 @@ export function Dopesheet() {
                   className={`kf${track.object === active && Math.abs(k.frame - frame) < 1 ? " brass" : ""}`}
                   style={{ left: percent(k.frame) }}
                   aria-label={`${track.label} key at frame ${Math.round(k.frame)}`}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    setFrame(k.frame);
-                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setFrame(k.frame)}
                 />
               ))}
             </div>

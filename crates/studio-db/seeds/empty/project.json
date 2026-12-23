@@ -12,7 +12,7 @@
     "verify_asset": null,
     "thumb_position": "50% 50%",
     "updated": "now",
-    "loc": 15,
+    "loc": 12,
     "tris": 0,
     "default_selection": null,
     "main_script": "empty.scene.ts",

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { defaultParams, MODIFIER_LABELS } from "../../engine/apply";
+import { defaultParams, MODIFIER_LABELS, POSITION_LIMIT, SCALE_MAX, SCALE_MIN } from "../../engine/apply";
 import * as fmt from "../../engine/format";
 import type { Material, Modifier, ModifierKind, SceneObject, Vec3 } from "../../engine/types";
 import { selectedObject, useSnapshot, useStudio, type InspectorTab } from "../../store/studio";
@@ -12,9 +12,9 @@ const AXES = ["x", "y", "z"] as const;
 function TransformRows({ object }: { object: SceneObject }) {
   const dispatch = useStudio((s) => s.dispatch);
   const rows = [
-    { label: "Position", field: "position", decimals: 3, suffix: "", step: 0.01 },
-    { label: "Rotation", field: "rotation", decimals: 1, suffix: "°", step: 1 },
-    { label: "Scale", field: "scale", decimals: 2, suffix: "", step: 0.05 },
+    { label: "Position", field: "position", decimals: 3, suffix: "", step: 0.01, min: -POSITION_LIMIT, max: POSITION_LIMIT },
+    { label: "Rotation", field: "rotation", decimals: 1, suffix: "°", step: 1, min: undefined, max: undefined },
+    { label: "Scale", field: "scale", decimals: 2, suffix: "", step: 0.05, min: SCALE_MIN, max: SCALE_MAX },
   ] as const;
   return (
     <>
@@ -32,6 +32,15 @@ function TransformRows({ object }: { object: SceneObject }) {
                 suffix={row.suffix}
                 step={row.step}
                 disabled={object.locked}
+                min={row.min}
+                max={row.max}
+                title={
+                  object.locked
+                    ? `${object.name} is locked`
+                    : row.min === undefined
+                      ? undefined
+                      : `${row.label}: ${row.min} to ${row.max}`
+                }
                 onCommit={(v) => {
                   const next = [...object.transform[row.field]] as Vec3;
                   next[i] = v;
@@ -68,6 +77,8 @@ function MaterialSection({ object, material }: { object: SceneObject; material: 
   const dispatch = useStudio((s) => s.dispatch);
   const { objects } = useSnapshot().document;
   const users = objects.filter((o) => o.material === material.id).length;
+  const holder = objects.find((o) => o.locked && o.material === material.id);
+  const locked = holder ? `${holder.name} is locked, so this material cannot change` : undefined;
   const knurl = object.modifiers?.find((m) => m.kind === "radial_knurl");
   const set = (param: "roughness" | "metallic" | "anisotropy" | "bump") => (value: number, coalesce: string) =>
     void dispatch({ type: "SetMaterialParam", material: material.id, param, value }, coalesce);
@@ -91,12 +102,13 @@ function MaterialSection({ object, material }: { object: SceneObject; material: 
       </div>
       <div className="color-row">
         <span className="sl-lbl">Base Color</span>
-        <label className="hex-chip">
+        <label className={`hex-chip${locked ? " disabled" : ""}`} title={locked}>
           <span className="hex-sq" style={{ background: material.base_color }} />
           {material.base_color}
           <input
             type="color"
             aria-label="Base colour"
+            disabled={!!locked}
             className="color-input"
             value={material.base_color}
             onChange={(e) =>
@@ -108,10 +120,21 @@ function MaterialSection({ object, material }: { object: SceneObject; material: 
           />
         </label>
       </div>
-      <Slider label="Metallic" value={material.metallic} onChange={set("metallic")} />
-      <Slider label="Roughness" value={material.roughness} onChange={set("roughness")} />
-      <Slider label="Anisotropy" value={material.anisotropy} onChange={set("anisotropy")} />
-      {material.bump !== undefined && <Slider label="Bump" value={material.bump} onChange={set("bump")} />}
+      {(["metallic", "roughness", "anisotropy", "bump"] as const).map((param) => {
+        const value = material[param];
+        if (value === undefined || value === null) return null;
+        return (
+          <Slider
+            key={param}
+            label={param[0].toUpperCase() + param.slice(1)}
+            value={value}
+            disabled={!!locked}
+            title={locked}
+            onChange={set(param)}
+          />
+        );
+      })}
+      {locked && <div className="insp-note">{locked}.</div>}
       {knurl && (
         <Slider
           label="Knurl Pitch"
@@ -260,14 +283,14 @@ function PathTracerSection({ full }: { full?: boolean }) {
   return (
     <div className="insp-sec" style={{ borderBottom: "none" }}>
       <div className="insp-sec-head">
-        <span>Path Tracer</span>
+        <span>Render Settings</span>
         <button
           className="pt-state"
           aria-pressed={render.path_tracer}
-          title="Turn the path tracer on or off"
+          title="Path tracing setting. The viewport shows a sample image and does not trace rays."
           onClick={() => dispatch({ type: "SetRenderParam", param: "path_tracer", value: !render.path_tracer })}
         >
-          {render.path_tracer ? "Active" : "Off"}
+          {render.path_tracer ? "Path trace set" : "Off"}
         </button>
       </div>
       <div className="toggle-row">
@@ -317,7 +340,7 @@ function PathTracerSection({ full }: { full?: boolean }) {
         </>
       )}
       <div className="toggle-row">
-        <span>AgX Tonemap · {render.max_spp} spp</span>
+        <span>AgX Tonemap · target {render.max_spp} spp</span>
         <span className="num" style={{ color: "var(--ink-3)", fontSize: 10 }}>
           {render.bounces} bounces
         </span>
@@ -411,7 +434,7 @@ function ObjectTab({ object }: { object: SceneObject }) {
             <span>Dimensions</span>
           </div>
           <div className="toggle-row">
-            <span>Diameter</span>
+            <span>{object.size_mm.rectangular ? "Width" : "Diameter"}</span>
             <span className="num">{fmt.num(object.size_mm.diameter)} mm</span>
           </div>
           <div className="toggle-row">

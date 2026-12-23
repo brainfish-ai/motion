@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { fastLabel, modelName } from "../agent/routing";
+import { fastLabel } from "../agent/routing";
 import { useSnapshot, useStudio } from "../store/studio";
 import { usePrompt } from "./bot/Composer";
 import { Prose } from "./bot/TurnView";
 import { Icon } from "./Icon";
+import { useModelStatus } from "./model-status";
 import { modKey } from "./Titlebar";
 
 /** The slim prompt bar shown outside Bot mode. */
@@ -18,6 +19,7 @@ export function BotBar() {
   const [seen, setSeen] = useState(turns.length);
   const reply = turns.length > seen ? turns[turns.length - 1] : null;
   const input = prompt.ref;
+  const model = useModelStatus();
 
   useEffect(() => {
     if (useStudio.getState().botBarOpen) input.current?.focus();
@@ -53,10 +55,8 @@ export function BotBar() {
         />
       </div>
       <div className="bot-bar-right">
-        <span className="dot-sage" style={{ width: 5, height: 5 }} />
-        <span>
-          {modelName(routing.roles.planner.model)} / {fastLabel(routing)}
-        </span>
+        <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
+        <span title={model.title}>{model.local ? model.name : `${model.name} / ${fastLabel(routing)}`}</span>
         <span style={{ color: "var(--ink-4)" }}>·</span>
         <button onClick={prompt.submit}>Enter ↵</button>
       </div>

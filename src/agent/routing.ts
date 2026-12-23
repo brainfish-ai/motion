@@ -56,6 +56,9 @@ export const defaultRouting = (): Routing => structuredClone(defaults) as unknow
 
 export const providerOf = (routing: Routing, id: string) => routing.providers.find((p) => p.id === id);
 
+/** A tested connection counts only for the endpoint it was tested against. */
+export const connectionKey = (routing: Routing, id: string) => `${id}@${providerOf(routing, id)?.base_url}`;
+
 const MODEL_NAMES: Record<string, string> = {
   "claude-opus-5-6": "Opus 5.6",
   "claude-sonnet-5-6": "Sonnet 5.6",

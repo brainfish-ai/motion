@@ -15,6 +15,7 @@ interface SliderProps {
   neutral?: boolean;
   format?: (v: number) => string;
   disabled?: boolean;
+  title?: string;
   onChange(value: number, coalesce: string): void;
 }
 
@@ -27,6 +28,7 @@ export function Slider({
   neutral,
   format = (v) => v.toFixed(2),
   disabled,
+  title,
   onChange,
 }: SliderProps) {
   const key = useRef("");
@@ -45,7 +47,7 @@ export function Slider({
   };
 
   return (
-    <div className="slider-row">
+    <div className={`slider-row${disabled ? " disabled" : ""}`} title={title}>
       <span className="sl-lbl">{label}</span>
       <div
         className="sl-track"
@@ -83,11 +85,16 @@ interface NumberProps {
   suffix?: string;
   step?: number;
   disabled?: boolean;
+  min?: number;
+  max?: number;
+  title?: string;
   onCommit(value: number): void;
 }
 
 /** Click to type, or use the arrow keys to nudge. */
-export function NumberBox({ value, label, axis, decimals, suffix = "", step = 0.01, disabled, onCommit }: NumberProps) {
+export function NumberBox(props: NumberProps) {
+  const { value, label, axis, decimals, suffix = "", step = 0.01, disabled, onCommit } = props;
+  const { min = -Infinity, max = Infinity, title } = props;
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
   const commit = () => {
@@ -99,7 +106,7 @@ export function NumberBox({ value, label, axis, decimals, suffix = "", step = 0.
     setDraft(null);
   };
   return (
-    <label className="num-box">
+    <label className="num-box" title={title}>
       {axis && <span className={`ax ${axis}`}>{axis.toUpperCase()}</span>}
       <input
         className="bare-input"
@@ -117,11 +124,13 @@ export function NumberBox({ value, label, axis, decimals, suffix = "", step = 0.
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
           else if (e.key === "Escape") {
+            // The field reverts; the layer behind it stays open.
+            e.stopPropagation();
             cancelled.current = true;
             e.currentTarget.blur();
           } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
             e.preventDefault();
-            const next = Number((value + (e.key === "ArrowUp" ? step : -step)).toFixed(4));
+            const next = clamp(Number((value + (e.key === "ArrowUp" ? step : -step)).toFixed(4)), min, max);
             onCommit(next);
             setDraft(next.toFixed(decimals));
           }

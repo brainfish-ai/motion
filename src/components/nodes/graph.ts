@@ -28,7 +28,7 @@ export function rowValue(doc: SceneDocument, row: GraphRow): { text: string; hot
         return camera ? `${camera.focal_mm}mm f/${camera.aperture}` : "";
       }
       case "spp":
-        return `${doc.render.spp} / ${doc.render.max_spp}`;
+        return `${doc.render.max_spp} max`;
       case "ev":
         return `${n >= 0 ? "+" : ""}${n.toFixed(1)} EV`;
       default:

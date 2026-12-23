@@ -162,6 +162,8 @@ pub enum CommandError {
     UnknownTurn(String),
     #[error("unknown branch `{0}`")]
     UnknownBranch(String),
+    #[error("`{object}` is locked, so its material `{material}` cannot change")]
+    LockedMaterial { object: String, material: String },
     #[error("`{0}` is locked")]
     Locked(String),
     #[error("{0}")]

@@ -4,6 +4,7 @@ import { Studio } from "./engine";
 import * as fmt from "./format";
 import { loadSeed, PROJECT_IDS } from "./seeds";
 import { fromTemplate, nameFrom, slug } from "./templates";
+import { lineCount } from "./script";
 import type { Command } from "./types";
 
 interface Step {
@@ -107,10 +108,11 @@ describe("projects", () => {
     }
   });
 
-  it("matches the line count shown on the launcher", () => {
-    const doc = loadSeed("architectural-desk-lamp")!.document;
-    const lines = doc.scripts.reduce((n, s) => n + s.source.trimEnd().split("\n").length, 0);
-    expect(lines).toBe(doc.loc);
+  it("stores each sample's real line count", () => {
+    for (const id of PROJECT_IDS) {
+      const doc = loadSeed(id)!.document;
+      expect(lineCount(doc), id).toBe(doc.loc);
+    }
   });
 
   it("creates projects from templates", () => {

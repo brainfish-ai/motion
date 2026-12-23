@@ -7,6 +7,11 @@ export class CommandError extends Error {}
 
 const invalid = (message: string) => new CommandError(message);
 
+/** Metres from the origin, per axis. */
+export const POSITION_LIMIT = 100;
+export const SCALE_MIN = 0.01;
+export const SCALE_MAX = 20;
+
 export const MODIFIER_LABELS: Record<ModifierKind, string> = {
   bevel: "Bevel",
   radial_knurl: "Radial Knurl",
@@ -94,6 +99,8 @@ export function apply(doc: SceneDocument, command: Command): Applied {
       const m = doc.materials.find((m) => m.id === command.material);
       if (!m) throw invalid(`unknown material \`${command.material}\``);
       const { param, value } = command;
+      const locked = doc.objects.find((o) => o.locked && o.material === m.id);
+      if (locked) throw invalid(`\`${locked.name}\` is locked, so its material \`${m.name}\` cannot change`);
       let previous: number | string | null;
       if (param === "base_color") {
         if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) {
@@ -117,12 +124,11 @@ export function apply(doc: SceneDocument, command: Command): Applied {
     case "SetTransform": {
       const object = editable(doc, command.object);
       const old = object.transform;
-      for (const v of [command.position, command.rotation, command.scale]) {
-        if (v && v.some((n) => !Number.isFinite(n) || Math.abs(n) > 1e6)) {
-          throw invalid("transform is out of range");
-        }
+      command.position?.forEach((v) => range("position", v, -POSITION_LIMIT, POSITION_LIMIT));
+      if (command.rotation?.some((n) => !Number.isFinite(n) || Math.abs(n) > 1e6)) {
+        throw invalid("rotation is out of range");
       }
-      if (command.scale?.some((n) => n <= 0)) throw invalid("scale must be positive");
+      command.scale?.forEach((v) => range("scale", v, SCALE_MIN, SCALE_MAX));
       object.transform = {
         position: command.position ?? old.position,
         rotation: command.rotation ?? old.rotation,

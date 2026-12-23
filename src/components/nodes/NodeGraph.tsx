@@ -4,6 +4,7 @@ import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { Scene } from "../viewport/Scene";
 import { edgePath, nodeObject, rowValue, type Point } from "./graph";
+import { lineCount } from "../../engine/script";
 
 const COLORS: Record<PortKind, string> = {
   geo: "#8f96a3",
@@ -227,12 +228,9 @@ export function NodeGraph({ selected, onSelect, graphOnly, onToggleGraphOnly }: 
             <Scene framing="inset" />
           </div>
           <div className="live-inset-foot">
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-              <span className="dot-sage" style={{ width: 5, height: 5 }} />
-              Live · sample render
-            </span>
+            <span>Sample render</span>
             <span className="num" style={{ color: "var(--ink-3)" }}>
-              {doc.loc} lines
+              {lineCount(doc)} lines
             </span>
           </div>
         </div>

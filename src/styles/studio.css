@@ -78,8 +78,9 @@
 .scope-studio .tree-row .icons {
   display: flex;
   align-items: center;
-  gap: 5px;
-  color: var(--ink-4);
+  gap: 0;
+  margin-right: -6px;
+  color: var(--ink-3);
   flex-shrink: 0;
 }
 
@@ -265,7 +266,7 @@
 .scope-studio .tl-transport {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 0;
 }
 
 .scope-studio .tl-tc {
@@ -301,7 +302,7 @@
   padding: 0 10px;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: var(--ink-4);
+  color: var(--ink-3);
 }
 
 .scope-studio .tl-track-lbl {
@@ -377,6 +378,16 @@
 .scope-studio .kf {
   position: absolute;
   top: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+}
+
+.scope-studio .kf::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 7px;
   height: 7px;
   transform: translate(-50%, -50%) rotate(45deg);
@@ -385,7 +396,7 @@
   border-radius: 1px;
 }
 
-.scope-studio .kf.brass {
+.scope-studio .kf.brass::before {
   background: var(--brass);
   box-shadow: 0 0 0 1.5px rgba(201, 168, 106, 0.25);
 }
@@ -671,16 +682,17 @@
 .scope-studio .tree-row .t-name { overflow: hidden; text-overflow: ellipsis; }
 .scope-studio .tree-row.hidden-object .left { opacity: 0.45; }
 .scope-studio .tree-empty { padding: 8px 12px; font-size: 11px; color: var(--ink-3); }
-.scope-studio .twisty { display: flex; }
-.scope-studio .row-toggle { display: flex; opacity: 0; }
+.scope-studio .twisty { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -6px; color: var(--ink-3); }
+.scope-studio .row-toggle { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; opacity: 0; }
 .scope-studio .row-toggle.on { opacity: 1; }
 .scope-studio .tree-row:hover .row-toggle, .scope-studio .row-toggle:focus-visible { opacity: 1; }
 
 .scope-studio button.sh-btn:hover:not(.active), .scope-studio button.tr-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
-.scope-studio .tr-btn { width: 13px; height: 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
+.scope-studio .tr-btn { width: 24px; height: 24px; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: var(--ink-2); }
 .scope-studio .tl-meta { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }
 .scope-studio button.tl-track-lbl { width: 100%; }
 .scope-studio .tl-lanes { cursor: pointer; touch-action: none; }
+.scope-studio .tl-ruler:focus-visible { outline-offset: -2px; }
 .scope-studio button.kf { padding: 0; }
 .scope-studio .tl-playhead-line, .scope-studio .tl-playhead-cap { pointer-events: none; }
 
@@ -706,3 +718,11 @@
 .scope-studio .mod-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .scope-studio .pt-state { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sage); }
 .scope-studio .pt-state[aria-pressed="false"] { color: var(--ink-3); }
+.scope-studio .slider-row.disabled { opacity: 0.45; }
+.scope-studio .slider-row.disabled .sl-track { cursor: not-allowed; }
+.scope-studio .hex-chip.disabled { opacity: 0.45; }
+.scope-studio .insp-note { font-size: 10.5px; line-height: 1.4; color: var(--ink-3); }
+
+@media (max-width: 1200px) {
+  .scope-studio .ruler-mark:nth-child(even) span { display: none; }
+}

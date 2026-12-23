@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { fastLabel, modelName, turnEstimate } from "../../agent/routing";
+import { fastLabel, turnEstimate } from "../../agent/routing";
 import { useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
+import { useModelStatus } from "../model-status";
 
 /** Prompt state shared by the chat composer and the floating prompt bars. */
 export function usePrompt() {
@@ -35,8 +36,8 @@ export function Composer() {
   const routing = useStudio((s) => s.routing);
   const busy = useStudio((s) => s.busy);
   const set = useStudio((s) => s.set);
-  const notify = useStudio((s) => s.notify);
   const prompt = usePrompt();
+  const model = useModelStatus();
   return (
     <div className="composer-wrap">
       <div className="composer-box">
@@ -51,25 +52,19 @@ export function Composer() {
           onKeyDown={prompt.onKeyDown}
         />
         <div className="composer-foot">
-          <button className="model-pill" title="Models and providers" onClick={() => set({ modal: "models", modelsSection: "roles" })}>
-            <span className="dot-sage" style={{ width: 5, height: 5 }} />
-            <strong>{modelName(routing.roles.planner.model)}</strong>
+          <button className="model-pill" title={model.title} onClick={() => set({ modal: "models", modelsSection: "roles" })}>
+            <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
+            <strong>{model.name}</strong>
             <span style={{ color: "var(--ink-4)" }}>·</span>
-            <span>Fast: {fastLabel(routing)}</span>
-            <Icon name="chevronDown" style={{ color: "var(--ink-3)" }} />
+            <span>{model.local ? "Set up a model" : `Fast: ${fastLabel(routing)}`}</span>
+            <Icon name="chevronDown" />
           </button>
           <div className="composer-right">
-            <span className="budget-tag" title="Estimated cost of one turn">
-              ${turnEstimate(routing).toFixed(2)} / turn
-            </span>
-            <button
-              className="btn btn-ghost btn-icon"
-              style={{ width: 22, height: 22 }}
-              aria-label="Attach a file"
-              onClick={() => notify("Attachments are not supported yet")}
-            >
-              <Icon name="paperclip" />
-            </button>
+            {!model.local && (
+              <span className="budget-tag" title="Estimated cost of one turn">
+                ${turnEstimate(routing).toFixed(2)} / turn
+              </span>
+            )}
             <button className="send-btn" aria-label="Send" disabled={busy} onClick={prompt.submit}>
               <Icon name="arrowUp" size="sm" />
             </button>

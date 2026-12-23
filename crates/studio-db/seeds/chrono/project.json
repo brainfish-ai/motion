@@ -12,7 +12,7 @@
     "verify_asset": null,
     "thumb_position": "50% 50%",
     "updated": "1d",
-    "loc": 318,
+    "loc": 27,
     "tris": 86400,
     "default_selection": "crown",
     "main_script": "chrono.scene.ts",
@@ -99,7 +99,8 @@
         ],
         "size_mm": {
           "diameter": 180,
-          "height": 52
+          "height": 52,
+          "rectangular": true
         }
       },
       {
@@ -669,7 +670,7 @@
           "title": "CrownKnurl",
           "tag": "geo",
           "kind": "geo",
-          "x": 40,
+          "x": 24,
           "y": 92,
           "w": 160,
           "block": "const crown ",
@@ -708,7 +709,7 @@
           "title": "BrushedMetal",
           "tag": "mat",
           "kind": "mat",
-          "x": 40,
+          "x": 24,
           "y": 240,
           "w": 160,
           "block": "const titanium ",
@@ -745,7 +746,7 @@
           "title": "MergeGeo",
           "tag": "asm",
           "kind": "geo",
-          "x": 290,
+          "x": 220,
           "y": 166,
           "w": 150,
           "block": "parts:",
@@ -779,8 +780,8 @@
           "title": "StudioScene",
           "tag": "rig",
           "kind": "scene",
-          "x": 290,
-          "y": 340,
+          "x": 404,
+          "y": 166,
           "w": 170,
           "block": "export default studioScene",
           "rows": [
@@ -822,8 +823,8 @@
           "title": "Output \u00b7 AgX",
           "tag": "out",
           "kind": "scene",
-          "x": 540,
-          "y": 340,
+          "x": 606,
+          "y": 166,
           "w": 150,
           "block": "post:",
           "rows": [
@@ -866,8 +867,7 @@
           "from": "merge.out",
           "to": "scene.in",
           "kind": "scene",
-          "width": 1.6,
-          "route": "bus"
+          "width": 1.6
         },
         {
           "from": "scene.out",

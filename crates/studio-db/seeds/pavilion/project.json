@@ -12,7 +12,7 @@
     "verify_asset": null,
     "thumb_position": "50% 50%",
     "updated": "5d",
-    "loc": 412,
+    "loc": 27,
     "tris": 128600,
     "default_selection": "timber_roof",
     "main_script": "pavilion.scene.ts",
@@ -99,7 +99,8 @@
         ],
         "size_mm": {
           "diameter": 5200,
-          "height": 3600
+          "height": 3600,
+          "rectangular": true
         }
       },
       {
@@ -133,7 +134,8 @@
         ],
         "size_mm": {
           "diameter": 14000,
-          "height": 260
+          "height": 260,
+          "rectangular": true
         },
         "modifiers": [
           {
@@ -362,7 +364,7 @@
         },
         "camera": {
           "focal_mm": 28,
-          "aperture": 4,
+          "aperture": 8,
           "iso": 100
         }
       }
@@ -619,7 +621,7 @@
           "title": "RoofSlab",
           "tag": "geo",
           "kind": "geo",
-          "x": 40,
+          "x": 24,
           "y": 92,
           "w": 160,
           "block": "const roof ",
@@ -646,7 +648,7 @@
           "title": "BoardConcrete",
           "tag": "mat",
           "kind": "mat",
-          "x": 40,
+          "x": 24,
           "y": 240,
           "w": 160,
           "block": "const concrete ",
@@ -683,7 +685,7 @@
           "title": "MergeGeo",
           "tag": "asm",
           "kind": "geo",
-          "x": 290,
+          "x": 220,
           "y": 166,
           "w": 150,
           "block": "parts:",
@@ -717,8 +719,8 @@
           "title": "StudioScene",
           "tag": "rig",
           "kind": "scene",
-          "x": 290,
-          "y": 340,
+          "x": 404,
+          "y": 166,
           "w": 170,
           "block": "export default studioScene",
           "rows": [
@@ -760,8 +762,8 @@
           "title": "Output \u00b7 AgX",
           "tag": "out",
           "kind": "scene",
-          "x": 540,
-          "y": 340,
+          "x": 606,
+          "y": 166,
           "w": 150,
           "block": "post:",
           "rows": [
@@ -804,8 +806,7 @@
           "from": "merge.out",
           "to": "scene.in",
           "kind": "scene",
-          "width": 1.6,
-          "route": "bus"
+          "width": 1.6
         },
         {
           "from": "scene.out",

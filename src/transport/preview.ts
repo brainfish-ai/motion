@@ -36,8 +36,8 @@ async function readFolder(): Promise<Seed | null> {
   const sceneFile = byPath.get("scene/scene.json");
   if (!projectFile || !sceneFile) throw new Error("That folder has no Motion Studio project");
   const project = JSON.parse(await projectFile.text());
-  const document = JSON.parse(await sceneFile.text());
-  document.scripts = await Promise.all(
+  const scene = JSON.parse(await sceneFile.text());
+  scene.scripts = await Promise.all(
     (project.scripts as string[]).map(async (name) => {
       const file = byPath.get(`scene/${name}`);
       if (!file) throw new Error(`Missing script ${name}`);
@@ -46,7 +46,7 @@ async function readFolder(): Promise<Seed | null> {
   );
   return {
     branch: "main",
-    document,
+    document: scene,
     main_branch_script: null,
     threads: [{ id: "thread_main", title: project.name }],
     turns: [],

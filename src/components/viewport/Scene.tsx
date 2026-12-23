@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import type { SceneDocument, SceneObject, Vec3 } from "../../engine/types";
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
+import type { SceneDocument, SceneObject, Transform } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
 import {
   animated,
@@ -11,6 +11,9 @@ import {
   screenOffset,
   shadingFilter,
 } from "./appearance";
+import { dragTransform } from "./drag";
+import { BASE, KNOB, type Rect } from "./plates";
+import { knurlOff, previewNote } from "./preview-note";
 
 /** `bot` and `studio` follow the two mockups' framing; `inset` is the node editor preview. */
 export type Framing = "bot" | "studio" | "inset";
@@ -51,12 +54,23 @@ function imageBox(stage: Box): Box {
 /** A region of the render in image percentages, and where to clone clean pixels from to hide it. */
 interface Region {
   id: string;
-  rect: [number, number, number, number];
+  rect: Rect;
   patch: [number, number];
   shape: string;
   /** Feathers the patch into the shadow the object leaves around it. */
-  feather?: { rect: [number, number, number, number]; filter: string };
+  feather?: { rect: Rect; filter: string };
 }
+
+interface Pose {
+  dx: number;
+  dy: number;
+  scale: number;
+  spin: number;
+}
+
+const STILL: Pose = { dx: 0, dy: 0, scale: 1, spin: 0 };
+
+type Look = ReturnType<typeof materialFilter>;
 
 // Silhouette of the upright cylinder base: two elliptical caps joined by straight sides.
 const CYLINDER =
@@ -77,10 +91,6 @@ const LAMP_REGIONS: Region[] = [
   },
 ];
 
-const BASE_MATERIAL_SHAPE: Record<string, string> = {
-  travertine_base: CYLINDER,
-};
-
 function cloneStyle(asset: string, rect: Region["rect"], from: [number, number]): CSSProperties {
   const [x, y, w, h] = rect;
   const sx = (x + from[0]) / 100;
@@ -98,81 +108,122 @@ function cloneStyle(asset: string, rect: Region["rect"], from: [number, number])
   };
 }
 
-function KnurlOverlay({ doc, object, frame }: { doc: SceneDocument; object: SceneObject; frame: number }) {
-  const knurl = object.modifiers?.find((m) => m.id === "radial_knurl");
-  const region = LAMP_REGIONS[0];
-  const [x, y, w, h] = region.rect;
-  const reference = referenceFor(doc).objects.find((o) => o.id === object.id);
-  const rest = reference?.modifiers?.find((m) => m.id === "radial_knurl");
-  const change = delta(object, reference);
-  const [dx, dy] = screenOffset(change.position);
-  const spin = change.rotation[2] + animated(doc, object.id, "rotation.z", frame);
-  const smooth = !knurl?.enabled || knurl.params.pitch_mm === 0;
-  const changed =
-    !smooth &&
-    rest !== undefined &&
-    (knurl.params.teeth !== rest.params.teeth ||
-      knurl.params.pitch_mm !== rest.params.pitch_mm ||
-      knurl.params.depth_mm !== rest.params.depth_mm);
-  if (!smooth && !changed && Math.abs(spin) < 0.05) return null;
-  const step = 360 / Math.max(6, (knurl?.params.teeth ?? 48) / 2);
-  const depth = Math.min(0.9, 0.25 + (knurl?.params.depth_mm ?? 0.35));
+/** Places a layer cut at `rect` where its object now is, scaling about the centre of `about`. */
+function placed(rect: Rect, about: Rect, pose: Pose): CSSProperties {
+  const [x, y, w, h] = rect;
+  const origin = (start: number, size: number, i: 0 | 1) => ((about[i] + about[i + 2] / 2 - start) / size) * 100;
+  return {
+    left: `${x + pose.dx}%`,
+    top: `${y + pose.dy}%`,
+    width: `${w}%`,
+    height: `${h}%`,
+    transformOrigin: `${origin(x, w, 0)}% ${origin(y, h, 1)}%`,
+    transform: pose.scale === 1 && !pose.spin ? undefined : `scale(${pose.scale}) rotate(${pose.spin}deg)`,
+  };
+}
+
+/** A cut-out drawn with its material's filter and tint, clipped to its own silhouette. */
+function Sprite({ src, style, look }: { src: string; style: CSSProperties; look: Look }) {
+  const url = assetUrl(src);
   return (
-    <div
-      className="vp-layer"
-      style={{
-        left: `${x + dx}%`,
-        top: `${y + dy}%`,
-        width: `${w}%`,
-        height: `${h}%`,
-        transform: `scale(${change.scale})`,
-      }}
-    >
-      <div
-        className="vp-layer"
-        style={{
-          ...cloneStyle(assetUrl(doc.render_asset!), region.rect, [0, 0]),
-          left: 0,
-          top: 0,
-          width: "100%",
-          height: "100%",
-          clipPath: "ellipse(47% 47%)",
-          transform: `rotate(${spin}deg)`,
-          filter: smooth ? "blur(1.7px) contrast(0.86)" : "none",
-        }}
-      />
-      {changed && (
+    <>
+      <img className="vp-layer" src={url} alt="" draggable={false} style={{ ...style, filter: look?.filter }} />
+      {look?.tint && (
         <div
-          className="vp-layer"
-          style={{
-            inset: "6%",
-            borderRadius: "50%",
-            transform: `rotate(${spin}deg)`,
-            background: `repeating-conic-gradient(rgba(40,26,8,${depth}) 0deg ${step / 2}deg, rgba(255,236,190,${depth}) ${step / 2}deg ${step}deg)`,
-            maskImage: "radial-gradient(circle, transparent 42%, #000 58%, #000 68%, transparent 72%)",
-          }}
+          className="vp-layer vp-tint"
+          style={{ ...style, background: look.tint, maskImage: `url(${url})`, maskSize: "100% 100%" }}
         />
       )}
-    </div>
+    </>
+  );
+}
+
+function KnobLayers({ doc, frame, stemAtRest }: { doc: SceneDocument; frame: number; stemAtRest: boolean }) {
+  const dial = doc.objects.find((o) => o.id === "dimmer_dial");
+  if (!dial) return null;
+  const reference = referenceFor(doc).objects.find((o) => o.id === dial.id);
+  const change = delta(dial, reference);
+  const [dx, dy] = screenOffset(change.position);
+  const pose = { dx, dy, scale: change.scale, spin: 0 };
+  const moved = Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05 || Math.abs(change.scale - 1) > 0.001;
+  // Rotation is about the knob's own axis, which on screen reads as the ridges rolling past.
+  const teeth = dial.modifiers?.find((m) => m.id === "radial_knurl")?.params.teeth ?? 48;
+  const turns = (change.rotation[2] + animated(doc, dial.id, "rotation.z", frame)) / (360 / Math.max(3, teeth));
+  const roll = (turns - Math.floor(turns)) * KNOB.ridgePitch;
+  const rolled = Math.abs(turns) > 0.01;
+  const smooth = knurlOff(dial);
+  const look = dial.material ? materialFilter(doc, dial.material) : null;
+  const region = LAMP_REGIONS[0];
+
+  return (
+    <>
+      {(!dial.visible || moved) &&
+        (stemAtRest ? (
+          <img
+            className="vp-layer"
+            src={assetUrl(KNOB.plate)}
+            alt=""
+            draggable={false}
+            style={placed(KNOB.rect, KNOB.rect, STILL)}
+          />
+        ) : (
+          <div
+            className="vp-layer vp-patch"
+            style={{ ...cloneStyle(assetUrl(doc.render_asset!), region.rect, region.patch), clipPath: region.shape }}
+          />
+        ))}
+      {dial.visible && (moved || rolled || smooth || look) && (
+        <>
+          <Sprite src={KNOB.sprite} style={placed(KNOB.rect, region.rect, pose)} look={look} />
+          {(rolled || smooth) && (
+            <div
+              className="vp-layer vp-ridges"
+              style={{
+                ...placed(KNOB.rect, region.rect, pose),
+                clipPath: KNOB.ridges,
+                filter: [look?.filter, smooth ? "blur(1.6px)" : ""].filter(Boolean).join(" ") || undefined,
+              }}
+            >
+              <img src={assetUrl(KNOB.sprite)} alt="" draggable={false} style={{ transform: `translateY(${roll}%)` }} />
+              {look?.tint && <div className="vp-layer vp-tint" style={{ inset: 0, background: look.tint }} />}
+            </div>
+          )}
+        </>
+      )}
+    </>
   );
 }
 
 function LampLayers({ doc, frame }: { doc: SceneDocument; frame: number }) {
   const asset = assetUrl(doc.render_asset!);
   const reference = referenceFor(doc);
+  const poseOf = (object: SceneObject) => {
+    const change = delta(object, reference.objects.find((o) => o.id === object.id));
+    const [dx, dy] = screenOffset(change.position);
+    const pose = { dx, dy, scale: change.scale, spin: change.rotation[2] };
+    const moved =
+      Math.abs(dx) > 0.05 ||
+      Math.abs(dy) > 0.05 ||
+      Math.abs(change.scale - 1) > 0.001 ||
+      Math.abs(change.rotation[2]) > 0.05;
+    return { pose, moved };
+  };
+  const stem = doc.objects.find((o) => o.id === "stem_tube");
+  const stemAtRest = !!stem?.visible && !poseOf(stem).moved;
+
   return (
     <>
-      {LAMP_REGIONS.map((region) => {
+      {[...LAMP_REGIONS].reverse().map((region) => {
+        if (region.id === "dimmer_dial") {
+          return <KnobLayers key={region.id} doc={doc} frame={frame} stemAtRest={stemAtRest} />;
+        }
         const object = doc.objects.find((o) => o.id === region.id);
         if (!object) return null;
-        const change = delta(object, reference.objects.find((o) => o.id === region.id));
-        const [dx, dy] = screenOffset(change.position);
-        const spin = region.id === "dimmer_dial" ? 0 : change.rotation[2];
-        const moved =
-          Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05 || Math.abs(change.scale - 1) > 0.001 || Math.abs(spin) > 0.05;
-        const [x, y, w, h] = region.rect;
+        const { pose, moved } = poseOf(object);
+        const look =
+          region.id === "travertine_base" && object.material ? materialFilter(doc, object.material) : null;
         return (
-          <div key={region.id}>
+          <Fragment key={region.id}>
             {(!object.visible || moved) && (
               // The blur sits on a wrapper so that it softens the clipped edge.
               <div className="vp-layer" style={{ inset: 0, filter: region.feather?.filter }}>
@@ -187,53 +238,15 @@ function LampLayers({ doc, frame }: { doc: SceneDocument; frame: number }) {
                 className="vp-layer"
                 style={{
                   ...cloneStyle(asset, region.rect, [0, 0]),
-                  left: `${x + dx}%`,
-                  top: `${y + dy}%`,
+                  ...placed(region.rect, region.rect, pose),
                   clipPath: region.shape,
-                  transform: `scale(${change.scale}) rotate(${spin}deg)`,
-                  width: `${w}%`,
-                  height: `${h}%`,
                 }}
               />
             )}
-          </div>
+            {object.visible && look && <Sprite src={BASE.sprite} style={placed(BASE.rect, region.rect, pose)} look={look} />}
+          </Fragment>
         );
       })}
-
-      {["dimmer_dial", "travertine_base"].map((id) => {
-        const object = doc.objects.find((o) => o.id === id);
-        const region = LAMP_REGIONS.find((r) => r.id === id)!;
-        const look = object?.material ? materialFilter(doc, object.material) : null;
-        if (!object?.visible || !look) return null;
-        const shape = BASE_MATERIAL_SHAPE[id] ?? region.shape;
-        return (
-          <div key={id}>
-            <div
-              className="vp-layer"
-              style={{ ...cloneStyle(asset, region.rect, [0, 0]), clipPath: shape, filter: look.filter }}
-            />
-            {look.tint && (
-              <div
-                className="vp-layer"
-                style={{
-                  left: `${region.rect[0]}%`,
-                  top: `${region.rect[1]}%`,
-                  width: `${region.rect[2]}%`,
-                  height: `${region.rect[3]}%`,
-                  clipPath: shape,
-                  background: look.tint,
-                  mixBlendMode: "color",
-                  opacity: 0.8,
-                }}
-              />
-            )}
-          </div>
-        );
-      })}
-
-      {doc.objects.find((o) => o.id === "dimmer_dial")?.visible && (
-        <KnurlOverlay doc={doc} object={doc.objects.find((o) => o.id === "dimmer_dial")!} frame={frame} />
-      )}
     </>
   );
 }
@@ -266,12 +279,11 @@ interface GizmoProps {
   scale: number;
 }
 
-/** Drag handle shared by the move, rotate and scale tools. */
+/** Drag handle shared by the move, rotate and scale tools. `scale` is the on-screen image width. */
 function useGizmoDrag({ object, scale }: GizmoProps) {
   const tool = useStudio((s) => s.tool);
   const dispatch = useStudio((s) => s.dispatch);
-  const start = useRef<{ x: number; y: number; position: Vec3; rotation: Vec3; scale: Vec3; key: string } | null>(null);
-  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const start = useRef<{ x: number; y: number; from: Transform; key: string } | null>(null);
   return {
     onPointerDown(event: PointerEvent<HTMLButtonElement>) {
       event.stopPropagation();
@@ -279,31 +291,15 @@ function useGizmoDrag({ object, scale }: GizmoProps) {
       start.current = {
         x: event.clientX,
         y: event.clientY,
-        ...structuredClone(object.transform),
+        from: structuredClone(object.transform),
         key: `gizmo-${object.id}-${Date.now()}`,
       };
     },
     onPointerMove(event: PointerEvent<HTMLButtonElement>) {
-      const from = start.current;
-      if (!from) return;
-      const dx = event.clientX - from.x;
-      const dy = event.clientY - from.y;
-      const base = { type: "SetTransform" as const, object: object.id };
-      if (tool === "move") {
-        const position: Vec3 = [
-          round(from.position[0] + dx / (scale * 1.07)),
-          round(from.position[1] - dy / (scale * (190 / 100) * (9 / 16))),
-          from.position[2],
-        ];
-        void dispatch({ ...base, position }, from.key);
-      } else if (tool === "rotate") {
-        const rotation: Vec3 = [from.rotation[0], from.rotation[1], Math.round((from.rotation[2] + dx * 0.7) * 10) / 10];
-        void dispatch({ ...base, rotation }, from.key);
-      } else if (tool === "scale") {
-        const factor = Math.max(0.1, 1 + (dx - dy) / 160);
-        const next = from.scale.map((v) => round(v * factor)) as Vec3;
-        void dispatch({ ...base, scale: next }, from.key);
-      }
+      const drag = start.current;
+      if (!drag || tool === "select") return;
+      const change = dragTransform(tool, drag.from, event.clientX - drag.x, event.clientY - drag.y, scale);
+      void dispatch({ type: "SetTransform", object: object.id, ...change }, drag.key);
     },
     onPointerUp() {
       start.current = null;
@@ -311,13 +307,17 @@ function useGizmoDrag({ object, scale }: GizmoProps) {
   };
 }
 
-function Gizmo(props: GizmoProps & { at: [number, number] }) {
+function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; visibleRight: number }) {
   const tool = useStudio((s) => s.tool);
   const drag = useGizmoDrag(props);
   const [x, y] = props.at;
   const name = props.object.name;
   const size = props.object.size_mm;
-  const tag = size ? `${name} · Ø${Math.round(size.diameter)}mm` : name;
+  const tag = !size
+    ? name
+    : size.rectangular
+      ? `${name} · ${Math.round(size.diameter)} × ${Math.round(size.height)}mm`
+      : `${name} · Ø${Math.round(size.diameter)}mm`;
   return (
     <>
       <svg className="knob-gizmo" style={{ left: `${x}%`, top: `${y}%` }} viewBox="0 0 160 160" fill="none">
@@ -360,7 +360,14 @@ function Gizmo(props: GizmoProps & { at: [number, number] }) {
           {...drag}
         />
       )}
-      <div className="knob-tag" style={{ left: `calc(${x}% + 32px)`, top: `calc(${y}% - 50px)` }}>
+      {/* Kept inside the pane in narrow windows; the label is 10px monospace. */}
+      <div
+        className="knob-tag"
+        style={{
+          left: Math.min((x / 100) * props.stageWidth + 32, props.visibleRight - (tag.length * 6.2 + 34)),
+          top: `calc(${y}% - 50px)`,
+        }}
+      >
         <span className="dot" />
         {tag}
       </div>
@@ -378,14 +385,28 @@ function Reticle({ at }: { at: [number, number] }) {
   );
 }
 
+// Matches `transform-origin` on `.vp-camera`, in percent of the stage.
+const CAMERA_ORIGIN = [66, 52];
+
 /** Where the selection marker sits, in percent of the stage. */
-function markerPosition(doc: SceneDocument, object: SceneObject, framing: Framing): [number, number] | null {
+function markerPosition(
+  doc: SceneDocument,
+  object: SceneObject,
+  framing: Framing,
+  stage: Box,
+  image: Box,
+  zoom: number,
+): [number, number] | null {
   if (!object.anchor) return null;
   // The studio mockup frames the dial a quarter point to the left of its stage anchor.
   const nudge = framing === "studio" && object.id === "dimmer_dial" ? [-0.25, 0.07] : [0, 0];
   const rest = referenceFor(doc).objects.find((o) => o.id === object.id);
   const [dx, dy] = object.light ? [0, 0] : screenOffset(delta(object, rest).position);
-  return [object.anchor[0] + nudge[0] + dx, object.anchor[1] + nudge[1] + dy];
+  const at = [
+    object.anchor[0] + nudge[0] + dx * (image.width / stage.width),
+    object.anchor[1] + nudge[1] + dy * (image.height / stage.height),
+  ];
+  return [0, 1].map((i) => CAMERA_ORIGIN[i] + (at[i] - CAMERA_ORIGIN[i]) * zoom) as [number, number];
 }
 
 export function Scene({ framing, children }: { framing: Framing; children?: ReactNode }) {
@@ -419,9 +440,10 @@ export function Scene({ framing, children }: { framing: Framing; children?: Reac
     .filter((f) => f && f !== "brightness(1.000)")
     .join(" ");
   const selected = doc.objects.find((o) => o.id === snapshot.selection);
-  const marker = selected?.visible ? markerPosition(doc, selected, framing) : null;
+  const marker = selected?.visible ? markerPosition(doc, selected, framing, stage, image, zoom) : null;
   const isLamp = reference.id === "architectural-desk-lamp";
   const floor = doc.objects.find((o) => o.kind === "floor");
+  const approximate = doc.render_asset ? previewNote(doc, isLamp) : null;
 
   const pick = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -431,7 +453,9 @@ export function Scene({ framing, children }: { framing: Framing; children?: Reac
     if (!isLamp) return;
     const hit = LAMP_REGIONS.find(({ id, rect: [rx, ry, rw, rh] }) => {
       const object = doc.objects.find((o) => o.id === id);
-      return object?.visible && x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+      if (!object?.visible) return false;
+      const [dx, dy] = screenOffset(delta(object, reference.objects.find((o) => o.id === id)).position);
+      return x >= rx + dx && x <= rx + dx + rw && y >= ry + dy && y <= ry + dy + rh;
     });
     void select(hit?.id ?? null);
   };
@@ -470,10 +494,15 @@ export function Scene({ framing, children }: { framing: Framing; children?: Reac
           )}
         </div>
         {marker && selected && framing === "bot" && (
-          <Gizmo doc={doc} object={selected} at={marker} scale={image.width / 100} />
+          <Gizmo doc={doc} object={selected} at={marker} scale={image.width * zoom} stageWidth={stage.width} visibleRight={size.w - stage.left} />
         )}
         {marker && framing === "studio" && <Reticle at={marker} />}
       </div>
+      {approximate && (
+        <div className={`vp-approx${framing === "inset" ? " compact" : ""}`} role="note">
+          {approximate}
+        </div>
+      )}
       {children}
     </div>
   );

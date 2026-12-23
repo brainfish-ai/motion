@@ -29,11 +29,18 @@ export function sampleFor(template: Template, prompt: string): ProjectId {
   }
 }
 
+export const SLUG_LIMIT = 48;
+
+/** A safe folder name. A dot survives only between digits, so versions read `v2.1` and `..` cannot occur. */
 export function slug(name: string): string {
   const out = name
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/(?<![0-9])\.|\.(?![0-9])/g, "-")
+    .replace(/[^a-z0-9.]+|-{2,}/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, SLUG_LIMIT)
+    .replace(/[-.]+$/, "");
   return out || "untitled-studio";
 }
 
@@ -44,8 +51,9 @@ const FILLER = new Set(
 /** A short project name taken from the prompt, or the template name. */
 export function nameFrom(prompt: string, template: Template): string {
   const words = prompt
-    .split(/[^A-Za-z0-9]+/)
-    .filter((w) => w && !/^\d+$/.test(w) && !FILLER.has(w.toLowerCase()))
+    .split(/(?:[^A-Za-z0-9.]|(?<![0-9])\.|\.(?![0-9]))+/)
+    .filter((w) => w && !/^[\d.]+$/.test(w) && !FILLER.has(w.toLowerCase()))
+    .map((w) => w.slice(0, 24))
     .slice(0, 3);
   if (words.length === 0) return TEMPLATE_LABELS[template];
   return words.map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
