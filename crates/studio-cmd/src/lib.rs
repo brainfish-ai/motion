@@ -1,0 +1,20 @@
+//! Command bus for Motion Studio.
+
+mod apply;
+pub mod command;
+pub mod diff;
+pub mod engine;
+pub mod format;
+pub mod script;
+pub mod templates;
+pub mod verify;
+
+pub use command::{
+    CameraParam, Command, CommandError, LightParam, MaterialParam, PostParam, RenderParam,
+};
+pub use engine::{Snapshot, Studio, Thread, Turn, TurnRequest, TurnStatus};
+
+/// JSON Schema of every command, for tool definitions.
+pub fn command_schema() -> serde_json::Value {
+    serde_json::to_value(schemars::schema_for!(Command)).expect("schema serialises")
+}

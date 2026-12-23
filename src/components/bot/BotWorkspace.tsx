@@ -1,0 +1,98 @@
+import type { Shading } from "../../engine/types";
+import { useSnapshot, useStudio, type Tool } from "../../store/studio";
+import { Icon, type IconName } from "../Icon";
+import { PlaybackStrip } from "../Playback";
+import { Scene } from "../viewport/Scene";
+import { AxisWidget } from "../viewport/AxisWidget";
+import { ChatRail } from "./ChatRail";
+
+const TOOLS: { id: Tool; icon: IconName; label: string }[] = [
+  { id: "select", icon: "pointer", label: "Select (V)" },
+  { id: "move", icon: "move", label: "Move (G)" },
+  { id: "rotate", icon: "rotate", label: "Rotate (R)" },
+  { id: "scale", icon: "scale", label: "Scale (S)" },
+];
+
+const NEXT_SHADING: Record<Shading, Shading> = { path_trace: "solid", solid: "lit", lit: "path_trace" };
+
+function Toolbar() {
+  const { render } = useSnapshot().document;
+  const tool = useStudio((s) => s.tool);
+  const set = useStudio((s) => s.set);
+  const dispatch = useStudio((s) => s.dispatch);
+  return (
+    <div className="vp-toolbar" role="toolbar" aria-label="Viewport tools">
+      {TOOLS.map((t) => (
+        <button
+          key={t.id}
+          className={`tool-btn${tool === t.id ? " active" : ""}`}
+          title={t.label}
+          aria-label={t.label}
+          aria-pressed={tool === t.id}
+          onClick={() => set({ tool: t.id })}
+        >
+          <Icon name={t.icon} size="sm" />
+        </button>
+      ))}
+      <span className="tb-sep" />
+      <button className="tool-btn" onClick={() => set({ modal: "fourview" })}>
+        <Icon name="grid4" />
+        4-View
+      </button>
+      <button
+        className="tool-btn accent-pill"
+        title="Cycle viewport shading"
+        onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: NEXT_SHADING[render.shading] })}
+      >
+        {render.shading === "path_trace" ? `PT · ${render.spp} spp` : render.shading === "solid" ? "Solid" : "Lit"}
+      </button>
+    </div>
+  );
+}
+
+export function BotWorkspace() {
+  const { document: doc } = useSnapshot();
+  const camera = doc.objects.find((o) => o.camera);
+  const focal = camera?.camera?.focal_mm ?? 50;
+  return (
+    <div className="scope scope-bot">
+    <main className="workspace">
+      <section className="viewport-col">
+        <div className="vp-frame">
+          <Scene framing="bot" />
+          <div className="vp-vignette" />
+          {camera?.camera && (
+            <div className="vp-cam-chip">
+              <Icon name="camera" />
+              <strong>{camera.name.replace(/_\d+mm$/, "")}</strong>
+              <span style={{ color: "var(--ink-4)" }}>·</span>
+              <span className="num" style={{ fontSize: 10.5 }}>
+                {focal}mm f/{camera.camera.aperture}
+              </span>
+            </div>
+          )}
+          <Toolbar />
+          <div className="vp-stats-bar">
+            <AxisWidget />
+            <div className="vp-readout">
+              <span>Perspective</span>
+              <span className="sep">·</span>
+              <span>{focal}mm</span>
+              <span className="sep">·</span>
+              <span>{doc.objects.length} objects</span>
+              <span className="sep">·</span>
+              <span>{(doc.tris / 1000).toFixed(1)}k tris</span>
+            </div>
+          </div>
+          <div className="vp-live-badge" title="The viewport shows a pre-rendered sample image with live scene adjustments">
+            <span className="dot-sage" />
+            <span>AgX · Sample render</span>
+          </div>
+        </div>
+        <PlaybackStrip />
+      </section>
+      <ChatRail />
+    </main>
+    </div>
+  );
+}

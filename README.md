@@ -1,3 +1,104 @@
-# New repo
+# Motion Studio
 
-This repo was created by a Cursor cloud agent.
+A local-first desktop 3D studio built on the Motion SDK. You describe a change, it becomes a
+typed, undoable edit to the scene and its TypeScript, and you can inspect it in Bot, Studio,
+Nodes or Code view.
+
+## Run it
+
+Needs Node 20.19 or newer and a stable Rust toolchain (1.89 or newer).
+
+```sh
+npm ci
+npm run dev          # browser preview at http://127.0.0.1:1420
+npm run tauri dev    # desktop app with the Rust core
+npm run tauri build  # release build and installers in target/release/bundle
+```
+
+Linux also needs the WebKitGTK and GTK development packages:
+
+```sh
+sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+  librsvg2-dev libssl-dev libdbus-1-dev build-essential pkg-config
+```
+
+API keys on Linux need a Secret Service provider, such as GNOME Keyring or KWallet.
+
+## Check it
+
+```sh
+npm run build                  # type check and bundle
+npm test                       # unit tests
+npm run e2e                    # interaction tests in Chrome (set CHROME_PATH if needed)
+npm run screenshots            # 2880x1800 captures into artifacts/qa
+npm run licenses               # dependency license check
+cargo fmt --all --check
+cargo test --workspace
+cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS keychain
+```
+
+## What is real and what is sample
+
+| Area | State |
+| --- | --- |
+| Typed commands, undo, branches, turn revert, TypeScript sync | Real, in Rust and mirrored in TypeScript |
+| Project folders (`project.motion.json` plus `scene/`) | Real in the desktop app |
+| API keys in the OS keychain | Real in the desktop app; the browser preview never accepts a key |
+| Model providers (OpenAI-compatible, Anthropic, Gemini), routing, budgets, retry | Implemented and tested against fake servers; **not yet run against a live provider** |
+| MCP over stdio and `127.0.0.1:7420` | Real |
+| Viewport | **Pre-rendered sample images** with live adjustments. There is no 3D renderer yet |
+| Four-view sheet | Sample images. The checklist beside it is computed from the scene data |
+| GLB, USD and MP4 export | Not implemented. TypeScript bundle export works |
+
+When no model can be used, prompts are handled by a small set of built-in rules, and the reply
+says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 mm",
+"move the softbox left" and "AO 0.6".
+
+## Layout
+
+```
+src/                React UI; src/engine mirrors the Rust command bus for the browser preview
+src-tauri/          desktop shell: IPC, project folders, keychain, MCP lifecycle
+crates/studio-db    scene model, history, project files, sample projects
+crates/studio-cmd   typed commands, transactional turns, script sync, scene checks
+crates/studio-agent providers, role routing, budgets, keychain
+crates/studio-mcp   MCP server (also a headless binary)
+fixtures/           scenarios that both engines must agree on
+```
+
+Regenerate the shared fixtures after changing command behaviour:
+`UPDATE_FIXTURES=1 cargo test -p studio-cmd`, then `npm test`.
+
+## MCP
+
+The desktop app serves MCP on `127.0.0.1:7420/mcp` while "MCP over HTTP" is on under
+Models, Permissions. Copy the session token from the `MCP :7420` pill and send it as a bearer
+token. The token changes every run, and requests from browser origins are rejected.
+
+Without the app:
+
+```sh
+cargo run -p studio-mcp -- --stdio --project /path/to/project
+cargo run -p studio-mcp -- --http --project /path/to/project   # prints the token
+```
+
+## Security
+
+- Keys are written to and read from the OS keychain by the Rust side only. They are bound to the
+  endpoint host, never logged, and never stored in a project.
+- Endpoints must use HTTPS, or HTTP on localhost.
+- Models can only send typed scene commands. They have no file, shell or network tools.
+- Per-turn and per-session spend caps are enforced in Rust, using the listed token prices.
+
+## Licensing
+
+Motion Studio is MIT or Apache-2.0. `npm run licenses` prints the dependencies outside the usual
+permissive set: five MPL-2.0 crates that Tauri itself requires, and the Geist fonts (OFL-1.1).
+On Linux the app also links the system's WebKitGTK and GTK, which are LGPL. AppImage is left
+out of the bundle targets so those libraries are not copied into an artifact.
+
+## Troubleshooting
+
+A blank window on Linux usually means WebKitGTK cannot use the GPU. The app switches to
+software rendering when there is no render node; to force it, run with
+`WEBKIT_DISABLE_DMABUF_RENDERER=1`.

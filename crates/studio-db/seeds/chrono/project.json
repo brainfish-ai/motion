@@ -1,0 +1,888 @@
+{
+  "branch": "sapphire-caustics",
+  "script_files": [
+    "chrono.scene.ts"
+  ],
+  "main_branch_script": null,
+  "document": {
+    "id": "chrono-studio-v2",
+    "name": "Titanium Chronograph",
+    "template": "product",
+    "render_asset": "assets/watch.jpg",
+    "verify_asset": null,
+    "thumb_position": "50% 50%",
+    "updated": "1d",
+    "loc": 318,
+    "tris": 86400,
+    "default_selection": "crown",
+    "main_script": "chrono.scene.ts",
+    "graph_file": "chrono.dag",
+    "objects": [
+      {
+        "id": "scene_root",
+        "name": "Scene Root",
+        "kind": "root",
+        "parent": null,
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "assembly",
+        "name": "Chronograph_Assembly",
+        "kind": "group",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "rock_plinth",
+        "name": "Rock_Plinth",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.02,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "slate",
+        "anchor": [
+          30,
+          66
+        ],
+        "size_mm": {
+          "diameter": 180,
+          "height": 52
+        }
+      },
+      {
+        "id": "watch_case",
+        "name": "Case_Titanium",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.09,
+            0
+          ],
+          "rotation": [
+            12,
+            -18,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "titanium",
+        "anchor": [
+          44,
+          40
+        ],
+        "size_mm": {
+          "diameter": 41,
+          "height": 12
+        },
+        "modifiers": [
+          {
+            "id": "bevel",
+            "kind": "bevel",
+            "label": "Bevel",
+            "enabled": true,
+            "params": {
+              "segments": 4,
+              "width_mm": 0.4
+            }
+          }
+        ]
+      },
+      {
+        "id": "bezel",
+        "name": "Bezel_Ring",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.096,
+            0
+          ],
+          "rotation": [
+            12,
+            -18,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "titanium",
+        "anchor": [
+          45,
+          31
+        ]
+      },
+      {
+        "id": "crown",
+        "name": "Crown_Knurled",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0.022,
+            0.11,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            -30
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "titanium",
+        "anchor": [
+          55.2,
+          23.4
+        ],
+        "size_mm": {
+          "diameter": 7,
+          "height": 4
+        },
+        "modifiers": [
+          {
+            "id": "radial_knurl",
+            "kind": "radial_knurl",
+            "label": "Radial Knurl",
+            "enabled": true,
+            "params": {
+              "depth_mm": 0.2,
+              "pitch_mm": 0.6,
+              "teeth": 32
+            }
+          }
+        ]
+      },
+      {
+        "id": "dial_face",
+        "name": "Dial_Sunray",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.094,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "anthracite",
+        "anchor": [
+          44,
+          37
+        ]
+      },
+      {
+        "id": "strap",
+        "name": "Strap_Rubber",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0.03,
+            0.05,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "rubber",
+        "anchor": [
+          57,
+          68
+        ]
+      },
+      {
+        "id": "cyclorama_floor",
+        "name": "Cyclorama_Floor",
+        "kind": "floor",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4,
+            1,
+            4
+          ]
+        },
+        "material": "cyclorama",
+        "anchor": [
+          18,
+          86
+        ]
+      },
+      {
+        "id": "softbox_key",
+        "name": "Softbox_Key",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            -1.4,
+            2.2,
+            1.6
+          ],
+          "rotation": [
+            -48,
+            -32,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 1,
+          "kelvin": 5200
+        },
+        "anchor": [
+          26,
+          10
+        ],
+        "diff_key": "softboxKey"
+      },
+      {
+        "id": "rim_fill",
+        "name": "Rim_Fill_Cool",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            1.6,
+            1.8,
+            -1.9
+          ],
+          "rotation": [
+            -30,
+            140,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 0.6,
+          "kelvin": 7200
+        },
+        "anchor": [
+          82,
+          18
+        ],
+        "diff_key": "rimFillCool"
+      },
+      {
+        "id": "camera_hero",
+        "name": "Camera_Hero_85mm",
+        "kind": "camera",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.45,
+            1.9
+          ],
+          "rotation": [
+            -9,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "camera": {
+          "focal_mm": 85,
+          "aperture": 4,
+          "iso": 100
+        }
+      }
+    ],
+    "materials": [
+      {
+        "id": "titanium",
+        "name": "Grade 5 Titanium",
+        "kind": "brushed_metal",
+        "base_color": "#8e877d",
+        "metallic": 1,
+        "roughness": 0.38,
+        "anisotropy": 0.55
+      },
+      {
+        "id": "anthracite",
+        "name": "Anthracite Dial",
+        "kind": "sunray_paint",
+        "base_color": "#3b3936",
+        "metallic": 0.4,
+        "roughness": 0.5,
+        "anisotropy": 0
+      },
+      {
+        "id": "rubber",
+        "name": "Vulcanized Rubber",
+        "kind": "rubber",
+        "base_color": "#1f1f21",
+        "metallic": 0,
+        "roughness": 0.8,
+        "anisotropy": 0
+      },
+      {
+        "id": "slate",
+        "name": "Split Slate",
+        "kind": "natural_stone",
+        "base_color": "#2a2b2e",
+        "metallic": 0,
+        "roughness": 0.92,
+        "anisotropy": 0,
+        "bump": 0.7
+      },
+      {
+        "id": "cyclorama",
+        "name": "Matte Cyclorama",
+        "kind": "matte_backdrop",
+        "base_color": "#17181a",
+        "metallic": 0,
+        "roughness": 0.94,
+        "anisotropy": 0
+      }
+    ],
+    "post": {
+      "ao": 0.4,
+      "ao_enabled": true,
+      "exposure_ev": 0.0,
+      "tonemap": "agx"
+    },
+    "render": {
+      "path_tracer": true,
+      "shading": "path_trace",
+      "spp": 64,
+      "max_spp": 256,
+      "bounces": 4
+    },
+    "timeline": {
+      "fps": 24,
+      "frames": 144,
+      "markers": [
+        0,
+        36,
+        72,
+        108,
+        144
+      ],
+      "tracks": [
+        {
+          "id": "cam",
+          "object": "camera_hero",
+          "property": "dolly",
+          "label": "Camera_Hero_85mm",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0
+            },
+            {
+              "frame": 72,
+              "value": 0.02
+            },
+            {
+              "frame": 144,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "obj",
+          "object": "crown",
+          "property": "rotation.z",
+          "label": "Crown_Knurled.rotZ",
+          "keys": [
+            {
+              "frame": 0,
+              "value": -30
+            },
+            {
+              "frame": 72,
+              "value": 60
+            },
+            {
+              "frame": 144,
+              "value": -30
+            }
+          ]
+        }
+      ]
+    },
+    "scripts": [],
+    "bindings": [
+      {
+        "script": "chrono.scene.ts",
+        "block": "const titanium ",
+        "key": "albedo",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "titanium",
+          "param": "base_color"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "const titanium ",
+        "key": "roughness",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "titanium",
+          "param": "roughness"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "const titanium ",
+        "key": "anisotropy",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "titanium",
+          "param": "anisotropy"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "const crown ",
+        "key": "teeth",
+        "min_decimals": 0,
+        "target": {
+          "kind": "modifier",
+          "object": "crown",
+          "modifier": "radial_knurl",
+          "param": "teeth"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "const crown ",
+        "key": "knurlPitch",
+        "min_decimals": 0,
+        "target": {
+          "kind": "modifier",
+          "object": "crown",
+          "modifier": "radial_knurl",
+          "param": "pitch_mm"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "camera:",
+        "key": "focalMm",
+        "min_decimals": 0,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "focal_mm"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "camera:",
+        "key": "aperture",
+        "min_decimals": 1,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "aperture"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "softboxKey:",
+        "key": "pos",
+        "min_decimals": 1,
+        "target": {
+          "kind": "position",
+          "object": "softbox_key"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "softboxKey:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "softbox_key",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "rimFillCool:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "rim_fill",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "post:",
+        "key": "ao",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "ao"
+        }
+      },
+      {
+        "script": "chrono.scene.ts",
+        "block": "post:",
+        "key": "exposureEv",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "exposure_ev"
+        }
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "geo",
+          "title": "CrownKnurl",
+          "tag": "geo",
+          "kind": "geo",
+          "x": 40,
+          "y": 92,
+          "w": 160,
+          "block": "const crown ",
+          "rows": [
+            {
+              "k": "teeth",
+              "fmt": "int",
+              "target": {
+                "kind": "modifier",
+                "object": "crown",
+                "modifier": "radial_knurl",
+                "param": "teeth"
+              }
+            },
+            {
+              "k": "pitch",
+              "fmt": "mm",
+              "target": {
+                "kind": "modifier",
+                "object": "crown",
+                "modifier": "radial_knurl",
+                "param": "pitch_mm"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "geo"
+            }
+          ]
+        },
+        {
+          "id": "mat",
+          "title": "BrushedMetal",
+          "tag": "mat",
+          "kind": "mat",
+          "x": 40,
+          "y": 240,
+          "w": 160,
+          "block": "const titanium ",
+          "rows": [
+            {
+              "k": "albedo",
+              "fmt": "color",
+              "target": {
+                "kind": "material",
+                "material": "titanium",
+                "param": "base_color"
+              }
+            },
+            {
+              "k": "roughness",
+              "fmt": "f2",
+              "target": {
+                "kind": "material",
+                "material": "titanium",
+                "param": "roughness"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "mat"
+            }
+          ]
+        },
+        {
+          "id": "merge",
+          "title": "MergeGeo",
+          "tag": "asm",
+          "kind": "geo",
+          "x": 290,
+          "y": 166,
+          "w": 150,
+          "block": "parts:",
+          "rows": [
+            {
+              "k": "tris",
+              "fmt": "tris"
+            },
+            {
+              "k": "parts",
+              "v": "assembly"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "geo"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "scene"
+            }
+          ]
+        },
+        {
+          "id": "scene",
+          "title": "StudioScene",
+          "tag": "rig",
+          "kind": "scene",
+          "x": 290,
+          "y": 340,
+          "w": 170,
+          "block": "export default studioScene",
+          "rows": [
+            {
+              "k": "softbox",
+              "fmt": "vec2",
+              "target": {
+                "kind": "position",
+                "object": "softbox_key"
+              }
+            },
+            {
+              "k": "camera",
+              "fmt": "camera",
+              "target": {
+                "kind": "camera",
+                "camera": "camera_hero",
+                "param": "focal_mm"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "scene"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "title": "Output \u00b7 AgX",
+          "tag": "out",
+          "kind": "scene",
+          "x": 540,
+          "y": 340,
+          "w": 150,
+          "block": "post:",
+          "rows": [
+            {
+              "k": "spp",
+              "fmt": "spp"
+            },
+            {
+              "k": "exposure",
+              "fmt": "ev",
+              "target": {
+                "kind": "post",
+                "param": "exposure_ev"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "geo.out",
+          "to": "merge.in",
+          "kind": "geo",
+          "width": 1.5
+        },
+        {
+          "from": "mat.out",
+          "to": "merge.in",
+          "kind": "mat",
+          "width": 1.5
+        },
+        {
+          "from": "merge.out",
+          "to": "scene.in",
+          "kind": "scene",
+          "width": 1.6,
+          "route": "bus"
+        },
+        {
+          "from": "scene.out",
+          "to": "out.in",
+          "kind": "post",
+          "width": 1.6
+        }
+      ]
+    }
+  },
+  "threads": [
+    {
+      "id": "thread_main",
+      "title": "Sapphire caustics"
+    }
+  ],
+  "turns": []
+}

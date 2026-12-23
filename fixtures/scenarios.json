@@ -1,0 +1,75 @@
+[
+  {
+    "name": "bot turn, revert, undo and redo",
+    "project": "architectural-desk-lamp",
+    "steps": [
+      { "op": "turn", "prompt": "Rougher brass with a finer knurl", "commands": [
+        { "type": "SetMaterialParam", "material": "brass", "param": "roughness", "value": 0.3 },
+        { "type": "SetModifierParam", "object": "dimmer_dial", "modifier": "radial_knurl", "param": "pitch_mm", "value": 0.6 }
+      ] },
+      { "op": "dispatch", "command": { "type": "RevertTurn", "turn_id": "turn_2" } },
+      { "op": "undo" },
+      { "op": "undo" },
+      { "op": "redo" }
+    ]
+  },
+  {
+    "name": "direct edits patch the scene script",
+    "project": "architectural-desk-lamp",
+    "steps": [
+      { "op": "dispatch", "command": { "type": "MoveLight", "light": "softbox_key", "position": [-2, 2.4, 1.2] } },
+      { "op": "dispatch", "command": { "type": "SetPostParam", "param": "ao", "value": 0.6 } },
+      { "op": "dispatch", "coalesce": "drag", "command": { "type": "SetMaterialParam", "material": "brass", "param": "anisotropy", "value": 0.5 } },
+      { "op": "dispatch", "coalesce": "drag", "command": { "type": "SetMaterialParam", "material": "brass", "param": "anisotropy", "value": 0.7 } },
+      { "op": "dispatch", "command": { "type": "SetMaterialParam", "material": "brass", "param": "base_color", "value": "#B8975A" } },
+      { "op": "dispatch", "command": { "type": "AddModifier", "object": "head_cylinder", "kind": "bevel" } },
+      { "op": "dispatch", "command": { "type": "SetVisibility", "object": "stem_tube", "visible": false } },
+      { "op": "undo" }
+    ]
+  },
+  {
+    "name": "script edits drive the scene",
+    "project": "architectural-desk-lamp",
+    "steps": [
+      { "op": "edit_script", "file": "lamp.scene.ts", "replace": ["roughness: 0.24", "roughness: 0.55"] },
+      { "op": "edit_script", "file": "lamp.scene.ts", "replace": ["teeth: 48", "teeth: 60"] },
+      { "op": "edit_script", "file": "lamp.scene.ts", "replace": ["pos: [-1.8, 2.6, 1.4]", "pos: [-1.2, 2.2, 1.0]"] },
+      { "op": "edit_script", "file": "lamp.scene.ts", "replace": ["studioScene({", "studioScene(("] }
+    ]
+  },
+  {
+    "name": "rejected turns leave the scene untouched",
+    "project": "architectural-desk-lamp",
+    "steps": [
+      { "op": "turn", "prompt": "Coarse knurl", "commands": [
+        { "type": "SetModifierParam", "object": "dimmer_dial", "modifier": "radial_knurl", "param": "pitch_mm", "value": 2.4 }
+      ] },
+      { "op": "turn", "prompt": "Move the floor", "commands": [
+        { "type": "SetMaterialParam", "material": "brass", "param": "roughness", "value": 0.4 },
+        { "type": "SetTransform", "object": "cyclorama_floor", "position": [1, 0, 0] }
+      ] },
+      { "op": "dispatch", "command": { "type": "SetMaterialParam", "material": "brass", "param": "roughness", "value": 4 } }
+    ]
+  },
+  {
+    "name": "branches keep separate history",
+    "project": "architectural-desk-lamp",
+    "steps": [
+      { "op": "dispatch", "command": { "type": "SwitchBranch", "name": "main" } },
+      { "op": "dispatch", "command": { "type": "SetCameraParam", "camera": "camera_hero", "param": "focal_mm", "value": 85 } },
+      { "op": "dispatch", "command": { "type": "CreateBranch", "name": "tele-study" } },
+      { "op": "dispatch", "command": { "type": "SwitchBranch", "name": "dusk-brass-finish" } },
+      { "op": "undo" }
+    ]
+  },
+  {
+    "name": "other sample projects",
+    "project": "chrono-studio-v2",
+    "steps": [
+      { "op": "turn", "prompt": "Polish the case", "commands": [
+        { "type": "SetMaterialParam", "material": "titanium", "param": "roughness", "value": 0.22 },
+        { "type": "SetPostParam", "param": "exposure_ev", "value": 0.3 }
+      ] }
+    ]
+  }
+]
