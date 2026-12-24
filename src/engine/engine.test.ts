@@ -20,7 +20,7 @@ interface Step {
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`../../fixtures/${name}`, import.meta.url), "utf8"));
 
-function state(studio: Studio, error: string | null) {
+function state(studio: Studio, error: string | null, files: string[]) {
   const s = studio.snapshot();
   const doc = s.document;
   const t = s.turns.at(-1);
@@ -50,12 +50,15 @@ function state(studio: Studio, error: string | null) {
     post: doc.post,
     script: doc.scripts.find((x) => x.name === doc.main_script)?.source ?? null,
     diagnostics: s.diagnostics.map((d) => d.line),
+    ...(files.length > 0 && {
+      files: files.map((name) => doc.scripts.find((x) => x.name === name)!.source),
+    }),
   };
 }
 
-function run(project: string, steps: Step[]) {
+function run(project: string, steps: Step[], files: string[] = []) {
   const studio = new Studio(loadSeed(project)!);
-  const states = [state(studio, null)];
+  const states = [state(studio, null, files)];
   for (const step of steps) {
     let error: string | null = null;
     const attempt = (action: () => void) => {
@@ -84,17 +87,17 @@ function run(project: string, steps: Step[]) {
         verify_source: "local rules",
       });
     }
-    states.push(state(studio, error));
+    states.push(state(studio, error, files));
   }
   return states;
 }
 
 describe("conformance with the Rust engine", () => {
-  const scenarios: { name: string; project: string; steps: Step[] }[] = fixture("scenarios.json");
+  const scenarios: { name: string; project: string; steps: Step[]; files?: string[] }[] = fixture("scenarios.json");
   const expected: { states: unknown[] }[] = fixture("expected.json");
 
   it.each(scenarios.map((s, i) => [s.name, i] as const))("%s", (_, i) => {
-    const states = JSON.parse(JSON.stringify(run(scenarios[i].project, scenarios[i].steps)));
+    const states = JSON.parse(JSON.stringify(run(scenarios[i].project, scenarios[i].steps, scenarios[i].files)));
     expect(states).toEqual(expected[i].states);
   });
 });

@@ -7,7 +7,7 @@ import type { BindingTarget, Diagnostic, SceneDocument, ScriptBinding, Vec3 } fr
 export type BoundValue = number | string | Vec3;
 
 /** `false` marks characters inside comments and string contents. */
-function codeMask(source: string): { mask: boolean[]; error?: { offset: number; message: string } } {
+export function codeMask(source: string): { mask: boolean[]; error?: { offset: number; message: string } } {
   const mask = new Array<boolean>(source.length).fill(true);
   let i = 0;
   while (i < source.length) {
@@ -237,9 +237,32 @@ export function current(doc: SceneDocument, target: BindingTarget): BoundValue |
   }
 }
 
-/** Rewrites every bound literal whose value changed between two documents. */
-export function sync(before: SceneDocument, after: SceneDocument): void {
+/** Keeps notes such as `48-tooth` beside a knurl in step with its tooth count. */
+export function syncNotes(before: SceneDocument, after: SceneDocument): void {
   for (const binding of after.bindings) {
+    const { target } = binding;
+    if (target.kind !== "modifier" || target.param !== "teeth") continue;
+    const teeth = current(after, target);
+    const script = after.scripts.find((s) => s.name === binding.script);
+    if (typeof teeth !== "number" || teeth === current(before, target) || !script) continue;
+    const block = findBlock(script.source, binding.block);
+    if (!block) continue;
+    const [start, end] = block;
+    const { mask } = codeMask(script.source);
+    const text = script.source
+      .slice(start, end)
+      .replace(/\d+-tooth/g, (note, at: number) => (mask[start + at] ? note : `${fmt.num(teeth)}-tooth`));
+    script.source = script.source.slice(0, start) + text + script.source.slice(end);
+  }
+}
+
+/**
+ * Rewrites every bound literal whose value changed between two documents, except in the
+ * script named `typed`, which the user is editing.
+ */
+export function sync(before: SceneDocument, after: SceneDocument, typed?: string): void {
+  for (const binding of after.bindings) {
+    if (binding.script === typed) continue;
     const old = current(before, binding.target);
     const next = current(after, binding.target);
     if (next === null || (old !== null && same(old, next))) continue;
@@ -248,4 +271,5 @@ export function sync(before: SceneDocument, after: SceneDocument): void {
     const patched = patch(script.source, binding, next);
     if (patched !== null) script.source = patched;
   }
+  syncNotes(before, after);
 }

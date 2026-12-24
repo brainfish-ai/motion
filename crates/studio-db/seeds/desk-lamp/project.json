@@ -94,7 +94,22 @@
       { "script": "lamp.scene.ts", "block": "rimFillCool:", "key": "kelvin", "min_decimals": 0, "target": { "kind": "light", "light": "rim_fill", "param": "kelvin" } },
       { "script": "lamp.scene.ts", "block": "cyclorama:", "key": "cyclorama", "min_decimals": 0, "target": { "kind": "material", "material": "cyclorama", "param": "base_color" } },
       { "script": "lamp.scene.ts", "block": "post:", "key": "ao", "min_decimals": 0, "target": { "kind": "post", "param": "ao" } },
-      { "script": "lamp.scene.ts", "block": "post:", "key": "exposureEv", "min_decimals": 0, "target": { "kind": "post", "param": "exposure_ev" } }
+      { "script": "lamp.scene.ts", "block": "post:", "key": "exposureEv", "min_decimals": 0, "target": { "kind": "post", "param": "exposure_ev" } },
+      { "script": "studio.ts", "block": "export const camera ", "key": "focalMm", "min_decimals": 0, "target": { "kind": "camera", "camera": "camera_hero", "param": "focal_mm" } },
+      { "script": "studio.ts", "block": "export const camera ", "key": "aperture", "min_decimals": 1, "target": { "kind": "camera", "camera": "camera_hero", "param": "aperture" } },
+      { "script": "studio.ts", "block": "export const camera ", "key": "iso", "min_decimals": 0, "target": { "kind": "camera", "camera": "camera_hero", "param": "iso" } },
+      { "script": "studio.ts", "block": "export const softbox ", "key": "intensity", "min_decimals": 1, "target": { "kind": "light", "light": "softbox_key", "param": "intensity" } },
+      { "script": "studio.ts", "block": "export const softbox ", "key": "kelvin", "min_decimals": 0, "target": { "kind": "light", "light": "softbox_key", "param": "kelvin" } },
+      { "script": "studio.ts", "block": "export const rim ", "key": "intensity", "min_decimals": 1, "target": { "kind": "light", "light": "rim_fill", "param": "intensity" } },
+      { "script": "studio.ts", "block": "export const rim ", "key": "kelvin", "min_decimals": 0, "target": { "kind": "light", "light": "rim_fill", "param": "kelvin" } },
+      { "script": "materials.ts", "block": "export const graphite ", "key": "albedo", "min_decimals": 0, "target": { "kind": "material", "material": "graphite", "param": "base_color" } },
+      { "script": "materials.ts", "block": "export const graphite ", "key": "roughness", "min_decimals": 0, "target": { "kind": "material", "material": "graphite", "param": "roughness" } },
+      { "script": "materials.ts", "block": "export const graphite ", "key": "anisotropy", "min_decimals": 0, "target": { "kind": "material", "material": "graphite", "param": "anisotropy" } },
+      { "script": "materials.ts", "block": "export const travertineBase ", "key": "roughness", "min_decimals": 0, "target": { "kind": "material", "material": "travertine", "param": "roughness" } },
+      { "script": "materials.ts", "block": "export const travertineBase ", "key": "bump", "min_decimals": 0, "target": { "kind": "material", "material": "travertine", "param": "bump" } },
+      { "script": "materials.ts", "block": "export const travertineBase ", "key": "tint", "min_decimals": 0, "target": { "kind": "material", "material": "travertine", "param": "base_color" } },
+      { "script": "materials.ts", "block": "export const cyclorama ", "key": "albedo", "min_decimals": 0, "target": { "kind": "material", "material": "cyclorama", "param": "base_color" } },
+      { "script": "materials.ts", "block": "export const cyclorama ", "key": "roughness", "min_decimals": 0, "target": { "kind": "material", "material": "cyclorama", "param": "roughness" } }
     ],
     "graph": {
       "nodes": [

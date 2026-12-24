@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { findBlock } from "../../engine/script";
 import type { GraphNode } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { BotBar } from "../BotBar";
 import { CodeEditor } from "../code/CodeEditor";
+import { deriveGraph } from "./graph";
 import { NodeGraph } from "./NodeGraph";
 
 /** The node that owns an object, used to keep the graph in step with the selection. */
@@ -20,9 +21,10 @@ export function CodeWorkspace({ codeOnly }: { codeOnly: boolean }) {
   const barOpen = useStudio((s) => s.botBarOpen);
   const activeScript = useStudio((s) => s.activeScript);
   const set = useStudio((s) => s.set);
-  const [nodeId, setNodeId] = useState(() => defaultNode(doc.graph.nodes, snapshot.selection));
+  const { nodes } = useMemo(() => deriveGraph(doc), [doc]);
+  const [nodeId, setNodeId] = useState(() => defaultNode(nodes, snapshot.selection));
   const [reveal, setReveal] = useState(0);
-  const node = doc.graph.nodes.find((n) => n.id === nodeId) ?? null;
+  const node = nodes.find((n) => n.id === nodeId) ?? null;
 
   useEffect(() => {
     if (!barOpen) return;
@@ -41,7 +43,7 @@ export function CodeWorkspace({ codeOnly }: { codeOnly: boolean }) {
   const fromCode = (_line: number, lineText: string, offset: number) => {
     if (activeScript !== doc.main_script) return;
     const source = doc.scripts.find((s) => s.name === doc.main_script)!.source;
-    const containing = doc.graph.nodes.filter((n) => {
+    const containing = nodes.filter((n) => {
       const range = findBlock(source, n.block);
       return range && offset >= range[0] && offset <= range[1];
     });

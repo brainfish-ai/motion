@@ -11,7 +11,7 @@ fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures")
 }
 
-fn state(studio: &Studio, error: Option<String>) -> Value {
+fn state(studio: &Studio, error: Option<String>, files: &[Value]) -> Value {
     let snapshot = studio.snapshot();
     let doc = &snapshot.document;
     let main = doc
@@ -32,7 +32,7 @@ fn state(studio: &Studio, error: Option<String>) -> Value {
             "passed": t.verify.passed, "clips": t.verify.clips, "checks": checks,
         })
     });
-    json!({
+    let mut state = json!({
         "error": error,
         "branch": snapshot.branch,
         "branches": snapshot.branches,
@@ -45,13 +45,22 @@ fn state(studio: &Studio, error: Option<String>) -> Value {
         "post": doc.post,
         "script": main,
         "diagnostics": snapshot.diagnostics.iter().map(|d| d.line).collect::<Vec<_>>(),
-    })
+    });
+    if !files.is_empty() {
+        let sources: Vec<_> = files
+            .iter()
+            .map(|name| studio.store().script(name.as_str().unwrap()))
+            .collect();
+        state["files"] = json!(sources);
+    }
+    state
 }
 
 fn run(scenario: &Value) -> Value {
     let project = scenario["project"].as_str().unwrap();
     let mut studio = Studio::open(seeds::load(project).unwrap()).unwrap();
-    let mut states = vec![state(&studio, None)];
+    let files = scenario["files"].as_array().cloned().unwrap_or_default();
+    let mut states = vec![state(&studio, None, &files)];
     for step in scenario["steps"].as_array().unwrap() {
         let mut error = None;
         match step["op"].as_str().unwrap() {
@@ -91,7 +100,7 @@ fn run(scenario: &Value) -> Value {
             }
             other => panic!("unknown op {other}"),
         }
-        states.push(state(&studio, error));
+        states.push(state(&studio, error, &files));
     }
     json!({ "name": scenario["name"], "states": states })
 }

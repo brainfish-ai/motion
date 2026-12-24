@@ -3,6 +3,7 @@
 
 import { defaultRouting, providerOf, restore, validate, type ConnectionReport, type Routing } from "../agent/routing";
 import { Studio } from "../engine/engine";
+import { sceneBundle } from "../engine/bundle";
 import { plan } from "../engine/planner";
 import { loadSeed } from "../engine/seeds";
 import { fromTemplate, type Template } from "../engine/templates";
@@ -179,8 +180,7 @@ export class PreviewTransport implements Transport {
     if (format !== "ts") throw new Error(`${format.toUpperCase()} export is not implemented yet`);
     const { document: doc } = this.studio.snapshot();
     const name = `${doc.id}.scene-bundle.ts`;
-    const body = doc.scripts.map((s) => `// ===== ${s.name} =====\n${s.source.trimEnd()}\n`).join("\n");
-    download(name, body);
+    download(name, sceneBundle(doc));
     return `Downloaded ${name}`;
   }
 

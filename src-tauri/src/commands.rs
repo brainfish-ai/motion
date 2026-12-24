@@ -253,6 +253,7 @@ pub fn export_bundle(
     app: AppHandle,
     session: State<'_, Session>,
     format: String,
+    contents: String,
 ) -> Result<String> {
     if format != "ts" {
         return Err(format!(
@@ -261,11 +262,6 @@ pub fn export_bundle(
         ));
     }
     let document = session.snapshot()?.document;
-    let body: Vec<String> = document
-        .scripts
-        .iter()
-        .map(|s| format!("// ===== {} =====\n{}\n", s.name, s.source.trim_end()))
-        .collect();
     // Linux without XDG user directories has no download folder to report.
     let dir = app
         .path()
@@ -277,6 +273,6 @@ pub fn export_bundle(
         studio_cmd::templates::slug(&document.id)
     ));
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::write(&file, body.join("\n")).map_err(|e| e.to_string())?;
+    std::fs::write(&file, contents).map_err(|e| e.to_string())?;
     Ok(format!("Saved {}", file.display()))
 }

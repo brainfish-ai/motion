@@ -707,6 +707,8 @@
 .scope-studio .num-box { gap: 2px; cursor: text; }
 .scope-studio .num-box input { width: 100%; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .scope-studio .num-box:focus-within { border-color: var(--line-focus); }
+.scope-studio .num-box:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.scope-studio .num-box input:disabled { cursor: not-allowed; }
 .scope-studio .sl-track { cursor: pointer; touch-action: none; }
 .scope-studio .sl-track::before { content: ""; position: absolute; inset: -7px -3px; }
 .scope-studio .sl-track[aria-disabled="true"] { opacity: 0.45; cursor: default; }
@@ -730,3 +732,31 @@
 @media (max-width: 1200px) {
   .scope-studio .ruler-mark:nth-child(even) span { display: none; }
 }
+
+.scope-studio .seg-row {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.scope-studio .seg-row.disabled { opacity: 0.45; }
+.scope-studio .seg-pills {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: rgba(16, 17, 20, 0.8);
+}
+.scope-studio .seg-btn {
+  height: 20px;
+  text-align: center;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.scope-studio .seg-btn.active { background: rgba(201, 168, 106, 0.16); color: var(--brass-bright); }
+.scope-studio button.seg-btn:hover:not(.active):not(:disabled) { background: var(--bg-hover); color: var(--ink-1); }

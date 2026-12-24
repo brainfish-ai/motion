@@ -90,6 +90,8 @@ export const useStudio = create<State>((set, get) => {
     try {
       const snapshot = await action();
       if (snapshot) set({ snapshot });
+      // A refusal no longer describes the scene once a later action has gone through.
+      if (get().toast?.tone === "error") set({ toast: null });
       return null;
     } catch (error) {
       get().notify(message(error), "error");

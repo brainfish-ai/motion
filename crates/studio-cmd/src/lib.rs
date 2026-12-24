@@ -5,6 +5,7 @@ pub mod command;
 pub mod diff;
 pub mod engine;
 pub mod format;
+mod modifiers;
 pub mod script;
 pub mod templates;
 pub mod verify;

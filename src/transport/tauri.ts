@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ConnectionReport, Routing } from "../agent/routing";
+import { sceneBundle } from "../engine/bundle";
 import { plan } from "../engine/planner";
 import type { Template } from "../engine/templates";
 import type { Command, Snapshot } from "../engine/types";
@@ -52,7 +53,10 @@ export class TauriTransport implements Transport {
     invoke<ConnectionReport>("test_connection", { routing, provider });
   mcpInfo = () => invoke<McpInfo>("mcp_info");
   setMcpEnabled = (enabled: boolean) => invoke<McpInfo>("mcp_set_enabled", { enabled });
-  exportBundle = (format: ExportFormat) => invoke<string>("export_bundle", { format });
+  async exportBundle(format: ExportFormat) {
+    const contents = format === "ts" ? sceneBundle((await invoke<Snapshot>("get_snapshot")).document) : "";
+    return invoke<string>("export_bundle", { format, contents });
+  }
 
   onSceneChanged(listener: (snapshot: Snapshot) => void) {
     const stop = listen("scene-changed", async () => listener(await invoke<Snapshot>("get_snapshot")));

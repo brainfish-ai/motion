@@ -55,6 +55,14 @@ When no model can be used, prompts are handled by a small set of built-in rules,
 says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 mm",
 "move the softbox left" and "AO 0.6".
 
+## Scripts and export
+
+Modifiers added or changed in Studio are written to the main script under `modifiers`, and editing
+that entry changes the stack. Export writes one `.scene-bundle.ts` module: package imports at the
+top, the project's scripts in dependency order, one default export, and a `sceneState` constant
+with the transforms and materials at the time of export. Running it needs `@motion-sdk` packages
+that provide the names the sample scripts import, which the published 0.8.0 packages mostly do not.
+
 ## Limits of the sample viewport
 
 Edits change the scene and its scripts exactly, but the picture can only approximate them, and
@@ -62,6 +70,8 @@ says so in a label over the viewport:
 
 - On the desk lamp, the dial and base are cut-out layers. Moving the dial shows a rebuilt stem
   behind it. Knurl spacing is not redrawn, and rotation is shown as the ridges rolling.
+- Also on the desk lamp, the other parts belong to the picture, so they cannot be moved, rotated
+  or scaled from the viewport, the inspector or a prompt.
 - In the other samples, object edits are not drawn at all.
 
 `python3 scripts/viewport_plates.py` (numpy and ffmpeg) rebuilds the cut-out layers.

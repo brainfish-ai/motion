@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { deriveGraph } from "../components/nodes/graph";
 import { screenOffset } from "../components/viewport/appearance";
 import { canDrag, dragTransform } from "../components/viewport/drag";
 import { PreviewTransport } from "../transport/preview";
+import { fixedOnSample } from "./apply";
 import { rejectedLine, Studio } from "./engine";
 import { plan } from "./planner";
 import { checkSyntax } from "./script";
@@ -179,5 +181,95 @@ describe("object lock", () => {
     expect(turn.status).toBe("rejected");
     expect(turn.reply).toMatch(/locked/);
     expect(studio.document.materials.find((m) => m.id === "brass")!.roughness).toBe(0.24);
+  });
+});
+
+const turn = (studio: Studio, prompt: string) => {
+  const { commands, reply } = plan(prompt, studio.document, null);
+  return studio.runTurn({ thread: "t", prompt, reply, commands, provider: "local", verify_source: "rules" });
+};
+const source = (studio: Studio, name = studio.document.main_script) =>
+  studio.document.scripts.find((s) => s.name === name)!.source;
+
+describe("knurl pitch from the bot", () => {
+  it("rewrites the tooth count and the comment beside it", () => {
+    const studio = lamp();
+    expect(turn(studio, "knurl pitch 1.3 mm").status).toBe("applied");
+    expect(source(studio)).toContain("teeth: 43,");
+    expect(source(studio)).toContain("knurlPitch: 1.3,   // mm · 43-tooth radial cut");
+    expect(source(studio)).not.toContain("48-tooth");
+
+    studio.undo();
+    expect(source(studio)).toContain("// mm · 48-tooth radial cut");
+  });
+});
+
+describe("modifiers added in Studio", () => {
+  const speaker = () => new Studio(loadSeed("rams-speaker-01")!);
+  const body = (studio: Studio) => studio.document.objects.find((o) => o.name === "Perforated_Body")!;
+  const node = (studio: Studio) => deriveGraph(studio.document).nodes.find((n) => n.title === "Mirror");
+
+  it("reach the script and the graph, and leave both when removed", () => {
+    const studio = speaker();
+    const nodes = deriveGraph(studio.document).nodes.length;
+    const object = body(studio).id;
+
+    studio.dispatch({ type: "AddModifier", object, kind: "mirror" });
+    const id = body(studio).modifiers!.at(-1)!.id;
+    expect(source(studio)).toContain('{ type: "mirror", axis: "x" },');
+    expect(deriveGraph(studio.document).nodes).toHaveLength(nodes + 1);
+    expect(node(studio)!.rows).toMatchObject([{ k: "axis", v: "X" }]);
+
+    studio.dispatch({ type: "SetModifierParam", object, modifier: id, param: "axis", value: 2 });
+    expect(source(studio)).toContain('axis: "z"');
+    expect(node(studio)!.rows).toMatchObject([{ v: "Z" }]);
+
+    studio.dispatch({ type: "UpdateSceneScript", file: studio.document.main_script, source: source(studio).replace('axis: "z"', 'axis: "y"') });
+    expect(body(studio).modifiers!.at(-1)!.params.axis).toBe(1);
+
+    studio.dispatch({ type: "RemoveModifier", object, modifier: id });
+    expect(source(studio)).not.toContain('type: "mirror"');
+    expect(deriveGraph(studio.document).nodes).toHaveLength(nodes);
+  });
+
+  it("leaves a seed graph as it was", () => {
+    for (const project of PROJECT_IDS) {
+      const { document } = new Studio(loadSeed(project)!);
+      expect(deriveGraph(document), project).toEqual(document.graph);
+    }
+  });
+});
+
+describe("parts baked into the sample image", () => {
+  const object = (studio: Studio, id: string) => studio.document.objects.find((o) => o.id === id)!;
+
+  it("are fixed, but the knob, lights, camera and other projects are not", () => {
+    const studio = lamp();
+    expect(fixedOnSample(studio.document, object(studio, "travertine_base"))).toBe(true);
+    for (const o of studio.document.objects.filter((o) => o.id === "dimmer_dial" || o.light || o.camera)) {
+      expect(fixedOnSample(studio.document, o), o.name).toBe(false);
+    }
+    const speaker = new Studio(loadSeed("rams-speaker-01")!);
+    expect(speaker.document.objects.some((o) => fixedOnSample(speaker.document, o))).toBe(false);
+  });
+
+  it.each(["move the travertine base left", "rotate the travertine base 30", "scale the travertine base up"])(
+    "refuses the bot prompt: %s",
+    (prompt) => {
+      const studio = lamp();
+      const before = structuredClone(object(studio, "travertine_base"));
+      const refused = turn(studio, prompt);
+      expect(refused.status).toBe("rejected");
+      expect(refused.reply).toBe("Nothing was changed: `Travertine_Base` can’t be dragged on the sample image.");
+      expect(object(studio, "travertine_base")).toEqual(before);
+    },
+  );
+
+  it("still lets the knob move", () => {
+    const studio = lamp();
+    const commands: Command[] = [{ type: "SetTransform", object: "dimmer_dial", position: [0.2, 0.318, 0] }];
+    const request = { thread: "t", prompt: "move the dial", reply: "Moved.", commands, provider: "local", verify_source: "rules" };
+    expect(studio.runTurn(request).status).toBe("applied");
+    expect(object(studio, "dimmer_dial").transform.position[0]).toBe(0.2);
   });
 });

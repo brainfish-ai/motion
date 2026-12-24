@@ -15,6 +15,16 @@ export const POSITION_LIMIT = 100;
 export const SCALE_MIN = 0.01;
 export const SCALE_MAX = 20;
 
+export const SAMPLE_PLATE_ASSET = "assets/hero-lamp.jpg";
+export const NOT_DRAGGABLE = "can’t be dragged on the sample image";
+
+/**
+ * The lamp's viewport is a photograph with one cut-out part, its dial. Transforming any other
+ * part would move the data away from what is shown, so those transforms are refused.
+ */
+export const fixedOnSample = (doc: SceneDocument, object: SceneObject) =>
+  doc.render_asset === SAMPLE_PLATE_ASSET && object.id !== "dimmer_dial" && !object.light && !object.camera;
+
 export const MODIFIER_LABELS: Record<ModifierKind, string> = {
   bevel: "Bevel",
   radial_knurl: "Radial Knurl",
@@ -73,7 +83,7 @@ function findModifier(object: SceneObject, id: string): Modifier {
   return modifier;
 }
 
-function modifierParam(param: string, value: number): number {
+export function modifierParam(param: string, value: number): number {
   const rules: Record<string, [number, number, boolean]> = {
     pitch_mm: [0, 3, false],
     depth_mm: [0, 5, false],

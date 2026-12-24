@@ -25,6 +25,16 @@ function firstChangedLine(before: string, after: string): number {
 
 const lineAt = (source: string, offset: number) => source.slice(0, offset).split("\n").length;
 
+/** Where a caret in `before` belongs in `after`, which differs from it in one stretch. */
+function carried(before: string, after: string, offset: number): number {
+  let head = 0;
+  while (head < before.length && before[head] === after[head]) head++;
+  if (offset <= head) return offset;
+  let tail = 0;
+  while (tail < before.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  return offset >= before.length - tail ? offset + after.length - before.length : Math.min(offset, after.length - tail);
+}
+
 export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
   const snapshot = useSnapshot();
   const doc = snapshot.document;
@@ -41,15 +51,27 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
   const sent = useRef(source);
   const pending = useRef<{ timer: number; flush(): void } | null>(null);
   const body = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<[number, number] | null>(null);
 
   // Adopt edits made elsewhere (sliders, bot turns, undo), but not the echo of our own.
   useEffect(() => {
     if (source !== sent.current) {
+      // The engine can touch the file being typed in (a tooth-count note), so the caret has to stay put.
+      const el = input.current;
+      if (el && el === document.activeElement) {
+        caret.current = [carried(el.value, source, el.selectionStart), carried(el.value, source, el.selectionEnd)];
+      }
       sent.current = source;
       setDraft(source);
       setRejected(null);
     }
   }, [source]);
+  useLayoutEffect(() => {
+    if (!caret.current) return;
+    input.current?.setSelectionRange(...caret.current);
+    caret.current = null;
+  }, [draft]);
   useLayoutEffect(() => {
     sent.current = source;
     setDraft(source);
@@ -167,6 +189,7 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
             );
           })}
           <textarea
+            ref={input}
             className="code-input"
             aria-label={`Edit ${file}`}
             spellCheck={false}

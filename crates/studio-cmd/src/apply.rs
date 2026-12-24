@@ -17,6 +17,18 @@ const POSITION_LIMIT: f64 = 100.0;
 const SCALE_MIN: f64 = 0.01;
 const SCALE_MAX: f64 = 20.0;
 
+const SAMPLE_PLATE_ASSET: &str = "assets/hero-lamp.jpg";
+pub(crate) const NOT_DRAGGABLE: &str = "can’t be dragged on the sample image";
+
+/// The lamp's viewport is a photograph with one cut-out part, its dial. Transforming any other
+/// part would move the data away from what is shown, so those transforms are refused.
+pub(crate) fn fixed_on_sample(store: &SceneStore, object: &SceneObject) -> bool {
+    store.settings.render_asset.as_deref() == Some(SAMPLE_PLATE_ASSET)
+        && object.id != "dimmer_dial"
+        && object.light.is_none()
+        && object.camera.is_none()
+}
+
 fn unit(name: &str, v: f64) -> Result<f64, CommandError> {
     range(name, v, 0.0, 1.0)
 }
@@ -61,7 +73,7 @@ fn modifier<'a>(object: &'a mut SceneObject, id: &str) -> Result<&'a mut Modifie
         .ok_or_else(|| CommandError::UnknownModifier(id.to_string()))
 }
 
-fn modifier_param(param: &str, value: f64) -> Result<f64, CommandError> {
+pub(crate) fn modifier_param(param: &str, value: f64) -> Result<f64, CommandError> {
     match param {
         "pitch_mm" => range(param, value, 0.0, 3.0),
         "depth_mm" => range(param, value, 0.0, 5.0),

@@ -140,6 +140,45 @@ export function NumberBox(props: NumberProps) {
   );
 }
 
+interface SegmentedProps {
+  label: string;
+  options: string[];
+  value: number;
+  disabled?: boolean;
+  onChange(value: number): void;
+}
+
+export function Segmented({ label, options, value, disabled, onChange }: SegmentedProps) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (!step || disabled) return;
+    event.preventDefault();
+    const next = (value + step + options.length) % options.length;
+    onChange(next);
+    (event.currentTarget.children[next] as HTMLElement).focus();
+  };
+  return (
+    <div className={`seg-row${disabled ? " disabled" : ""}`}>
+      <span className="sl-lbl">{label}</span>
+      <div className="seg-pills" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
+        {options.map((option, i) => (
+          <button
+            key={option}
+            role="radio"
+            aria-checked={i === value}
+            tabIndex={i === value ? 0 : -1}
+            disabled={disabled}
+            className={`seg-btn${i === value ? " active" : ""}`}
+            onClick={() => i !== value && onChange(i)}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange(on: boolean): void }) {
   return (
     <button

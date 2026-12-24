@@ -123,7 +123,7 @@ export function ModelsModal() {
               project.motion.json stores role profile IDs only · 0 secrets exposed
             </span>
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="btn" onClick={close}>
+              <button className="btn" onClick={dismiss}>
                 Cancel
               </button>
               <button

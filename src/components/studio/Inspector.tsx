@@ -1,16 +1,27 @@
 import { useCallback, useState } from "react";
-import { defaultParams, MODIFIER_LABELS, POSITION_LIMIT, SCALE_MAX, SCALE_MIN } from "../../engine/apply";
+import {
+  defaultParams,
+  fixedOnSample,
+  MODIFIER_LABELS,
+  NOT_DRAGGABLE,
+  POSITION_LIMIT,
+  SCALE_MAX,
+  SCALE_MIN,
+} from "../../engine/apply";
 import * as fmt from "../../engine/format";
 import type { Material, Modifier, ModifierKind, SceneObject, Vec3 } from "../../engine/types";
 import { selectedObject, useSnapshot, useStudio, type InspectorTab } from "../../store/studio";
-import { NumberBox, Slider, Toggle } from "../controls";
+import { NumberBox, Segmented, Slider, Toggle } from "../controls";
 import { Popover } from "../Popover";
 
 const TABS: InspectorTab[] = ["object", "material", "light", "render"];
 const AXES = ["x", "y", "z"] as const;
 
+const FIXED_HINT = `${NOT_DRAGGABLE[0].toUpperCase()}${NOT_DRAGGABLE.slice(1)}`;
+
 function TransformRows({ object }: { object: SceneObject }) {
   const dispatch = useStudio((s) => s.dispatch);
+  const fixed = fixedOnSample(useSnapshot().document, object);
   const rows = [
     { label: "Position", field: "position", decimals: 3, suffix: "", step: 0.01, min: -POSITION_LIMIT, max: POSITION_LIMIT },
     { label: "Rotation", field: "rotation", decimals: 1, suffix: "°", step: 1, min: undefined, max: undefined },
@@ -31,15 +42,17 @@ function TransformRows({ object }: { object: SceneObject }) {
                 decimals={row.decimals}
                 suffix={row.suffix}
                 step={row.step}
-                disabled={object.locked}
+                disabled={object.locked || fixed}
                 min={row.min}
                 max={row.max}
                 title={
                   object.locked
                     ? `${object.name} is locked`
-                    : row.min === undefined
-                      ? undefined
-                      : `${row.label}: ${row.min} to ${row.max}`
+                    : fixed
+                      ? FIXED_HINT
+                      : row.min === undefined
+                        ? undefined
+                        : `${row.label}: ${row.min} to ${row.max}`
                 }
                 onCommit={(v) => {
                   const next = [...object.transform[row.field]] as Vec3;
@@ -51,6 +64,7 @@ function TransformRows({ object }: { object: SceneObject }) {
           </div>
         </div>
       ))}
+      {fixed && <div className="insp-note">{FIXED_HINT}.</div>}
     </>
   );
 }
@@ -179,7 +193,6 @@ const PARAM_RANGES: Record<string, [number, number, number, string]> = {
   segments: [1, 12, 1, "Segments"],
   width_mm: [0, 4, 0.1, "Width mm"],
   levels: [0, 5, 1, "Levels"],
-  axis: [0, 2, 1, "Axis"],
   count: [1, 24, 1, "Count"],
   offset_mm: [0, 100, 1, "Offset mm"],
 };
@@ -231,6 +244,20 @@ function ModifierSection({ object }: { object: SceneObject }) {
           {open === m.id && (
             <div className="mod-params">
               {Object.entries(m.params).map(([param, value]) => {
+                if (param === "axis") {
+                  return (
+                    <Segmented
+                      key={param}
+                      label="Axis"
+                      options={["X", "Y", "Z"]}
+                      value={value}
+                      disabled={object.locked}
+                      onChange={(v) =>
+                        void dispatch({ type: "SetModifierParam", object: object.id, modifier: m.id, param, value: v })
+                      }
+                    />
+                  );
+                }
                 const [min, max, step, label] = PARAM_RANGES[param];
                 return (
                   <Slider

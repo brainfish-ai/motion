@@ -1,8 +1,9 @@
 //! The project session: branches, history, selection and transactional bot turns.
 
-use crate::apply::{apply, range};
+use crate::apply::{NOT_DRAGGABLE, apply, fixed_on_sample, range};
 use crate::command::{Command, CommandError};
 use crate::diff::{DiffLine, diff};
+use crate::modifiers;
 use crate::script::{self, Diagnostic, Value};
 use crate::verify::{VerifyReport, verify};
 use serde::{Deserialize, Serialize};
@@ -192,11 +193,15 @@ fn script_value_command(
 
 /// Stores a script and applies the bound values it now contains.
 fn update_script(store: &mut SceneStore, file: &str, source: &str) -> Result<(), CommandError> {
+    let before = store.clone();
     if !store.set_script(file, source.to_string()) {
         return Err(CommandError::UnknownScript(file.to_string()));
     }
     if !script::check_syntax(file, source).is_empty() {
         return Ok(());
+    }
+    if file == store.settings.main_script {
+        modifiers::read(store, before.script(file).unwrap_or(""), source)?;
     }
     for binding in store.settings.bindings.clone() {
         if binding.script != file {
@@ -212,6 +217,7 @@ fn update_script(store: &mut SceneStore, file: &str, source: &str) -> Result<(),
             script_value_command(store, &binding.target, &wanted)?;
         }
     }
+    script::sync(&before, store, Some(file));
     Ok(())
 }
 
@@ -233,7 +239,8 @@ fn edit(store: &mut SceneStore, command: &Command) -> Result<(String, Command), 
         ));
     }
     let applied = apply(store, command)?;
-    script::sync(&before, store);
+    script::sync(&before, store, None);
+    modifiers::sync(&before, store);
     Ok((applied.label, applied.inverse))
 }
 
@@ -506,6 +513,14 @@ impl Studio {
         for command in &request.commands {
             if !command.is_scene_edit() {
                 failure = Some("only scene edits can run inside a turn".to_string());
+                break;
+            }
+            if let Command::SetTransform { object, .. } = command
+                && let Some(object) = fork.object(object)
+                && !object.locked
+                && fixed_on_sample(&fork, object)
+            {
+                failure = Some(format!("`{}` {NOT_DRAGGABLE}", object.name));
                 break;
             }
             match edit(&mut fork, command) {

@@ -80,6 +80,7 @@ export function Outliner() {
           <div
             key={object.id}
             role="treeitem"
+            data-object={object.id}
             tabIndex={0}
             aria-selected={snapshot.selection === object.id}
             aria-expanded={parent ? !collapsed.has(object.id) : undefined}
@@ -95,8 +96,12 @@ export function Outliner() {
             onKeyDown={(e) => {
               if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                 e.preventDefault();
-                const row = e.key === "ArrowUp" ? "previousElementSibling" : "nextElementSibling";
-                (e.currentTarget[row] as HTMLElement | null)?.focus();
+                const sibling = e.key === "ArrowUp" ? "previousElementSibling" : "nextElementSibling";
+                const next = e.currentTarget[sibling] as HTMLElement | null;
+                if (next) {
+                  next.focus();
+                  void select(next.dataset.object!);
+                }
               }
               if (e.key === "Enter" || (e.key === " " && e.target === e.currentTarget)) {
                 e.preventDefault();

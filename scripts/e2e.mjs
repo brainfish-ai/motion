@@ -232,7 +232,9 @@ async function studio() {
 
 async function nodes() {
   await click(mode("Nodes"));
-  check("graph has ten nodes and nine edges", (await page.locator(".node").count()) === 10 && (await page.locator(".edges-svg path").count()) === 9);
+  // The seed's ten steps plus the Mirror added in Studio.
+  check("graph has eleven nodes and ten edges", (await page.locator(".node").count()) === 11 && (await page.locator(".edges-svg path").count()) === 10);
+  check("the added Mirror is a node", (await page.locator(".node", { hasText: "Mirror" }).count()) === 1);
 
   await click(button("BrushedMetal node"));
   check("node click highlights its block", (await text(".cl.active-line .tx")).startsWith("const brass"));
@@ -256,6 +258,9 @@ async function nodes() {
   await page.keyboard.type("60", { delay: 80 });
   await page.waitForTimeout(700);
   check("code edit updates the node", (await page.locator('[data-node="knurl"]').textContent()).includes("60"));
+  const typed = await editor.evaluate((el) => ({ text: el.value, caret: el.selectionStart }));
+  check("the tooth-count comment follows a typed edit", typed.text.includes("60-tooth radial cut"));
+  check("syncing the comment leaves the caret in place", typed.caret === typed.text.indexOf("teeth: ") + 9, String(typed.caret));
 
   await editor.evaluate((el) => {
     const at = el.value.indexOf("teeth: ") + 7;
@@ -591,8 +596,134 @@ async function createAndExport() {
   await page.keyboard.press("Escape");
 }
 
+/** True when the toast shares no pixels with any viewport readout on screen. */
+const toastClear = () =>
+  page.evaluate(() => {
+    const toast = document.querySelector(".toast")?.getBoundingClientRect();
+    if (!toast) return false;
+    return [...document.querySelectorAll(".vp-readout, .vp-live-badge, .vp-right-stats, .vp-cam-bottom")].every((el) => {
+      const r = el.getBoundingClientRect();
+      return toast.right <= r.left || toast.left >= r.right || toast.bottom <= r.top || toast.top >= r.bottom;
+    });
+  });
+
+async function modifiers() {
+  await open(page, "?project=rams-speaker-01&mode=studio");
+  await click(page.getByRole("treeitem", { name: /Perforated_Body/ }));
+  await click(button("+ Add"));
+  await click(page.locator(".menu-item", { hasText: "Mirror" }));
+  const block = page.locator(".mod-block", { hasText: "Mirror" });
+  const axis = page.getByRole("radiogroup", { name: "Axis" });
+  const header = () => block.locator(".m-meta").textContent();
+  const checked = (name) => attr(axis.getByRole("radio", { name }), "aria-checked");
+  check(
+    "Mirror picks its axis with X / Y / Z buttons",
+    (await axis.getByRole("radio").count()) === 3 && (await checked("X")) === "true" && (await header()) === "axis X" && (await block.getByRole("slider").count()) === 0,
+  );
+  await click(axis.getByRole("radio", { name: "Z" }));
+  check("picking an axis updates the header", (await header()) === "axis Z" && (await checked("Z")) === "true");
+  await page.keyboard.press("ArrowLeft");
+  await wait();
+  check("arrow keys move the axis", (await header()) === "axis Y");
+  await page.keyboard.press("ArrowRight");
+  await wait();
+
+  await click(mode("Code"));
+  const script = page.getByLabel("Edit speaker.scene.ts");
+  check("the Mirror is written to the script", (await script.inputValue()).includes('{ type: "mirror", axis: "z" }'));
+  await click(mode("Nodes"));
+  const node = page.locator(".node", { hasText: "Mirror" });
+  check("the Mirror appears in the node graph", (await node.count()) === 1 && (await node.textContent()).includes("Z"));
+
+  await click(mode("Studio"));
+  await click(block.locator(".mod-item"));
+  await click(block.getByRole("button", { name: "Remove" }));
+  await click(mode("Nodes"));
+  check("removing it clears the script and graph", !(await script.inputValue()).includes('"mirror"') && (await node.count()) === 0);
+}
+
+async function guards() {
+  await open(page, "?project=architectural-desk-lamp&mode=studio");
+  await click(page.getByRole("treeitem", { name: /Travertine_Base/ }));
+  const disabled = [];
+  for (const name of ["Position X", "Position Y", "Position Z", "Rotation X", "Scale Z"]) {
+    disabled.push(await page.getByLabel(name).isDisabled());
+  }
+  check("a part baked into the sample has no numeric transform", disabled.every(Boolean), disabled.join());
+  check("the inspector says why", (await text(".insp-note")).includes("Can’t be dragged on the sample image"));
+  await click(page.getByRole("treeitem", { name: /Dimmer_Dial_Knurled/ }));
+  check("the knob keeps numeric transforms", (await page.getByLabel("Position X").isEnabled()) && (await page.getByLabel("Scale Z").isEnabled()));
+
+  await click(mode("Bot"));
+  await say(page.getByLabel("Message Motion Bot"), "move the travertine base left");
+  const reply = await page.locator("[data-turn]").last().textContent();
+  check("the bot refuses to move a baked-in part", reply.includes("Nothing was changed") && reply.includes("sample image"), reply);
+
+  await click(mode("Studio"));
+  await click(page.getByRole("treeitem", { name: /Travertine_Base/ }));
+  await page.keyboard.press("ArrowDown");
+  await wait();
+  const stem = page.getByRole("treeitem", { name: /Stem_Tube/ });
+  check(
+    "ArrowDown in the outliner selects the next row",
+    (await attr(stem, "aria-selected")) === "true" && (await text(".sel-obj-name")) === "Stem_Tube" && (await stem.evaluate((el) => el === document.activeElement)),
+  );
+  await page.keyboard.press("ArrowUp");
+  await wait();
+  check("ArrowUp selects the row above", (await text(".sel-obj-name")) === "Travertine_Base");
+
+  const refuse = async () => {
+    await click(mode("Nodes"));
+    const editor = page.getByLabel("Edit lamp.scene.ts");
+    await editor.fill((await editor.inputValue()).replace("roughness: 0.24", "roughness: 0.3"));
+    await page.locator(".toast.error").waitFor();
+    await click(mode("Studio"));
+  };
+  await click(button("Lock Dimmer_Dial_Knurled"));
+  await refuse();
+  check("a locked edit raises a refusal toast", (await text(".toast.error")).includes("locked"));
+  await click(button("Unlock Dimmer_Dial_Knurled"));
+  check("unlocking dismisses it", (await page.locator(".toast").count()) === 0);
+  await click(button("Lock Dimmer_Dial_Knurled"));
+  await refuse();
+  await click(page.getByRole("treeitem", { name: /Stem_Tube/ }));
+  check("selecting something else dismisses it", (await page.locator(".toast").count()) === 0);
+
+  for (const [width, height] of [[1440, 900], [1280, 800], [1024, 700]]) {
+    await page.setViewportSize({ width, height });
+    for (const view of ["Bot", "Studio"]) {
+      await open(page, `?project=architectural-desk-lamp&mode=${view.toLowerCase()}`);
+      await click(button("Export"));
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.getByRole("dialog", { name: /^Export/ }).locator(".export-row").first().click(),
+      ]);
+      await download.delete();
+      await page.locator(".toast").waitFor();
+      check(`${width}×${height} ${view} toast clears the viewport readouts`, await toastClear());
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
+  const dialog = page.getByRole("dialog", { name: "Models & Providers" });
+  await click(dialog.getByRole("radio", { name: "Code Patch" }));
+  await click(dialog.getByRole("button", { name: "Cancel", exact: true }));
+  const confirm = page.getByRole("alertdialog");
+  check("footer Cancel asks before discarding edits", await confirm.isVisible());
+  await click(confirm.getByRole("button", { name: "Keep editing" }));
+  check("Keep editing returns to the sheet", (await confirm.count()) === 0 && (await dialog.isVisible()));
+  await click(dialog.getByRole("button", { name: "Cancel", exact: true }));
+  await click(confirm.getByRole("button", { name: "Discard changes" }));
+  check("Discard after Cancel closes the sheet", (await dialog.count()) === 0);
+  await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
+  await click(dialog.getByRole("button", { name: "Cancel", exact: true }));
+  check("Cancel with no edits closes at once", (await dialog.count()) === 0);
+}
+
 try {
-  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow]) {
+  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards]) {
     try {
       await step();
     } catch (error) {

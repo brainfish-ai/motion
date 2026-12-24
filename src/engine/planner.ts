@@ -1,6 +1,7 @@
 // Deterministic prompt-to-command rules, used when no model is configured. It only knows the
 // edits listed here and says so when a prompt asks for anything else.
 
+import { fixedOnSample } from "./apply";
 import type { Command, SceneDocument, SceneObject, Vec3 } from "./types";
 
 export interface Plan {
@@ -295,6 +296,34 @@ function sceneSteps(text: string, doc: SceneDocument): Step[] {
   return steps;
 }
 
+const TRANSFORM = /\b(move|rotate|scale|resize|shift|slide|nudge|tilt|spin|drag|reposition|enlarge|shrink|lift|raise|lower)\b/;
+const NOT_A_TRANSFORM = /roughness|metal|anisotropy|bump|colou?r|light|softbox|rim|\bao\b|exposure|intensity|kelvin|knurl|pitch|teeth|camera|lens/;
+
+/**
+ * A request to transform a part that is fixed in the sample image becomes a no-op transform,
+ * which the turn then refuses with the engine's message.
+ */
+function transformSteps(clause: string, doc: SceneDocument): Step[] {
+  if (!TRANSFORM.test(clause) || NOT_A_TRANSFORM.test(clause)) return [];
+  const part = doc.objects.find(
+    (o) =>
+      fixedOnSample(doc, o) &&
+      o.kind !== "root" &&
+      o.name
+        .toLowerCase()
+        .split("_")
+        .some((word) => new RegExp(`\\b${word}\\b`).test(clause)),
+  );
+  if (!part) return [];
+  return [
+    {
+      command: { type: "SetTransform", object: part.id, position: part.transform.position },
+      title: `Move ${part.name}`,
+      sentence: `left \`${part.name}\` where it is`,
+    },
+  ];
+}
+
 export function plan(prompt: string, doc: SceneDocument, selection: string | null): Plan {
   const selected = doc.objects.find((o) => o.id === selection);
   // Numbers keep their decimal point; sentence punctuation separates clauses.
@@ -307,6 +336,7 @@ export function plan(prompt: string, doc: SceneDocument, selection: string | nul
   const whole = prompt.toLowerCase();
   steps.push(...sceneSteps(whole, doc));
   for (const clause of clauses) {
+    steps.push(...transformSteps(clause, doc));
     steps.push(...knurlSteps(clause, doc));
     steps.push(...lightSteps(clause, doc));
     steps.push(...postSteps(clause, doc));

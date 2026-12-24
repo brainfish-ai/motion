@@ -1,8 +1,9 @@
 // In-memory project session for the browser preview. Mirrors crates/studio-cmd/src/engine.rs,
 // and both are tested against fixtures/.
 
-import { apply, CommandError, range } from "./apply";
+import { apply, CommandError, fixedOnSample, NOT_DRAGGABLE, range } from "./apply";
 import { diff } from "./diff";
+import { readModifiers, syncModifiers } from "./modifiers";
 import * as script from "./script";
 import type {
   BindingTarget,
@@ -115,8 +116,11 @@ function applyBound(doc: SceneDocument, target: BindingTarget, value: script.Bou
 function updateScript(doc: SceneDocument, file: string, source: string) {
   const target = doc.scripts.find((s) => s.name === file);
   if (!target) throw new CommandError(`unknown script \`${file}\``);
+  const before = structuredClone(doc);
+  const previous = target.source;
   target.source = source;
   if (script.checkSyntax(file, source).length) return;
+  if (file === doc.main_script) readModifiers(doc, previous, source);
   for (const binding of doc.bindings) {
     if (binding.script !== file) continue;
     const wanted = script.read(source, binding);
@@ -129,6 +133,7 @@ function updateScript(doc: SceneDocument, file: string, source: string) {
       throw error;
     }
   }
+  script.sync(before, doc, file);
 }
 
 /** The line of the value that makes this script edit unacceptable, if one value is at fault. */
@@ -158,6 +163,7 @@ export function edit(doc: SceneDocument, command: Command): { label: string; inv
   }
   const applied = apply(doc, command);
   script.sync(before, doc);
+  syncModifiers(before, doc);
   return applied;
 }
 
@@ -348,6 +354,12 @@ export class Studio {
         break;
       }
       try {
+        if (command.type === "SetTransform") {
+          const object = fork.objects.find((o) => o.id === command.object);
+          if (object && !object.locked && fixedOnSample(fork, object)) {
+            throw new CommandError(`\`${object.name}\` ${NOT_DRAGGABLE}`);
+          }
+        }
         const applied = edit(fork, command);
         ops.push(applied.label);
         inverse.unshift(applied.inverse);

@@ -585,7 +585,8 @@ button.status-pill:hover, button.brand-mark:hover { border-color: var(--line-str
 .toast {
   position: absolute;
   left: 50%;
-  bottom: 56px;
+  /* Clears the readouts along the bottom of the Bot viewport, which reach 82px up. */
+  bottom: 92px;
   transform: translateX(-50%);
   z-index: 70;
   display: flex;

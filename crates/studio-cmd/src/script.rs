@@ -57,7 +57,7 @@ impl Value {
 }
 
 /// Byte mask that is false inside comments and string contents.
-fn code_mask(source: &str) -> (Vec<bool>, Option<(usize, &'static str)>) {
+pub(crate) fn code_mask(source: &str) -> (Vec<bool>, Option<(usize, &'static str)>) {
     let bytes = source.as_bytes();
     let mut mask = vec![true; bytes.len()];
     let mut i = 0;
@@ -326,9 +326,54 @@ pub fn current(store: &SceneStore, target: &BindingTarget) -> Option<Value> {
     })
 }
 
-/// Rewrites every bound literal whose value changed between two stores.
-pub fn sync(before: &SceneStore, after: &mut SceneStore) {
+/// Keeps notes such as `48-tooth` beside a knurl in step with its tooth count.
+fn sync_notes(before: &SceneStore, after: &mut SceneStore) {
     for binding in after.settings.bindings.clone() {
+        if !matches!(&binding.target, BindingTarget::Modifier { param, .. } if param == "teeth") {
+            continue;
+        }
+        let Some(Value::Num(teeth)) = current(after, &binding.target) else {
+            continue;
+        };
+        if current(before, &binding.target).is_some_and(|old| old.same(&Value::Num(teeth))) {
+            continue;
+        }
+        let Some(source) = after.script(&binding.script) else {
+            continue;
+        };
+        let Some((start, end)) = find_block(source, &binding.block) else {
+            continue;
+        };
+        let (mask, _) = code_mask(source);
+        let mut out = source[..start].to_string();
+        let mut copied = start;
+        for (offset, word) in source[start..end].match_indices("-tooth") {
+            let at = start + offset;
+            let digits = source[copied..at]
+                .bytes()
+                .rev()
+                .take_while(u8::is_ascii_digit)
+                .count();
+            if digits == 0 || mask[at - digits] {
+                continue;
+            }
+            out.push_str(&source[copied..at - digits]);
+            out.push_str(&format::num(teeth, 0));
+            out.push_str(word);
+            copied = at + word.len();
+        }
+        out.push_str(&source[copied..]);
+        after.set_script(&binding.script, out);
+    }
+}
+
+/// Rewrites every bound literal whose value changed between two stores, except in the script
+/// named `typed`, which the user is editing.
+pub fn sync(before: &SceneStore, after: &mut SceneStore, typed: Option<&str>) {
+    for binding in after.settings.bindings.clone() {
+        if typed == Some(binding.script.as_str()) {
+            continue;
+        }
         let old = current(before, &binding.target);
         let Some(new) = current(after, &binding.target) else {
             continue;
@@ -342,4 +387,5 @@ pub fn sync(before: &SceneStore, after: &mut SceneStore) {
             after.set_script(&binding.script, patched);
         }
     }
+    sync_notes(before, after);
 }

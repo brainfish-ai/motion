@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import type { GraphEdge, GraphNode, PortKind } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { Scene } from "../viewport/Scene";
-import { edgePath, nodeObject, rowValue, type Point } from "./graph";
+import { deriveGraph, edgePath, nodeObject, rowValue, type Point } from "./graph";
 import { lineCount } from "../../engine/script";
 
 const COLORS: Record<PortKind, string> = {
@@ -145,7 +145,7 @@ interface Props {
 export function NodeGraph({ selected, onSelect, graphOnly, onToggleGraphOnly }: Props) {
   const snapshot = useSnapshot();
   const doc = snapshot.document;
-  const { nodes, edges } = doc.graph;
+  const { nodes, edges } = useMemo(() => deriveGraph(doc), [doc]);
   const select = useStudio((s) => s.select);
   const pane = useRef<HTMLElement>(null);
   const [revision, setRevision] = useState(0);
