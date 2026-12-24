@@ -70,6 +70,46 @@ npm run build -w @motion-sdk/docs    # static export; needs the wasm bundles fro
 npm run dev -w @motion-sdk/docs      # local site on port 5400
 ```
 
+## Publish a demo on /demos
+
+The demos on https://motionsdk.dev/demos are listed in `apps/docs/lib/demos.mjs`. To add one:
+
+1. Write the scene as a typed example in `examples/ts/<id>.ts`, with a default or `scene` export. It must validate with zero issues, like every example in `examples/`.
+2. Add an entry to `demos` in `apps/docs/lib/demos.mjs` with `id`, `title`, `category`, `description`, `href` and `poster`. If the scene file is not `examples/ts/<id>.ts`, set `file` to its path under `examples/ts/` without the `.ts`, for example `file: "cpp-styles/535-isometric-pixel"`. Set `aspect` for a portrait demo, and `caption` for text under the stage.
+3. Generate the scene JSON and source copy that the site serves:
+
+```
+node apps/docs/scripts/prepare.mjs
+```
+
+This writes `apps/docs/public/demos/<id>.json` and `<id>.ts.txt`. It also runs before dev and build.
+
+4. Render the poster. Run prepare first, then:
+
+```
+MOTION_SDK=target/release/motion-sdk npm run render-demos -w @motion-sdk/docs <id>
+```
+
+The poster is a looping GIF, or a WebP still at 2x the card size when `poster` ends in `.webp` and `still` gives the second to render. Commit the poster at the path in the entry, under `apps/docs/public/`.
+
+5. Make the sharing card:
+
+```
+cd apps/docs && node scripts/og-site.mjs <id>
+```
+
+This writes `apps/docs/public/og/demos/<id>.jpg`. Set `OG_CHROME` to a Chrome binary if Playwright's browser is not installed.
+
+6. Check it:
+
+```
+npm run check -w @motion-sdk/docs
+```
+
+`apps/docs/lib/demos.test.mjs` fails if demo ids repeat, if a live demo has no typed scene in `examples/ts/`, or if the poster, sharing card, video or music file is missing or empty.
+
+Film demos are for a scene too heavy for the live stage. Instead of a live scene, set `video: { src, poster, width, height }` to a committed MP4 and its still, plus `source` linking the scene on GitHub and `facts` listing how it was made. The card `poster` is a WebP still from the film, and the engine never loads for it. A film demo needs no `examples/ts/<id>.ts` file for the test above, but its video, video poster and sharing card must be committed.
+
 ## Size caps
 
 Every browser bundle has a hard cap in [`size-limit.json`](size-limit.json), and CI fails a build that goes over. **Do not raise a cap in a PR.** If your change needs more room, shrink something else, or open an issue to discuss it first. Maintainers decide cap changes.
