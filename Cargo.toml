@@ -42,7 +42,7 @@ color_quant = "2.0"
 openh264 = { version = "0.9.10", default-features = false }
 # Data parallelism for native tools only (loading, encoding, checks); never in the browser bundles.
 rayon = "1"
-taffy = { version = "0.16", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "taffy_tree"] }
+taffy = { version = "0.17", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "taffy_tree"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
