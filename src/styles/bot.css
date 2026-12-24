@@ -806,3 +806,20 @@
 @container (max-width: 760px) {
   .scope-bot .vp-cam-chip .num, .scope-bot .vp-cam-chip .num ~ *, .scope-bot .vp-cam-chip strong ~ span { display: none; }
 }
+
+/* ---- Generated asset card ---- */
+
+.scope-bot .asset-card { border-radius: 8px; border: 1px solid var(--line); background: #101114; overflow: hidden; }
+.scope-bot .asset-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #16171b; border-bottom: 1px solid var(--line-subtle); }
+.scope-bot .asset-kind { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-3); }
+.scope-bot .asset-kind strong { color: var(--ink-1); font-weight: 500; }
+.scope-bot .asset-status { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.scope-bot .asset-status.pass { color: var(--sage); }
+.scope-bot .asset-status.warn { color: var(--brass-bright); }
+.scope-bot .asset-status.fail { color: var(--rust); }
+.scope-bot .asset-body { display: flex; gap: 10px; padding: 10px; }
+.scope-bot .asset-thumb { width: 88px; height: 88px; flex-shrink: 0; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: #232427; }
+.scope-bot .asset-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-2); }
+.scope-bot .asset-path { font-family: var(--font-mono); font-size: 10px; color: var(--ink-1); overflow-wrap: anywhere; user-select: text; }
+.scope-bot .asset-note { color: var(--ink-3); overflow-wrap: anywhere; }
+.scope-bot .asset-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border-top: 1px solid var(--line-subtle); font-family: var(--font-mono); font-size: 10px; color: var(--ink-3); }

@@ -5,6 +5,7 @@ import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
 import type { McpInfo } from "../../transport/types";
 import { Toggle } from "../controls";
+import { Icon } from "../Icon";
 import { CardNumber, Select, useConnectionTest } from "./fields";
 
 interface Props {
@@ -149,6 +150,13 @@ export function ProviderPanel({ routing, onChange, id }: Props & { id: string })
           {test.button}
         </div>
         {test.note}
+        {provider.image_api && (
+          <p className="dialog-note">
+            Images are requested from{" "}
+            {provider.image_api.endpoint === "chat_completions" ? "/chat/completions" : "/images/generations"}. Testing
+            the connection checks the key and generates nothing.
+          </p>
+        )}
         <div className="field">
           <span className="f-lbl">Base URL</span>
           <input
@@ -169,6 +177,13 @@ export function ProviderPanel({ routing, onChange, id }: Props & { id: string })
             {provider.models.map((m) => (
               <span className="tag" key={m}>
                 {m}
+                <button
+                  className="tag-remove"
+                  aria-label={`Remove ${m}`}
+                  onClick={() => update({ models: provider.models.filter((x) => x !== m) })}
+                >
+                  <Icon name="close" />
+                </button>
               </span>
             ))}
           </div>
@@ -270,14 +285,17 @@ export function PermissionsPanel({ routing, onChange }: Props) {
     void transport.mcpInfo().then(setMcp);
   }, []);
   const rows = [
-    ["Network tools", "Models get no network tool in this build."],
+    [
+      "Network tools",
+      "Models get no general network access. Image requests go only to the Asset Generation endpoints you configure.",
+    ],
     ["Shell tools", "Models get no shell tool in this build."],
   ];
   return (
     <>
       <div className="sec-header">
         <span className="sec-title">Permissions &amp; MCP</span>
-        <span className="sec-sub">Models can only call the typed scene commands</span>
+        <span className="sec-sub">Models can call the typed scene commands and request images</span>
       </div>
       <div className="detail-panel fit">
         {rows.map(([title, sub]) => (

@@ -18,7 +18,8 @@ export function ModelsModal() {
   const notify = useStudio((s) => s.notify);
   const [draft, setDraft] = useState<Routing>(() => structuredClone(saved));
   const [section, setSection] = useState<Section>(() => useStudio.getState().modelsSection);
-  const [role, setRole] = useState<Role>("fast_coder");
+  const [role, setRole] = useState<Role>(() => useStudio.getState().modelsRole ?? "fast_coder");
+  useEffect(() => () => useStudio.setState({ modelsRole: null }), []);
   const sheet = useRef<HTMLDivElement>(null);
   const close = () => set({ modal: null });
   const [confirming, setConfirming] = useState(false);
@@ -106,7 +107,15 @@ export function ModelsModal() {
             </nav>
 
             <div className="s-main">
-              {section === "roles" && <RoleRouting routing={draft} active={role} onActive={setRole} onChange={setDraft} />}
+              {section === "roles" && (
+                <RoleRouting
+                  routing={draft}
+                  active={role}
+                  onActive={setRole}
+                  onChange={setDraft}
+                  onOpenProvider={(id) => setSection(`provider:${id}`)}
+                />
+              )}
               {section === "presets" && <PresetsPanel routing={draft} onChange={setDraft} />}
               {section === "custom" && (
                 <CustomEndpointPanel routing={draft} onChange={setDraft} onAdded={(id) => setSection(`provider:${id}`)} />

@@ -20,6 +20,8 @@ export interface Transport {
   undo(): Promise<Snapshot>;
   redo(): Promise<Snapshot>;
   botTurn(thread: string, prompt: string): Promise<Snapshot>;
+  /** A saved asset as a data URL, or `null` where none can be read. */
+  assetPreview(path: string): Promise<string | null>;
   createThread(title: string): Promise<{ id: string; snapshot: Snapshot }>;
   getRouting(): Promise<Routing>;
   saveRouting(routing: Routing): Promise<void>;

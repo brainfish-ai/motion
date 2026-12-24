@@ -43,6 +43,8 @@ export class TauriTransport implements Transport {
     });
   }
 
+  assetPreview = (path: string) => invoke<string>("asset_preview", { path }).catch(() => null);
+
   createThread = (title: string) => invoke<{ id: string; snapshot: Snapshot }>("create_thread", { title });
   getRouting = () => invoke<Routing>("get_routing");
   saveRouting = (routing: Routing) => invoke<void>("save_routing", { routing });

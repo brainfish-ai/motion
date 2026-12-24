@@ -400,6 +400,7 @@ export class Studio {
       diff: changes.lines,
       inverse,
       cost_usd: request.cost_usd ?? 0,
+      ...(request.assets?.length && { assets: request.assets }),
     };
     if (status === "applied" && changed) {
       this.history.record(turn.label, this.doc, { id: turn.id, before: "undone", after: "applied" });

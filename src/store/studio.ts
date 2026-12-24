@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { connectionKey, defaultRouting, type Routing } from "../agent/routing";
+import { connectionKey, defaultRouting, type Role, type Routing } from "../agent/routing";
 import type { Template } from "../engine/templates";
 import type { Command, SceneObject, Snapshot } from "../engine/types";
 import { transport } from "../transport";
@@ -32,6 +32,8 @@ interface State {
   busy: boolean;
   modal: Modal;
   modelsSection: "roles" | "permissions";
+  /** The role to show when Models opens, when a turn points at one. */
+  modelsRole: Role | null;
   popover: Popover;
   toast: Toast | null;
   inspectorTab: InspectorTab;
@@ -123,6 +125,7 @@ export const useStudio = create<State>((set, get) => {
     busy: false,
     modal: null,
     modelsSection: "roles",
+    modelsRole: null,
     popover: null,
     toast: null,
     inspectorTab: "material",

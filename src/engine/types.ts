@@ -241,6 +241,37 @@ export interface Turn {
   diff: DiffLine[];
   inverse: Command[];
   cost_usd?: number;
+  assets?: AssetStep[];
+}
+
+export type AssetKind =
+  | "albedo"
+  | "normal"
+  | "roughness"
+  | "metallic"
+  | "detail"
+  | "texture"
+  | "sky"
+  | "decal"
+  | "concept";
+
+export type AssetStatus = "generated" | "cached" | "needs_key" | "failed";
+
+/** An image requested during a bot turn. Mirrors `studio_cmd::AssetStep`. */
+export interface AssetStep {
+  kind: AssetKind;
+  prompt: string;
+  status: AssetStatus;
+  provider: string;
+  model: string;
+  /** Project-relative path under `assets/`. */
+  path: string | null;
+  width: number;
+  height: number;
+  /** `null` when the provider did not report a price. */
+  cost_usd: number | null;
+  latency_ms: number;
+  message: string | null;
 }
 
 export interface TurnRequest {
@@ -252,6 +283,7 @@ export interface TurnRequest {
   provider: string;
   verify_source: string;
   cost_usd?: number;
+  assets?: AssetStep[];
 }
 
 export interface Thread {

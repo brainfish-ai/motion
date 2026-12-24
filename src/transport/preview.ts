@@ -1,6 +1,7 @@
 // Browser preview: the whole session lives in memory. Nothing is sent over the network and no
 // API key is ever accepted here.
 
+import { assetIntent, previewAssetTurn } from "../agent/assets";
 import { defaultRouting, providerOf, restore, validate, type ConnectionReport, type Routing } from "../agent/routing";
 import { Studio } from "../engine/engine";
 import { sceneBundle } from "../engine/bundle";
@@ -99,6 +100,11 @@ export class PreviewTransport implements Transport {
   }
 
   async botTurn(thread: string, prompt: string) {
+    const image = assetIntent(prompt);
+    if (image) {
+      this.studio.runTurn(previewAssetTurn(await this.getRouting(), thread, prompt, image));
+      return this.studio.snapshot();
+    }
     const snapshot = this.studio.snapshot();
     const proposal = plan(prompt, snapshot.document, snapshot.selection);
     this.studio.runTurn({
@@ -112,6 +118,10 @@ export class PreviewTransport implements Transport {
       cost_usd: 0,
     });
     return this.studio.snapshot();
+  }
+
+  async assetPreview() {
+    return null;
   }
 
   async createThread(title: string) {
