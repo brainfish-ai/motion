@@ -21,12 +21,14 @@ const SCALE_MAX: f64 = 20.0;
 pub(crate) const NOT_DRAGGABLE: &str = "can’t be dragged on the sample image";
 
 /// A part baked into a pre-rendered sample picture cannot be transformed while the picture is
-/// shown, or the data would drift from what is seen. Once the scene holds real geometry the
-/// 3D viewport draws it, and everything can move.
+/// shown, or the data would drift from what is seen. Once the scene holds real geometry, SVG or
+/// text the viewport draws it, and everything can move.
 pub(crate) fn fixed_on_sample(store: &SceneStore, object: &SceneObject) -> bool {
     object.baked
         && store.settings.render_asset.is_some()
-        && store.objects().all(|o| o.geometry.is_none())
+        && store
+            .objects()
+            .all(|o| o.geometry.is_none() && o.svg.is_none() && o.text.is_none())
 }
 
 pub(crate) fn unit(name: &str, v: f64) -> Result<f64, CommandError> {
@@ -300,6 +302,11 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
                     props.iso = range("iso", *value, 50.0, 12800.0)?;
                     old
                 }
+                CameraParam::OrthoHeight => {
+                    let old = props.ortho_height.unwrap_or(4.0);
+                    props.ortho_height = Some(range("ortho_height", *value, 0.001, 200.0)?);
+                    old
+                }
             };
             Applied {
                 label: format!(
@@ -530,6 +537,10 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
         | Command::UndoAddMaterial { .. }
         | Command::RestoreObjects { .. }
         | Command::SetGeometry { .. }
+        | Command::SetSvg { .. }
+        | Command::SetText { .. }
+        | Command::SetNode2d { .. }
+        | Command::SetShots { .. }
         | Command::AddMaterial { .. }
         | Command::UpdateMaterial { .. }
         | Command::DeleteMaterial { .. }

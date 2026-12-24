@@ -16,10 +16,14 @@ const PREVIEW_CAMERA: &str = "preview_camera";
 /// Where a camera without a target is taken to look.
 const STAGE_CENTRE: [f64; 3] = [0.0, 0.35, 0.0];
 
-/// Whether there is anything to draw: the older samples are pictures with no 3D
-/// geometry behind them.
+/// Whether there is anything to draw: the older samples are pictures with no
+/// geometry, SVG or text behind them.
 pub fn drawable(doc: &Document) -> bool {
-    doc.render_asset.is_none() || doc.objects.iter().any(|o| o.geometry.is_some())
+    doc.render_asset.is_none()
+        || doc
+            .objects
+            .iter()
+            .any(|o| o.geometry.is_some() || o.svg.is_some() || o.text.is_some())
 }
 
 fn position_of(doc: &Document, object: &SceneObject) -> [f64; 3] {
@@ -60,11 +64,20 @@ fn stage_camera() -> SceneObject {
             target: Some(STAGE_CENTRE),
             near: None,
             far: None,
+            projection: None,
+            ortho_height: None,
         }),
         anchor: None,
         size_mm: None,
         diff_key: None,
         geometry: None,
+        svg: None,
+        text: None,
+        layer: None,
+        clip: None,
+        opacity: None,
+        color: None,
+        with_overrides: None,
         baked: false,
     }
 }

@@ -6,11 +6,27 @@ import { cross, dot, hitBox, isShown, project, ray, sub, worldMatrix, worldPoint
 import { geometryOf } from "./compile";
 import { extent } from "./geometry";
 
-/** World-space bounds of an object's drawn geometry. */
+/** World-space bounds of an object's drawn geometry, SVG, or text. */
 export function worldBounds(doc: SceneDocument, object: SceneObject): { min: Vec3; max: Vec3; corners: Vec3[] } | null {
   const shape = geometryOf(object);
-  if (!shape) return null;
-  const [lo, hi] = extent(shape);
+  let lo: Vec3;
+  let hi: Vec3;
+  if (shape) {
+    [lo, hi] = extent(shape);
+  } else if (object.svg) {
+    const w = object.svg.width ?? 2;
+    const h = w;
+    lo = [-w / 2, -h / 2, -0.02];
+    hi = [w / 2, h / 2, 0.02];
+  } else if (object.text) {
+    const size = object.text.size ?? 0.5;
+    const w = object.text.max_width ?? Math.max(1, object.text.content.length) * size * 0.55;
+    const d = (object.text.depth ?? 0.04) / 2;
+    lo = [-w / 2, -size * 0.75, -d];
+    hi = [w / 2, size * 0.75, d];
+  } else {
+    return null;
+  }
   const corners: Vec3[] = [];
   for (let i = 0; i < 8; i++) {
     const local: Vec3 = [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]];

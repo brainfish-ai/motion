@@ -52,10 +52,14 @@ function animate(object: SceneObject, material: Material | undefined, property: 
     object.transform = { ...t, scale: [value, value, value] };
   } else if (property.startsWith("scale.")) {
     object.transform = { ...t, scale: withAxis(t.scale, axis, value) };
+  } else if (property === "opacity") {
+    object.opacity = value;
   } else if (object.camera && property.startsWith("cam.target.")) {
     object.camera = { ...object.camera, target: withAxis(object.camera.target ?? [0, 0, 0], axis, value) };
-  } else if (object.camera && (property === "cam.focal_mm" || property === "cam.aperture")) {
-    object.camera = { ...object.camera, [property === "cam.focal_mm" ? "focal_mm" : "aperture"]: value };
+  } else if (object.camera && (property === "cam.focal_mm" || property === "cam.aperture" || property === "cam.ortho_height")) {
+    const key =
+      property === "cam.focal_mm" ? "focal_mm" : property === "cam.aperture" ? "aperture" : "ortho_height";
+    object.camera = { ...object.camera, [key]: value };
   } else if (object.camera && property === "dolly") {
     // A fraction of the way from the camera to what it looks at.
     const target = object.camera.target ?? [0, 0, 0];
@@ -80,6 +84,16 @@ export function evaluate(doc: SceneDocument, frame: number): SceneDocument {
   const clonedObjects = new Map<string, SceneObject>();
   const clonedMaterials = new Map<string, Material>();
   for (const track of doc.timeline.tracks) {
+    // SVG part targets (`node#part`) and engine-evaluated 2D tracks are driven inside the WASM engine.
+    if (
+      track.object.includes("#") ||
+      track.property === "trim_start" ||
+      track.property === "trim_end" ||
+      track.property === "morph" ||
+      track.property === "bend"
+    ) {
+      continue;
+    }
     const value = sampleKeys(track.keys, frame);
     if (value === null) continue;
     let object = clonedObjects.get(track.object);

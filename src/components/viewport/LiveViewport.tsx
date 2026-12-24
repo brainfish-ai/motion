@@ -115,13 +115,14 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
     const current = renderer.current;
     if (!current) return;
     current.update(scene);
+    current.seek(frame / Math.max(1, doc.timeline.fps || 24));
     let stale = false;
     setDrawing(true);
     void current.settled().then(() => !stale && setDrawing(false));
     return () => {
       stale = true;
     };
-  }, [scene, status]);
+  }, [scene, status, frame, doc.timeline.fps]);
 
   useEffect(() => {
     renderer.current?.wake(3);
@@ -135,6 +136,8 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
     fov: fittedFov(pose.focalMm, aspect, OUTPUT_ASPECT),
     width: size.w,
     height: size.h,
+    projection: free ? "perspective" : pose.projection,
+    orthoHeight: pose.orthoHeight,
   };
 
   const selected = evaluated.objects.find((o) => o.id === snapshot.selection);
@@ -253,7 +256,9 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
       {status === "loading" && <div className="live-status" role="status">Starting the 3D renderer…</div>}
       {status === "failed" && (
         <div className="live-status failed" role="alert">
-          The 3D view needs WebGL 2, which could not start. {problem}
+          {/webgl|context|adapter|gpu/i.test(problem ?? "")
+            ? `The 3D view needs WebGL 2, which could not start. ${problem}`
+            : `Scene could not start. ${problem ?? ""}`}
         </div>
       )}
       {status === "ready" && (library.missing.length > 0 || problem) && (

@@ -33,6 +33,9 @@ export function channels(doc: SceneDocument, object: SceneObject): Channel[] {
     out.push({ label: "Camera position", values: xyz("cam.pos", t.position) });
     out.push({ label: "Camera target", values: xyz("cam.target", object.camera.target ?? [0, 0, 0]) });
     out.push({ label: "Focal length", values: [["cam.focal_mm", object.camera.focal_mm]] });
+    if (object.camera.projection === "orthographic") {
+      out.push({ label: "Ortho height", values: [["cam.ortho_height", object.camera.ortho_height ?? 4.5]] });
+    }
     return out;
   }
   out.push({ label: "Position", values: xyz("pos", t.position) });
@@ -43,6 +46,17 @@ export function channels(doc: SceneDocument, object: SceneObject): Channel[] {
   }
   out.push({ label: "Rotation", values: xyz("rot", t.rotation) });
   out.push({ label: "Scale", values: [["scale", t.scale[0]]] });
+  out.push({ label: "Opacity", values: [["opacity", object.opacity ?? 1]] });
+  if (object.geometry?.type === "shape") {
+    const trim = object.geometry.trim ?? [0, 1];
+    out.push({ label: "Trim start", values: [["trim_start", trim[0]]] });
+    out.push({ label: "Trim end", values: [["trim_end", trim[1]]] });
+    out.push({ label: "Morph", values: [["morph", 0]] });
+  }
+  if (object.svg) {
+    out.push({ label: "Morph", values: [["morph", 0]] });
+    out.push({ label: "Bend", values: [["bend", 0]] });
+  }
   const material = doc.materials.find((m) => m.id === object.material);
   if (material) {
     out.push({ label: "Roughness", values: [["material.roughness", material.roughness]] });
@@ -209,6 +223,7 @@ export function Dopesheet() {
             <Icon name="repeat" />
           </button>
           <span>
+            {doc.shots?.length ? `${doc.shots.length} shot${doc.shots.length === 1 ? "" : "s"} · ` : ""}
             Frame {frame} / {timeline.frames}
           </span>
         </div>
@@ -218,9 +233,20 @@ export function Dopesheet() {
         <div className="tl-labels">
           <div className="tl-ruler-pad">CHANNEL</div>
           {timeline.tracks.map((track) => {
-            const object = objects.find((o) => o.id === track.object);
-            const icon = object?.light ? "sun" : object?.camera ? "camera" : "cube";
-            const selected = track.object === active;
+            const baseId = track.object.split("#")[0];
+            const object = objects.find((o) => o.id === baseId);
+            const icon = object?.light
+              ? "sun"
+              : object?.camera
+                ? "camera"
+                : object?.svg
+                  ? "svg"
+                  : object?.text
+                    ? "type"
+                    : object?.geometry?.type === "shape"
+                      ? "shape"
+                      : "cube";
+            const selected = baseId === active;
             // Long object names truncate; the channel stays readable.
             const [name, channel] =
               object && track.label.startsWith(`${object.name}.`)
@@ -233,7 +259,7 @@ export function Dopesheet() {
                 title={track.label}
                 onClick={() => {
                   setTrackId(track.id);
-                  void select(track.object);
+                  void select(baseId);
                 }}
               >
                 <Icon name={icon} style={{ color: selected ? "var(--brass)" : "var(--ink-3)" }} />

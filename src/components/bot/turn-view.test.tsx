@@ -72,4 +72,63 @@ describe("turn view", () => {
       expect(html).toContain(part);
     }
   });
+
+  it("renders SVG/2D thinking, tool-call cards, readable unsupported-field error, and inline preview", () => {
+    const live = applyEvents(liveTurn(2, "thread_main", "doc", "Create a 2D SVG intro with a wipe shot transition"), [
+      { at: 0, event: { type: "step_start", step: 0, provider: "mock", model: "mock-1" } },
+      { at: 100, event: { type: "thinking_delta", text: "Planning orthographic camera, SVG mark, text entrance, and clip reveal." } },
+      { at: 200, event: { type: "tool_start", id: "t1", name: "apply_scene_ops" } },
+      {
+        at: 300,
+        event: {
+          type: "tool_end",
+          id: "t1",
+          name: "apply_scene_ops",
+          ok: false,
+          summary: "AddObject: `html` nodes are not supported by the installed @motion-sdk/core 0.8.0 webgl WASM runtime",
+        },
+      },
+      { at: 400, event: { type: "tool_start", id: "t2", name: "apply_scene_ops" } },
+      {
+        at: 500,
+        event: {
+          type: "tool_end",
+          id: "t2",
+          name: "apply_scene_ops",
+          ok: true,
+          summary: "Applied SetActiveCamera, SetSvg, SetText, SetNode2d, SetShots",
+        },
+      },
+      { at: 600, event: { type: "tool_start", id: "t3", name: "render_preview" } },
+      {
+        at: 700,
+        event: {
+          type: "tool_end",
+          id: "t3",
+          name: "render_preview",
+          ok: true,
+          summary: "Rendered frame 24",
+          preview: { frame: 24, view: "camera", width: 960, height: 540, thumbnail: "data:image/png;base64,AA==" },
+        },
+      },
+      { at: 800, event: { type: "text_delta", text: "Added the SVG emblem, kinetic title, and wipe transition." } },
+    ]);
+    const html = renderToStaticMarkup(<LiveTurnView live={live} />);
+    expect(html).toContain("Thought briefly");
+    expect(html).toContain("Editing the scene");
+    expect(html).toContain("html` nodes are not supported");
+    expect(html).toContain("Applied SetActiveCamera, SetSvg, SetText, SetNode2d, SetShots");
+    expect(html).toContain("Rendering a preview");
+    expect(html).toContain('alt="Preview: Frame 24 · camera"');
+    expect(html).toContain("Added the SVG emblem, kinetic title, and wipe transition.");
+
+    // While reasoning streams before any tool or text arrives, thinking stays expanded.
+    const streaming = applyEvents(liveTurn(3, "thread_main", "doc", "Build SVG intro"), [
+      { at: 0, event: { type: "step_start", step: 0, provider: "mock", model: "mock-1" } },
+      { at: 100, event: { type: "thinking_delta", text: "Planning orthographic camera and SVG mark." } },
+    ]);
+    const streamingHtml = renderToStaticMarkup(<LiveTurnView live={streaming} />);
+    expect(streamingHtml).toContain("Thinking…");
+    expect(streamingHtml).toContain("Planning orthographic camera and SVG mark.");
+  });
 });

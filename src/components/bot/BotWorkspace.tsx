@@ -81,7 +81,9 @@ export function BotWorkspace() {
               <strong>{camera.name.replace(/_\d+mm$/, "")}</strong>
               <span style={{ color: "var(--ink-4)" }}>·</span>
               <span className="num" style={{ fontSize: 10.5 }}>
-                {focal}mm f/{camera.camera.aperture}
+                {camera.camera.projection === "orthographic"
+                  ? `ortho ${(camera.camera.ortho_height ?? 4.5).toFixed(1)}`
+                  : `${focal}mm f/${camera.camera.aperture}`}
               </span>
             </div>
           )}
@@ -89,9 +91,13 @@ export function BotWorkspace() {
           <div className="vp-stats-bar">
             <AxisWidget />
             <div className="vp-readout">
-              <span>Perspective</span>
+              <span>{camera?.camera?.projection === "orthographic" ? "Orthographic" : "Perspective"}</span>
               <span className="sep">·</span>
-              <span>{focal}mm</span>
+              <span>
+                {camera?.camera?.projection === "orthographic"
+                  ? `h=${(camera.camera.ortho_height ?? 4.5).toFixed(1)}`
+                  : `${focal}mm`}
+              </span>
               <span className="sep">·</span>
               <span>{doc.objects.length} objects</span>
               <span className="sep">·</span>

@@ -24,7 +24,7 @@ export const NOT_DRAGGABLE = "can’t be dragged on the sample image";
  * viewport draws it, and everything can move.
  */
 export const fixedOnSample = (doc: SceneDocument, object: SceneObject) =>
-  !!object.baked && doc.render_asset !== null && doc.objects.every((o) => !o.geometry);
+  !!object.baked && doc.render_asset !== null && doc.objects.every((o) => !o.geometry && !o.svg && !o.text);
 
 export const MODIFIER_LABELS: Record<ModifierKind, string> = {
   bevel: "Bevel",
@@ -194,9 +194,9 @@ export function apply(doc: SceneDocument, written: Command): Applied {
     case "SetCameraParam": {
       const object = editable(doc, command.camera);
       if (!object.camera) throw invalid(`\`${command.camera}\` is not a camera`);
-      const limits = { focal_mm: [10, 200], aperture: [1, 32], iso: [50, 12800] } as const;
+      const limits = { focal_mm: [10, 200], aperture: [1, 32], iso: [50, 12800], ortho_height: [0.001, 200] } as const;
       const [min, max] = limits[command.param];
-      const old = object.camera[command.param];
+      const old = command.param === "ortho_height" ? (object.camera.ortho_height ?? 4) : object.camera[command.param];
       object.camera[command.param] = range(command.param, command.value, min, max);
       return {
         label: `Set ${object.name} ${command.param} → ${fmt.num(command.value)}`,

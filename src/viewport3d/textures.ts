@@ -1,5 +1,6 @@
 // Loads bound project images and composites them into the maps the engine takes.
 
+import { isProceduralTexture } from "../engine/scene";
 import type { Material, SceneDocument } from "../engine/types";
 import { emptyLibrary, type MaterialMaps, type TextureLibrary } from "./compile";
 import { hex } from "./color";
@@ -142,11 +143,33 @@ async function average(url: string): Promise<string> {
   return hex(sum[0] / 128, sum[1] / 128, sum[2] / 128);
 }
 
+function decodeSvgDataUrl(url: string): string | null {
+  const comma = url.indexOf(",");
+  if (comma < 0) return null;
+  const header = url.slice(0, comma);
+  const body = url.slice(comma + 1);
+  if (header.includes(";base64")) {
+    const bin = atob(body.replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  try {
+    return decodeURIComponent(body);
+  } catch {
+    return body;
+  }
+}
+
 /** Every asset path and value the textures depend on, so unrelated edits don't reload them. */
 export function textureKey(doc: SceneDocument): string {
+  const svgPaths = doc.objects
+    .map((o) => o.svg?.src.trim())
+    .filter((s): s is string => !!s && !s.startsWith("<"));
   return JSON.stringify([
     doc.materials.map((m) => (m.textures ? [m.id, m.textures, m.decal_rect, m.textures.albedo || m.textures.decal ? m.base_color : ""] : 0)),
     doc.environment?.sky_asset ?? null,
+    svgPaths,
   ]);
 }
 
@@ -174,10 +197,20 @@ export async function prepareTextures(doc: SceneDocument, load: AssetLoader): Pr
   const bind = async (material: Material) => {
     const textures = material.textures!;
     const maps: MaterialMaps = {};
-    const [albedo, decal, normal, roughness, metallic] = await Promise.all(
-      [textures.albedo, textures.decal, textures.normal, textures.roughness, textures.metallic].map(source),
-    );
-    if (albedo || decal) {
+    const proceduralAlbedo = textures.albedo && isProceduralTexture(textures.albedo) ? textures.albedo.trim() : null;
+    const [albedo, decal, normal, roughness, metallic] = await Promise.all([
+      proceduralAlbedo ? Promise.resolve(null) : source(textures.albedo),
+      source(textures.decal),
+      source(textures.normal),
+      source(textures.roughness),
+      source(textures.metallic),
+    ]);
+    if (proceduralAlbedo && !decal) {
+      const name = `proc_${hash(proceduralAlbedo)}`;
+      library.textures[name] = { src: proceduralAlbedo, size: 512 };
+      maps.map = name;
+      maps.tinted = true;
+    } else if (albedo || decal) {
       const rect = material.decal_rect ?? DEFAULT_DECAL_RECT;
       const key = JSON.stringify([textures.albedo, textures.decal, rect, material.base_color]);
       maps.map = register("color", key, await cached(key, () => colourMap(material.base_color, albedo, decal, rect)));
@@ -191,7 +224,21 @@ export async function prepareTextures(doc: SceneDocument, load: AssetLoader): Pr
     library.materials.set(material.id, maps);
   };
 
-  await Promise.all(doc.materials.filter((m) => m.textures).map(bind));
+  const svgPaths = [...new Set(doc.objects.map((o) => o.svg?.src.trim()).filter((s): s is string => !!s && !s.startsWith("<")))];
+  const loadSvgs = Promise.all(
+    svgPaths.map(async (path) => {
+      const url = await source(path);
+      if (!url) return;
+      const markup = url.trim().startsWith("<") ? url : decodeSvgDataUrl(url);
+      if (markup && markup.includes("<svg") && markup.includes("</svg>")) {
+        library.svgs.set(path, markup);
+      } else {
+        library.missing.push(path);
+      }
+    }),
+  );
+
+  await Promise.all([...doc.materials.filter((m) => m.textures).map(bind), loadSvgs]);
   const skyPath = doc.environment?.sky_asset;
   const sky = await source(skyPath);
   if (sky) {

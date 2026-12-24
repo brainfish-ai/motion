@@ -3,18 +3,26 @@
 import { checkTransform, CommandError, editable, range, unit, type Applied } from "./apply";
 import * as fmt from "./format";
 import type {
+  ClipRect,
   Geometry,
   GeometryInput,
   Keyframe,
   Material,
   MaterialFields,
   ObjectKind,
+  Projection,
   SceneCommand,
   SceneDocument,
   SceneObject,
+  Shape2d,
+  Shot,
+  ShotCamera,
+  SvgProps,
+  TextProps,
   TextureSet,
   TextureSlot,
   Track,
+  Vec2,
   Vec3,
 } from "./types";
 
@@ -63,8 +71,567 @@ export function assetPath(path: string) {
   if (!ok) throw invalid(`\`${path}\` is not an image under the project's assets/ folder`);
 }
 
+/** An SVG file inside the project's `assets/` folder. */
+export function svgAssetPath(path: string) {
+  const ok =
+    path.length <= 200 &&
+    path.startsWith("assets/") &&
+    path
+      .slice("assets/".length)
+      .split("/")
+      .every((s) => s !== "" && s !== "." && s !== ".." && /^[A-Za-z0-9._ -]+$/.test(s)) &&
+    /\.svg$/i.test(path);
+  if (!ok) throw invalid(`\`${path}\` is not an .svg file under the project's assets/ folder`);
+}
+
+/** Procedural gradient or pattern strings evaluated by the engine. */
+export function isProceduralTexture(src: string): boolean {
+  const s = src.trim();
+  return (
+    s.endsWith(")") &&
+    (s.startsWith("linear-gradient(") ||
+      s.startsWith("radial-gradient(") ||
+      s.startsWith("paper(") ||
+      s.startsWith("watercolor(") ||
+      s.startsWith("bristle("))
+  );
+}
+
+function splitTopLevelCommas(input: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") {
+      if (depth === 0) throw invalid("unexpected `)` in procedural texture");
+      depth--;
+    } else if (ch === "," && depth === 0) {
+      parts.push(input.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  if (depth !== 0) throw invalid("unclosed `(` in procedural texture");
+  parts.push(input.slice(start).trim());
+  return parts;
+}
+
+const isHexColor = (tok: string) => /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(tok);
+const CSS_NAMED_COLORS = new Set([
+  "transparent",
+  "black",
+  "white",
+  "red",
+  "green",
+  "blue",
+  "yellow",
+  "cyan",
+  "magenta",
+  "aqua",
+  "fuchsia",
+  "gray",
+  "grey",
+  "silver",
+  "maroon",
+  "olive",
+  "lime",
+  "teal",
+  "navy",
+  "purple",
+  "orange",
+  "pink",
+  "brown",
+  "gold",
+  "coral",
+  "salmon",
+  "indigo",
+  "violet",
+  "beige",
+  "ivory",
+  "tan",
+  "khaki",
+  "crimson",
+  "tomato",
+  "skyblue",
+  "steelblue",
+  "slategray",
+  "slategrey",
+  "darkgray",
+  "darkgrey",
+  "lightgray",
+  "lightgrey",
+  "lightblue",
+  "darkblue",
+  "lightgreen",
+  "darkgreen",
+]);
+const isColorToken = (tok: string) =>
+  isHexColor(tok) || /^(?:rgb|rgba|hsl|hsla)\(.+\)$/.test(tok) || CSS_NAMED_COLORS.has(tok.toLowerCase());
+const isAngleToken = (tok: string) => /^-?\d+(?:\.\d+)?(?:deg|rad|turn|grad)$/.test(tok);
+const isDirectionToken = (tok: string) => /^to (?:top|bottom|left|right)(?: (?:top|bottom|left|right))?$/.test(tok);
+const isRadialPosition = (tok: string) => {
+  if (!tok.startsWith("at ")) return false;
+  const words = tok.slice(3).trim().split(/\s+/);
+  return (
+    words.length >= 1 &&
+    words.length <= 2 &&
+    words.every((w) => /^(?:left|right|top|bottom|center)$/.test(w) || /^-?\d+(?:\.\d+)?%?$/.test(w))
+  );
+};
+
+function checkColorStop(stop: string, full: string) {
+  if (!stop) throw invalid(`invalid gradient \`${full}\`: empty colour stop`);
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < stop.length; i++) {
+    const ch = stop[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    else if (/\s/.test(ch) && depth === 0) {
+      if (i > start) parts.push(stop.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (start < stop.length) parts.push(stop.slice(start));
+  if (!parts.length || !isColorToken(parts[0])) {
+    throw invalid(
+      `invalid gradient \`${full}\`: \`${stop}\` is not a valid colour stop; expected CSS like linear-gradient(90deg, #0a84ff, #ffffff00 80%) or radial-gradient(at 50% 50%, #fff, #0a84ff)`,
+    );
+  }
+  if (parts.length === 2 && !/^-?\d+(?:\.\d+)?(?:%|px)$/.test(parts[1])) {
+    throw invalid(`invalid gradient \`${full}\`: \`${parts[1]}\` is not a valid stop position`);
+  }
+  if (parts.length > 2) throw invalid(`invalid gradient \`${full}\`: unexpected extra token in stop \`${stop}\``);
+}
+
+export function checkProceduralTexture(src: string) {
+  const s = src.trim();
+  for (const kind of ["paper", "watercolor", "bristle"] as const) {
+    if (s.startsWith(`${kind}(`) && s.endsWith(")")) {
+      const inner = s.slice(kind.length + 1, -1);
+      const args = splitTopLevelCommas(inner);
+      if (args.length < 1 || args.length > 2 || !args[0]) {
+        throw invalid(`invalid pattern \`${s}\`: expected ${kind}(0.2) or ${kind}(0.2, 7)`);
+      }
+      const amount = Number(args[0]);
+      if (!Number.isFinite(amount)) {
+        throw invalid(
+          `invalid pattern \`${s}\`: \`${args[0]}\` is not a number (the amount, 0..1); expected ${kind}(0.2) or ${kind}(0.2, 7)`,
+        );
+      }
+      if (amount < 0 || amount > 1) throw invalid(`invalid pattern \`${s}\`: amount ${amount} is outside 0..1`);
+      if (args[1] !== undefined && (!/^\d+$/.test(args[1]) || Number(args[1]) > 0xffffffff)) {
+        throw invalid(`invalid pattern \`${s}\`: \`${args[1]}\` is not a whole-number seed (0..4294967295)`);
+      }
+      return;
+    }
+  }
+  if (s.startsWith("linear-gradient(") && s.endsWith(")")) {
+    const args = splitTopLevelCommas(s.slice("linear-gradient(".length, -1));
+    let stops = args;
+    if (args[0] && !isColorToken(args[0].split(/\s+/)[0] ?? "")) {
+      if (isAngleToken(args[0]) || isDirectionToken(args[0])) stops = args.slice(1);
+      else {
+        throw invalid(
+          `invalid gradient \`${s}\`: \`${args[0]}\`: expected an angle like \`90deg\` or a direction like \`to right\``,
+        );
+      }
+    }
+    if (stops.length < 2) throw invalid(`invalid gradient \`${s}\`: a gradient needs at least two colour stops`);
+    stops.forEach((stop) => checkColorStop(stop, s));
+    return;
+  }
+  if (s.startsWith("radial-gradient(") && s.endsWith(")")) {
+    const args = splitTopLevelCommas(s.slice("radial-gradient(".length, -1));
+    let stops = args;
+    if (args[0] && !isColorToken(args[0].split(/\s+/)[0] ?? "")) {
+      if (isRadialPosition(args[0])) stops = args.slice(1);
+      else throw invalid(`invalid gradient \`${s}\`: radial-gradient takes \`at X% Y%\` or a colour first`);
+    }
+    if (stops.length < 2) throw invalid(`invalid gradient \`${s}\`: a gradient needs at least two colour stops`);
+    stops.forEach((stop) => checkColorStop(stop, s));
+    return;
+  }
+  throw invalid(
+    `unsupported procedural texture \`${s}\`; use linear-gradient(...), radial-gradient(...), paper(0.2), watercolor(0.35) or bristle(0.5)`,
+  );
+}
+
+const ENGINE_EASINGS = new Set([
+  "linear",
+  "ease_in",
+  "ease_out",
+  "ease_in_out",
+  "hold",
+  "ease_in_sine",
+  "ease_out_sine",
+  "ease_in_out_sine",
+  "ease_in_quad",
+  "ease_out_quad",
+  "ease_in_out_quad",
+  "ease_in_cubic",
+  "ease_out_cubic",
+  "ease_in_out_cubic",
+  "ease_in_quart",
+  "ease_out_quart",
+  "ease_in_out_quart",
+  "ease_in_expo",
+  "ease_out_expo",
+  "ease_in_out_expo",
+  "ease_in_back",
+  "ease_out_back",
+  "ease_in_out_back",
+  "ease_out_elastic",
+  "ease_out_bounce",
+  "spring_gentle",
+  "spring_bouncy",
+  "spring_snappy",
+]);
+
+function checkEasingName(name: string, context: string) {
+  if (!ENGINE_EASINGS.has(name)) {
+    throw invalid(
+      `unknown ${context} easing \`${name}\`; use one of linear, ease_in, ease_out, ease_in_out, hold, ease_in_cubic, ease_out_cubic, ease_in_out_cubic, ease_in_sine, ease_out_sine, ease_in_out_sine, ease_in_quad, ease_out_quad, ease_in_out_quad, ease_in_quart, ease_out_quart, ease_in_out_quart, ease_in_expo, ease_out_expo, ease_in_out_expo, ease_in_back, ease_out_back, ease_in_out_back, ease_out_elastic, ease_out_bounce, spring_gentle, spring_bouncy or spring_snappy`,
+    );
+  }
+}
+
+function checkLayer(layer: number) {
+  if (!Number.isInteger(layer)) throw invalid(`layer must be a whole number (got ${layer})`);
+  range("layer", layer, -1000, 1000);
+}
+
+function collectSvgIdsAndCheck(src: string): Set<string> {
+  const stack: string[] = [];
+  const ids = new Set<string>();
+  let sawRoot = false;
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] !== "<") {
+      i++;
+      continue;
+    }
+    if (src.startsWith("<!--", i)) {
+      const end = src.indexOf("-->", i + 4);
+      if (end < 0) throw invalid("the SVG does not parse: unclosed XML comment");
+      i = end + 3;
+      continue;
+    }
+    if (src.startsWith("<?", i)) {
+      const end = src.indexOf("?>", i + 2);
+      if (end < 0) throw invalid("the SVG does not parse: unclosed XML declaration");
+      i = end + 2;
+      continue;
+    }
+    if (src.startsWith("<!", i)) {
+      const end = src.indexOf(">", i + 2);
+      if (end < 0) throw invalid("the SVG does not parse: unclosed declaration");
+      i = end + 1;
+      continue;
+    }
+    const closing = src[i + 1] === "/";
+    const start = i + (closing ? 2 : 1);
+    let j = start;
+    let quote: string | null = null;
+    while (j < src.length) {
+      const ch = src[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === "<") throw invalid("the SVG does not parse: unexpected `<` inside a tag (missing `>`)");
+      else if (ch === ">") break;
+      j++;
+    }
+    if (j >= src.length) throw invalid("the SVG does not parse: unclosed tag");
+    if (quote) throw invalid("the SVG does not parse: unclosed attribute quote");
+    let inner = src.slice(start, j).trim();
+    const selfClosing = !closing && inner.endsWith("/");
+    if (selfClosing) inner = inner.slice(0, -1).trimEnd();
+    const spaceAt = inner.search(/\s/);
+    const tag = spaceAt < 0 ? inner : inner.slice(0, spaceAt);
+    if (!tag) throw invalid("the SVG does not parse: empty tag name");
+    if (closing) {
+      if (stack.pop() !== tag) throw invalid(`the SVG does not parse: unexpected closing tag \`</${tag}>\``);
+    } else {
+      if (!sawRoot) {
+        if (tag !== "svg" && !tag.endsWith(":svg")) {
+          throw invalid(`the SVG does not parse: root element must be <svg>, found <${tag}>`);
+        }
+        sawRoot = true;
+      }
+      let k = spaceAt < 0 ? inner.length : spaceAt;
+      while (k < inner.length) {
+        while (k < inner.length && /\s/.test(inner[k])) k++;
+        if (k >= inner.length) break;
+        const anStart = k;
+        while (k < inner.length && !/\s/.test(inner[k]) && inner[k] !== "=") k++;
+        const attrName = inner.slice(anStart, k);
+        while (k < inner.length && /\s/.test(inner[k])) k++;
+        if (inner[k] !== "=") {
+          throw invalid(`the SVG does not parse: <${tag}> attribute \`${attrName}\` is missing a value`);
+        }
+        k++;
+        while (k < inner.length && /\s/.test(inner[k])) k++;
+        const q = inner[k];
+        if (q !== '"' && q !== "'") {
+          throw invalid(`the SVG does not parse: <${tag}> attribute \`${attrName}\` value must be quoted`);
+        }
+        k++;
+        const vStart = k;
+        while (k < inner.length && inner[k] !== q) k++;
+        if (k >= inner.length) {
+          throw invalid(`the SVG does not parse: <${tag}> attribute \`${attrName}\` has an unclosed quote`);
+        }
+        if (attrName === "id" && k > vStart) ids.add(inner.slice(vStart, k));
+        k++;
+      }
+      if (!selfClosing) stack.push(tag);
+    }
+    i = j + 1;
+  }
+  if (!sawRoot) throw invalid("the SVG does not parse: missing <svg> root element");
+  if (stack.length) throw invalid(`the SVG does not parse: unclosed tag \`<${stack[stack.length - 1]}>\``);
+  return ids;
+}
+
+function checkWithOverrides(withMap: Record<string, unknown>, svg?: SvgProps) {
+  let inlineIds: Set<string> | null = null;
+  const src = svg?.src.trim();
+  if (src?.startsWith("<")) {
+    try {
+      inlineIds = collectSvgIdsAndCheck(src);
+    } catch {
+      inlineIds = null;
+    }
+  }
+  for (const [part, val] of Object.entries(withMap)) {
+    if (!validPartId(part)) throw invalid(`\`with\` key \`${part}\` is not a valid SVG element id`);
+    if (!val || typeof val !== "object" || Array.isArray(val)) {
+      throw invalid(
+        `\`with.${part}\` must be a node-override object such as {"visible": false}, not ${JSON.stringify(val)}`,
+      );
+    }
+    if (inlineIds && !inlineIds.has(part)) {
+      throw invalid(`\`with\` names \`${part}\`, which is not an id in the SVG`);
+    }
+  }
+}
+
+const validPartId = (part: string) => /^[A-Za-z0-9_.-]{1,64}$/.test(part);
+
 function point(name: string, v: Vec3) {
   for (const c of v) range(name, c, -MAX_EXTENT, MAX_EXTENT);
+}
+
+function checkShape(s: Shape2d) {
+  const kinds =
+    Number(s.rect !== undefined) +
+    Number(s.circle !== undefined) +
+    Number(s.ellipse !== undefined) +
+    Number(s.polygon !== undefined) +
+    Number(s.bezier !== undefined) +
+    Number(s.line !== undefined);
+  if (kinds !== 1) {
+    throw invalid("a 2D shape needs exactly one of rect, circle, ellipse, polygon, bezier or line");
+  }
+  const size = (name: string, v: number) => range(name, v, 0.001, MAX_EXTENT);
+  const pt2 = (name: string, p: Vec2) => {
+    range(name, p[0], -MAX_EXTENT, MAX_EXTENT);
+    range(name, p[1], -MAX_EXTENT, MAX_EXTENT);
+  };
+  if (s.rect) {
+    size("shape rect width", s.rect[0]);
+    size("shape rect height", s.rect[1]);
+  }
+  if (s.circle !== undefined) size("shape circle radius", s.circle);
+  if (s.ellipse) {
+    size("shape ellipse rx", s.ellipse[0]);
+    size("shape ellipse ry", s.ellipse[1]);
+  }
+  for (const [name, pts, minLen] of [
+    ["polygon", s.polygon, 3],
+    ["bezier", s.bezier, 2],
+    ["line", s.line, 2],
+  ] as const) {
+    if (pts) {
+      if (pts.length < minLen || pts.length > 256) {
+        throw invalid(`shape ${name} needs ${minLen} to 256 points`);
+      }
+      pts.forEach((p) => pt2(`shape ${name}`, p));
+    }
+  }
+  if (s.radius !== undefined) range("shape radius", s.radius, 0, MAX_EXTENT);
+  if (s.stroke !== undefined) range("shape stroke", s.stroke, 0.0001, MAX_EXTENT);
+  if (s.trim) {
+    range("shape trim start", s.trim[0], 0, 1);
+    range("shape trim end", s.trim[1], 0, 1);
+  }
+  if (s.contours) {
+    if (s.contours.length > 64) throw invalid("shape contours holds at most 64 loops");
+    for (const c of s.contours) {
+      if (c.length < 2 || c.length > 256) throw invalid("each shape contour needs 2 to 256 points");
+      c.forEach((p) => pt2("shape contour", p));
+    }
+  }
+  if (s.morph) {
+    if (s.morph.length > 16) throw invalid("shape morph holds at most 16 targets");
+    for (const m of s.morph) {
+      if (m.length < 2 || m.length > 256) throw invalid("each shape morph target needs 2 to 256 points");
+      m.forEach((p) => pt2("shape morph", p));
+    }
+  }
+  if (s.taper) {
+    range("shape taper start", s.taper[0], 0, 1);
+    range("shape taper end", s.taper[1], 0, 1);
+  }
+  if (s.pressure) {
+    if (s.pressure.length > 256) throw invalid("shape pressure holds at most 256 values");
+    s.pressure.forEach((p) => range("shape pressure", p, 0, 4));
+  }
+  if (s.wobble !== undefined) range("shape wobble", s.wobble, 0, 1);
+}
+
+function checkSvg(svg: SvgProps) {
+  const trimmed = svg.src.trim();
+  if (!trimmed) {
+    throw invalid("svg.src is empty: supply inline <svg>...</svg> markup or an assets/*.svg path");
+  }
+  let inlineIds: Set<string> | null = null;
+  if (trimmed.startsWith("<")) {
+    if (!trimmed.includes("<svg") || !trimmed.includes("</svg>")) {
+      throw invalid("inline svg.src must contain both <svg ...> and </svg>");
+    }
+    inlineIds = collectSvgIdsAndCheck(trimmed);
+  } else {
+    svgAssetPath(trimmed);
+  }
+  if (svg.width !== undefined) range("svg width", svg.width, 0.001, MAX_EXTENT);
+  if (svg.anchor) {
+    range("svg anchor x", svg.anchor[0], -10, 10);
+    range("svg anchor y", svg.anchor[1], -10, 10);
+  }
+  if (svg.bones) {
+    for (const [name, bone] of Object.entries(svg.bones)) {
+      if (!validPartId(name)) throw invalid(`\`${name}\` is not a valid svg bone id`);
+      if (bone.pivot) {
+        range("bone pivot x", bone.pivot[0], -10000, 10000);
+        range("bone pivot y", bone.pivot[1], -10000, 10000);
+      }
+      if (bone.base) {
+        range("bone base x", bone.base[0], -10000, 10000);
+        range("bone base y", bone.base[1], -10000, 10000);
+      }
+      for (const j of bone.joints ?? []) {
+        range("bone joint x", j[0], -10000, 10000);
+        range("bone joint y", j[1], -10000, 10000);
+      }
+    }
+  }
+  if (svg.morph) {
+    for (const [part, targets] of Object.entries(svg.morph)) {
+      if (!validPartId(part)) throw invalid(`\`${part}\` is not a valid svg part id`);
+      if (inlineIds && !inlineIds.has(part)) throw invalid(`svg morph source \`${part}\` is not an id in the SVG`);
+      for (const t of targets) {
+        if (!validPartId(t)) {
+          throw invalid(`svg morph target \`${t}\` must be an element id in the SVG, not path data`);
+        }
+        if (inlineIds && !inlineIds.has(t)) throw invalid(`svg morph target \`${t}\` is not an id in the SVG`);
+      }
+    }
+  }
+}
+
+function checkText(t: TextProps) {
+  if (new TextEncoder().encode(t.content).length > 2000) throw invalid("text content is at most 2000 bytes");
+  if (t.size !== undefined) range("text size", t.size, 0.001, MAX_EXTENT);
+  if (t.max_width !== undefined) range("text max_width", t.max_width, 0.001, MAX_EXTENT);
+  if (t.depth !== undefined) range("text depth", t.depth, 0, MAX_EXTENT);
+  if (t.letter_spacing !== undefined) range("text letter_spacing", t.letter_spacing, -2, 2);
+  if (t.stroke) {
+    if (!Number.isFinite(t.stroke.width) || t.stroke.width <= 0 || t.stroke.width > MAX_EXTENT) {
+      throw invalid(`text stroke width must be greater than 0 and at most ${MAX_EXTENT} (got ${t.stroke.width})`);
+    }
+    if (t.stroke.color !== undefined) color("text stroke color", t.stroke.color);
+  }
+  if (t.animate_in) {
+    if (t.animate_in.start !== undefined) range("text animate_in start", t.animate_in.start, 0, MAX_FRAMES);
+    if (t.animate_in.stagger !== undefined) range("text animate_in stagger", t.animate_in.stagger, 0, 10);
+  }
+  if (t.dynamic) {
+    if ("counter" in t.dynamic) {
+      if (!Number.isFinite(t.dynamic.counter.to)) throw invalid("text counter `to` must be finite");
+      if (t.dynamic.counter.duration !== undefined) {
+        range("text counter duration", t.dynamic.counter.duration, 0, MAX_FRAMES);
+      }
+      if (t.dynamic.counter.decimals !== undefined) {
+        range("text counter decimals", t.dynamic.counter.decimals, 0, 8);
+      }
+      if (t.dynamic.counter.easing !== undefined) {
+        checkEasingName(t.dynamic.counter.easing, "text counter");
+      }
+    } else if ("scramble" in t.dynamic) {
+      if (t.dynamic.scramble.duration !== undefined) {
+        range("text scramble duration", t.dynamic.scramble.duration, 0, MAX_FRAMES);
+      }
+      if (t.dynamic.scramble.rate !== undefined) range("text scramble rate", t.dynamic.scramble.rate, 0.1, 240);
+      if (t.dynamic.scramble.glitch !== undefined) range("text scramble glitch", t.dynamic.scramble.glitch, 0, 1);
+    } else if ("swap" in t.dynamic) {
+      if (!t.dynamic.swap.words.length || t.dynamic.swap.words.length > 64) {
+        throw invalid("text swap needs 1 to 64 words");
+      }
+      if (t.dynamic.swap.every !== undefined) range("text swap every", t.dynamic.swap.every, 0.05, MAX_FRAMES);
+    }
+  }
+}
+
+function checkClip(clip: ClipRect) {
+  range("clip width", clip.rect[0], 0.001, MAX_EXTENT);
+  range("clip height", clip.rect[1], 0.001, MAX_EXTENT);
+  if (clip.radius !== undefined) range("clip radius", clip.radius, 0, MAX_EXTENT);
+  if (clip.offset) {
+    range("clip offset x", clip.offset[0], -MAX_EXTENT, MAX_EXTENT);
+    range("clip offset y", clip.offset[1], -MAX_EXTENT, MAX_EXTENT);
+  }
+}
+
+function checkShotCamera(cam: ShotCamera) {
+  if (cam.position) point("shot camera position", cam.position);
+  if (cam.target) point("shot camera target", cam.target);
+  if (cam.fov !== undefined) range("shot camera fov", cam.fov, 1, 170);
+  if (cam.focal_length !== undefined) range("shot camera focal_length", cam.focal_length, 10, 200);
+  if (cam.ortho_height !== undefined) range("shot camera ortho_height", cam.ortho_height, 0.001, 200);
+}
+
+function checkShots(shots: Shot[]) {
+  if (shots.length > 64) throw invalid("a scene holds at most 64 shots");
+  for (const shot of shots) {
+    range("shot duration", shot.duration, 0.05, MAX_FRAMES);
+    if (shot.camera) checkShotCamera(shot.camera);
+    if (shot.to) checkShotCamera(shot.to);
+    if (shot.easing !== undefined) checkEasingName(shot.easing, "shot");
+    if (shot.transition) {
+      const tr = shot.transition as Record<string, Record<string, unknown>>;
+      if ("dissolve" in tr || "dip" in tr) {
+        throw invalid(
+          "shot transitions `dissolve` and `dip` are not supported by @motion-sdk/core 0.8.0 webgl WASM; use flash, fade, wipe or whip",
+        );
+      }
+      const key = Object.keys(tr)[0];
+      const val = tr[key];
+      if (val) {
+        if (typeof val.color === "string") color("transition color", val.color);
+        if (typeof val.duration === "number") range("transition duration", val.duration, 0.01, 10);
+        if (typeof val.angle === "number") range(`${key} angle`, val.angle, -360, 360);
+        if (typeof val.distance === "number") range("whip distance", val.distance, 0, 10);
+      }
+    }
+    if (shot.motion_blur) {
+      if (shot.motion_blur.samples !== undefined) range("motion_blur samples", shot.motion_blur.samples, 2, 64);
+      if (shot.motion_blur.shutter !== undefined) range("motion_blur shutter", shot.motion_blur.shutter, 0, 1);
+    }
+  }
 }
 
 /** Fills the defaults the Rust core fills when it reads a geometry. */
@@ -98,6 +665,33 @@ export function normalizeGeometry(input: GeometryInput): Geometry {
         height: n("height", 6),
         radius: n("radius", 1.6),
       };
+    case "shape": {
+      const out: Shape2d = { type: "shape" };
+      for (const key of [
+        "rect",
+        "circle",
+        "ellipse",
+        "polygon",
+        "bezier",
+        "line",
+        "closed",
+        "radius",
+        "smooth",
+        "stroke",
+        "round",
+        "trim",
+        "contours",
+        "evenodd",
+        "morph",
+        "taper",
+        "pressure",
+        "wobble",
+        "seed",
+      ] as const) {
+        if (g[key] !== undefined) (out as unknown as Record<string, unknown>)[key] = structuredClone(g[key]);
+      }
+      return out;
+    }
     default:
       throw invalid(`unknown geometry \`${String(g.type)}\``);
   }
@@ -146,10 +740,15 @@ function checkGeometry(g: Geometry) {
       size("depth", g.depth);
       size("height", g.height);
       size("radius", g.radius);
+      return;
+    case "shape":
+      checkShape(g);
   }
 }
 
 const kindFor = (g: Geometry | undefined): ObjectKind => (g?.type === "cyclorama" ? "floor" : g ? "mesh" : "group");
+const kindForFull = (g: Geometry | undefined, svg: SvgProps | undefined, text: TextProps | undefined): ObjectKind =>
+  svg ? "svg" : text ? "text" : kindFor(g);
 
 const findObject = (doc: SceneDocument, id: string) => doc.objects.find((o) => o.id === id);
 const findMaterial = (doc: SceneDocument, id: string) => doc.materials.find((m) => m.id === id);
@@ -180,6 +779,13 @@ function checkObject(object: SceneObject) {
   validId(object.id);
   checkTransform(object.transform.position, object.transform.rotation, object.transform.scale);
   if (object.geometry) checkGeometry(object.geometry);
+  if (object.svg) checkSvg(object.svg);
+  if (object.text) checkText(object.text);
+  if (object.clip) checkClip(object.clip);
+  if (object.layer !== undefined) checkLayer(object.layer);
+  if (object.opacity !== undefined) unit("opacity", object.opacity);
+  if (object.color !== undefined) color("color", object.color);
+  if (object.with) checkWithOverrides(object.with, object.svg);
 }
 
 /** The object and everything parented to it, in outliner order. */
@@ -207,8 +813,8 @@ function remove(doc: SceneDocument, id: string, force: boolean): Applied {
   doc.objects = doc.objects.filter((o) => !ids.includes(o.id));
   const tracks = doc.timeline.tracks
     .map((track, index) => ({ index, track: structuredClone(track) }))
-    .filter((t) => ids.includes(t.track.object));
-  doc.timeline.tracks = doc.timeline.tracks.filter((t) => !ids.includes(t.object));
+    .filter((t) => ids.includes(t.track.object.split("#")[0]));
+  doc.timeline.tracks = doc.timeline.tracks.filter((t) => !ids.includes(t.object.split("#")[0]));
   const active = doc.active_camera ?? null;
   if (active !== null && ids.includes(active)) delete doc.active_camera;
   return { label: `Delete ${target.name}`, inverse: { type: "RestoreObjects", objects, tracks, active_camera: active } };
@@ -248,8 +854,13 @@ function setFields(material: Material, fields: MaterialFields) {
       }
       if (!path) delete set[slot];
       else {
-        assetPath(path);
-        set[slot] = path;
+        if (slot === "albedo" && isProceduralTexture(path)) {
+          checkProceduralTexture(path);
+          set[slot] = path.trim();
+        } else {
+          assetPath(path);
+          set[slot] = path;
+        }
       }
     }
     if (Object.keys(set).length) material.textures = set;
@@ -260,6 +871,10 @@ function setFields(material: Material, fields: MaterialFields) {
     fields.decal_rect.forEach((v) => unit("decal_rect", v));
     if (u1 <= u0 || v1 <= v0) throw invalid("decal_rect is [u0, v0, u1, v1] with u1 > u0 and v1 > v0");
     material.decal_rect = [u0, v0, u1, v1];
+  }
+  if (fields.unlit !== undefined) {
+    if (fields.unlit) material.unlit = true;
+    else delete material.unlit;
   }
 }
 
@@ -274,6 +889,8 @@ interface Aim {
   target?: Vec3;
   focal_mm?: number;
   aperture?: number;
+  projection?: Projection;
+  ortho_height?: number;
 }
 
 function applyAim(camera: SceneObject, aim: Aim) {
@@ -289,10 +906,17 @@ function applyAim(camera: SceneObject, aim: Aim) {
   }
   if (aim.focal_mm != null) props.focal_mm = range("focal_mm", aim.focal_mm, 10, 200);
   if (aim.aperture != null) props.aperture = range("aperture", aim.aperture, 1, 32);
+  if (aim.projection !== undefined) props.projection = aim.projection;
+  if (aim.ortho_height !== undefined) props.ortho_height = range("ortho_height", aim.ortho_height, 0.001, 200);
 }
 
 /** The range a keyed value may take, or `null` when the object has no such property. */
-export function propertyRange(object: SceneObject, property: string): [number, number] | null {
+export function propertyRange(object: SceneObject, property: string, isPart = false): [number, number] | null {
+  const camera = !isPart && !!object.camera;
+  const light = !isPart && !!object.light;
+  const material = !isPart && !!object.material;
+  const shape = !isPart && object.geometry?.type === "shape";
+  const svg = !!object.svg;
   const position: [number, number] = [-MAX_EXTENT, MAX_EXTENT];
   const rotation: [number, number] = [-1e6, 1e6];
   switch (property) {
@@ -310,32 +934,43 @@ export function propertyRange(object: SceneObject, property: string): [number, n
     case "scale.y":
     case "scale.z":
       return [0.01, 20];
+    case "opacity":
+      return !camera && !light ? [0, 1] : null;
+    case "trim_start":
+    case "trim_end":
+      return shape || svg ? [0, 1] : null;
+    case "morph":
+      return shape || svg ? [0, 100] : null;
+    case "bend":
+      return svg ? [-720, 720] : null;
     case "cam.pos.x":
     case "cam.pos.y":
     case "cam.pos.z":
     case "cam.target.x":
     case "cam.target.y":
     case "cam.target.z":
-      return object.camera ? position : null;
+      return camera ? position : null;
     case "cam.focal_mm":
-      return object.camera ? [10, 200] : null;
+      return camera ? [10, 200] : null;
     case "cam.aperture":
-      return object.camera ? [1, 32] : null;
+      return camera ? [1, 32] : null;
+    case "cam.ortho_height":
+      return camera ? [0.001, 200] : null;
     case "dolly":
-      return object.camera ? [-1, 4] : null;
+      return camera ? [-1, 4] : null;
     case "light.intensity":
     case "intensity":
-      return object.light ? [0, 10] : null;
+      return light ? [0, 10] : null;
     case "light.kelvin":
-      return object.light ? [1000, 12000] : null;
+      return light ? [1000, 12000] : null;
     case "material.roughness":
     case "material.metallic":
     case "material.opacity":
     case "material.clearcoat":
     case "material.transmission":
-      return object.material ? [0, 1] : null;
+      return material ? [0, 1] : null;
     case "material.emissive_intensity":
-      return object.material ? [0, 100] : null;
+      return material ? [0, 100] : null;
     default:
       return null;
   }
@@ -343,12 +978,20 @@ export function propertyRange(object: SceneObject, property: string): [number, n
 
 function setKeyframe(doc: SceneDocument, command: Extract<SceneCommand, { type: "SetKeyframe" }>): Applied {
   const { object_id: objectId, property, track_id: trackId } = command;
-  const object = findObject(doc, objectId);
-  if (!object) throw unknownObject(objectId);
-  const limits = propertyRange(object, property);
-  if (!limits) throw invalid(`\`${object.name}\` has no property \`${property}\``);
+  const hash = objectId.indexOf("#");
+  const baseId = hash >= 0 ? objectId.slice(0, hash) : objectId;
+  const part = hash >= 0 ? objectId.slice(hash + 1) : undefined;
+  const object = findObject(doc, baseId);
+  if (!object) throw unknownObject(baseId);
+  if (part !== undefined) {
+    if (!object.svg) throw invalid(`\`${objectId}\` targets a part, but \`${object.name}\` is not an SVG object`);
+    if (!validPartId(part)) throw invalid(`\`${part}\` is not a valid SVG part id`);
+  }
+  const limits = propertyRange(object, property, part !== undefined);
+  if (!limits) throw invalid(`\`${objectId}\` has no property \`${property}\``);
   range(property, command.value, limits[0], limits[1]);
   range("frame", command.frame, 0, MAX_FRAMES);
+  const labelOwner = part !== undefined ? `${object.name}#${part}` : object.name;
   const tracks = doc.timeline.tracks;
   const index = tracks.findIndex((t) =>
     trackId !== undefined ? t.id === trackId : t.object === objectId && t.property === property,
@@ -367,7 +1010,7 @@ function setKeyframe(doc: SceneDocument, command: Extract<SceneCommand, { type: 
   }
   const previous = found ? structuredClone(found) : null;
   const at = found ? index : tracks.length;
-  if (!found) tracks.push({ id, object: objectId, property, label: `${object.name}.${property}`, keys: [] });
+  if (!found) tracks.push({ id, object: objectId, property, label: `${labelOwner}.${property}`, keys: [] });
   const keys = tracks[at].keys;
   const key: Keyframe = { frame: command.frame, value: command.value };
   if (command.easing) key.easing = command.easing;
@@ -381,7 +1024,7 @@ function setKeyframe(doc: SceneDocument, command: Extract<SceneCommand, { type: 
     keys.splice(insert < 0 ? keys.length : insert, 0, key);
   }
   return {
-    label: `Key ${object.name} ${property} at frame ${fmt.num(command.frame)}`,
+    label: `Key ${labelOwner} ${property} at frame ${fmt.num(command.frame)}`,
     inverse: { type: "RestoreTrack", track_id: id, index: at, previous },
   };
 }
@@ -407,7 +1050,14 @@ export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
       freeObject(doc, command.id);
       const shape = command.geometry ? normalizeGeometry(command.geometry) : undefined;
       if (shape) checkGeometry(shape);
-      const object = blank(command.id, command.label, kindFor(shape));
+      if (command.svg) checkSvg(command.svg);
+      if (command.text) checkText(command.text);
+      if (command.clip) checkClip(command.clip);
+      if (command.layer !== undefined) checkLayer(command.layer);
+      if (command.opacity !== undefined) unit("opacity", command.opacity);
+      const checkedColor = command.color !== undefined ? color("color", command.color) : undefined;
+      if (command.with) checkWithOverrides(command.with, command.svg);
+      const object = blank(command.id, command.label, kindForFull(shape, command.svg, command.text));
       if (command.parent != null) {
         if (!findObject(doc, command.parent)) throw unknownObject(command.parent);
         object.parent = command.parent;
@@ -426,6 +1076,13 @@ export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
         object.material = command.material_id;
       }
       if (shape) object.geometry = shape;
+      if (command.svg) object.svg = structuredClone(command.svg);
+      if (command.text) object.text = structuredClone(command.text);
+      if (command.layer !== undefined) object.layer = command.layer;
+      if (command.clip) object.clip = structuredClone(command.clip);
+      if (command.opacity !== undefined) object.opacity = command.opacity;
+      if (checkedColor !== undefined) object.color = checkedColor;
+      if (command.with) object.with = structuredClone(command.with);
       object.visible = command.visible ?? true;
       object.locked = command.locked ?? false;
       doc.objects.push(object);
@@ -466,6 +1123,77 @@ export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
         target.kind = kindFor(shape);
       } else delete target.geometry;
       return { label: `Set ${target.name} geometry`, inverse: { type: "SetGeometry", id: command.id, geometry: previous } };
+    }
+    case "SetSvg": {
+      if (command.svg) checkSvg(command.svg);
+      const active = doc.active_camera ?? null;
+      const target = editable(doc, command.id);
+      if (target.light || target.camera || target.kind === "root") {
+        throw invalid(`\`${target.name}\` cannot hold an SVG`);
+      }
+      const previous = structuredClone(target);
+      if (command.svg) {
+        target.svg = structuredClone(command.svg);
+        target.kind = "svg";
+      } else delete target.svg;
+      return {
+        label: `Set ${target.name} SVG`,
+        inverse: { type: "RestoreObject", object: previous, active_camera: active },
+      };
+    }
+    case "SetText": {
+      if (command.text) checkText(command.text);
+      const active = doc.active_camera ?? null;
+      const target = editable(doc, command.id);
+      if (target.light || target.camera || target.kind === "root") {
+        throw invalid(`\`${target.name}\` cannot hold text`);
+      }
+      const previous = structuredClone(target);
+      if (command.text) {
+        target.text = structuredClone(command.text);
+        target.kind = "text";
+      } else delete target.text;
+      return {
+        label: `Set ${target.name} text`,
+        inverse: { type: "RestoreObject", object: previous, active_camera: active },
+      };
+    }
+    case "SetNode2d": {
+      if (command.layer !== undefined) checkLayer(command.layer);
+      if (command.clip) checkClip(command.clip);
+      if (command.opacity !== undefined) unit("opacity", command.opacity);
+      const checkedColor =
+        command.color === undefined ? undefined : command.color === "" ? null : color("color", command.color);
+      const active = doc.active_camera ?? null;
+      const target = editable(doc, command.id);
+      const previous = structuredClone(target);
+      if (command.layer !== undefined) target.layer = command.layer;
+      if (command.clear_clip) delete target.clip;
+      else if (command.clip) target.clip = structuredClone(command.clip);
+      if (command.opacity !== undefined) target.opacity = command.opacity;
+      if (checkedColor !== undefined) {
+        if (checkedColor === null) delete target.color;
+        else target.color = checkedColor;
+      }
+      if (command.with !== undefined) {
+        checkWithOverrides(command.with, target.svg);
+        if (Object.keys(command.with).length) target.with = structuredClone(command.with);
+        else delete target.with;
+      }
+      return {
+        label: `Update ${target.name} 2D properties`,
+        inverse: { type: "RestoreObject", object: previous, active_camera: active },
+      };
+    }
+    case "SetShots": {
+      checkShots(command.shots);
+      const previous = doc.shots ? structuredClone(doc.shots) : [];
+      if (command.shots.length) doc.shots = structuredClone(command.shots);
+      else delete doc.shots;
+      return {
+        label: `Set ${command.shots.length} shot${command.shots.length === 1 ? "" : "s"}`,
+        inverse: { type: "SetShots", shots: previous },
+      };
     }
     case "AddMaterial": {
       validId(command.id);

@@ -22,7 +22,11 @@ import {
   EnvironmentSection,
   GeometrySection,
   LightExtras,
+  Node2dSection,
+  Shape2dSection,
   SurfaceSection,
+  SvgSection,
+  TextSection,
 } from "./LiveSections";
 
 const TABS: InspectorTab[] = ["object", "material", "light", "render"];
@@ -521,7 +525,11 @@ function ObjectTab({ object }: { object: SceneObject }) {
           {live && <CameraExtras camera={object} />}
         </div>
       )}
-      {object.geometry && <GeometrySection object={object} />}
+      {object.geometry &&
+        (object.geometry.type === "shape" ? <Shape2dSection object={object} /> : <GeometrySection object={object} />)}
+      {object.svg && <SvgSection object={object} />}
+      {object.text && <TextSection object={object} />}
+      {live && !object.light && !object.camera && object.kind !== "root" && <Node2dSection object={object} />}
       {object.kind === "mesh" && !object.geometry && <ModifierSection object={object} />}
       {live && <DeleteSection object={object} />}
     </>

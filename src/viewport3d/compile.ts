@@ -1,7 +1,7 @@
 // Turns a scene document at one frame into the engine's scene description.
 
 import type { Scene } from "@motion-sdk/scene";
-import type { Geometry, LightProps, Material, SceneDocument, SceneObject, Shading, Vec3 } from "../engine/types";
+import type { Easing, Geometry, LightProps, Material, SceneDocument, SceneObject, Shading, Track, Vec3 } from "../engine/types";
 import { activeCamera, cameraPose, fittedFov, isShown, normalize, sub, worldPoint } from "./camera";
 import { kelvinHex } from "./color";
 import { engineGeometry } from "./geometry";
@@ -19,12 +19,20 @@ export interface MaterialMaps {
 export interface TextureLibrary {
   textures: Record<string, { src: string; size?: number }>;
   materials: Map<string, MaterialMaps>;
+  /** Resolved markup for project-relative `.svg` asset paths. */
+  svgs: Map<string, string>;
   sky: { name: string; average: string } | null;
   /** Asset paths that could not be read. */
   missing: string[];
 }
 
-export const emptyLibrary = (): TextureLibrary => ({ textures: {}, materials: new Map(), sky: null, missing: [] });
+export const emptyLibrary = (): TextureLibrary => ({
+  textures: {},
+  materials: new Map(),
+  svgs: new Map(),
+  sky: null,
+  missing: [],
+});
 
 export interface CompileOptions {
   /** Width over height of the canvas being drawn. */
@@ -81,9 +89,141 @@ export function geometryOf(object: SceneObject): Geometry | null {
   return null;
 }
 
-/** Whether the document is drawn by the live 3D viewport rather than a sample picture. */
+/** Whether the document is drawn by the live viewport rather than a sample picture. */
 export const usesLiveViewport = (doc: SceneDocument) =>
-  doc.render_asset === null || doc.objects.some((o) => o.geometry);
+  doc.render_asset === null || doc.objects.some((o) => o.geometry || o.svg || o.text);
+
+const ENGINE_SCALAR_PROPS = new Set(["trim_start", "trim_end", "morph", "bend"]);
+
+/** Whether the document relies on the engine's own timeline clock (shots, text animations, SVG parts or trim/morph/bend). */
+export const hasEngineAnimation = (doc: SceneDocument) =>
+  (doc.shots?.length ?? 0) > 0 ||
+  doc.objects.some((o) => o.text?.animate_in || o.text?.dynamic) ||
+  doc.timeline.tracks.some((t) => t.object.includes("#") || ENGINE_SCALAR_PROPS.has(t.property));
+
+function mapEasing(easing: string | undefined): unknown {
+  switch (easing) {
+    case undefined:
+    case "ease_in_out":
+      return "ease_in_out_cubic";
+    case "linear":
+      return "linear";
+    case "ease_in":
+      return "ease_in_cubic";
+    case "ease_out":
+      return "ease_out_cubic";
+    case "hold":
+      return { steps: 1 };
+    default:
+      return easing;
+  }
+}
+
+function safeTrackId(raw: string, used: Set<string>): string {
+  const base = raw.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 58) || "track";
+  let id = base;
+  let n = 2;
+  while (used.has(id)) id = `${base}_${n++}`;
+  used.add(id);
+  return id;
+}
+
+/** Converts document tracks that the WASM engine evaluates into the 0.8.0 `timeline.tracks` map. */
+export function compileEngineTracks(doc: SceneDocument): Record<string, Record<string, unknown>> {
+  const fps = Math.max(1, doc.timeline.fps || 24);
+  const out: Record<string, Record<string, unknown>> = {};
+  const used = new Set<string>();
+  const vecGroups = new Map<string, { target: string; prop: "position" | "rotation" | "scale"; tracks: { axis: 0 | 1 | 2 | "all"; track: Track }[] }>();
+
+  for (const track of doc.timeline.tracks) {
+    const isPart = track.object.includes("#");
+    if (ENGINE_SCALAR_PROPS.has(track.property) || (isPart && track.property === "opacity")) {
+      if (!track.keys.length) continue;
+      out[safeTrackId(track.id, used)] = {
+        target: track.object,
+        property: track.property,
+        keyframes: track.keys.map((k) => ({
+          t: Number((k.frame / fps).toFixed(4)),
+          value: k.value,
+          ...(k.easing ? { easing: mapEasing(k.easing) } : {}),
+        })),
+      };
+      continue;
+    }
+    if (!isPart) continue;
+    let prop: "position" | "rotation" | "scale" | null = null;
+    let axis: 0 | 1 | 2 | "all" = 0;
+    if (track.property.startsWith("pos.")) {
+      prop = "position";
+      axis = track.property.endsWith("x") ? 0 : track.property.endsWith("y") ? 1 : 2;
+    } else if (track.property.startsWith("rot.") || track.property === "rotation.z") {
+      prop = "rotation";
+      axis = track.property.endsWith("x") ? 0 : track.property.endsWith("y") ? 1 : 2;
+    } else if (track.property === "scale") {
+      prop = "scale";
+      axis = "all";
+    } else if (track.property.startsWith("scale.")) {
+      prop = "scale";
+      axis = track.property.endsWith("x") ? 0 : track.property.endsWith("y") ? 1 : 2;
+    }
+    if (!prop) continue;
+    const key = `${track.object}:${prop}`;
+    const group = vecGroups.get(key) ?? { target: track.object, prop, tracks: [] };
+    group.tracks.push({ axis, track });
+    vecGroups.set(key, group);
+  }
+
+  for (const [key, group] of vecGroups) {
+    const frames = [...new Set(group.tracks.flatMap((g) => g.track.keys.map((k) => k.frame)))].sort((a, b) => a - b);
+    if (!frames.length) continue;
+    const base: Vec3 = group.prop === "scale" ? [1, 1, 1] : [0, 0, 0];
+    const easeT = (t: number, easing: Easing | undefined) => {
+      switch (easing) {
+        case "linear":
+          return t;
+        case "hold":
+          return 0;
+        case "ease_in":
+          return t * t * t;
+        case "ease_out":
+          return 1 - (1 - t) ** 3;
+        case "ease_in_out":
+        default:
+          return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      }
+    };
+    const sample = (keys: Track["keys"], frame: number): number => {
+      if (frame <= keys[0].frame) return keys[0].value;
+      for (let i = 1; i < keys.length; i++) {
+        if (frame < keys[i].frame) {
+          const raw = (frame - keys[i - 1].frame) / (keys[i].frame - keys[i - 1].frame);
+          const t = easeT(raw, keys[i - 1].easing);
+          return keys[i - 1].value + (keys[i].value - keys[i - 1].value) * t;
+        }
+      }
+      return keys[keys.length - 1].value;
+    };
+    const keyframes = frames.map((frame) => {
+      const value: Vec3 = [...base];
+      let easing: Easing | undefined;
+      for (const { axis, track } of group.tracks) {
+        if (!track.keys.length) continue;
+        const v = sample(track.keys, frame);
+        if (axis === "all") value[0] = value[1] = value[2] = v;
+        else value[axis] = v;
+        const exact = track.keys.find((k) => Math.abs(k.frame - frame) < 1e-3);
+        if (exact?.easing && !easing) easing = exact.easing;
+      }
+      return {
+        t: Number((frame / fps).toFixed(4)),
+        value,
+        ...(easing ? { easing: mapEasing(easing) } : {}),
+      };
+    });
+    out[safeTrackId(key, used)] = { target: group.target, property: group.prop, keyframes };
+  }
+  return out;
+}
 
 export const backdropColor = (doc: SceneDocument) => {
   const floor = doc.objects.find((o) => o.kind === "floor");
@@ -107,6 +247,7 @@ function compileMaterial(material: Material, maps: MaterialMaps | undefined, ope
     out.emissive = material.emissive;
     out.emissive_intensity = material.emissive_intensity ?? 1;
   }
+  if (material.unlit) out.unlit = true;
   if (open) out.double_sided = true;
   if (maps?.map) out.map = { texture: maps.map };
   if (maps?.normal) {
@@ -182,7 +323,61 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     };
     if (object.parent && ids.has(object.parent)) node.parent = object.parent;
     if (!isShown(doc, object)) node.visible = false;
-    if (shape) {
+    if (object.layer !== undefined) node.layer = object.layer;
+    if (object.clip) node.clip = object.clip;
+    if (object.opacity !== undefined) node.opacity = object.opacity;
+    if (object.color) node.color = object.color;
+    if (object.with && Object.keys(object.with).length) node.with = object.with;
+    if (object.svg) {
+      const trimmed = object.svg.src.trim();
+      const markup = trimmed.startsWith("<") ? trimmed : library.svgs.get(trimmed);
+      if (markup) {
+        const svgOut: Record<string, unknown> = { ...object.svg, src: markup };
+        if (object.svg.material && !clay) {
+          const mat = doc.materials.find((m) => m.id === object.svg!.material);
+          if (mat) {
+            const maps = library.materials.get(mat.id);
+            const name = `m_${mat.id}`;
+            materials[name] = compileMaterial(mat, maps, true);
+            for (const texture of [maps?.map, maps?.normal, maps?.metalRough]) if (texture) usedTextures.add(texture);
+            svgOut.material = name;
+          }
+        }
+        node.svg = svgOut;
+      }
+    }
+    if (object.text) {
+      const textOut: Record<string, unknown> = { ...object.text };
+      if (object.text.dynamic && "counter" in object.text.dynamic && object.text.dynamic.counter.easing) {
+        textOut.dynamic = {
+          counter: {
+            ...object.text.dynamic.counter,
+            easing: mapEasing(object.text.dynamic.counter.easing),
+          },
+        };
+      }
+      if (object.text.material && !clay) {
+        const mat = doc.materials.find((m) => m.id === object.text!.material);
+        if (mat) {
+          const maps = library.materials.get(mat.id);
+          const name = `m_${mat.id}`;
+          materials[name] = compileMaterial(mat, maps, true);
+          for (const texture of [maps?.map, maps?.normal, maps?.metalRough]) if (texture) usedTextures.add(texture);
+          textOut.material = name;
+        }
+      } else if (object.material && !clay) {
+        const mat = doc.materials.find((m) => m.id === object.material);
+        if (mat) {
+          const maps = library.materials.get(mat.id);
+          const name = `m_${mat.id}`;
+          materials[name] = compileMaterial(mat, maps, true);
+          for (const texture of [maps?.map, maps?.normal, maps?.metalRough]) if (texture) usedTextures.add(texture);
+          textOut.material = name;
+        }
+      }
+      node.text = textOut;
+    }
+    if (shape && !object.svg && !object.text) {
       const built = engineGeometry(shape);
       const material = doc.materials.find((m) => m.id === object.material);
       let name = "m_default";
@@ -239,13 +434,19 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
   const pose = cameraPose(doc);
   const view = options.camera ?? pose;
   const outputAspect = options.outputAspect ?? 16 / 9;
-  const camera = {
+  const ortho = pose.projection === "orthographic" && !options.camera;
+  const camera: Record<string, unknown> = {
     position: view.position,
     target: view.target,
-    fov: Number(fittedFov(pose.focalMm, options.aspect, outputAspect).toFixed(4)),
     near: activeCamera(doc)?.camera?.near ?? 0.02,
     far: activeCamera(doc)?.camera?.far ?? 200,
   };
+  if (ortho) {
+    camera.projection = "orthographic";
+    camera.ortho_height = pose.orthoHeight ?? 4.5;
+  } else {
+    camera.fov = Number(fittedFov(pose.focalMm, options.aspect, outputAspect).toFixed(4));
+  }
 
   const effects = shading === "path_trace" && quality === "final";
   const post: Record<string, unknown> = {
@@ -263,7 +464,7 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     if (ao > 0) {
       post.ao = { strength: Math.min(2, ao * 2), radius: 0.2, contact_shadows: Math.min(1, ao), contact_length: 0.2 };
     }
-    if (pose.aperture <= 5.6 && !options.camera) {
+    if (pose.aperture <= 5.6 && !options.camera && !ortho) {
       const distance = Math.max(0.05, Math.hypot(...sub(view.position, view.target)));
       post.dof = { aperture: pose.aperture, distance: Number(distance.toFixed(4)), max_blur: 0.012 };
     }
@@ -290,7 +491,17 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
       };
     }
   }
-  return {
+  const engineTracks = compileEngineTracks(doc);
+  const duration =
+    hasEngineAnimation(doc) || Object.keys(engineTracks).length
+      ? Math.max(0.05, doc.timeline.frames / Math.max(1, doc.timeline.fps || 24))
+      : 1;
+  const timeline: Record<string, unknown> = {
+    duration,
+    autoplay: false,
+    ...(Object.keys(engineTracks).length ? { tracks: engineTracks } : {}),
+  };
+  const compiled: Record<string, unknown> = {
     textures,
     materials,
     nodes,
@@ -298,6 +509,12 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     environment: { background: { solid: clay ? "#2c2e33" : backdrop }, reflections: "studio" },
     lighting: { lights, shadows: { softness: 1.25, strength: 1 } },
     post,
-    timeline: { duration: 1, autoplay: false },
-  } as unknown as Scene;
+    timeline,
+  };
+  if (doc.shots?.length && !options.camera) {
+    compiled.shots = doc.shots.map((shot) =>
+      shot.easing ? { ...shot, easing: mapEasing(shot.easing) } : shot,
+    );
+  }
+  return compiled as unknown as Scene;
 }

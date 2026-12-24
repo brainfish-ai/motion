@@ -240,6 +240,10 @@ function build(shape: Geometry): Built {
     }
     case "cyclorama":
       return model(cycloramaSheet(shape.width, shape.depth, shape.height, shape.radius), "cyclorama", true);
+    case "shape": {
+      const { type: _, ...rest } = shape;
+      return { geometry: { shape: rest }, open: true };
+    }
   }
 }
 
@@ -287,6 +291,22 @@ export function extent(shape: Geometry): [[number, number, number], [number, num
         [-shape.width / 2, 0, -shape.depth * 0.35],
         [shape.width / 2, shape.height, shape.depth * 0.65],
       ];
+    case "shape": {
+      const pad = (shape.stroke ?? 0) / 2;
+      if (shape.rect) return sym(shape.rect[0] / 2 + pad, shape.rect[1] / 2 + pad, 0.02);
+      if (shape.circle != null) return sym(shape.circle + pad, shape.circle + pad, 0.02);
+      if (shape.ellipse) return sym(shape.ellipse[0] + pad, shape.ellipse[1] + pad, 0.02);
+      const pts = shape.polygon ?? shape.bezier ?? shape.line;
+      if (pts?.length) {
+        const xs = pts.map((p) => p[0]);
+        const ys = pts.map((p) => p[1]);
+        return [
+          [Math.min(...xs) - pad, Math.min(...ys) - pad, -0.02],
+          [Math.max(...xs) + pad, Math.max(...ys) + pad, 0.02],
+        ];
+      }
+      return sym(0.5, 0.5, 0.02);
+    }
   }
 }
 
@@ -310,5 +330,7 @@ export function triangles(shape: Geometry): number {
       return (cleanProfile(shape.points).length - 1) * shape.segments * 2;
     case "cyclorama":
       return 52 * CYCLORAMA_COLUMNS * 2;
+    case "shape":
+      return shape.rect ? 2 : shape.circle != null || shape.ellipse ? 64 : 32;
   }
 }
