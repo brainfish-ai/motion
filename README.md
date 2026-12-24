@@ -76,7 +76,7 @@ and no picture behind it.
 - **Export**: a PNG of the current frame, or a video of the timeline at 720p or 1080p.
 
 The bot does the same with typed commands: it can generate maps, build and light the scene, key
-the camera and objects, and, when a vision model is assigned, check one rendered frame.
+the camera and objects, and check rendered frames.
 
 ### Recording from the command line
 
@@ -107,6 +107,28 @@ The settings below are in the `harness` section of
   anything you send is read at the next step.
 - **Project notes**: the bot saves lasting preferences to `.motion/notes.md` in the project and
   reads them in later sessions. Keys and tokens are removed before saving.
+
+## Models and providers
+
+Each role has its own provider, model and fallbacks. **Active provider** in Models & Providers
+(`active_provider` in the routing) instead routes every role through one provider: a role then
+uses that provider's `role_models` entry, whose first model is primary and whose others are its
+only fallbacks. A provider without an entry for a chat role serves it with its first listed
+model; an empty list leaves the role unassigned there. Anthropic, Google, OpenAI and xAI map no
+image model, so image requests need another active provider. A preset returns to per-role routing.
+
+While a turn runs, the chat shows the reply, the tool steps and the model's reasoning as they
+arrive. Anthropic and Gemini only send readable reasoning when asked, which their
+`show_thinking` setting does whenever an effort is sent; OpenAI-compatible endpoints stream
+`reasoning_content`, `reasoning` or `reasoning_details` where they offer it. OpenAI does not.
+
+The bot can look at its own work with `render_preview`: a still at any frame from the scene
+camera or a hero, front, side, top or detail view, limited by `render_preview` in the routing
+(1600 px longest edge and 400 KB by default, three a turn). `tool_result_images` says whether
+a provider takes the picture inside the tool result (`inline`), in the next user message
+(`follow_up`, the default) or not at all. A model listed in `models_without_vision` gets the
+vision reviewer's words instead. When the editing model has seen a preview after its last
+edit, the separate vision review is skipped.
 
 ## Image assets
 
@@ -194,8 +216,8 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
 - Keys are written to and read from the OS keychain by the Rust side only. They are bound to the
   endpoint host, never logged, and never stored in a project.
 - Endpoints must use HTTPS, or HTTP on localhost.
-- Models can send typed scene commands and request images, and a vision model can be sent one
-  rendered frame. Their only file access is the project's notes file. They have no shell or
+- Models can send typed scene commands and request images, and the editing model or a vision
+  model can be sent rendered frames of the scene. Their only file access is the project's notes file. They have no shell or
   general network tools, and do not choose where an image is sent or saved. Image requests go only to the
   configured Asset Generation endpoints. An image a provider returns by link is fetched over
   HTTPS (or from localhost) without your key.
