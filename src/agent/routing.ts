@@ -71,7 +71,8 @@ export const ROLES: Role[] = ["planner", "fast_coder", "vision_reviewer", "asset
 
 export function defaultRouting(): Routing {
   // Presets, short labels and superseded roles are read from the shipped file, never saved.
-  const { presets: _presets, short_labels: _short, superseded_roles: _old, ...routing } = structuredClone(defaults);
+  const { presets: _presets, short_labels: _short, model_names: _names, superseded_roles: _old, ...routing } =
+    structuredClone(defaults);
   return routing as unknown as Routing;
 }
 
@@ -86,7 +87,7 @@ export function chain(routing: Routing, role: Role): ModelRef[] {
 /** A tested connection counts only for the endpoint it was tested against. */
 export const connectionKey = (routing: Routing, id: string) => `${id}@${providerOf(routing, id)?.base_url}`;
 
-const SHIPPED_LABELS: Record<string, string> = defaults.model_labels;
+const SHIPPED_LABELS: Record<string, string> = { ...defaults.model_names, ...defaults.model_labels };
 const SHORT_LABELS: Record<string, string> = defaults.short_labels;
 
 export function modelName(model: string, labels: Record<string, string> = SHIPPED_LABELS): string {
