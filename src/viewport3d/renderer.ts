@@ -37,12 +37,17 @@ export function diffScene(before: SceneRecord, after: SceneRecord): PatchOp[] {
 }
 
 /** Content the engine must fetch before a frame is complete. */
-function assetsOf(scene: SceneRecord) {
-  const textures = Object.entries((scene.textures ?? {}) as Record<string, { src: string }>).map(([name]) => name);
+export function assetsOf(scene: SceneRecord) {
+  const all = Object.entries((scene.textures ?? {}) as Record<string, { src: string; size?: number }>);
+  // The engine draws gradients itself, so they never count as loaded.
+  const images = all.filter(([, texture]) => !/^(linear|radial)-gradient\(/.test(texture.src));
+  const textures = images.map(([name]) => name);
+  const large = images.filter(([, texture]) => (texture.size ?? 0) > 1024).map(([name]) => name);
+  const edge = Math.max(0, ...images.map(([, texture]) => texture.size ?? 0));
   const models = Object.values((scene.nodes ?? {}) as Record<string, { mesh?: { geometry?: { model?: { src: string } } } }>)
     .map((n) => n.mesh?.geometry?.model?.src)
     .filter((src): src is string => !!src);
-  return { textures, models };
+  return { textures, models, large, edge };
 }
 
 /** Frames to wait for images and meshes before drawing without them. */
@@ -66,6 +71,10 @@ export class SceneRenderer {
   private captures: ((url: string) => void)[] = [];
   private errors = 0;
   private waited = 0;
+  /** Downloads the engine repeats after the edge its large textures share grows. */
+  private reloads = 0;
+  private edge = 0;
+  private readonly large = new Set<string>();
   private gpu = "";
   private destroyed = false;
 
@@ -109,7 +118,12 @@ export class SceneRenderer {
   }
 
   private track(scene: SceneRecord) {
-    const { textures, models } = assetsOf(scene);
+    const { textures, models, large, edge } = assetsOf(scene);
+    if (edge > this.edge) {
+      this.reloads += this.large.size;
+      this.edge = edge;
+    }
+    large.forEach((t) => this.large.add(t));
     textures.forEach((t) => this.textures.add(t));
     models.forEach((m) => this.models.add(m));
   }
@@ -117,7 +131,7 @@ export class SceneRenderer {
   /** False once everything arrived, or a load failed and will not arrive. */
   private get loading() {
     if (this.errors > 0 || this.waited > MAX_WAIT_FRAMES) return false;
-    return this.player.texturesLoaded < this.textures.size || this.player.modelsLoaded < this.models.size;
+    return this.player.texturesLoaded < this.textures.size + this.reloads || this.player.modelsLoaded < this.models.size;
   }
 
   private onFrame() {
