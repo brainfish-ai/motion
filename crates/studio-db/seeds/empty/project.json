@@ -175,7 +175,7 @@
         },
         "camera": {
           "focal_mm": 50,
-          "aperture": 4,
+          "aperture": 8,
           "iso": 100,
           "target": [
             0,

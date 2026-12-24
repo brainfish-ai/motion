@@ -123,7 +123,10 @@ describe("scene compilation", () => {
     expect(scene.materials.m_bottle_mat_1).toMatchObject({ color: "#2f5d46", clearcoat: 1 });
     expect(scene.lighting.lights.softbox_key.spot.cast_shadows).toBe(true);
     expect(scene.camera.target).toEqual([0, 0.45, 0]);
-    expect(scene.post.dof.aperture).toBe(4);
+    expect(scene.post.dof).toBeUndefined();
+    const shallow = run(studio, [{ type: "SetCameraParam", camera: "camera_hero", param: "aperture", value: 2.8 }]);
+    const focused = compileScene(shallow, { aspect: 16 / 9 }) as unknown as Record<string, any>;
+    expect(focused.post.dof.aperture).toBe(2.8);
     const preview = compileScene(studio.document, { aspect: 1, quality: "preview" }) as unknown as Record<string, any>;
     expect(preview.post.dof).toBeUndefined();
     expect(preview.post.msaa).toBe(1);

@@ -238,7 +238,7 @@ export function Launcher() {
       </main>
 
       <footer className="launcher-foot">
-        <span>{isDesktop ? "Sample renderer · Keys in OS keychain" : "Browser preview · Sample renderer"}</span>
+        <span>{isDesktop ? "Live 3D renderer · Keys in OS keychain" : "Browser preview · Live 3D renderer"}</span>
         <span>{folder ?? DEFAULT_FOLDER} · Local-first · 0 telemetry</span>
       </footer>
     </div>
