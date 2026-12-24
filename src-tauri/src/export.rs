@@ -78,7 +78,107 @@ pub fn free_file(dir: &Path, name: &str, extension: &str) -> PathBuf {
     candidate
 }
 
-fn ffmpeg_args(frames: &Path, fps: u32, out: &Path) -> Vec<std::ffi::OsString> {
+const SUPPORTED_AUDIO_EXTS: [&str; 4] = ["mp3", "wav", "m4a", "aac"];
+
+/// Optional audio track and beat-marker metadata for MP4 export.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AudioOptions {
+    pub path: PathBuf,
+    #[serde(default)]
+    pub fade_in_sec: f64,
+    #[serde(default = "default_fade_out")]
+    pub fade_out_sec: f64,
+    #[serde(default = "default_volume")]
+    pub volume: f64,
+    #[serde(default)]
+    pub beat_markers_sec: Vec<f64>,
+}
+
+fn default_fade_out() -> f64 {
+    1.0
+}
+
+fn default_volume() -> f64 {
+    1.0
+}
+
+pub fn validate_beat_markers(markers: &[f64]) -> Result<()> {
+    let mut prev = -1.0;
+    for &t in markers {
+        if !t.is_finite() || t < 0.0 {
+            return Err("beat marker timestamps must be finite and zero or greater".into());
+        }
+        if t < prev {
+            return Err("beat marker timestamps must be sorted in ascending order".into());
+        }
+        prev = t;
+    }
+    Ok(())
+}
+
+pub fn validate_audio_options(audio: &AudioOptions) -> Result<()> {
+    let ext = audio
+        .path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    if !SUPPORTED_AUDIO_EXTS.contains(&ext.as_str()) {
+        return Err(format!(
+            "unsupported audio format `.{ext}`; use MP3, WAV, M4A, or AAC"
+        ));
+    }
+    if !audio.path.is_file() {
+        return Err(format!("audio file not found: {}", audio.path.display()));
+    }
+    if !audio.fade_in_sec.is_finite() || !(0.0..=10.0).contains(&audio.fade_in_sec) {
+        return Err("audio fade-in must be between 0 and 10 seconds".into());
+    }
+    if !audio.fade_out_sec.is_finite() || !(0.0..=10.0).contains(&audio.fade_out_sec) {
+        return Err("audio fade-out must be between 0 and 10 seconds".into());
+    }
+    if !audio.volume.is_finite() || !(0.0..=2.0).contains(&audio.volume) {
+        return Err("audio volume must be between 0 and 2".into());
+    }
+    validate_beat_markers(&audio.beat_markers_sec)
+}
+
+fn count_staged_frames(frames: &Path) -> u32 {
+    let mut n = 0u32;
+    while n < MAX_FRAMES && frames.join(format!("frame_{n:05}.png")).is_file() {
+        n += 1;
+    }
+    n
+}
+
+fn build_audio_filter(duration_sec: f64, audio: &AudioOptions) -> String {
+    let dur = duration_sec.max(0.01);
+    let mut parts = vec![
+        format!("atrim=0:{dur:.3}"),
+        "asetpts=PTS-STARTPTS".to_string(),
+    ];
+    if (audio.volume - 1.0).abs() > 1e-3 {
+        parts.push(format!("volume={:.3}", audio.volume));
+    }
+    let fade_in = audio.fade_in_sec.min(dur);
+    let fade_out = audio.fade_out_sec.min((dur - fade_in).max(0.0));
+    if fade_in > 0.01 {
+        parts.push(format!("afade=t=in:st=0:d={fade_in:.3}"));
+    }
+    if fade_out > 0.01 {
+        let start = (dur - fade_out).max(0.0);
+        parts.push(format!("afade=t=out:st={start:.3}:d={fade_out:.3}"));
+    }
+    parts.join(",")
+}
+
+fn ffmpeg_args(
+    frames: &Path,
+    fps: u32,
+    out: &Path,
+    audio: Option<&AudioOptions>,
+    frame_count: u32,
+) -> Vec<std::ffi::OsString> {
     let mut args: Vec<std::ffi::OsString> = ["-y", "-loglevel", "error", "-framerate"]
         .iter()
         .map(Into::into)
@@ -86,6 +186,10 @@ fn ffmpeg_args(frames: &Path, fps: u32, out: &Path) -> Vec<std::ffi::OsString> {
     args.push(fps.to_string().into());
     args.push("-i".into());
     args.push(frames.join("frame_%05d.png").into());
+    if let Some(audio) = audio {
+        args.push("-i".into());
+        args.push(audio.path.as_os_str().into());
+    }
     args.extend(
         [
             "-c:v",
@@ -98,28 +202,56 @@ fn ffmpeg_args(frames: &Path, fps: u32, out: &Path) -> Vec<std::ffi::OsString> {
             "yuv420p",
             "-vf",
             "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-            "-movflags",
-            "+faststart",
         ]
         .iter()
         .map(Into::into),
     );
+    if let Some(audio) = audio {
+        let duration_sec = f64::from(frame_count.max(1)) / f64::from(fps.max(1));
+        args.extend(
+            [
+                "-af".to_string(),
+                build_audio_filter(duration_sec, audio),
+                "-c:a".to_string(),
+                "aac".to_string(),
+                "-b:a".to_string(),
+                "192k".to_string(),
+                "-ac".to_string(),
+                "2".to_string(),
+                "-ar".to_string(),
+                "48000".to_string(),
+                "-shortest".to_string(),
+            ]
+            .into_iter()
+            .map(Into::into),
+        );
+    }
+    args.push("-movflags".into());
+    args.push("+faststart".into());
     args.push(out.into());
     args
 }
 
-fn run(programs: &[&str], frames: &Path, fps: u32, out: &Path) -> Result<()> {
+fn run(
+    programs: &[&str],
+    frames: &Path,
+    fps: u32,
+    out: &Path,
+    audio: Option<&AudioOptions>,
+) -> Result<()> {
     if !(1..=120).contains(&fps) {
         return Err("fps must be between 1 and 120".into());
     }
     if !frames.join("frame_00000.png").is_file() {
         return Err("no frames were rendered".into());
     }
+    if let Some(audio) = audio {
+        validate_audio_options(audio)?;
+    }
+    let frame_count = count_staged_frames(frames);
+    let args = ffmpeg_args(frames, fps, out, audio, frame_count);
     for program in programs {
-        match Command::new(program)
-            .args(ffmpeg_args(frames, fps, out))
-            .output()
-        {
+        match Command::new(program).args(&args).output() {
             Ok(done) if done.status.success() => return Ok(()),
             Ok(done) => {
                 let said: String = String::from_utf8_lossy(&done.stderr)
@@ -135,9 +267,20 @@ fn run(programs: &[&str], frames: &Path, fps: u32, out: &Path) -> Result<()> {
     Err(MISSING_FFMPEG.into())
 }
 
-/// Encodes the staged frames into an H.264 MP4.
+/// Encodes the staged frames into a silent H.264 MP4.
+#[allow(dead_code)]
 pub fn mux_mp4(frames: &Path, fps: u32, out: &Path) -> Result<()> {
-    run(&CANDIDATES, frames, fps, out)
+    mux_mp4_with_audio(frames, fps, out, None)
+}
+
+/// Encodes the staged frames into an H.264 MP4, optionally muxing stereo AAC audio.
+pub fn mux_mp4_with_audio(
+    frames: &Path,
+    fps: u32,
+    out: &Path,
+    audio: Option<&AudioOptions>,
+) -> Result<()> {
+    run(&CANDIDATES, frames, fps, out, audio)
 }
 
 #[cfg(test)]
@@ -151,7 +294,7 @@ mod tests {
     }
 
     fn pixel() -> String {
-        // A 2×2 PNG.
+        // A 2x2 PNG.
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8AARAwQCgEAKfQF+4NUuoUAAAAASUVORK5CYII=".into()
     }
 
@@ -180,9 +323,102 @@ mod tests {
             &dir,
             24,
             &dir.join("a.mp4"),
+            None,
         )
         .unwrap_err();
         assert!(error.contains("ffmpeg was not found") && error.contains("WebM"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn silent_and_audio_ffmpeg_args_are_constructed_correctly() {
+        let dir = scratch("args");
+        let silent: Vec<String> = ffmpeg_args(&dir, 24, &dir.join("silent.mp4"), None, 240)
+            .into_iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        assert!(!silent.contains(&"-c:a".to_string()));
+        assert!(!silent.contains(&"-af".to_string()));
+        assert!(silent.contains(&"libx264".to_string()));
+        assert!(silent.contains(&"yuv420p".to_string()));
+
+        let audio = AudioOptions {
+            path: dir.join("track.wav"),
+            fade_in_sec: 0.5,
+            fade_out_sec: 1.5,
+            volume: 0.85,
+            beat_markers_sec: vec![0.0, 0.5, 1.0, 2.0],
+        };
+        let with_audio: Vec<String> =
+            ffmpeg_args(&dir, 24, &dir.join("audio.mp4"), Some(&audio), 240)
+                .into_iter()
+                .map(|s| s.to_string_lossy().into_owned())
+                .collect();
+        assert!(with_audio.contains(&"-c:a".to_string()));
+        assert!(with_audio.contains(&"aac".to_string()));
+        assert!(with_audio.contains(&"-ac".to_string()));
+        assert!(with_audio.contains(&"2".to_string()));
+        assert!(with_audio.contains(&"-ar".to_string()));
+        assert!(with_audio.contains(&"48000".to_string()));
+        assert!(with_audio.contains(&"-shortest".to_string()));
+        let af_idx = with_audio.iter().position(|a| a == "-af").unwrap();
+        let af = &with_audio[af_idx + 1];
+        assert!(af.contains("atrim=0:10.000"), "{af}");
+        assert!(af.contains("volume=0.850"), "{af}");
+        assert!(af.contains("afade=t=in:st=0:d=0.500"), "{af}");
+        assert!(af.contains("afade=t=out:st=8.500:d=1.500"), "{af}");
+    }
+
+    #[test]
+    fn validates_audio_options_and_clamps_long_fades() {
+        let dir = scratch("audiovalid");
+        std::fs::create_dir_all(&dir).unwrap();
+        let wav = dir.join("score.wav");
+        std::fs::write(&wav, b"RIFF").unwrap();
+        let bad_ext = dir.join("score.ogg");
+        std::fs::write(&bad_ext, b"OggS").unwrap();
+
+        let ok = AudioOptions {
+            path: wav.clone(),
+            fade_in_sec: 4.0,
+            fade_out_sec: 5.0,
+            volume: 1.0,
+            beat_markers_sec: vec![0.0, 0.5, 1.0],
+        };
+        assert!(validate_audio_options(&ok).is_ok());
+        // Long fade-in + fade-out clamps cleanly to a 2s clip.
+        let filter = build_audio_filter(2.0, &ok);
+        assert!(filter.contains("afade=t=in:st=0:d=2.000"), "{filter}");
+        assert!(!filter.contains("afade=t=out"), "{filter}");
+
+        assert!(
+            validate_audio_options(&AudioOptions {
+                path: bad_ext,
+                ..ok.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_audio_options(&AudioOptions {
+                path: dir.join("missing.mp3"),
+                ..ok.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_audio_options(&AudioOptions {
+                beat_markers_sec: vec![1.0, 0.5],
+                ..ok.clone()
+            })
+            .is_err()
+        );
+        assert!(
+            validate_audio_options(&AudioOptions {
+                beat_markers_sec: vec![-0.2],
+                ..ok
+            })
+            .is_err()
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

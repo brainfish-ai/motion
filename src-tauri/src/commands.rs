@@ -583,7 +583,19 @@ pub async fn export_video_frame(
     export::stage_frame(&export::job_dir(&export_cache(&app)?, &job)?, index, &image)
 }
 
-/// Writes `webm` bytes as they are, or encodes the staged frames as H.264 MP4.
+/// Optional audio picker for MP4 muxing.
+#[tauri::command]
+pub async fn pick_audio_file(app: AppHandle) -> Result<Option<String>> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("Audio", &["mp3", "wav", "m4a", "aac"])
+        .blocking_pick_file();
+    Ok(picked.map(|p| p.to_string()))
+}
+
+/// Writes `webm` bytes as they are, or encodes the staged frames as H.264 MP4
+/// with an optional stereo AAC audio track and validated beat markers.
 #[tauri::command]
 pub async fn export_video(
     app: AppHandle,
@@ -592,6 +604,9 @@ pub async fn export_video(
     format: String,
     name: String,
     video: Option<String>,
+    audio_path: Option<String>,
+    fade_out_sec: Option<f64>,
+    beat_markers: Option<Vec<f64>>,
 ) -> Result<String> {
     let frames = export::job_dir(&export_cache(&app)?, &job)?;
     let dir = downloads(&app)?;
@@ -609,8 +624,21 @@ pub async fn export_video(
             file
         }
         ("mp4", _) => {
+            let audio = audio_path
+                .map(|p| p.trim().to_string())
+                .filter(|p| !p.is_empty())
+                .map(|path| export::AudioOptions {
+                    path: std::path::PathBuf::from(path),
+                    fade_in_sec: 0.0,
+                    fade_out_sec: fade_out_sec.unwrap_or(1.0),
+                    volume: 1.0,
+                    beat_markers_sec: beat_markers.clone().unwrap_or_default(),
+                });
+            if let Some(markers) = beat_markers.as_deref() {
+                export::validate_beat_markers(markers)?;
+            }
             let file = export::free_file(&dir, &slug, "mp4");
-            let result = export::mux_mp4(&frames, fps, &file);
+            let result = export::mux_mp4_with_audio(&frames, fps, &file, audio.as_ref());
             let _ = std::fs::remove_dir_all(&frames);
             result?;
             file

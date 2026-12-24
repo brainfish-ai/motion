@@ -14,6 +14,25 @@ export const RESOLUTIONS: (FrameSize & { label: string })[] = [
 export interface VideoOptions extends FrameSize {
   fps: number;
   format: "webm" | "mp4";
+  audioPath?: string | null;
+  fadeOutSec?: number;
+  beatMarkers?: number[];
+}
+
+/** Parses comma- or space-separated beat timestamps (seconds) into sorted finite values. */
+export function parseBeatMarkers(raw: string): number[] {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  const values = trimmed
+    .split(/[\s,;]+/)
+    .map((part) => Number(part))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
+/** Converts beat timestamps in seconds into timeline frame indices. */
+export function beatMarkersToFrames(beats: number[], fps: number): number[] {
+  return beats.map((t) => Math.round(t * fps));
 }
 
 /** The timeline frame shown by each exported frame; rates may differ. */
@@ -101,7 +120,13 @@ export async function exportVideo(
   } finally {
     source.dispose();
   }
-  if (options.format === "mp4") return transport.exportVideo(job, options.fps, "mp4", name, null);
+  if (options.format === "mp4") {
+    return transport.exportVideo(job, options.fps, "mp4", name, null, {
+      audioPath: options.audioPath,
+      fadeOutSec: options.fadeOutSec,
+      beatMarkers: options.beatMarkers,
+    });
+  }
   const video = await record(recorded, options, options.fps, signal);
   if (signal.aborted) throw new Error("Export cancelled");
   return transport.exportVideo(job, options.fps, "webm", name, video);

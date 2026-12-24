@@ -10,7 +10,7 @@ import type { Template } from "../engine/templates";
 import type { Command, Snapshot } from "../engine/types";
 import { createFrameSource } from "../viewport3d/frames";
 import { bundledAsset } from "../viewport3d/bundled";
-import type { ExportFormat, McpInfo, Transport } from "./types";
+import type { ExportAudioOptions, ExportFormat, McpInfo, Transport } from "./types";
 
 interface RenderRequest {
   id: number;
@@ -118,8 +118,25 @@ export class TauriTransport implements Transport {
   readonly canExportMp4 = true;
   exportVideoFrame = (job: string, index: number, image: string) =>
     invoke<void>("export_video_frame", { job, index, image });
-  async exportVideo(job: string, fps: number, format: "webm" | "mp4", name: string, video: Blob | null) {
-    return invoke<string>("export_video", { job, fps, format, name, video: video && (await blobUrl(video)) });
+  pickAudioFile = () => invoke<string | null>("pick_audio_file");
+  async exportVideo(
+    job: string,
+    fps: number,
+    format: "webm" | "mp4",
+    name: string,
+    video: Blob | null,
+    audio?: ExportAudioOptions,
+  ) {
+    return invoke<string>("export_video", {
+      job,
+      fps,
+      format,
+      name,
+      video: video && (await blobUrl(video)),
+      audioPath: audio?.audioPath ?? null,
+      fadeOutSec: audio?.fadeOutSec ?? null,
+      beatMarkers: audio?.beatMarkers ?? null,
+    });
   }
 
   async exportBundle(format: ExportFormat) {
