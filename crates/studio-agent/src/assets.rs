@@ -317,7 +317,13 @@ impl AssetPipeline<'_> {
         let (Some(config), false) = (self.routing.roles.get(&Role::AssetGen), chain.is_empty())
         else {
             step.status = AssetStatus::NeedsKey;
-            step.message = Some("No model is assigned to Asset Generation".into());
+            step.message = Some(match self.routing.active() {
+                Some(active) => format!(
+                    "{}, the active provider, has no image model mapped for Asset Generation",
+                    active.label
+                ),
+                None => "No model is assigned to Asset Generation".into(),
+            });
             return;
         };
 

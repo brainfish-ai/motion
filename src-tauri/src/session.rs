@@ -34,6 +34,7 @@ fn load_routing(file: &Path) -> Routing {
         .ok()
         .and_then(|json| serde_json::from_str::<Routing>(&json).ok())
         .map(Routing::migrate)
+        .map(Routing::sanitize)
         .filter(|routing| routing.validate().is_ok())
         .unwrap_or_default()
 }
@@ -147,15 +148,18 @@ impl Session {
         let Some(dir) = lock(&self.folder)?.clone() else {
             return Ok(());
         };
-        let roles: BTreeMap<String, String> = lock(&self.routing)?
-            .roles
-            .iter()
-            .filter(|(_, c)| !c.model.is_empty())
-            .filter_map(|(role, c)| {
-                let name = serde_json::to_value(role).ok()?.as_str()?.to_string();
-                Some((name, format!("{}/{}", c.provider, c.model)))
-            })
-            .collect();
+        let roles: BTreeMap<String, String> = {
+            let routing = lock(&self.routing)?;
+            routing
+                .roles
+                .keys()
+                .filter_map(|role| {
+                    let target = routing.chain(*role).into_iter().next()?;
+                    let name = serde_json::to_value(role).ok()?.as_str()?.to_string();
+                    Some((name, format!("{}/{}", target.provider, target.model)))
+                })
+                .collect()
+        };
         let snapshot = self.snapshot()?;
         studio_db::project::save(&dir, &snapshot.document, &snapshot.branch, roles)
             .map_err(|e| format!("could not save the project: {e}"))
@@ -233,6 +237,44 @@ mod tests {
         let routing = lock(&session.routing).unwrap().clone();
         assert_eq!(routing.roles, Routing::default().roles);
         assert!(routing.provider("vercel_gateway").is_some());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn the_active_provider_is_saved_and_a_removed_one_keeps_the_rest() {
+        let root = scratch("active");
+        std::fs::create_dir_all(&root).unwrap();
+        let session = Session::new(&root.join("config")).unwrap();
+        let routing = Routing {
+            active_provider: Some("openrouter".into()),
+            ..Routing::default()
+        };
+        session.save_routing(routing).unwrap();
+        session
+            .create("product", "", "Routed", &root.join("projects"))
+            .unwrap();
+        let project =
+            std::fs::read_to_string(root.join("projects/routed/project.motion.json")).unwrap();
+        assert!(
+            project.contains("openrouter/anthropic/claude-opus-5.6"),
+            "{project}"
+        );
+
+        let file = root.join("config/routing.json");
+        let saved = std::fs::read_to_string(&file).unwrap();
+        assert!(saved.contains("\"active_provider\": \"openrouter\""));
+        let mut stale: serde_json::Value = serde_json::from_str(&saved).unwrap();
+        stale["active_provider"] = "gone".into();
+        stale["roles"]["planner"]["model"] = "claude-sonnet-5-6".into();
+        std::fs::write(&file, stale.to_string()).unwrap();
+
+        let reopened = Session::new(&root.join("config")).unwrap();
+        let routing = lock(&reopened.routing).unwrap().clone();
+        assert_eq!(routing.active_provider, None);
+        assert_eq!(
+            routing.roles[&studio_agent::Role::Planner].model,
+            "claude-sonnet-5-6"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 

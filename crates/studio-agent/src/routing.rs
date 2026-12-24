@@ -96,6 +96,80 @@ pub struct ProviderConfig {
     /// Unset means no cache breakpoints are sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_cache: Option<PromptCache>,
+    /// Where images returned by a tool are sent. Unset means `follow_up`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_result_images: Option<ImageResults>,
+    /// Asks the endpoint to stream its reasoning as readable text, where it only
+    /// does so on request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_thinking: Option<bool>,
+    /// The models each role uses when this is the active provider.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub role_models: BTreeMap<Role, RoleModels>,
+}
+
+/// How images returned by a tool reach the model.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageResults {
+    /// Inside the tool result itself.
+    Inline,
+    /// As labelled images in the user message that follows the results.
+    #[default]
+    FollowUp,
+    /// Not at all: the result says in words that the picture cannot be shown.
+    None,
+}
+
+/// What one role uses on one provider: the primary model, then its fallbacks on the
+/// same provider. An empty list leaves the role unassigned there.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RoleModels {
+    pub models: Vec<String>,
+    /// Unset keeps the role's tool mode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_mode: Option<ToolMode>,
+    /// Unset keeps the role's context window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<u32>,
+}
+
+/// Where the camera sits for a named preview view, orbiting what it looks at.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ViewPreset {
+    /// Around the vertical axis; 0 looks from the front.
+    pub azimuth_deg: f64,
+    /// Above the horizon.
+    pub elevation_deg: f64,
+    /// Multiplies the camera's distance to its target.
+    pub distance: f64,
+}
+
+/// Limits of the frames the agent renders to look at its own work.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RenderPreview {
+    pub enabled: bool,
+    pub width: u32,
+    pub height: u32,
+    pub min_edge: u32,
+    /// The longest edge sent to a model.
+    pub max_edge: u32,
+    /// The largest encoded image sent to a model.
+    pub max_bytes: u32,
+    pub jpeg_quality: u8,
+    pub max_per_turn: u32,
+    /// The thumbnail kept with the turn.
+    pub thumbnail_edge: u32,
+    pub thumbnail_max_bytes: u32,
+    pub views: BTreeMap<String, ViewPreset>,
+}
+
+/// How much of a model's reasoning is kept with a turn and how it is labelled.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ThinkingConfig {
+    pub max_chars: u32,
+    /// Reasoning shorter than this reads as "Thought briefly".
+    pub brief_ms: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -205,15 +279,77 @@ pub struct Harness {
     /// Extra weight a prompt cache write carries against the budget.
     pub cache_write_premium: f64,
     pub inspect_max_chars: u32,
+    pub thinking: ThinkingConfig,
     pub retry: RetryPolicy,
     pub loop_guard: LoopGuardConfig,
     pub notes: NotesConfig,
     pub ledger: LedgerConfig,
 }
 
+fn shipped(section: &str) -> Value {
+    serde_json::from_str::<Value>(DEFAULT_ROUTING).expect("default routing parses")[section].take()
+}
+
 fn shipped_harness() -> Value {
-    serde_json::from_str::<Value>(DEFAULT_ROUTING).expect("default routing parses")["harness"]
-        .take()
+    shipped("harness")
+}
+
+impl Default for RenderPreview {
+    fn default() -> Self {
+        serde_json::from_value(shipped("render_preview")).expect("default preview limits parse")
+    }
+}
+
+/// A saved preview section may set only some values. The rest stay as shipped.
+fn saved_preview<'de, D: Deserializer<'de>>(deserializer: D) -> Result<RenderPreview, D::Error> {
+    let mut merged = shipped("render_preview");
+    overlay(&mut merged, Value::deserialize(deserializer)?);
+    serde_json::from_value(merged).map_err(serde::de::Error::custom)
+}
+
+impl RenderPreview {
+    fn validate(&self) -> Result<(), String> {
+        let edge = |v: u32| (self.min_edge..=self.max_edge).contains(&v);
+        let checks = [
+            (
+                self.min_edge >= 16 && self.max_edge >= self.min_edge && self.max_edge <= 4096,
+                "preview edges must run from at least 16 up to 4096",
+            ),
+            (
+                edge(self.width) && edge(self.height),
+                "the preview size must be within its edge limits",
+            ),
+            (
+                (10_000..=5_000_000).contains(&self.max_bytes),
+                "preview images must be capped between 10 KB and 5 MB",
+            ),
+            (
+                (1..=100).contains(&self.jpeg_quality),
+                "preview JPEG quality must be 1 to 100",
+            ),
+            (self.max_per_turn <= 10, "at most 10 previews a turn"),
+            (
+                self.thumbnail_edge >= 16
+                    && self.thumbnail_edge <= 640
+                    && (2_000..=100_000).contains(&self.thumbnail_max_bytes),
+                "preview thumbnails must be 16 to 640 pixels and 2 KB to 100 KB",
+            ),
+            (
+                self.views.values().all(|v| {
+                    v.azimuth_deg.is_finite()
+                        && v.elevation_deg.is_finite()
+                        && v.elevation_deg.abs() <= 89.0
+                        && v.distance.is_finite()
+                        && v.distance > 0.0
+                }),
+                "preview views need finite angles under 89 degrees and a positive distance",
+            ),
+        ];
+        match checks.iter().find(|(ok, _)| !ok) {
+            Some((_, problem)) => Err(problem.to_string()),
+            None => Ok(()),
+        }
+    }
 }
 
 impl Default for Harness {
@@ -262,6 +398,10 @@ impl Harness {
             (
                 self.retry.max_retries <= 10,
                 "at most 10 same-model retries",
+            ),
+            (
+                self.thinking.max_chars <= 100_000,
+                "at most 100000 characters of reasoning are kept",
             ),
             (
                 self.retry.max_delay_ms <= 120_000
@@ -314,6 +454,10 @@ pub struct Routing {
     #[serde(default)]
     pub version: u32,
     pub active_preset: String,
+    /// Routes every role through this provider, using its `role_models`. Unset
+    /// keeps each role's own provider and fallbacks.
+    #[serde(default)]
+    pub active_provider: Option<String>,
     pub providers: Vec<ProviderConfig>,
     /// USD per million input and output tokens.
     pub pricing: BTreeMap<String, [f64; 2]>,
@@ -326,11 +470,16 @@ pub struct Routing {
     /// Models that reject a reasoning effort, so requests leave it out.
     #[serde(default)]
     pub models_without_effort: Vec<String>,
+    /// Models that cannot read images.
+    #[serde(default)]
+    pub models_without_vision: Vec<String>,
     /// `width:height` shapes the image models accept.
     #[serde(default)]
     pub image_aspect_ratios: Vec<String>,
     pub roles: BTreeMap<Role, RoleConfig>,
     pub budgets: Budgets,
+    #[serde(default, deserialize_with = "saved_preview")]
+    pub render_preview: RenderPreview,
     #[serde(default, deserialize_with = "saved_harness")]
     pub harness: Harness,
     pub permissions: Permissions,
@@ -410,16 +559,61 @@ impl Routing {
         self.providers.iter().find(|p| p.id == id)
     }
 
+    /// The provider every role is routed through, when one is chosen.
+    pub fn active(&self) -> Option<&ProviderConfig> {
+        self.active_provider
+            .as_deref()
+            .filter(|id| !id.is_empty())
+            .and_then(|id| self.provider(id))
+    }
+
+    /// The settings a role runs with. With an active provider, the provider, models
+    /// and fallbacks come from its `role_models`; a provider without that map serves
+    /// every chat role with its first listed model.
+    pub fn role_config(&self, role: Role) -> Option<RoleConfig> {
+        let saved = self.roles.get(&role);
+        let Some(provider) = self.active() else {
+            return saved.cloned();
+        };
+        let mut config = match saved {
+            Some(config) => config.clone(),
+            None => Self::default().roles.remove(&role)?,
+        };
+        let mapped = provider.role_models.get(&role);
+        let models: Vec<&String> = match mapped {
+            Some(mapped) => mapped.models.iter().collect(),
+            None if role != Role::AssetGen => provider.models.first().into_iter().collect(),
+            None => Vec::new(),
+        };
+        config.provider.clone_from(&provider.id);
+        config.model = models.first().map(|m| (*m).clone()).unwrap_or_default();
+        config.fallback = models
+            .iter()
+            .skip(1)
+            .map(|model| ModelRef {
+                provider: provider.id.clone(),
+                model: (*model).clone(),
+            })
+            .collect();
+        if let Some(mode) = mapped.and_then(|m| m.tool_mode) {
+            config.tool_mode = mode;
+        }
+        if let Some(window) = mapped.and_then(|m| m.context_window) {
+            config.context_window = window;
+        }
+        Some(config)
+    }
+
     /// The role's primary model followed by its fallbacks. Empty when unassigned.
     pub fn chain(&self, role: Role) -> Vec<ModelRef> {
-        let Some(config) = self.roles.get(&role) else {
+        let Some(config) = self.role_config(role) else {
             return Vec::new();
         };
         std::iter::once(ModelRef {
             provider: config.provider.clone(),
             model: config.model.clone(),
         })
-        .chain(config.fallback.iter().cloned())
+        .chain(config.fallback)
         .filter(|r| !r.provider.is_empty() && !r.model.is_empty())
         .collect()
     }
@@ -448,6 +642,9 @@ impl Routing {
         }
         if self.version < 7 {
             self.add_harness_options(&defaults);
+        }
+        if self.version < 8 {
+            self.add_provider_modes(&defaults);
         }
         self.version = defaults.version;
         self
@@ -607,6 +804,49 @@ impl Routing {
         }
     }
 
+    /// Version 8: the active provider's model map, image and reasoning options of
+    /// shipped providers, and the models that cannot read images.
+    fn add_provider_modes(&mut self, defaults: &Self) {
+        for provider in &defaults.providers {
+            if let Some(saved) = self
+                .providers
+                .iter_mut()
+                .find(|p| p.id == provider.id && p.kind == provider.kind)
+            {
+                for (role, models) in &provider.role_models {
+                    saved
+                        .role_models
+                        .entry(*role)
+                        .or_insert_with(|| models.clone());
+                }
+                if saved.base_url == provider.base_url {
+                    saved.tool_result_images =
+                        saved.tool_result_images.or(provider.tool_result_images);
+                    saved.show_thinking = saved.show_thinking.or(provider.show_thinking);
+                }
+            }
+        }
+        for model in &defaults.models_without_vision {
+            if !self.models_without_vision.contains(model) {
+                self.models_without_vision.push(model.clone());
+            }
+        }
+    }
+
+    /// Clears an active provider that no longer exists, so one stale name does not
+    /// discard the rest of a saved routing.
+    pub fn sanitize(mut self) -> Self {
+        if self.active_provider.is_some() && self.active().is_none() {
+            self.active_provider = None;
+        }
+        self
+    }
+
+    /// Whether `model` can be sent images.
+    pub fn reads_images(&self, model: &str) -> bool {
+        !self.models_without_vision.iter().any(|m| m == model)
+    }
+
     /// Version 3: request quirks of a shipped endpoint, filled where unset.
     fn add_request_options(&mut self, defaults: &Self) {
         for provider in &defaults.providers {
@@ -707,6 +947,11 @@ impl Routing {
                 ));
             }
         }
+        if let Some(id) = self.active_provider.as_deref().filter(|id| !id.is_empty())
+            && self.provider(id).is_none()
+        {
+            return Err(format!("the active provider `{id}` is not configured"));
+        }
         for (role, config) in &self.roles {
             if !config.turn_budget_usd.is_finite() || config.turn_budget_usd < 0.0 {
                 return Err(format!("{role:?}: turn budget must be zero or more"));
@@ -720,6 +965,7 @@ impl Routing {
                 ));
             }
         }
+        self.render_preview.validate()?;
         self.harness.validate()
     }
 }

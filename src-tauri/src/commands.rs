@@ -14,8 +14,8 @@ use studio_agent::assets;
 use studio_agent::routing::role_for;
 use studio_agent::secrets::account;
 use studio_agent::{
-    AgentError, AssetDirs, AssetPipeline, ConnectionReport, FrameRenderer, KeyringStore, Notes,
-    Role, Routing, SceneHost, Secret, SecretStore, TurnControl, propose,
+    AgentError, AssetDirs, AssetPipeline, ConnectionReport, FrameRenderer, FrameSpec, KeyringStore,
+    Notes, Role, Routing, SceneHost, Secret, SecretStore, TurnControl, TurnEvent, propose,
 };
 use studio_cmd::{Command, Snapshot, TurnRequest};
 use studio_db::Document;
@@ -37,6 +37,9 @@ pub struct Renders {
 struct RenderRequest {
     id: u64,
     document: Document,
+    frame: u32,
+    width: u32,
+    height: u32,
 }
 
 /// Asks the WebView, which owns the renderer, to draw a scene.
@@ -46,14 +49,23 @@ struct WebviewRenderer {
 
 #[async_trait]
 impl FrameRenderer for WebviewRenderer {
-    async fn render(&self, document: Document) -> Option<String> {
+    async fn render(&self, document: Document, spec: FrameSpec) -> Option<String> {
         let renders = self.app.state::<Renders>();
         let id = renders.next.fetch_add(1, Ordering::Relaxed);
         let (send, receive) = oneshot::channel();
         lock(&renders.waiting).ok()?.insert(id, send);
         let sent = self
             .app
-            .emit("render-request", RenderRequest { id, document })
+            .emit(
+                "render-request",
+                RenderRequest {
+                    id,
+                    document,
+                    frame: spec.frame,
+                    width: spec.width,
+                    height: spec.height,
+                },
+            )
             .is_ok();
         let image = if sent {
             tokio::time::timeout(RENDER_TIMEOUT, receive)
@@ -231,7 +243,36 @@ pub enum TurnOutcome {
     NeedsLocal {
         snapshot: Box<Snapshot>,
         reason: String,
+        blocked: Blocked,
     },
+}
+
+/// Why no model answered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Blocked {
+    NoModel,
+    Budget,
+}
+
+/// A live update, tagged so the window can tell concurrent turns apart.
+#[derive(Clone, Serialize)]
+struct TurnUpdate<'a> {
+    thread: &'a str,
+    turn_id: &'a str,
+    #[serde(flatten)]
+    event: TurnEvent,
+}
+
+fn send_update(app: &AppHandle, thread: &str, turn_id: &str, event: TurnEvent) {
+    let _ = app.emit(
+        "turn-event",
+        TurnUpdate {
+            thread,
+            turn_id,
+            event,
+        },
+    );
 }
 
 fn asset_dirs(app: &AppHandle) -> Result<AssetDirs> {
@@ -253,10 +294,22 @@ pub fn list_assets(app: AppHandle) -> Result<Vec<String>> {
 }
 
 #[tauri::command]
-pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Result<TurnOutcome> {
+pub async fn propose_turn(
+    app: AppHandle,
+    thread: String,
+    prompt: String,
+    turn_id: String,
+) -> Result<TurnOutcome> {
     let control = app.state::<Running>().start(&thread)?;
-    let outcome = run_propose(&app, thread.clone(), prompt, control).await;
+    let outcome = run_propose(&app, thread.clone(), prompt, &turn_id, control).await;
     app.state::<Running>().finish(&thread);
+    let done = match &outcome {
+        Ok(_) => TurnEvent::TurnDone,
+        Err(message) => TurnEvent::Error {
+            message: message.clone(),
+        },
+    };
+    send_update(&app, &thread, &turn_id, done);
     outcome
 }
 
@@ -264,6 +317,7 @@ async fn run_propose(
     app: &AppHandle,
     thread: String,
     prompt: String,
+    turn_id: &str,
     control: TurnControl,
 ) -> Result<TurnOutcome> {
     let session = app.state::<Session>();
@@ -304,7 +358,14 @@ async fn run_propose(
         Some(_) => Role::Planner,
         None => role_for(&prompt),
     };
+    let events = {
+        let (app, thread) = (app.clone(), thread.clone());
+        let turn_id = turn_id.to_string();
+        move |event: TurnEvent| send_update(&app, &thread, &turn_id, event)
+    };
+    let mut blocked = Blocked::NoModel;
     let result = if remaining <= 0.0 {
+        blocked = Blocked::Budget;
         Err(AgentError::Unavailable(
             "Session budget reached, so no model was called".into(),
         ))
@@ -316,13 +377,14 @@ async fn run_propose(
             &host,
             Some(&pipeline),
             &prompt,
-            &|_| {},
+            &events,
         )
         .await
         .map_err(|error| match error {
             AgentError::Unavailable(reason) => {
                 AgentError::Unavailable(format!("No model was available: {reason}"))
             }
+            AgentError::NotConnected(reason) => AgentError::Unavailable(reason),
             other => other,
         })
     };
@@ -340,6 +402,9 @@ async fn run_propose(
             cost_usd: proposal.cost_usd,
             assets: proposal.assets,
             memory: proposal.memory,
+            thinking: proposal.thinking,
+            previews: proposal.previews,
+            no_model: None,
         },
         // A direct image request does not need a chat model.
         (Err(_), Some(image)) if !control.is_cancelled() => {
@@ -365,13 +430,14 @@ async fn run_propose(
                 verify_source: "scene rule check · local".into(),
                 cost_usd: cost,
                 assets: steps,
-                memory: Default::default(),
+                ..TurnRequest::default()
             }
         }
         (Err(AgentError::Unavailable(reason)), _) if !control.is_cancelled() => {
             return Ok(TurnOutcome::NeedsLocal {
                 snapshot: Box::new(session.snapshot()?),
                 reason,
+                blocked,
             });
         }
         (Err(error), _) => return Err(error.to_string()),
@@ -557,6 +623,26 @@ pub async fn export_video(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_updates_name_their_thread_and_turn() {
+        let update = TurnUpdate {
+            thread: "thread_2",
+            turn_id: "turn-a",
+            event: TurnEvent::ThinkingDelta { text: "Hmm".into() },
+        };
+        assert_eq!(
+            serde_json::to_value(update).unwrap(),
+            serde_json::json!({
+                "thread": "thread_2", "turn_id": "turn-a",
+                "type": "thinking_delta", "text": "Hmm",
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(Blocked::NoModel).unwrap(),
+            serde_json::json!("no_model")
+        );
+    }
 
     #[test]
     fn a_running_turn_can_be_reached_until_it_ends() {

@@ -1011,7 +1011,7 @@ async fn effort_is_sent_the_way_each_endpoint_takes_it() {
     let body = body_for("google", Some("medium")).await;
     assert_eq!(
         body["generationConfig"]["thinkingConfig"],
-        json!({"thinkingLevel": "medium"})
+        json!({"thinkingLevel": "medium", "includeThoughts": true})
     );
 
     let fields = ["output_config", "reasoning_effort", "reasoning"];

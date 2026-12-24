@@ -126,7 +126,7 @@ describe("routing", () => {
     delete providerOf(old, "vercel_gateway")!.effort_style;
     providerOf(old, "openrouter")!.prompt_cache = "message";
     const next = restore(old);
-    expect(next.version).toBe(7);
+    expect(next.version).toBe(8);
     expect(next.harness).toEqual(defaultRouting().harness);
     expect(next.roles.planner.max_tokens_on_length).toBe(64000);
     expect(next.roles.fast_coder.max_tokens_on_length).toBeUndefined();

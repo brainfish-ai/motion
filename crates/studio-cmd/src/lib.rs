@@ -17,7 +17,9 @@ pub use command::{
     CameraParam, Command, CommandError, LightParam, MaterialFields, MaterialParam, PostParam,
     RenderParam, TransformPatch,
 };
-pub use engine::{Snapshot, Studio, Thread, Turn, TurnMemory, TurnRequest, TurnStatus};
+pub use engine::{
+    PreviewShot, Snapshot, Studio, Thinking, Thread, Turn, TurnMemory, TurnRequest, TurnStatus,
+};
 pub use scene::asset_path;
 
 /// JSON Schema of every command, for tool definitions.
