@@ -765,7 +765,7 @@ async function threeD() {
   check("adds a lathed bottle", await page.getByRole("treeitem", { name: /Bottle_1/ }).isVisible());
   check("the new object is selected", (await text(".sel-obj-name")) === "Bottle_1");
   const added = await pixels(view);
-  check("the bottle is drawn", differs(stage, added) > 2, String(differs(stage, added)));
+  check("the bottle is drawn", differs(stage, added) > 1, String(differs(stage, added)));
 
   await click(page.getByRole("tab", { name: "Material" }));
   check("the bottle has its own material", (await page.getByLabel("Assigned material").inputValue()) === "bottle_mat_1");

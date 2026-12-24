@@ -33503,7 +33503,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -33528,10 +33528,10 @@
         "environment": {
           "intensity": 1.0,
           "rotation": 0.0,
-          "cyclorama_color": "#1c1d20"
+          "cyclorama_color": "#35373c"
         },
         "activeCamera": "camera_hero",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -33625,7 +33625,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -34098,7 +34098,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -34205,7 +34205,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -34300,7 +34300,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -34773,7 +34773,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -34885,7 +34885,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -34981,7 +34981,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -35454,7 +35454,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -35561,7 +35561,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -35658,7 +35658,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -36131,7 +36131,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -36237,7 +36237,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -36335,7 +36335,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -36808,7 +36808,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -36914,7 +36914,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -37013,7 +37013,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -37486,7 +37486,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -37592,7 +37592,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -37692,7 +37692,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -38074,7 +38074,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -38163,7 +38163,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -38264,7 +38264,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -38737,7 +38737,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -38843,7 +38843,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -38944,7 +38944,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -39417,7 +39417,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -39523,7 +39523,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -39624,7 +39624,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -40097,7 +40097,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -40203,7 +40203,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -40303,7 +40303,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -40739,7 +40739,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -40832,7 +40832,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -40932,7 +40932,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -41368,7 +41368,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -41461,7 +41461,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -41562,7 +41562,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -41998,7 +41998,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -42082,7 +42082,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -42183,7 +42183,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -42619,7 +42619,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -42703,7 +42703,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -42804,7 +42804,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -43240,7 +43240,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -43324,7 +43324,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -43425,7 +43425,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -43861,7 +43861,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -43945,7 +43945,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -44046,7 +44046,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -44482,7 +44482,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -44566,7 +44566,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -44667,7 +44667,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -45103,7 +45103,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -45187,7 +45187,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -45289,7 +45289,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -45725,7 +45725,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -45818,7 +45818,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       },
       {
@@ -45919,7 +45919,7 @@
                 },
                 {
                   "key": "env.cyclorama",
-                  "value": "#1c1d20"
+                  "value": "#35373c"
                 },
                 {
                   "key": "camera.active",
@@ -46355,7 +46355,7 @@
             "id": "cyclorama",
             "name": "Matte Cyclorama",
             "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
+            "base_color": "#35373c",
             "metallic": 0.0,
             "roughness": 0.92,
             "anisotropy": 0.0
@@ -46439,7 +46439,7 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       }
     ]

@@ -190,7 +190,7 @@
         "id": "cyclorama",
         "name": "Matte Cyclorama",
         "kind": "matte_backdrop",
-        "base_color": "#1c1d20",
+        "base_color": "#35373c",
         "metallic": 0,
         "roughness": 0.92,
         "anisotropy": 0
@@ -379,7 +379,7 @@
     "environment": {
       "intensity": 1,
       "rotation": 0,
-      "cyclorama_color": "#1c1d20"
+      "cyclorama_color": "#35373c"
     }
   },
   "threads": [
