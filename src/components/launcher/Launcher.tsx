@@ -1,5 +1,5 @@
 import { useCallback, useState, type KeyboardEvent } from "react";
-import { PRESETS, applyPreset, fastLabel, modelName } from "../../agent/routing";
+import { PRESETS, applyPreset, chain, fastLabel, modelName } from "../../agent/routing";
 import { PROJECT_IDS, loadSeed } from "../../engine/seeds";
 import { TEMPLATE_LABELS, nameFrom, type Template } from "../../engine/templates";
 import { lineCount } from "../../engine/script";
@@ -29,7 +29,15 @@ function ModelPair() {
         <button className="hc-pill" aria-label="Model pair" aria-expanded={open} title={model.title} onClick={() => setOpen(!open)}>
           <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
           <span>
-            <strong>{modelName(routing.roles.planner.model)}</strong> + {fastLabel(routing)}
+            {isDesktop && model.local ? (
+              <>
+                <strong>{model.name}</strong> · {model.hint}
+              </>
+            ) : (
+              <>
+                <strong>{modelName(model.target?.model ?? chain(routing, "planner")[0]?.model ?? "")}</strong> + {fastLabel(routing)}
+              </>
+            )}
           </span>
           <Icon name="chevronDown" style={{ color: "var(--ink-3)" }} />
         </button>

@@ -1,6 +1,7 @@
 //! One streaming interface over the three wire formats.
 
-use crate::routing::{EffortStyle, PromptCache, ProviderConfig, ProviderKind};
+use crate::events::TurnEvent;
+use crate::routing::{EffortStyle, ImageResults, PromptCache, ProviderConfig, ProviderKind};
 use crate::secrets::Secret;
 use async_trait::async_trait;
 use serde_json::{Map, Value, json};
@@ -72,6 +73,9 @@ pub struct ChatRequest {
     pub cache: bool,
     /// Index of the last message that stays the same across later requests.
     pub stable_prefix: Option<usize>,
+    /// Leaves out the request for readable reasoning, for replies no one watches
+    /// or after an endpoint refused it.
+    pub hide_thinking: bool,
 }
 
 /// Ids the wire format never sent, made up so results can name their call.
@@ -108,6 +112,17 @@ pub struct ToolResult {
     pub name: String,
     pub content: String,
     pub is_error: bool,
+    /// Pictures the tool produced.
+    pub images: Vec<ImageAttachment>,
+}
+
+/// A picture attached to a tool result.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImageAttachment {
+    /// A base64 `data:` URL.
+    pub url: String,
+    /// What the picture shows.
+    pub label: String,
 }
 
 /// Why the model stopped writing.
@@ -190,8 +205,8 @@ pub enum ProviderError {
     Empty,
 }
 
-/// Receives streamed text as it arrives.
-pub type DeltaSink<'a> = &'a (dyn Fn(&str) + Send + Sync);
+/// Receives live updates as a reply streams in.
+pub type DeltaSink<'a> = &'a (dyn Fn(TurnEvent) + Send + Sync);
 
 #[async_trait]
 pub trait ModelProvider: Send + Sync {
@@ -220,6 +235,8 @@ pub struct HttpProvider {
     max_completion_tokens: bool,
     effort_style: Option<EffortStyle>,
     prompt_cache: Option<PromptCache>,
+    tool_result_images: ImageResults,
+    show_thinking: bool,
     pub(crate) base_url: String,
     pub(crate) key: Option<Secret>,
     pub(crate) client: reqwest::Client,
@@ -258,7 +275,46 @@ fn mark_block(message: &mut Value) {
     }
 }
 
-fn openai_message(message: &Message, out: &mut Vec<Value>) {
+fn image_url_part(url: &str) -> Value {
+    json!({"type": "image_url", "image_url": {"url": url}})
+}
+
+fn anthropic_image(url: &str) -> Option<Value> {
+    data_parts(url).map(|(mime, data)| {
+        json!({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
+    })
+}
+
+fn gemini_image(url: &str) -> Option<Value> {
+    data_parts(url).map(|(mime, data)| json!({"inline_data": {"mime_type": mime, "data": data}}))
+}
+
+/// The text of a tool result, noting pictures the model cannot be shown.
+fn result_text(result: &ToolResult, images: ImageResults) -> String {
+    if images != ImageResults::None || result.images.is_empty() {
+        return result.content.clone();
+    }
+    let labels: Vec<&str> = result.images.iter().map(|i| i.label.as_str()).collect();
+    format!(
+        "{} (A picture was made but cannot be shown to this model: {}.)",
+        result.content,
+        labels.join(", ")
+    )
+}
+
+/// Tool pictures that go into the user message after the results.
+fn follow_up_images(message: &Message, images: ImageResults) -> Vec<&ImageAttachment> {
+    if images != ImageResults::FollowUp {
+        return Vec::new();
+    }
+    message
+        .tool_results
+        .iter()
+        .flat_map(|r| &r.images)
+        .collect()
+}
+
+fn openai_message(message: &Message, images: ImageResults, out: &mut Vec<Value>) {
     if message.from_model {
         let mut value = json!({"role": "assistant", "content": message.content});
         if !message.tool_calls.is_empty() {
@@ -290,29 +346,46 @@ fn openai_message(message: &Message, out: &mut Vec<Value>) {
         return;
     }
     for result in &message.tool_results {
-        out.push(
-            json!({"role": "tool", "tool_call_id": result.call_id, "content": result.content}),
-        );
+        let text = result_text(result, images);
+        let content = if images == ImageResults::Inline && !result.images.is_empty() {
+            let mut parts = vec![json!({"type": "text", "text": text})];
+            parts.extend(result.images.iter().map(|i| image_url_part(&i.url)));
+            json!(parts)
+        } else {
+            json!(text)
+        };
+        out.push(json!({"role": "tool", "tool_call_id": result.call_id, "content": content}));
     }
-    if message.content.is_empty() && message.images.is_empty() && !message.tool_results.is_empty() {
+    let attached = follow_up_images(message, images);
+    if message.content.is_empty()
+        && message.images.is_empty()
+        && attached.is_empty()
+        && !message.tool_results.is_empty()
+    {
         return;
     }
-    let content = if message.images.is_empty() {
+    let content = if !attached.is_empty() {
+        let mut parts = Vec::new();
+        for image in attached {
+            parts.push(json!({"type": "text", "text": image.label}));
+            parts.push(image_url_part(&image.url));
+        }
+        parts.extend(message.images.iter().map(|url| image_url_part(url)));
+        if !message.content.is_empty() {
+            parts.push(json!({"type": "text", "text": message.content}));
+        }
+        json!(parts)
+    } else if message.images.is_empty() {
         json!(message.content)
     } else {
         let mut parts = vec![json!({"type": "text", "text": message.content})];
-        parts.extend(
-            message
-                .images
-                .iter()
-                .map(|url| json!({"type": "image_url", "image_url": {"url": url}})),
-        );
+        parts.extend(message.images.iter().map(|url| image_url_part(url)));
         json!(parts)
     };
     out.push(json!({"role": "user", "content": content}));
 }
 
-fn anthropic_message(message: &Message) -> Value {
+fn anthropic_message(message: &Message, images: ImageResults) -> Value {
     if message.from_model {
         if let Some(blocks) = message.native.as_ref().filter(|n| n.is_array()) {
             return json!({"role": "assistant", "content": blocks});
@@ -339,26 +412,30 @@ fn anthropic_message(message: &Message) -> Value {
         .tool_results
         .iter()
         .map(|r| {
-            json!({"type": "tool_result", "tool_use_id": r.call_id, "content": r.content,
+            let text = result_text(r, images);
+            let content = if images == ImageResults::Inline && !r.images.is_empty() {
+                let mut parts = vec![json!({"type": "text", "text": text})];
+                parts.extend(r.images.iter().filter_map(|i| anthropic_image(&i.url)));
+                json!(parts)
+            } else {
+                json!(text)
+            };
+            json!({"type": "tool_result", "tool_use_id": r.call_id, "content": content,
                    "is_error": r.is_error})
         })
         .collect();
-    blocks.extend(
-        message
-            .images
-            .iter()
-            .filter_map(|url| data_parts(url))
-            .map(|(mime, data)| {
-                json!({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
-            }),
-    );
+    for image in follow_up_images(message, images) {
+        blocks.push(json!({"type": "text", "text": image.label}));
+        blocks.extend(anthropic_image(&image.url));
+    }
+    blocks.extend(message.images.iter().filter_map(|url| anthropic_image(url)));
     if !message.content.is_empty() {
         blocks.push(json!({"type": "text", "text": message.content}));
     }
     json!({"role": "user", "content": blocks})
 }
 
-fn gemini_parts(message: &Message) -> Vec<Value> {
+fn gemini_parts(message: &Message, images: ImageResults) -> Vec<Value> {
     if message.from_model {
         if let Some(parts) = message.native.as_ref().and_then(Value::as_array) {
             return parts.clone();
@@ -380,24 +457,30 @@ fn gemini_parts(message: &Message) -> Vec<Value> {
         .iter()
         .map(|r| {
             let key = if r.is_error { "error" } else { "output" };
+            let text = result_text(r, images);
             let mut response =
-                json!({"name": r.name, "response": Map::from_iter([(key.into(), json!(r.content))])});
+                json!({"name": r.name, "response": Map::from_iter([(key.into(), json!(text))])});
             if !r.call_id.starts_with(LOCAL_ID) {
                 response["id"] = json!(r.call_id);
+            }
+            if images == ImageResults::Inline && !r.images.is_empty() {
+                response["parts"] = r
+                    .images
+                    .iter()
+                    .filter_map(|i| gemini_image(&i.url))
+                    .collect();
             }
             json!({"functionResponse": response})
         })
         .collect();
+    for image in follow_up_images(message, images) {
+        parts.push(json!({"text": image.label}));
+        parts.extend(gemini_image(&image.url));
+    }
     if !message.content.is_empty() || message.tool_results.is_empty() {
         parts.push(json!({"text": message.content}));
     }
-    parts.extend(
-        message
-            .images
-            .iter()
-            .filter_map(|url| data_parts(url))
-            .map(|(mime, data)| json!({"inline_data": {"mime_type": mime, "data": data}})),
-    );
+    parts.extend(message.images.iter().filter_map(|url| gemini_image(url)));
     parts
 }
 
@@ -417,6 +500,8 @@ impl HttpProvider {
             max_completion_tokens: config.max_completion_tokens == Some(true),
             effort_style: config.effort_style,
             prompt_cache: config.prompt_cache,
+            tool_result_images: config.tool_result_images.unwrap_or_default(),
+            show_thinking: config.show_thinking == Some(true),
             base_url: config.base_url.trim_end_matches('/').to_string(),
             key,
             client,
@@ -485,7 +570,7 @@ impl HttpProvider {
                 let mut all = vec![json!({"role": "system", "content": request.system})];
                 let mut ends = Vec::new();
                 for message in &request.messages {
-                    openai_message(message, &mut all);
+                    openai_message(message, self.tool_result_images, &mut all);
                     ends.push(all.len() - 1);
                 }
                 if let Some(style) = cache {
@@ -526,7 +611,11 @@ impl HttpProvider {
                 (format!("{}/chat/completions", self.base_url), body)
             }
             ProviderKind::Anthropic => {
-                let mut all: Vec<Value> = request.messages.iter().map(anthropic_message).collect();
+                let mut all: Vec<Value> = request
+                    .messages
+                    .iter()
+                    .map(|m| anthropic_message(m, self.tool_result_images))
+                    .collect();
                 let mut system = json!(request.system);
                 if cache.is_some() {
                     for index in &marks {
@@ -542,7 +631,10 @@ impl HttpProvider {
                     "max_tokens": request.max_tokens,
                     "stream": true,
                 });
-                if let Some(temperature) = request.temperature {
+                if self.shows_thinking(request) {
+                    // Extended thinking takes no temperature.
+                    body["thinking"] = json!({"type": "adaptive", "display": "summarized"});
+                } else if let Some(temperature) = request.temperature {
                     body["temperature"] = temperature.clamp(0.0, 1.0).into();
                 }
                 if !request.tools.is_empty() {
@@ -563,7 +655,7 @@ impl HttpProvider {
                 let mut all: Vec<Value> = Vec::new();
                 for message in &request.messages {
                     let role = if message.from_model { "model" } else { "user" };
-                    let parts = gemini_parts(message);
+                    let parts = gemini_parts(message, self.tool_result_images);
                     match all.last_mut() {
                         Some(last) if last["role"] == role => {
                             if let Some(existing) = last["parts"].as_array_mut() {
@@ -594,6 +686,9 @@ impl HttpProvider {
                     body["tools"] = json!([{"functionDeclarations": declarations}]);
                 }
                 self.add_effort(request, &mut body);
+                if self.shows_thinking(request) {
+                    body["generationConfig"]["thinkingConfig"]["includeThoughts"] = true.into();
+                }
                 let url = format!(
                     "{}/models/{}:streamGenerateContent?alt=sse",
                     self.base_url, request.model
@@ -601,6 +696,11 @@ impl HttpProvider {
                 (url, body)
             }
         }
+    }
+
+    /// Readable reasoning is only asked for when the request asks the model to reason.
+    fn shows_thinking(&self, request: &ChatRequest) -> bool {
+        self.show_thinking && !request.hide_thinking && request.effort.is_some()
     }
 
     fn add_effort(&self, request: &ChatRequest, body: &mut Value) {
@@ -626,6 +726,7 @@ struct PartialCall {
     name: String,
     arguments: String,
     extra: Option<Value>,
+    announced: bool,
 }
 
 /// Accumulates server-sent events from any of the wire formats.
@@ -639,7 +740,24 @@ struct Assembler {
     parts: Vec<Value>,
     /// OpenAI-compatible reasoning details, merged by index.
     reasoning: Vec<Value>,
+    /// Plain reasoning text was streamed, so the details that repeat it are not shown.
+    plain_reasoning: bool,
     uncached_tokens: u64,
+}
+
+fn thought(text: &str, on_delta: DeltaSink<'_>) {
+    if !text.is_empty() {
+        on_delta(TurnEvent::ThinkingDelta {
+            text: text.to_string(),
+        });
+    }
+}
+
+fn tool_started(id: &str, name: &str, on_delta: DeltaSink<'_>) {
+    on_delta(TurnEvent::ToolStart {
+        id: id.to_string(),
+        name: name.to_string(),
+    });
 }
 
 fn append(target: &mut Value, key: &str, part: &str) {
@@ -710,7 +828,9 @@ impl Assembler {
     fn text(&mut self, text: &str, on_delta: DeltaSink<'_>) {
         if !text.is_empty() {
             self.out.text.push_str(text);
-            on_delta(text);
+            on_delta(TurnEvent::TextDelta {
+                text: text.to_string(),
+            });
         }
     }
 
@@ -734,14 +854,28 @@ impl Assembler {
     fn openai(&mut self, data: &Value, on_delta: DeltaSink<'_>) {
         let choice = &data["choices"][0];
         let delta = &choice["delta"];
+        let plain = ["reasoning_content", "reasoning"]
+            .iter()
+            .find_map(|key| delta[*key].as_str().filter(|t| !t.is_empty()));
+        if let Some(t) = plain {
+            self.plain_reasoning = true;
+            thought(t, on_delta);
+        } else if !self.plain_reasoning {
+            for piece in delta["reasoning_details"].as_array().into_iter().flatten() {
+                let key = match piece["type"].as_str() {
+                    Some("reasoning.text") => "text",
+                    Some("reasoning.summary") => "summary",
+                    _ => continue,
+                };
+                thought(piece[key].as_str().unwrap_or_default(), on_delta);
+            }
+        }
         if let Some(t) = delta["content"].as_str() {
             self.text(t, on_delta);
         }
         for call in delta["tool_calls"].as_array().into_iter().flatten() {
-            let slot = self
-                .calls
-                .entry(call["index"].as_u64().unwrap_or(0))
-                .or_default();
+            let index = call["index"].as_u64().unwrap_or(0);
+            let slot = self.calls.entry(index).or_default();
             if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
                 slot.id = id.to_string();
             }
@@ -751,6 +885,15 @@ impl Assembler {
                 .push_str(call["function"]["arguments"].as_str().unwrap_or_default());
             if let Some(extra) = call.get("extra_content").filter(|e| !e.is_null()) {
                 slot.extra = Some(extra.clone());
+            }
+            if !slot.announced && !slot.name.is_empty() {
+                slot.announced = true;
+                let id = if slot.id.is_empty() {
+                    format!("call-{index}")
+                } else {
+                    slot.id.clone()
+                };
+                tool_started(&id, &slot.name, on_delta);
             }
         }
         for piece in delta["reasoning_details"].as_array().into_iter().flatten() {
@@ -798,6 +941,11 @@ impl Assembler {
             "content_block_start" => {
                 let block = data["content_block"].clone();
                 if block["type"] == "tool_use" {
+                    tool_started(
+                        block["id"].as_str().unwrap_or_default(),
+                        block["name"].as_str().unwrap_or_default(),
+                        on_delta,
+                    );
                     self.calls.insert(
                         index,
                         PartialCall {
@@ -810,6 +958,7 @@ impl Assembler {
                 if let Some(t) = block["text"].as_str() {
                     self.text(t, on_delta);
                 }
+                thought(block["thinking"].as_str().unwrap_or_default(), on_delta);
                 self.blocks.insert(index, block);
             }
             "content_block_delta" => {
@@ -817,6 +966,7 @@ impl Assembler {
                 if let Some(t) = delta["text"].as_str() {
                     self.text(t, on_delta);
                 }
+                thought(delta["thinking"].as_str().unwrap_or_default(), on_delta);
                 for key in ["text", "thinking", "signature"] {
                     if let Some(part) = delta[key].as_str() {
                         let block = self
@@ -847,16 +997,19 @@ impl Assembler {
             .into_iter()
             .flatten()
         {
-            if let Some(t) = part["text"].as_str()
-                && part["thought"] != true
-            {
-                self.text(t, on_delta);
+            if let Some(t) = part["text"].as_str() {
+                if part["thought"] == true {
+                    thought(t, on_delta);
+                } else {
+                    self.text(t, on_delta);
+                }
             }
             let mut part = part.clone();
             if let Some(name) = part["functionCall"]["name"].as_str() {
                 let id = part["functionCall"]["id"]
                     .as_str()
                     .map_or_else(local_id, str::to_string);
+                tool_started(&id, name, on_delta);
                 self.out.tool_calls.push(ToolCall {
                     id,
                     name: name.to_string(),

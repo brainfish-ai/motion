@@ -1,5 +1,6 @@
 //! Retries on the same model before the fallback chain is tried.
 
+use crate::events::TurnEvent;
 use crate::provider::{ChatRequest, ChatResponse, DeltaSink, ModelProvider, ProviderError};
 use crate::routing::RetryPolicy;
 use std::collections::hash_map::RandomState;
@@ -41,8 +42,60 @@ pub fn shed_images(request: &mut ChatRequest) -> bool {
     for message in &mut request.messages[..kept] {
         shed |= !message.images.is_empty();
         message.images.clear();
+        for result in &mut message.tool_results {
+            shed |= !result.images.is_empty();
+            result.images.clear();
+        }
     }
     shed
+}
+
+/// Some endpoints reject pictures in a tool exchange. The result text stays.
+fn drop_tool_images(request: &mut ChatRequest, error: &ProviderError) -> bool {
+    let ProviderError::Status {
+        status: 400 | 422,
+        message,
+        ..
+    } = error
+    else {
+        return false;
+    };
+    if !message.to_ascii_lowercase().contains("image") {
+        return false;
+    }
+    let mut dropped = false;
+    for result in request
+        .messages
+        .iter_mut()
+        .flat_map(|m| &mut m.tool_results)
+    {
+        if !result.images.is_empty() {
+            result.images.clear();
+            result
+                .content
+                .push_str(" (The picture could not be attached for this model.)");
+            dropped = true;
+        }
+    }
+    dropped
+}
+
+/// Some models reject a request for readable reasoning.
+fn drop_thinking_display(request: &mut ChatRequest, error: &ProviderError) -> bool {
+    let ProviderError::Status {
+        status: 400 | 422,
+        message,
+        ..
+    } = error
+    else {
+        return false;
+    };
+    let message = message.to_ascii_lowercase();
+    if request.hide_thinking || !(message.contains("thinking") || message.contains("thought")) {
+        return false;
+    }
+    request.hide_thinking = true;
+    true
 }
 
 /// Some models reject a tuning field the endpoint otherwise takes.
@@ -85,7 +138,8 @@ pub fn delay(policy: &RetryPolicy, attempt: u32, retry_after: Option<u64>) -> Du
 }
 
 /// Sends `request`, retrying transient failures on the same model. A `413` sheds
-/// old images once and a rejected tuning field is dropped once.
+/// old images once and a rejected tuning field is dropped once. Each resend is
+/// reported, so partial output of the failed attempt can be dropped.
 pub async fn complete(
     client: &dyn ModelProvider,
     request: &mut ChatRequest,
@@ -117,10 +171,20 @@ pub async fn complete(
         };
         if too_large(&error) && !shed && shed_images(request) {
             shed = true;
+            on_delta(TurnEvent::StepReset);
+            continue;
+        }
+        if drop_tool_images(request, &error) {
+            on_delta(TurnEvent::StepReset);
+            continue;
+        }
+        if drop_thinking_display(request, &error) {
+            on_delta(TurnEvent::StepReset);
             continue;
         }
         if !trimmed && drop_rejected_field(request, &error) {
             trimmed = true;
+            on_delta(TurnEvent::StepReset);
             continue;
         }
         if !is_transient(&error) || attempt >= policy.max_retries || !meter.affords(request) {
@@ -135,6 +199,7 @@ pub async fn complete(
             () = tokio::time::sleep(delay(policy, attempt, retry_after)) => {}
         }
         attempt += 1;
+        on_delta(TurnEvent::StepReset);
     }
 }
 

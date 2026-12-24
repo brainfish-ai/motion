@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { connectionKey, ROLES, type Role, type Routing } from "../../agent/routing";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { chain, connectionKey, ROLES, type Role, type Routing } from "../../agent/routing";
 import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
-import { Icon, Logo, type IconName } from "../Icon";
+import { Icon, Logo } from "../Icon";
 import { useModalLayer } from "../useModalLayer";
 import { CustomEndpointPanel, PermissionsPanel, PresetsPanel, ProviderPanel } from "./Panels";
+import { ProviderLogo } from "./ProviderLogo";
 import { RoleRouting } from "./RoleRouting";
 
 type Section = "roles" | "presets" | "custom" | "permissions" | `provider:${string}`;
@@ -35,14 +36,12 @@ export function ModelsModal() {
     if (!confirming && !sheet.current?.contains(document.activeElement)) sheet.current?.focus();
   }, [confirming]);
 
-  const used = new Set(
-    ROLES.flatMap((r) => [draft.roles[r].provider, ...draft.roles[r].fallback.map((f) => f.provider)]),
-  );
+  const used = new Set(ROLES.flatMap((r) => chain(draft, r).map((t) => t.provider)));
 
-  const item = (id: Section, icon: IconName, label: string, dot?: { tone: "sage" | "brass" | "muted"; title: string }) => (
+  const item = (id: Section, icon: ReactNode, label: string, dot?: { tone: "sage" | "brass" | "muted"; title: string }) => (
     <button key={id} className={`nav-item${section === id ? " active" : ""}`} aria-current={section === id} onClick={() => setSection(id)}>
       <span className="left">
-        <Icon name={icon} />
+        {icon}
         {label}
       </span>
       {dot && <span className={`dot-${dot.tone}`} style={{ width: 5.5, height: 5.5 }} title={dot.title} />}
@@ -73,8 +72,8 @@ export function ModelsModal() {
             <nav className="s-nav">
               <div className="nav-group">
                 <span className="nav-lbl">Routing</span>
-                {item("roles", "sliders", "Role Routing")}
-                {item("presets", "zap", "Presets & Budgets")}
+                {item("roles", <Icon name="sliders" />, "Role Routing")}
+                {item("presets", <Icon name="zap" />, "Presets & Budgets")}
               </div>
               <div className="nav-group providers">
                 <span className="nav-lbl">Providers</span>
@@ -86,7 +85,7 @@ export function ModelsModal() {
                       : isDesktop && keys[p.id]
                         ? { tone: "muted" as const, title: "Key stored, not tested" }
                         : { tone: "muted" as const, title: "Not used" };
-                  return item(`provider:${p.id}`, p.icon === "cpu" ? "cpu" : "cloud", p.label, dot);
+                  return item(`provider:${p.id}`, <ProviderLogo provider={p} />, p.label, dot);
                 })}
                 <button className={`nav-item nav-add${section === "custom" ? " active" : ""}`} onClick={() => setSection("custom")}>
                   <span className="left">
@@ -97,7 +96,7 @@ export function ModelsModal() {
               </div>
               <div className="nav-group">
                 <span className="nav-lbl">Safety</span>
-                {item("permissions", "shield", "Permissions & MCP")}
+                {item("permissions", <Icon name="shield" />, "Permissions & MCP")}
               </div>
               <div className="nav-footer">
                 <strong style={{ color: "var(--ink-2)", fontWeight: 500 }}>Runtime:</strong> Rust <span className="mono">studio-agent</span>

@@ -2,7 +2,7 @@
 
 use crate::assets::AssetRequest;
 use crate::provider::{ChatResponse, ToolSpec};
-use crate::routing::ToolMode;
+use crate::routing::{RenderPreview, ToolMode};
 use serde_json::{Value, json};
 use studio_cmd::{AssetKind, Command};
 
@@ -11,6 +11,7 @@ pub const ASSET_TOOL_NAME: &str = "generate_asset";
 pub const INSPECT_TOOL_NAME: &str = "inspect_scene";
 pub const READ_NOTES_TOOL_NAME: &str = "read_notes";
 pub const WRITE_NOTES_TOOL_NAME: &str = "write_notes";
+pub const PREVIEW_TOOL_NAME: &str = "render_preview";
 /// Edits one tool call may carry.
 pub const MAX_OPS: usize = 64;
 const ASSET_OPEN: &str = "<motion_asset>";
@@ -160,6 +161,33 @@ pub fn inspect_tool_spec() -> ToolSpec {
                 "ids": {"type": "array", "items": {"type": "string"},
                         "description": "Object, material, light, camera or track ids, or script \
                                         names. Empty means every one of the target."},
+            }
+        }),
+    }
+}
+
+/// Added to the system prompt when the model can render what it built.
+pub const PREVIEW_NUDGE: &str = "After a change the user can see, call `render_preview` once and \
+check the frame before you report done; fix what looks wrong.";
+
+pub fn preview_tool_spec(limits: &RenderPreview) -> ToolSpec {
+    let size = json!({"type": "integer", "minimum": limits.min_edge, "maximum": limits.max_edge});
+    let views: Vec<&str> = std::iter::once(crate::preview::SCENE_CAMERA)
+        .chain(limits.views.keys().map(String::as_str))
+        .collect();
+    ToolSpec {
+        name: PREVIEW_TOOL_NAME.into(),
+        description: "Render a still of the scene as it stands, including this turn's edits, so \
+                      you can look at it. Read-only."
+            .into(),
+        schema: json!({
+            "type": "object",
+            "properties": {
+                "frame": {"type": "integer", "minimum": 0,
+                          "description": "Timeline frame; the middle one when left out"},
+                "view": {"type": "string", "enum": views,
+                         "description": "`camera` is the scene camera; the others orbit its target"},
+                "width": size, "height": size,
             }
         }),
     }

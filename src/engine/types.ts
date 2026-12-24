@@ -377,6 +377,21 @@ export interface DiffLine {
   comment?: string;
 }
 
+/** The model's reasoning while it worked, kept short. */
+export interface Thinking {
+  text: string;
+  ms: number;
+}
+
+/** A frame the agent rendered to look at its work. */
+export interface PreviewShot {
+  frame: number;
+  view: string;
+  width: number;
+  height: number;
+  thumbnail?: string;
+}
+
 export interface Turn {
   id: string;
   thread: string;
@@ -398,6 +413,10 @@ export interface Turn {
   cost_usd?: number;
   assets?: AssetStep[];
   memory?: TurnMemory;
+  /** Why no model answered, when the built-in rules did instead. */
+  no_model?: string;
+  thinking?: Thinking;
+  previews?: PreviewShot[];
 }
 
 export type AssetKind =
@@ -451,6 +470,9 @@ export interface TurnRequest {
   cost_usd?: number;
   assets?: AssetStep[];
   memory?: TurnMemory;
+  no_model?: string;
+  thinking?: Thinking;
+  previews?: PreviewShot[];
 }
 
 export interface Thread {

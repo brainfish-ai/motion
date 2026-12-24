@@ -2,10 +2,12 @@
 
 pub mod assets;
 pub mod control;
+pub mod events;
 pub mod images;
 mod loop_guard;
 mod memory;
 pub mod notes;
+pub mod preview;
 pub mod provider;
 mod retry;
 pub mod routing;
@@ -16,10 +18,11 @@ pub mod tooling;
 
 pub use assets::{AssetDirs, AssetPipeline, AssetRequest};
 pub use control::TurnControl;
+pub use events::TurnEvent;
 pub use memory::History;
 pub use notes::Notes;
 pub use routing::{ModelRef, ProviderConfig, Role, RoleConfig, Routing, ToolMode};
-pub use runner::{AgentError, FrameRenderer, Proposal, SceneHost, TurnHost, propose};
+pub use runner::{AgentError, FrameRenderer, FrameSpec, Proposal, SceneHost, TurnHost, propose};
 pub use secrets::{KeyringStore, MemoryStore, Secret, SecretStore};
 
 use provider::{HttpProvider, ModelProvider};
@@ -51,7 +54,7 @@ pub async fn test_connection(
     let key = if provider.needs_key {
         match secrets.get(&secrets::account(provider)) {
             Ok(Some(key)) => Some(key),
-            Ok(None) => return ConnectionReport::failed("No API key stored — not tested"),
+            Ok(None) => return ConnectionReport::failed("No API key stored, not tested"),
             Err(e) => return ConnectionReport::failed(e.to_string()),
         }
     } else {

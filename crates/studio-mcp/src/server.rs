@@ -137,6 +137,7 @@ impl MotionServer {
                     cost_usd: 0.0,
                     assets: Vec::new(),
                     memory: Default::default(),
+                    ..Default::default()
                 });
                 if turn.status == TurnStatus::Rejected {
                     return Err(turn.reply);

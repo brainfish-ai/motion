@@ -4,6 +4,9 @@ import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { assetUrl } from "../viewport/appearance";
 import { AssetCard } from "./AssetCard";
+import { ConnectButton } from "./ConnectButton";
+import { PreviewStrip } from "./PreviewStrip";
+import { ThinkingBlock } from "./ThinkingBlock";
 
 /** Renders `code` spans in a reply. */
 export function Prose({ text }: { text: string }) {
@@ -158,10 +161,14 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
   const delivered = assets.filter((a) => a.path).length;
   // A turn that only asked for images is summarised by those, not by scene edits.
   const imagesOnly = assets.length > 0 && ops === 0 && !rejected;
+  const briefMs = useStudio((s) => s.routing.harness.thinking.brief_ms);
+  // Nothing ran a model and nothing changed: op counts and timings would only mislead.
+  const unconnected = !!turn.no_model && ops === 0 && !rejected && assets.length === 0;
   return (
     <>
       <div className="msg-user">{turn.prompt}</div>
       <div className="msg-bot" data-turn={turn.id}>
+        {turn.thinking && <ThinkingBlock text={turn.thinking.text} ms={turn.thinking.ms} active={false} briefMs={briefMs} />}
         <button
           className="trace-row"
           aria-expanded={expanded}
@@ -169,19 +176,27 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
         >
           <span className="trace-left">
             <Icon name={expanded ? "chevronDown" : "chevronRight"} style={{ color: "var(--ink-3)" }} />
-            <span>
-              {imagesOnly
-                ? `${delivered} of ${assets.length} ${assets.length === 1 ? "image" : "images"}`
-                : `${ops} ${ops === 1 ? "op" : "ops"} ${rejected ? "discarded" : "applied"}`}
-            </span>
-            <span style={{ color: "var(--ink-4)" }}>·</span>
-            <span className="num">{turn.duration_ms} ms</span>
+            {unconnected ? (
+              <span>No model connected</span>
+            ) : (
+              <>
+                <span>
+                  {imagesOnly
+                    ? `${delivered} of ${assets.length} ${assets.length === 1 ? "image" : "images"}`
+                    : `${ops} ${ops === 1 ? "op" : "ops"} ${rejected ? "discarded" : "applied"}`}
+                </span>
+                <span style={{ color: "var(--ink-4)" }}>·</span>
+                <span className="num">{turn.no_model ? "built-in rules" : `${turn.duration_ms} ms`}</span>
+              </>
+            )}
           </span>
           {rejected ? (
             <span className="trace-fail">
               <Icon name="close" />
               Rejected
             </span>
+          ) : unconnected ? (
+            <span style={{ color: "var(--ink-3)" }}>Scene unchanged</span>
           ) : imagesOnly ? (
             <span style={{ color: "var(--ink-3)" }}>{delivered ? "Scene unchanged" : "Nothing generated"}</span>
           ) : ops === 0 ? (
@@ -193,6 +208,7 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
             </span>
           )}
         </button>
+        <PreviewStrip shots={turn.previews ?? []} />
         {expanded && (
           <ol className="trace-ops">
             {turn.ops.map((op, i) => (
@@ -204,6 +220,7 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
           </ol>
         )}
         <Prose text={turn.reply} />
+        {turn.no_model && <ConnectButton />}
         {assets.map((step, i) => (
           <AssetCard key={i} step={step} />
         ))}

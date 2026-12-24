@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { fastLabel, turnEstimate } from "../../agent/routing";
+import { turnEstimate } from "../../agent/routing";
 import { useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { useModelStatus } from "../model-status";
@@ -38,6 +38,7 @@ export function usePrompt() {
 
 export function Composer() {
   const routing = useStudio((s) => s.routing);
+  const keys = useStudio((s) => s.keys);
   const busy = useStudio((s) => s.busy);
   const set = useStudio((s) => s.set);
   const stop = useStudio((s) => s.stop);
@@ -61,13 +62,13 @@ export function Composer() {
             <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
             <strong>{model.name}</strong>
             <span style={{ color: "var(--ink-4)" }}>·</span>
-            <span>{model.local ? "Set up a model" : `Fast: ${fastLabel(routing)}`}</span>
+            <span>{model.hint}</span>
             <Icon name="chevronDown" />
           </button>
           <div className="composer-right">
             {!model.local && (
               <span className="budget-tag" title="Estimated cost of one turn">
-                ${turnEstimate(routing).toFixed(2)} / turn
+                ${turnEstimate(routing, keys).toFixed(2)} / turn
               </span>
             )}
             {busy ? (

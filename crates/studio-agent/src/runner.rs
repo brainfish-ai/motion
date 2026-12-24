@@ -3,14 +3,19 @@
 
 use crate::assets::{self, AssetPipeline, MAX_ASSETS_PER_TURN};
 use crate::control::TurnControl;
+use crate::events::TurnEvent;
 use crate::loop_guard::{self, LoopGuard, Verdict};
 use crate::memory::{self, History};
 use crate::notes::{Notes, WriteMode};
+use crate::preview;
 use crate::provider::{
-    ChatRequest, ChatResponse, DeltaSink, HttpProvider, Message, ProviderError, ToolResult,
+    ChatRequest, ChatResponse, DeltaSink, HttpProvider, ImageAttachment, Message, ProviderError,
+    ToolResult,
 };
 use crate::retry::{self, Meter};
-use crate::routing::{LedgerConfig, ModelRef, Role, RoleConfig, Routing, ToolMode};
+use crate::routing::{
+    ImageResults, LedgerConfig, ModelRef, Role, RoleConfig, Routing, ToolMode, ViewPreset,
+};
 use crate::secrets::{self, SecretStore};
 use crate::snapshot;
 use crate::tooling::{self, Parsed, SideCall};
@@ -18,8 +23,11 @@ use async_trait::async_trait;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 use studio_cmd::verify::VerifyReport;
-use studio_cmd::{AssetStatus, AssetStep, Command, Studio, Turn, TurnMemory};
+use studio_cmd::{
+    AssetStatus, AssetStep, Command, PreviewShot, Studio, Thinking, Turn, TurnMemory,
+};
 use studio_db::{Document, SceneStore};
 
 /// Model requests one turn may spend on tool calls, on top of retries.
@@ -64,11 +72,30 @@ fn cut_off_message(mode: ToolMode, sent: u32, configured: u32) -> String {
     )
 }
 
-/// Draws the scene a turn has built so far, for the vision review.
+/// The frame and size a renderer draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameSpec {
+    pub frame: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Draws the scene a turn has built so far, for the model to look at.
 #[async_trait]
 pub trait FrameRenderer: Send + Sync {
     /// A still of `document` as a `data:image/...;base64,` URL.
-    async fn render(&self, document: Document) -> Option<String>;
+    async fn render(&self, document: Document, spec: FrameSpec) -> Option<String>;
+}
+
+/// What a still should show.
+#[derive(Debug, Clone, Copy)]
+pub struct Shot {
+    /// Unset means the middle of the timeline.
+    pub frame: Option<u32>,
+    /// Unset means the scene camera.
+    pub view: Option<ViewPreset>,
+    pub width: u32,
+    pub height: u32,
 }
 
 /// What the agent may see and try. It cannot change the scene; only the
@@ -114,9 +141,13 @@ pub trait TurnHost: Send + Sync {
     fn notes(&self) -> Option<&Notes> {
         None
     }
-    /// A rendered frame with `commands` applied, or `None` where nothing can draw.
-    async fn render(&self, _commands: &[Command]) -> Option<String> {
-        None
+    /// Whether anything here can draw frames.
+    fn can_render(&self) -> bool {
+        false
+    }
+    /// A rendered still with `commands` applied, and the frame it shows.
+    async fn render(&self, _commands: &[Command], _shot: Shot) -> Result<(String, u32), String> {
+        Err("Nothing here can draw the scene.".into())
     }
 }
 
@@ -251,10 +282,41 @@ impl TurnHost for SceneHost {
         self.notes.as_ref()
     }
 
-    async fn render(&self, commands: &[Command]) -> Option<String> {
-        let renderer = self.renderer.as_ref()?;
-        let fork = self.forked(commands)?;
-        renderer.render(fork.to_document()).await
+    fn can_render(&self) -> bool {
+        self.renderer.is_some()
+    }
+
+    async fn render(&self, commands: &[Command], shot: Shot) -> Result<(String, u32), String> {
+        let renderer = self
+            .renderer
+            .as_ref()
+            .ok_or("Nothing here can draw the scene.")?;
+        let mut document = self
+            .forked(commands)
+            .ok_or("The edits could not be applied.")?
+            .to_document();
+        if !preview::drawable(&document) {
+            return Err(
+                "This sample is a pre-made picture with no 3D geometry, so there is nothing to \
+                 render."
+                    .into(),
+            );
+        }
+        if let Some(view) = shot.view {
+            document = preview::framed(document, &view);
+        }
+        let last = document.timeline.frames;
+        let frame = shot.frame.unwrap_or(last / 2).min(last);
+        let spec = FrameSpec {
+            frame,
+            width: shot.width,
+            height: shot.height,
+        };
+        let image = renderer
+            .render(document, spec)
+            .await
+            .ok_or("The frame could not be rendered.")?;
+        Ok((image, frame))
     }
 }
 
@@ -269,6 +331,8 @@ pub struct Proposal {
     pub attempts: u32,
     pub assets: Vec<AssetStep>,
     pub memory: TurnMemory,
+    pub thinking: Option<Thinking>,
+    pub previews: Vec<PreviewShot>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -276,6 +340,9 @@ pub enum AgentError {
     /// No model could be used. The caller may fall back to local rules.
     #[error("no model is available: {0}")]
     Unavailable(String),
+    /// The active provider has no usable key. The caller may fall back as above.
+    #[error("{0}")]
+    NotConnected(String),
     #[error("turn budget of ${0:.2} would be exceeded")]
     Budget(f64),
     #[error("{0}")]
@@ -293,7 +360,11 @@ fn estimate_tokens(request: &ChatRequest) -> u64 {
                 .iter()
                 .map(|c| c.name.len() + c.arguments.to_string().len())
                 .sum();
-            let results: usize = m.tool_results.iter().map(|r| r.content.len()).sum();
+            let results: usize = m
+                .tool_results
+                .iter()
+                .map(|r| r.content.len() + r.images.len() * 4000)
+                .sum();
             let native = m.native.as_ref().map_or(0, |n| n.to_string().len());
             m.content.len() + m.images.len() * 4000 + calls + results + native
         })
@@ -433,38 +504,42 @@ fn keyed_client(
     Ok(Ok((client, provider.label.clone())))
 }
 
-/// Asks the vision reviewer about a render. `None` means nothing to fix, or no review.
-async fn review(
+/// The clients of the vision reviewer chain that have a key.
+fn reviewers(
     routing: &Routing,
     secrets: &dyn SecretStore,
-    host: &dyn TurnHost,
-    commands: &[Command],
-    prompt: &str,
-    budget: &mut Budget,
-) -> Option<String> {
-    let config = routing
-        .roles
-        .get(&Role::VisionReviewer)
-        .filter(|c| !c.model.is_empty())?;
-    let clients: Vec<(ModelRef, HttpProvider)> = routing
+) -> Vec<(RoleConfig, ModelRef, HttpProvider)> {
+    let Some(config) = routing
+        .role_config(Role::VisionReviewer)
+        .filter(|c| !c.model.is_empty())
+    else {
+        return Vec::new();
+    };
+    routing
         .chain(Role::VisionReviewer)
         .into_iter()
+        .filter(|target| routing.reads_images(&target.model))
         .filter_map(|target| {
             let (client, _) = keyed_client(routing, secrets, &target).ok()?.ok()?;
-            Some((target, client))
+            Some((config.clone(), target, client))
         })
-        .collect();
-    if clients.is_empty() {
-        return None;
-    }
+        .collect()
+}
+
+/// What the vision reviewer makes of one frame: `None` when no review happened,
+/// `Some(None)` for a pass and `Some(Some(fixes))` otherwise.
+async fn judge(
+    routing: &Routing,
+    reviewers: &[(RoleConfig, ModelRef, HttpProvider)],
+    host: &dyn TurnHost,
+    image: &str,
+    prompt: &str,
+    budget: &mut Budget,
+) -> Option<Option<String>> {
     let control = host.control();
-    let image = tokio::select! {
-        () = control.token().cancelled() => return None,
-        image = host.render(commands) => image?,
-    };
-    for (target, client) in clients {
+    for (config, target, client) in reviewers {
         let mut message = Message::user(format!("The request: {prompt}"));
-        message.images.push(image.clone());
+        message.images.push(image.to_string());
         let mut request = ChatRequest {
             system: REVIEW_SYSTEM.into(),
             messages: vec![message],
@@ -472,10 +547,11 @@ async fn review(
             temperature: routing.temperature(&target.model, config.temperature),
             max_tokens: config.max_tokens,
             effort: routing.effort(&target.model, &config.effort),
+            hide_thinking: true,
             ..ChatRequest::default()
         };
         let projected = routing.cost(
-            &target,
+            target,
             estimate_tokens(&request),
             u64::from(config.max_tokens),
         );
@@ -484,12 +560,12 @@ async fn review(
         }
         let mut meter = ReviewMeter {
             routing,
-            target: &target,
+            target,
             budget,
             host,
         };
         let outcome = retry::complete(
-            &client,
+            client,
             &mut request,
             &routing.harness.retry,
             control.token(),
@@ -502,12 +578,237 @@ async fn review(
             Ok(Ok(response)) => {
                 let said = response.text.trim();
                 let passed = said.is_empty() || said.to_ascii_uppercase().starts_with("PASS");
-                return (!passed).then(|| truncated(said, 1200));
+                return Some((!passed).then(|| truncated(said, 1200)));
             }
             Ok(Err(_)) => {}
         }
     }
     None
+}
+
+/// Asks the vision reviewer about the turn's edits. `None` means nothing to fix, or
+/// no review.
+async fn review(
+    routing: &Routing,
+    secrets: &dyn SecretStore,
+    host: &dyn TurnHost,
+    commands: &[Command],
+    prompt: &str,
+    budget: &mut Budget,
+) -> Option<String> {
+    let reviewers = reviewers(routing, secrets);
+    if reviewers.is_empty() {
+        return None;
+    }
+    let shot = Shot {
+        frame: None,
+        view: None,
+        width: routing.render_preview.width,
+        height: routing.render_preview.height,
+    };
+    let control = host.control();
+    let (image, _) = tokio::select! {
+        () = control.token().cancelled() => return None,
+        image = host.render(commands, shot) => image.ok()?,
+    };
+    let image = shrink(image, routing).await?.url;
+    judge(routing, &reviewers, host, &image, prompt, budget)
+        .await
+        .flatten()
+}
+
+/// The frame within the caps for pictures sent to a model.
+async fn shrink(image: String, routing: &Routing) -> Option<preview::Capped> {
+    let limits = &routing.render_preview;
+    let (edge, bytes, quality) = (limits.max_edge, limits.max_bytes, limits.jpeg_quality);
+    tokio::task::spawn_blocking(move || preview::cap(&image, edge, bytes, quality).ok())
+        .await
+        .ok()
+        .flatten()
+}
+
+/// The frame a `render_preview` call asks for, with the name of its view.
+fn shot_for(routing: &Routing, arguments: &Value) -> Result<(Shot, String), String> {
+    let limits = &routing.render_preview;
+    let view = arguments["view"]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .unwrap_or(preview::SCENE_CAMERA);
+    let preset = if view == preview::SCENE_CAMERA {
+        None
+    } else {
+        Some(*limits.views.get(view).ok_or_else(|| {
+            let known: Vec<&str> = limits.views.keys().map(String::as_str).collect();
+            format!(
+                "unknown view `{view}`; use camera or one of {}",
+                known.join(", ")
+            )
+        })?)
+    };
+    let number = |key: &str| {
+        let value = &arguments[key];
+        value
+            .as_u64()
+            .or_else(|| value.as_str()?.trim().parse().ok())
+            .map(|n| u32::try_from(n).unwrap_or(u32::MAX))
+    };
+    let clamp = |v: u32| v.clamp(limits.min_edge, limits.max_edge);
+    let shape = |edge: u32, by: u32, per: u32| {
+        u32::try_from(u64::from(edge) * u64::from(by) / u64::from(per.max(1))).unwrap_or(u32::MAX)
+    };
+    let (width, height) = match (number("width"), number("height")) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => (w, shape(clamp(w), limits.height, limits.width)),
+        (None, Some(h)) => (shape(clamp(h), limits.width, limits.height), h),
+        (None, None) => (limits.width, limits.height),
+    };
+    let shot = Shot {
+        frame: number("frame"),
+        view: preset,
+        width: clamp(width),
+        height: clamp(height),
+    };
+    Ok((shot, view.to_string()))
+}
+
+/// A captured frame as the model and the chat see it.
+struct Captured {
+    image: preview::Capped,
+    shot: PreviewShot,
+}
+
+async fn capture(
+    routing: &Routing,
+    host: &dyn TurnHost,
+    commands: &[Command],
+    arguments: &Value,
+) -> Result<Captured, String> {
+    let (shot, view) = shot_for(routing, arguments)?;
+    let (raw, frame) = host.render(commands, shot).await?;
+    let limits = &routing.render_preview;
+    let (edge, bytes, quality) = (
+        limits.thumbnail_edge,
+        limits.thumbnail_max_bytes,
+        limits.jpeg_quality,
+    );
+    let small = raw.clone();
+    let thumbnail = tokio::task::spawn_blocking(move || preview::cap(&small, edge, bytes, quality))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .map(|c| c.url);
+    let image = shrink(raw, routing)
+        .await
+        .ok_or("The rendered frame could not be encoded.")?;
+    let shot = PreviewShot {
+        frame,
+        view,
+        width: image.width,
+        height: image.height,
+        thumbnail,
+    };
+    Ok(Captured { image, shot })
+}
+
+fn preview_label(shot: &PreviewShot) -> String {
+    format!(
+        "Preview of frame {}, {} view, {}x{}",
+        shot.frame, shot.view, shot.width, shot.height
+    )
+}
+
+/// The reasoning a turn streamed, and how long it took, kept within its cap.
+struct Reasoning {
+    max_chars: usize,
+    text: String,
+    ms: u64,
+    step: u32,
+    /// Text length and time before the current step, which a resend drops.
+    mark: (usize, u64),
+    step_started: Instant,
+    open: Option<Instant>,
+}
+
+impl Reasoning {
+    fn new(max_chars: u32) -> Self {
+        Self {
+            max_chars: max_chars as usize,
+            text: String::new(),
+            ms: 0,
+            step: 0,
+            mark: (0, 0),
+            step_started: Instant::now(),
+            open: None,
+        }
+    }
+
+    fn close(&mut self) {
+        if let Some(since) = self.open.take() {
+            self.ms += since.elapsed().as_millis() as u64;
+        }
+    }
+
+    fn rewind(&mut self) {
+        self.open = None;
+        self.text.truncate(self.mark.0);
+        self.ms = self.mark.1;
+    }
+
+    fn observe(&mut self, event: &TurnEvent) {
+        match event {
+            TurnEvent::StepStart { step, .. } => {
+                self.close();
+                if *step == 0 && self.step > 0 {
+                    self.mark = (0, 0);
+                    self.rewind();
+                } else if *step == self.step {
+                    self.rewind();
+                } else {
+                    self.mark = (self.text.len(), self.ms);
+                }
+                self.step = *step;
+                self.step_started = Instant::now();
+            }
+            TurnEvent::StepReset => {
+                self.rewind();
+                self.step_started = Instant::now();
+            }
+            TurnEvent::ThinkingDelta { text } => {
+                if self.open.is_none() {
+                    self.open = Some(self.step_started);
+                    if !self.text.is_empty() {
+                        self.push("\n\n");
+                    }
+                }
+                self.push(text);
+            }
+            TurnEvent::TextDelta { .. } | TurnEvent::ToolStart { .. } => self.close(),
+            _ => {}
+        }
+    }
+
+    fn push(&mut self, part: &str) {
+        let room = self.max_chars.saturating_sub(self.text.chars().count());
+        if room == 0 {
+            return;
+        }
+        match part.char_indices().nth(room) {
+            Some((at, _)) => {
+                self.text.push_str(&part[..at]);
+                self.text.push('…');
+            }
+            None => self.text.push_str(part),
+        }
+    }
+
+    fn finish(&mut self) -> Option<Thinking> {
+        self.close();
+        let text = self.text.trim();
+        (!text.is_empty()).then(|| Thinking {
+            text: text.to_string(),
+            ms: self.ms,
+        })
+    }
 }
 
 /// What a turn has produced so far.
@@ -527,6 +828,9 @@ struct Work {
     steers: Vec<String>,
     findings: Vec<String>,
     token_ratio: Option<f64>,
+    previews: Vec<PreviewShot>,
+    /// The scene as it stood in the last preview a model looked at.
+    inspected: Option<String>,
 }
 
 impl Work {
@@ -573,6 +877,7 @@ impl Work {
         budget: &Budget,
         attempts: u32,
         note: Option<&str>,
+        thinking: Option<Thinking>,
     ) -> Proposal {
         let reply = self.finished_reply(note);
         let title = self.title.clone().or_else(|| assets::title(&self.assets));
@@ -592,6 +897,8 @@ impl Work {
                 findings: self.findings,
                 token_ratio: self.token_ratio,
             },
+            thinking,
+            previews: self.previews,
         }
     }
 }
@@ -723,7 +1030,34 @@ impl<'a> Conversation<'a> {
 }
 
 /// What one tool call is answered with.
-type Answers = HashMap<String, (String, bool)>;
+#[derive(Clone)]
+struct Answer {
+    content: String,
+    is_error: bool,
+    images: Vec<ImageAttachment>,
+}
+
+impl Answer {
+    fn new(content: impl Into<String>, is_error: bool) -> Self {
+        Self {
+            content: content.into(),
+            is_error,
+            images: Vec::new(),
+        }
+    }
+}
+
+type Answers = HashMap<String, Answer>;
+
+fn finished_tool(on_delta: DeltaSink<'_>, id: &str, name: &str, answer: &Answer) {
+    on_delta(TurnEvent::ToolEnd {
+        id: id.to_string(),
+        name: name.to_string(),
+        ok: !answer.is_error,
+        summary: truncated(answer.content.lines().next().unwrap_or_default(), 160),
+        preview: None,
+    });
+}
 
 /// The reply and results to send back after a step.
 fn follow_up(mode: ToolMode, response: &ChatResponse, answers: &Answers, say: &str) -> Message {
@@ -733,15 +1067,16 @@ fn follow_up(mode: ToolMode, response: &ChatResponse, answers: &Answers, say: &s
             .tool_calls
             .iter()
             .map(|call| {
-                let (content, is_error) = answers
+                let answer = answers
                     .get(&call.id)
                     .cloned()
-                    .unwrap_or_else(|| ("Not run.".into(), true));
+                    .unwrap_or_else(|| Answer::new("Not run.", true));
                 ToolResult {
                     call_id: call.id.clone(),
                     name: call.name.clone(),
-                    content,
-                    is_error,
+                    content: answer.content,
+                    is_error: answer.is_error,
+                    images: answer.images,
                 }
             })
             .collect();
@@ -851,11 +1186,31 @@ pub async fn propose(
     prompt: &str,
     on_delta: DeltaSink<'_>,
 ) -> Result<Proposal, AgentError> {
+    if let Some(active) = routing.active().filter(|p| p.needs_key) {
+        match secrets.get(&secrets::account(active)) {
+            Ok(Some(_)) => {}
+            Ok(None) => {
+                return Err(AgentError::NotConnected(format!(
+                    "Connect {0}: it is the active provider and no API key is stored for it. Add \
+                     one in Models & Providers.",
+                    active.label
+                )));
+            }
+            Err(e) => {
+                return Err(AgentError::NotConnected(format!("{}: {e}", active.label)));
+            }
+        }
+    }
     let config = routing
-        .roles
-        .get(&role)
+        .role_config(role)
         .filter(|c| !c.model.is_empty())
-        .ok_or_else(|| AgentError::Unavailable("no model is assigned to this role".into()))?;
+        .ok_or_else(|| {
+            AgentError::Unavailable(match routing.active() {
+                Some(active) => format!("{} has no model mapped for this role", active.label),
+                None => "no model is assigned to this role".into(),
+            })
+        })?;
+    let config = &config;
     let cap = config.turn_budget_usd.min(routing.budgets.turn_cap_usd);
     let chain = routing.chain(role);
     let pipeline = pipeline.filter(|p| p.assigned());
@@ -883,6 +1238,14 @@ pub async fn propose(
         "You are the artist's assistant in a 3D studio. You build and animate the open scene. \
          {instructions}"
     );
+    let previews = native
+        && host.can_render()
+        && routing.render_preview.enabled
+        && routing.render_preview.max_per_turn > 0;
+    if previews {
+        system.push(' ');
+        system.push_str(tooling::PREVIEW_NUDGE);
+    }
     let notes = host.notes();
     if let Some(notes) = notes {
         system.push(' ');
@@ -911,20 +1274,35 @@ pub async fn propose(
     let mut work = Work::default();
     // Steers no model has answered yet, so the user is told if none ever does.
     let mut unread: Vec<String> = Vec::new();
-    let mut unavailable = Vec::new();
+    let mut unavailable: Vec<String> = Vec::new();
     let mut failures = Vec::new();
+    let reasoning = Mutex::new(Reasoning::new(routing.harness.thinking.max_chars));
+    let thought = || reasoning.lock().unwrap_or_else(|e| e.into_inner()).finish();
+    let observed = |event: TurnEvent| {
+        reasoning
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .observe(&event);
+        on_delta(event);
+    };
     for target in chain {
         if control.is_cancelled() {
             work.done = true;
-            return Ok(work.proposal(target, &budget, 1, Some(STOPPED)));
+            return Ok(work.proposal(target, &budget, 1, Some(STOPPED), thought()));
         }
         let (client, label) = match keyed_client(routing, secrets, &target)? {
             Ok(found) => found,
             Err(reason) => {
-                unavailable.push(reason);
+                if !unavailable.contains(&reason) {
+                    unavailable.push(reason);
+                }
                 continue;
             }
         };
+        let sees = routing.reads_images(&target.model)
+            && routing
+                .provider(&target.provider)
+                .is_some_and(|p| p.tool_result_images != Some(ImageResults::None));
         let mut conversation = Conversation::new(host, routing, config, prompt);
         conversation
             .steps
@@ -963,6 +1341,9 @@ pub async fn propose(
                     if notes.is_some() {
                         tools.extend(tooling::notes_tool_specs());
                     }
+                    if previews {
+                        tools.push(tooling::preview_tool_spec(&routing.render_preview));
+                    }
                 }
                 ChatRequest {
                     system: system.clone(),
@@ -974,6 +1355,7 @@ pub async fn propose(
                     effort: routing.effort(&target.model, &config.effort),
                     cache: true,
                     stable_prefix,
+                    hide_thinking: false,
                 }
             };
             let measured = |request: &ChatRequest| (estimate_tokens(request) as f64 * ratio) as u64;
@@ -1014,12 +1396,17 @@ pub async fn propose(
                 host,
                 input,
             };
+            observed(TurnEvent::StepStart {
+                step,
+                provider: target.provider.clone(),
+                model: target.model.clone(),
+            });
             let outcome = retry::complete(
                 &client,
                 &mut request,
                 &routing.harness.retry,
                 control.token(),
-                on_delta,
+                &observed,
                 &mut meter,
             )
             .await;
@@ -1058,7 +1445,11 @@ pub async fn propose(
                             ProviderError::Protocol(_) | ProviderError::Empty => {
                                 failures.push(message)
                             }
-                            _ => unavailable.push(message),
+                            _ => {
+                                if !unavailable.contains(&message) {
+                                    unavailable.push(message);
+                                }
+                            }
                         }
                     }
                     break;
@@ -1118,9 +1509,13 @@ pub async fn propose(
                                 );
                                 (assets::describe(std::slice::from_ref(&made)), failed)
                             };
-                            match ids.get(index) {
+                            let answer = Answer::new(said.clone(), failed);
+                            let id = ids.get(index).copied();
+                            let tool = tooling::ASSET_TOOL_NAME;
+                            finished_tool(&observed, id.unwrap_or_default(), tool, &answer);
+                            match id {
                                 Some(id) => {
-                                    answers.insert((*id).to_string(), (said, failed));
+                                    answers.insert(id.to_string(), answer);
                                 }
                                 None => said_back.push(said),
                             }
@@ -1128,7 +1523,9 @@ pub async fn propose(
                     }
                     Err(error) => {
                         for id in ids {
-                            answers.insert(id.to_string(), (error.clone(), true));
+                            let answer = Answer::new(error.clone(), true);
+                            finished_tool(&observed, id, tooling::ASSET_TOOL_NAME, &answer);
+                            answers.insert(id.to_string(), answer);
                         }
                         invalid_asset = Some(error);
                     }
@@ -1149,6 +1546,16 @@ pub async fn propose(
             let mut applied = 0;
             let mut changed = false;
             let side = side_calls(mode, &response);
+            let renders: Vec<(String, Value)> = if previews {
+                response
+                    .tool_calls
+                    .iter()
+                    .filter(|c| c.name == tooling::PREVIEW_TOOL_NAME)
+                    .map(|c| (c.id.clone(), c.arguments.clone()))
+                    .collect()
+            } else {
+                Vec::new()
+            };
             if problem.is_none() && edits {
                 match tooling::parse(mode, &response, &script_name) {
                     Ok(Parsed {
@@ -1193,7 +1600,11 @@ pub async fn propose(
                     }
                     Err(error) => problem = Some(error),
                 }
-            } else if problem.is_none() && asked_assets == 0 && side.is_empty() {
+            } else if problem.is_none()
+                && asked_assets == 0
+                && side.is_empty()
+                && renders.is_empty()
+            {
                 let said = tooling::prose(&response);
                 if work.anything() || work.looked {
                     if !said.is_empty() {
@@ -1213,25 +1624,28 @@ pub async fn propose(
             }
 
             let edit_answer = match (&problem, applied) {
-                (Some(problem), _) => (
+                (Some(problem), _) => Answer::new(
                     format!("Nothing from this call was applied: {problem}"),
                     true,
                 ),
-                (None, 0) => ("Nothing was applied.".into(), true),
-                (None, n) if changed => (format!("Applied {n} edits."), false),
-                (None, _) => (
-                    "Nothing changed: the scene already has these edits.".into(),
-                    false,
-                ),
+                (None, 0) => Answer::new("Nothing was applied.", true),
+                (None, n) if changed => Answer::new(format!("Applied {n} edits."), false),
+                (None, _) => {
+                    Answer::new("Nothing changed: the scene already has these edits.", false)
+                }
             };
             if edits {
                 for call in &response.tool_calls {
                     if call.name == tooling::TOOL_NAME {
+                        finished_tool(&observed, &call.id, &call.name, &edit_answer);
                         answers.insert(call.id.clone(), edit_answer.clone());
                     }
                 }
-                if !native && problem.is_none() {
-                    said_back.push(edit_answer.0);
+                if !native {
+                    finished_tool(&observed, "", tooling::TOOL_NAME, &edit_answer);
+                    if problem.is_none() {
+                        said_back.push(edit_answer.content);
+                    }
                 }
             }
             for (id, call) in &side {
@@ -1239,14 +1653,88 @@ pub async fn propose(
                     Ok(said) => (said, false),
                     Err(refusal) => (refusal, true),
                 };
+                let answer = Answer::new(said.clone(), failed);
+                finished_tool(&observed, if native { id } else { "" }, &call.name, &answer);
                 if native {
-                    answers.insert(id.clone(), (said, failed));
+                    answers.insert(id.clone(), answer);
                 } else {
                     said_back.push(format!("{}: {said}", call.name));
                 }
             }
 
+            // Rendered after the edits, so the picture shows them.
+            for (id, arguments) in &renders {
+                let answer = if work.previews.len() >= routing.render_preview.max_per_turn as usize
+                {
+                    Err(format!(
+                        "At most {} previews a turn.",
+                        routing.render_preview.max_per_turn
+                    ))
+                } else {
+                    tokio::select! {
+                        () = control.token().cancelled() => {
+                            cancelled = true;
+                            break;
+                        }
+                        captured = capture(routing, host, &work.commands, arguments) => captured,
+                    }
+                };
+                let (answer, shot) = match answer {
+                    Err(refusal) => (Answer::new(refusal, true), None),
+                    Ok(captured) => {
+                        work.looked = true;
+                        let label = preview_label(&captured.shot);
+                        let fingerprint = host.fingerprint(&work.commands);
+                        let mut answer = Answer::new(format!("Rendered: {label}."), false);
+                        if sees {
+                            answer.images.push(ImageAttachment {
+                                url: captured.image.url.clone(),
+                                label,
+                            });
+                            work.inspected = fingerprint;
+                        } else {
+                            let reviewers = reviewers(routing, secrets);
+                            let image = &captured.image.url;
+                            match judge(routing, &reviewers, host, image, prompt, &mut budget).await
+                            {
+                                Some(verdict) => {
+                                    work.inspected = fingerprint;
+                                    let verdict = verdict.unwrap_or_else(|| "PASS".into());
+                                    answer.content.push_str(&format!(
+                                        " You cannot see images, so the vision reviewer looked: \
+                                         {verdict}"
+                                    ));
+                                }
+                                None => answer.content.push_str(
+                                    " No model available here can look at images, so check the \
+                                     scene from its data instead.",
+                                ),
+                            }
+                        }
+                        work.previews.push(captured.shot.clone());
+                        (answer, Some(captured.shot))
+                    }
+                };
+                observed(TurnEvent::ToolEnd {
+                    id: id.clone(),
+                    name: tooling::PREVIEW_TOOL_NAME.into(),
+                    ok: !answer.is_error,
+                    summary: truncated(&answer.content, 160),
+                    preview: shot,
+                });
+                answers.insert(id.clone(), answer);
+            }
+            if cancelled {
+                note = Some(STOPPED.into());
+                work.done = true;
+                break;
+            }
+            // A frame asked for alongside the last edits is looked at before finishing.
+            let claimed_done = finished;
+            finished &= renders.is_empty();
+
             let cut_off = response.truncated()
+                && renders.is_empty()
                 && response.tool_calls.is_empty()
                 && side.is_empty()
                 && applied == 0
@@ -1332,7 +1820,14 @@ pub async fn propose(
             // The step got somewhere, so the next one may use the larger cap again.
             enlarged = false;
 
-            if finished && !reviewed && config.verify_retry && !work.commands.is_empty() {
+            let inspected =
+                work.inspected.is_some() && work.inspected == host.fingerprint(&work.commands);
+            if finished
+                && !reviewed
+                && !inspected
+                && config.verify_retry
+                && !work.commands.is_empty()
+            {
                 reviewed = true;
                 if let Some(fixes) =
                     review(routing, secrets, host, &work.commands, prompt, &mut budget).await
@@ -1354,11 +1849,12 @@ pub async fn propose(
             }
             // Small local models answer in one go once they have edited.
             let answered = finished || (!native && edits);
-            if answered && (control.try_close() || step + 1 >= MAX_STEPS) {
+            let last_step = step + 1 >= MAX_STEPS;
+            if (answered && (control.try_close() || last_step)) || (claimed_done && last_step) {
                 work.done = true;
                 break;
             }
-            if step + 1 >= MAX_STEPS {
+            if step + 1 >= MAX_STEPS && !claimed_done {
                 note = Some(format!("the limit of {MAX_STEPS} steps was reached"));
                 // More steps from another model would only repeat the reading.
                 work.done |= work.looked;
@@ -1382,7 +1878,8 @@ pub async fn propose(
             unread.extend(late);
             let unapplied = (!unread.is_empty())
                 .then(|| format!("Not applied, send it again: {}", unread.join("; ")));
-            let mut proposal = work.proposal(target, &budget, failed + 1, note.as_deref());
+            let mut proposal =
+                work.proposal(target, &budget, failed + 1, note.as_deref(), thought());
             if let Some(unapplied) = unapplied {
                 proposal.reply = format!("{} {unapplied}", proposal.reply);
                 proposal.memory.findings.push(unapplied);

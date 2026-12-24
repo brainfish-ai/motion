@@ -5,6 +5,7 @@ import { Icon } from "../Icon";
 import { Popover } from "../Popover";
 import { modKey } from "../Titlebar";
 import { Composer } from "./Composer";
+import { LiveTurnView } from "./LiveTurnView";
 import { TurnView } from "./TurnView";
 
 function RailHeader() {
@@ -112,6 +113,11 @@ export function ChatRail() {
   const snapshot = useSnapshot();
   const thread = useStudio((s) => s.thread);
   const busy = useStudio((s) => s.busy);
+  const busyThread = useStudio((s) => s.busyThread);
+  const live = useStudio((s) => s.live);
+  // Only the thread that is working shows it.
+  const running =
+    busy && busyThread === thread && live?.thread === thread && live.project === snapshot.document.id ? live : null;
   const turns = snapshot.turns.filter((t) => t.thread === thread);
   const body = useRef<HTMLDivElement>(null);
   const count = turns.length;
@@ -126,11 +132,22 @@ export function ChatRail() {
     seen.current = { thread, count };
   }, [thread, count]);
 
+  const started = running?.run;
+  useEffect(() => {
+    if (started !== undefined && body.current) body.current.scrollTop = body.current.scrollHeight;
+  }, [started]);
+
+  useEffect(() => {
+    // Keep the newest output in view, unless the reader scrolled up to look back.
+    const el = body.current;
+    if (running && el && el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
+  }, [running]);
+
   return (
     <aside className="chat-rail">
       <RailHeader />
       <div className="rail-body" ref={body}>
-        {count === 0 && !busy && (
+        {count === 0 && !running && (
           <p className="rail-empty">
             Describe a change to the scene. Without a model connected, the built-in rules handle edits such as {examples(snapshot.document)}.
           </p>
@@ -138,11 +155,7 @@ export function ChatRail() {
         {turns.map((turn, i) => (
           <TurnView key={turn.id} turn={turn} latest={i === count - 1} />
         ))}
-        {busy && (
-          <div className="trace-row" role="status">
-            <span className="trace-left">Working on it…</span>
-          </div>
-        )}
+        {running && <LiveTurnView live={running} />}
       </div>
       <Chips />
       <Composer />

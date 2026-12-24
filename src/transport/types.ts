@@ -1,4 +1,5 @@
 import type { ConnectionReport, Routing } from "../agent/routing";
+import type { TurnEvent } from "../agent/stream";
 import type { Command, Snapshot } from "../engine/types";
 import type { Template } from "../engine/templates";
 
@@ -19,7 +20,8 @@ export interface Transport {
   dispatch(command: Command, coalesce?: string): Promise<Snapshot>;
   undo(): Promise<Snapshot>;
   redo(): Promise<Snapshot>;
-  botTurn(thread: string, prompt: string): Promise<Snapshot>;
+  /** Runs a turn, reporting what the model does while it works where it can. */
+  botTurn(thread: string, prompt: string, onEvent?: (event: TurnEvent) => void): Promise<Snapshot>;
   /** Stops the turn running on `thread`. `false` when none is. */
   cancelTurn(thread: string): Promise<boolean>;
   /** Adds a note to the running turn's next step. `false` when it can no longer take one. */

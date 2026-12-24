@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use studio_agent::assets::{AssetDirs, AssetPipeline};
 use studio_agent::routing::role_for;
 use studio_agent::{
-    AgentError, FrameRenderer, MemoryStore, ModelRef, Role, Routing, SceneHost, Secret,
+    AgentError, FrameRenderer, FrameSpec, MemoryStore, ModelRef, Role, Routing, SceneHost, Secret,
     SecretStore, propose, secrets,
 };
 use studio_cmd::{AssetStatus, Studio, TurnRequest, TurnStatus};
@@ -323,6 +323,7 @@ async fn authors_an_ad_with(gateway: &str) {
         cost_usd: proposal.cost_usd,
         assets: proposal.assets,
         memory: proposal.memory,
+        ..TurnRequest::default()
     });
     assert_eq!(turn.status, TurnStatus::Applied, "{}", turn.reply);
     let material = studio.store().material("label").unwrap();
@@ -459,10 +460,19 @@ struct FakeRenderer(Arc<AtomicUsize>);
 
 #[async_trait]
 impl FrameRenderer for FakeRenderer {
-    async fn render(&self, document: Document) -> Option<String> {
+    async fn render(&self, document: Document, spec: FrameSpec) -> Option<String> {
         assert!(document.objects.iter().any(|o| o.id == "can"));
+        assert_eq!((spec.width, spec.height), (960, 540));
+        assert_eq!(spec.frame, document.timeline.frames / 2);
         self.0.fetch_add(1, Ordering::SeqCst);
-        Some(format!("data:image/png;base64,{}", STANDARD.encode(PNG)))
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbImage::new(spec.width / 8, spec.height / 8)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        Some(format!(
+            "data:image/png;base64,{}",
+            STANDARD.encode(png.into_inner())
+        ))
     }
 }
 
@@ -547,7 +557,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 7);
+    assert_eq!(shipped.version, 8);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -582,7 +592,7 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 7);
+    assert_eq!(migrated.version, 8);
     assert_eq!(migrated.budgets, shipped.budgets);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");

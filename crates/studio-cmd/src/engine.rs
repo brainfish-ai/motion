@@ -49,6 +49,25 @@ impl TurnMemory {
     }
 }
 
+/// The model's reasoning while it worked, kept short.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Thinking {
+    pub text: String,
+    pub ms: u64,
+}
+
+/// A frame the agent rendered to look at its work.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PreviewShot {
+    pub frame: u32,
+    pub view: String,
+    pub width: u32,
+    pub height: u32,
+    /// A small `data:` URL of the frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Turn {
     pub id: String,
@@ -74,6 +93,13 @@ pub struct Turn {
     pub assets: Vec<AssetStep>,
     #[serde(default, skip_serializing_if = "TurnMemory::is_empty")]
     pub memory: TurnMemory,
+    /// Why no model answered, when the built-in rules did instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking: Option<Thinking>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub previews: Vec<PreviewShot>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -93,6 +119,12 @@ pub struct TurnRequest {
     pub assets: Vec<AssetStep>,
     #[serde(default)]
     pub memory: TurnMemory,
+    #[serde(default)]
+    pub no_model: Option<String>,
+    #[serde(default)]
+    pub thinking: Option<Thinking>,
+    #[serde(default)]
+    pub previews: Vec<PreviewShot>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -617,6 +649,9 @@ impl Studio {
             cost_usd: request.cost_usd,
             assets: request.assets,
             memory: request.memory,
+            no_model: request.no_model,
+            thinking: request.thinking,
+            previews: request.previews,
         };
         if status == TurnStatus::Applied && changed {
             let previous = std::mem::replace(&mut self.store, Arc::new(fork));

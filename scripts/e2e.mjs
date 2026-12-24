@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ensureServer, launch, newPage, open, ROOT } from "./lib/app.mjs";
+import { desktopCore } from "./lib/desktop.mjs";
 
 const videoAt = process.argv.indexOf("--video");
 const video = videoAt > 0 ? resolve(process.argv[videoAt + 1] ?? `${ROOT}artifacts/video`) : null;
@@ -886,6 +887,137 @@ async function routingUpgrade() {
   await page.evaluate(() => localStorage.removeItem("motion-studio.routing"));
 }
 
+async function activeProvider() {
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
+  const dialog = page.getByRole("dialog", { name: "Models & Providers" });
+  const marks = (where) =>
+    where.locator(".provider-logo").evaluateAll((all) =>
+      all.map((el) => ({ logo: el.dataset.logo, width: el.querySelector("svg")?.getBoundingClientRect().width ?? 0 })),
+    );
+  const drawn = (all) => all.length === 8 && new Set(all.map((m) => m.logo)).size === 8 && all.every((m) => m.width === 14);
+  const listed = await marks(dialog.locator(".nav-group.providers"));
+  check("every listed provider shows its own logo", drawn(listed), JSON.stringify(listed));
+
+  const picker = dialog.getByRole("button", { name: "Active provider", exact: true });
+  check("Active provider starts per role", (await picker.getAttribute("data-value")) === "");
+  await picker.press("ArrowDown");
+  const options = dialog.getByRole("listbox", { name: "Active provider" });
+  const offeredMarks = await marks(options);
+  check("every provider option shows its logo", drawn(offeredMarks), JSON.stringify(offeredMarks));
+  await page.keyboard.press("Escape");
+  check("Escape closes the picker, not the dialog", (await options.count()) === 0 && (await dialog.count()) === 1);
+  await picker.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await wait();
+  check("the picker works from the keyboard", (await picker.getAttribute("data-value")) === "ollama");
+  await click(picker);
+  await click(options.locator('[data-value="vercel_gateway"]'));
+  check("the picker button shows the chosen logo", (await picker.locator('.provider-logo[data-logo="vercel"]').count()) === 1);
+  const cards = await dialog.locator(".role-card .rc-model").allTextContents();
+  check("every role is routed through the active provider", cards.length === 4 && cards.every((c) => c.startsWith("Vercel")), cards.join(" | "));
+  await click(dialog.locator(".role-card", { hasText: "Fast Coder" }));
+  const endpoint = dialog.getByRole("button", { name: "Provider Endpoint" });
+  check("the role's endpoint is locked to it", await endpoint.isDisabled());
+  check("role cards and the endpoint show the logo", (await dialog.locator('.role-card .provider-logo[data-logo="vercel"]').count()) === 4 && (await endpoint.locator('[data-logo="vercel"]').count()) === 1);
+  await click(dialog.getByRole("button", { name: "Fallback Chain" }));
+  const offered = await dialog.locator(".chain-add option").allTextContents();
+  check("fallbacks offered stay on the active provider", offered.length > 1 && offered.slice(1).every((o) => o.startsWith("Vercel")), offered.join(" | "));
+  await page.keyboard.press("Escape");
+  await click(dialog.getByRole("button", { name: "Save Routing" }));
+  check("the launcher and pill name the routed model", (await attr(page.locator(".model-pill"), "title")).includes("Opus 5.6"));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("motion-studio.routing")));
+  check("the active provider is saved, roles kept", saved.active_provider === "vercel_gateway" && saved.roles.planner.provider === "anthropic");
+  await page.evaluate(() => localStorage.removeItem("motion-studio.routing"));
+}
+
+/** The desktop transport against a scripted core: streaming, errors and no-model replies. */
+async function desktopTurns() {
+  const desk = await newPage(browser);
+  const core = await desktopCore(desk.page);
+  const d = desk.page;
+  d.setDefaultTimeout(8000);
+  const composer = () => d.getByLabel("Message Motion Bot");
+  const working = () => d.getByText("Working on it…").count();
+  const say = async (prompt) => {
+    await composer().fill(prompt);
+    await composer().press("Enter");
+  };
+  try {
+    core.keys = { ...core.keys, vercel_gateway: false };
+    core.routing = { ...core.routing, active_provider: "vercel_gateway" };
+    await open(d, "?project=empty-studio&mode=bot");
+    await d.locator(".model-pill").waitFor();
+    const pill = () => d.locator(".model-pill").textContent();
+    check("no key: no green dot and no model name", (await d.locator(".model-pill .dot-sage").count()) === 0 && (await pill()).includes("Local rules"), await pill());
+    check("no key: no cost estimate", (await d.locator(".budget-tag").count()) === 0);
+    check("no key: the pill says which provider to connect", (await pill()).includes("Connect Vercel"), await pill());
+
+    await say("can you help");
+    await d.locator("[data-turn]").waitFor();
+    const reply = await d.locator("[data-turn]").textContent();
+    check("a no-model reply says no model is connected", reply.includes("No model connected") && !reply.includes("0 ops applied"), reply);
+    check("no stuck Working on it after a no-model reply", (await working()) === 0);
+    check("the missing provider is named once", reply.split("Connect Vercel AI Gateway: it is").length === 2, reply);
+    await d.getByRole("button", { name: "Connect Vercel AI Gateway" }).click();
+    const sheet = d.getByRole("dialog", { name: "Models & Providers" });
+    check("Connect provider opens its Models section", (await sheet.locator(".s-main .sec-title").first().textContent()) === "Vercel AI Gateway");
+    await d.keyboard.press("Escape");
+
+    await say("boom");
+    await d.locator(".toast.error").waitFor();
+    await d.waitForTimeout(100);
+    check("no stuck Working on it after a rejected turn", (await working()) === 0);
+    check("the composer is ready again", (await d.getByRole("button", { name: "Send" }).count()) === 1);
+
+    core.keys = { ...core.keys, vercel_gateway: true };
+    core.routing = { ...core.routing, active_provider: null };
+    await open(d, "?project=empty-studio&mode=bot");
+    await d.getByRole("button", { name: "Models" }).first().click();
+    await sheet.getByRole("button", { name: "Active provider", exact: true }).click();
+    await sheet.getByRole("option", { name: /Vercel AI Gateway/ }).click();
+    await sheet.getByRole("button", { name: "Save Routing" }).click();
+    await d.locator(".budget-tag").waitFor();
+    check("a stored key is not green until it answers", (await d.locator(".model-pill .dot-sage").count()) === 0 && (await pill()).includes("Opus 5.6"), await pill());
+
+    await say("add a can");
+    const block = d.locator(".live-turn .thinking");
+    await block.waitFor();
+    await d.waitForFunction(() => document.querySelector(".thinking-body")?.textContent.includes("lit from the left"));
+    check("reasoning streams into an open panel", (await block.locator(".thinking-head").getAttribute("aria-expanded")) === "true");
+    check("the running turn shows its prompt and progress", (await working()) === 1 && (await d.locator(".msg-user").last().textContent()) === "add a can");
+
+    const thread = await d.locator(".thread-title").textContent();
+    await d.locator(".rail-actions").getByRole("button", { name: "New thread" }).click();
+    check("another thread does not show the running turn", (await working()) === 0 && (await d.locator(".thinking").count()) === 0);
+    await d.locator(".thread-select").click();
+    await d.locator(".popover").getByRole("button", { name: thread, exact: true }).click();
+
+    core.gates.shift().open();
+    await d.locator(".live-turn .preview-strip img").waitFor();
+    const live = await d.locator(".live-turn").textContent();
+    check("reply text streams and tool steps show", live.includes("checking it.") && live.includes("Editing the scene") && live.includes("Rendering a preview"), live);
+    check("a stale turn's update is ignored", !live.includes("STALE"), live);
+    check("finished reasoning folds to how long it took", /Thought for \d+s/.test(await d.locator(".live-turn .thinking-head").textContent()));
+    check("a preview thumbnail shows while running", (await d.locator(".live-turn .preview-strip img").count()) === 1);
+
+    core.gates.shift().open();
+    await d.locator("[data-turn]").last().locator(".thinking").waitFor();
+    const turn = d.locator("[data-turn]").last();
+    check("no Working on it once the turn lands", (await working()) === 0 && (await d.locator(".live-turn").count()) === 0);
+    check("the turn keeps a collapsed Thought for Xs", (await turn.locator(".thinking-head").textContent()) === "Thought for 3s" && (await turn.locator(".thinking-body").count()) === 0);
+    await turn.locator(".thinking-head").click();
+    check("the reasoning can be reopened", (await turn.locator(".thinking-body").textContent()).includes("lit from the left"));
+    check("the preview thumbnail stays in the trace", (await turn.locator(".preview-strip img").count()) === 1);
+    check("an answered provider turns the dot green", (await d.locator(".model-pill .dot-sage").count()) === 1);
+    check("no desktop console errors", desk.errors.length === 0, desk.errors.join(" | "));
+  } finally {
+    await core.close();
+    await desk.context.close();
+  }
+}
+
 try {
   for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, routingUpgrade]) {
     try {
@@ -893,6 +1025,9 @@ try {
     } catch (error) {
       check(`${step.name} completed`, false, error.message.split("\n").slice(0, 4).join(" | "));
     }
+  }
+  for (const step of [activeProvider, desktopTurns]) {
+    await step().catch((error) => check(`${step.name} completed`, false, error.message.split("\n").slice(0, 4).join(" | ")));
   }
   check("no console errors", errors.length === 0, errors.join(" | "));
 } finally {
