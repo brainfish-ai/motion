@@ -407,6 +407,28 @@ async fn model_provider_and_endpoint_come_only_from_config() {
 }
 
 #[tokio::test]
+async fn temperature_follows_each_providers_config() {
+    let primary = mock(vec![(500, b"busy".to_vec())]).await;
+    let fallback = mock(vec![image_url_reply()]).await;
+    let routing = gateways(&primary.url, &fallback.url);
+    let store = keys(&routing, &["vercel_gateway", "openrouter"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+
+    pipeline.generate(&request("walnut"), 1.0).await;
+
+    let omitted = primary.body(0);
+    assert!(omitted.get("temperature").is_none());
+    assert!(omitted["max_tokens"].is_u64() && omitted["providerOptions"].is_object());
+    assert!(fallback.body(0)["temperature"].is_f64());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn images_route_is_selected_by_config() {
     let server = mock(vec![ok(
         json!({"data": [{"b64_json": STANDARD.encode(PNG)}]}),
@@ -701,4 +723,51 @@ fn migrates_old_routing_without_replacing_choices() {
             .is_empty(),
         "clearing the role on this release is a choice"
     );
+}
+
+#[test]
+fn migration_fills_request_options_without_overriding() {
+    let shipped = Routing::default();
+    let omit = |routing: &Routing| {
+        let api = routing.provider("vercel_gateway").unwrap().image_api;
+        api.unwrap().omit_temperature
+    };
+    let mut saved = shipped.clone();
+    saved.version = 2;
+    let gateway = saved
+        .providers
+        .iter_mut()
+        .find(|p| p.id == "vercel_gateway")
+        .unwrap();
+    gateway.image_api.as_mut().unwrap().omit_temperature = None;
+    let role = saved.roles.get_mut(&Role::AssetGen).unwrap();
+    role.provider.clear();
+    role.model.clear();
+    role.fallback.clear();
+
+    let migrated = saved.clone().migrate();
+    assert_eq!(migrated.version, shipped.version);
+    assert_eq!(omit(&migrated), Some(true));
+    assert!(migrated.chain(Role::AssetGen).is_empty());
+    assert_eq!(
+        migrated.provider("openrouter"),
+        shipped.provider("openrouter")
+    );
+
+    let index = saved
+        .providers
+        .iter()
+        .position(|p| p.id == "vercel_gateway")
+        .unwrap();
+    let mut explicit = saved.clone();
+    explicit.providers[index]
+        .image_api
+        .as_mut()
+        .unwrap()
+        .omit_temperature = Some(false);
+    assert_eq!(omit(&explicit.migrate()), Some(false));
+
+    let mut proxied = saved;
+    proxied.providers[index].base_url = "https://proxy.example/v1".into();
+    assert_eq!(omit(&proxied.migrate()), None);
 }

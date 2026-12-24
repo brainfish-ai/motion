@@ -84,14 +84,17 @@ fn request_body(api: ImageApi, job: &ImageJob) -> Value {
                 parts.extend(job.refs.iter().map(reference));
                 json!(parts)
             };
-            json!({
+            let mut body = json!({
                 "model": job.model,
                 "messages": [{"role": "user", "content": content}],
                 "modalities": ["image", "text"],
                 "stream": false,
                 "max_tokens": job.max_tokens,
-                "temperature": job.temperature,
-            })
+            });
+            if api.omit_temperature != Some(true) {
+                body["temperature"] = job.temperature.into();
+            }
+            body
         }
         ImageEndpoint::ImagesGenerations => {
             let mut body = json!({
@@ -336,5 +339,32 @@ mod tests {
         assert_eq!(size_tier(1024, 512), "1K");
         assert_eq!(size_tier(2048, 1024), "2K");
         assert_eq!(size_tier(4096, 4096), "4K");
+    }
+
+    #[test]
+    fn temperature_is_omitted_only_when_configured() {
+        let job = ImageJob {
+            model: "any/model".into(),
+            prompt: "walnut".into(),
+            width: 1024,
+            height: 1024,
+            seed: None,
+            refs: Vec::new(),
+            temperature: 0.5,
+            max_tokens: 8192,
+        };
+        for (omit_temperature, sent) in [(Some(true), false), (Some(false), true), (None, true)] {
+            let api = ImageApi {
+                omit_temperature,
+                ..ImageApi::default()
+            };
+            let body = request_body(api, &job);
+            assert_eq!(
+                body.get("temperature").is_some(),
+                sent,
+                "{omit_temperature:?}"
+            );
+            assert_eq!(body["max_tokens"], 8192);
+        }
     }
 }

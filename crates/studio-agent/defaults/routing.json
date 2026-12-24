@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "active_preset": "balanced_hybrid",
   "providers": [
     { "id": "ollama", "label": "Ollama (Local)", "short": "Ollama", "kind": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1", "needs_key": false, "icon": "cpu",
@@ -19,7 +19,7 @@
       "image_api": { "endpoint": "chat_completions", "sizing": "image_config" }, "key_check_path": "/key" },
     { "id": "vercel_gateway", "label": "Vercel AI Gateway", "short": "Vercel", "kind": "openai_compatible", "base_url": "https://ai-gateway.vercel.sh/v1", "needs_key": true, "icon": "cloud",
       "models": ["google/gemini-nano-banana-3"],
-      "image_api": { "endpoint": "chat_completions", "sizing": "google_provider_options" }, "key_check_path": "/credits" }
+      "image_api": { "endpoint": "chat_completions", "sizing": "google_provider_options", "omit_temperature": true }, "key_check_path": "/credits" }
   ],
   "pricing": {
     "claude-opus-5-6": [4, 20],

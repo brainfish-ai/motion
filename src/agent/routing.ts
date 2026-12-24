@@ -10,6 +10,8 @@ export type ToolMode = "native_json" | "xml_fallback" | "code_patch_only";
 export interface ImageApi {
   endpoint: "chat_completions" | "images_generations";
   sizing: "none" | "image_config" | "google_provider_options";
+  /** Leaves `temperature` out of chat requests. Unset means `false`. */
+  omit_temperature?: boolean;
 }
 
 export interface ProviderConfig {
@@ -162,6 +164,13 @@ export function migrate(saved: Routing): Routing {
   const current = defaultRouting();
   if (saved.version >= current.version) return saved;
   const next = structuredClone(saved);
+  if (saved.version < 2) addAssetGeneration(next, current);
+  addRequestOptions(next, current);
+  next.version = current.version;
+  return next;
+}
+
+function addAssetGeneration(next: Routing, current: Routing) {
   for (const provider of current.providers) {
     const mine = providerOf(next, provider.id);
     if (!mine) next.providers.push(provider);
@@ -183,8 +192,17 @@ export function migrate(saved: Routing): Routing {
       ...(asset && { temperature: asset.temperature, turn_budget_usd: asset.turn_budget_usd, effort: asset.effort }),
     };
   }
-  next.version = current.version;
-  return next;
+}
+
+/** Version 3: request quirks of a shipped endpoint, filled where unset. */
+function addRequestOptions(next: Routing, current: Routing) {
+  for (const provider of current.providers) {
+    const mine = providerOf(next, provider.id);
+    const omit = provider.image_api?.omit_temperature;
+    if (omit !== undefined && mine?.base_url === provider.base_url && mine.image_api) {
+      mine.image_api.omit_temperature ??= omit;
+    }
+  }
 }
 
 /** Restores saved routing over the current defaults, dropping anything malformed. */

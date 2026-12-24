@@ -83,6 +83,27 @@ describe("asset generation routing", () => {
     expect(chain(restore(edited), "asset_gen")).toEqual([]);
   });
 
+  it("adds temperature omission to a saved gateway without overriding choices", () => {
+    const gateway = (routing: Routing) => providerOf(routing, "vercel_gateway")!;
+    const saved = defaultRouting();
+    saved.version = 2;
+    delete gateway(saved).image_api!.omit_temperature;
+    Object.assign(saved.roles.asset_gen, { provider: "", model: "", fallback: [] });
+
+    const restored = restore(saved);
+    expect(restored.version).toBe(defaultRouting().version);
+    expect(gateway(restored).image_api!.omit_temperature).toBe(true);
+    expect(providerOf(restored, "openrouter")!.image_api!.omit_temperature).toBeUndefined();
+    expect(chain(restored, "asset_gen")).toEqual([]);
+
+    gateway(saved).image_api!.omit_temperature = false;
+    expect(gateway(restore(saved)).image_api!.omit_temperature).toBe(false);
+
+    delete gateway(saved).image_api!.omit_temperature;
+    gateway(saved).base_url = "https://proxy.example/v1";
+    expect(gateway(restore(saved)).image_api!.omit_temperature).toBeUndefined();
+  });
+
   it("rejects a key check path that could change the host", () => {
     const routing = defaultRouting();
     providerOf(routing, "openrouter")!.key_check_path = "@evil.example";

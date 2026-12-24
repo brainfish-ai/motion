@@ -39,6 +39,11 @@ pub struct ImageApi {
     pub endpoint: ImageEndpoint,
     #[serde(default)]
     pub sizing: ImageSizing,
+    /// Leaves `temperature` out of chat requests, for gateways that reject it
+    /// next to `max_tokens`. Unset means `false`, and is kept distinct from an
+    /// explicit `false` so a migration never overrides that choice.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub omit_temperature: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -171,6 +176,17 @@ impl Routing {
         if self.version >= defaults.version {
             return self;
         }
+        // Each step runs only for configs older than the release that added it,
+        // so later choices such as a cleared role are not undone.
+        if self.version < 2 {
+            self.add_asset_generation(&defaults);
+        }
+        self.add_request_options(&defaults);
+        self.version = defaults.version;
+        self
+    }
+
+    fn add_asset_generation(&mut self, defaults: &Self) {
         for provider in &defaults.providers {
             match self.providers.iter_mut().find(|p| p.id == provider.id) {
                 None => self.providers.push(provider.clone()),
@@ -210,8 +226,21 @@ impl Routing {
                 self.roles.insert(Role::AssetGen, config);
             }
         }
-        self.version = defaults.version;
-        self
+    }
+
+    /// Version 3: request quirks of a shipped endpoint, filled where unset.
+    fn add_request_options(&mut self, defaults: &Self) {
+        for provider in &defaults.providers {
+            let saved = self
+                .providers
+                .iter_mut()
+                .find(|p| p.id == provider.id && p.base_url == provider.base_url);
+            if let (Some(api), Some(default)) =
+                (saved.and_then(|p| p.image_api.as_mut()), provider.image_api)
+            {
+                api.omit_temperature = api.omit_temperature.or(default.omit_temperature);
+            }
+        }
     }
 
     pub fn price(&self, target: &ModelRef) -> [f64; 2] {
