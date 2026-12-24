@@ -2,6 +2,25 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.8.1 (2026-12-25)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.8.1 on npm (plus `@motion-sdk/shader` 0.8.1 and the private `@motion-sdk/mesh-gen` 0.8.1 in the workspace). A patch release: clipped SVG groups and 2D shapes stay clipped when they are batched, and the opt-in `path-trace` bundle is 88.8 kB smaller. There are no spec or API changes, and no `size-limit.json` or `size-budget.json` cap was raised.
+
+### Fixed: clip regions on batched 2D shapes (#278)
+
+- **Clipped groups stay clipped:** an SVG group with a `clip-path`, or any node `clip`, drew its art outside the region once it held 16 or more static 2D shapes sharing a material (8 or more elements when each has a fill and a stroke). The clip region is now part of the batch key and goes out with the merged draw.
+- **Still one draw call per region:** shapes in different clip regions batch apart, and each region is read from its node every frame, so animated clip nodes are tracked.
+- **Tests:** `crates/motion-sdk-render/tests/batching.rs` covers fill-only and fill-and-stroke SVG groups, and separate animated clip regions that share a material.
+
+### Changed: smaller `path-trace` bundle and Rust 1.101 lints (#277)
+
+- **`path-trace` wasm:** `motion-sdk-spec` now compiles with `opt-level = "z"` in this build, while the tracer stays at `opt-level = 3`. On Rust 1.101 the bundle shrinks from 425.8 kB to 337.0 kB brotli (-88.8 kB), and its cap in `size-limit.json` drops from 425 kB to 345 kB. `apps/docs/content/docs/features/path-tracing.mdx` has the new size.
+- **Clippy:** all 6 `clippy::unnecessary_lazy_evaluations` findings from Rust 1.101 are cleared, with no behaviour change.
+
+### Fixed: release tarball check (#270)
+
+- **`.github/workflows/release.yml`** lists the `@motion-sdk/core` tarball once and searches the captured listing, so `grep` exiting early under `pipefail` can no longer fail the release build.
+
 ## 0.8.0 (2026-12-21)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.8.0 on npm (plus `@motion-sdk/shader` 0.8.0 and the private `@motion-sdk/mesh-gen` 0.8.0 in the workspace). A minor release for product renders and agents writing TypeScript: a one-call product studio with procedural brushed-metal and stone detail, a generated `@motion-sdk/scene/llms.txt` agent reference, CPU path-traced stills from `@motion-sdk/core/path-trace` with no GPU or Rust toolchain, and screen-space ambient occlusion and contact shadows (`post.ao`) in every WebGL2 bundle with cleaner occlusion everywhere. The new `path-trace` bundle is opt-in under its own cap, the WebGL2 bundles grow by about 3 to 4 kB brotli for AO and stay under their caps, the WebGPU bundles other than print are unchanged, and no `size-limit.json` or `size-budget.json` cap was raised. Scenes that use `post.ao` look slightly different: the striping and floor speckle are gone.
