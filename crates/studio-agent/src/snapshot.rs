@@ -122,7 +122,7 @@ fn active_camera(store: &SceneStore) -> Option<String> {
 /// Half the size of an object in metres, before rotation.
 fn half_size(object: &SceneObject) -> Option<[f64; 3]> {
     let half = match &object.geometry {
-        Some(Geometry::Box { size }) => size.map(|v| v / 2.0),
+        Some(Geometry::Box { size, .. }) => size.map(|v| v / 2.0),
         Some(Geometry::Sphere { radius }) => [*radius; 3],
         Some(Geometry::Cylinder { radius, height } | Geometry::Cone { radius, height }) => {
             [*radius, height / 2.0, *radius]
