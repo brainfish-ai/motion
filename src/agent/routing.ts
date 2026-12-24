@@ -58,6 +58,8 @@ export interface Routing {
   model_labels: Record<string, string>;
   /** Models that reject `temperature`, so chat requests leave it out. */
   models_without_temperature: string[];
+  /** `width:height` shapes the image models accept. */
+  image_aspect_ratios: string[];
   roles: Record<Role, RoleConfig>;
   budgets: { turn_cap_usd: number; session_cap_usd: number };
   permissions: { network_tools: boolean; shell_tools: boolean; mcp_http: boolean };
@@ -242,8 +244,8 @@ function addSceneAuthoring(next: Routing, current: Routing) {
 }
 
 /**
- * Version 5: room for reasoning planners. A role's output cap is only raised while it is
- * the one the previous release shipped.
+ * Version 5: room for reasoning planners and the image shapes list. A role's output cap is
+ * only raised while it is the one the previous release shipped.
  */
 function addReasoningHeadroom(next: Routing, current: Routing) {
   for (const [role, old] of Object.entries(defaults.superseded_roles) as [Role, SupersededRole][]) {
@@ -253,6 +255,7 @@ function addReasoningHeadroom(next: Routing, current: Routing) {
     saved.max_tokens = max_tokens;
     saved.max_tokens_floor ??= max_tokens_floor;
   }
+  if (!next.image_aspect_ratios.length) next.image_aspect_ratios = [...current.image_aspect_ratios];
 }
 
 /** Restores saved routing over the current defaults, dropping anything malformed. */
@@ -268,6 +271,7 @@ export function restore(saved: unknown): Routing {
     models_without_temperature: Array.isArray(s.models_without_temperature)
       ? s.models_without_temperature
       : [],
+    image_aspect_ratios: Array.isArray(s.image_aspect_ratios) ? s.image_aspect_ratios : [],
     active_preset: typeof s.active_preset === "string" ? s.active_preset : routing.active_preset,
     providers: Array.isArray(s.providers) ? s.providers : routing.providers,
     roles: { ...routing.roles, ...(s.roles ?? {}) },

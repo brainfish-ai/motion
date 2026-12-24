@@ -83,10 +83,12 @@ describe("routing", () => {
     old.version = 4;
     old.roles.planner.max_tokens = 8192;
     delete old.roles.planner.max_tokens_floor;
+    delete (old as Partial<typeof old>).image_aspect_ratios;
 
     const raised = restore(JSON.parse(JSON.stringify(old)));
     expect(raised.roles.planner).toEqual(defaultRouting().roles.planner);
     expect(raised.roles.planner.max_tokens).toBe(32000);
+    expect(raised.image_aspect_ratios).toEqual(defaultRouting().image_aspect_ratios);
 
     old.roles.planner.max_tokens = 4000;
     const chosen = restore(old);

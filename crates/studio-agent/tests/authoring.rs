@@ -597,6 +597,7 @@ fn a_version_four_planner_gains_headroom_only_while_it_has_the_shipped_cap() {
     let v4 = |max_tokens: u32| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 4.into();
+        old.as_object_mut().unwrap().remove("image_aspect_ratios");
         let planner = old["roles"]["planner"].as_object_mut().unwrap();
         planner.remove("max_tokens_floor");
         planner.insert("max_tokens".into(), max_tokens.into());
@@ -606,6 +607,7 @@ fn a_version_four_planner_gains_headroom_only_while_it_has_the_shipped_cap() {
     let raised = v4(8192);
     assert_eq!(raised.roles[&Role::Planner], shipped.roles[&Role::Planner]);
     assert_eq!(raised.roles[&Role::Planner].max_tokens, 32_000);
+    assert_eq!(raised.image_aspect_ratios, shipped.image_aspect_ratios);
 
     let chosen = v4(4000);
     assert_eq!(chosen.roles[&Role::Planner].max_tokens, 4000);

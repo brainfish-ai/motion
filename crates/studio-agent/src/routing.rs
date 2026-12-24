@@ -136,6 +136,9 @@ pub struct Routing {
     /// Models that reject `temperature`, so chat requests leave it out.
     #[serde(default)]
     pub models_without_temperature: Vec<String>,
+    /// `width:height` shapes the image models accept.
+    #[serde(default)]
+    pub image_aspect_ratios: Vec<String>,
     pub roles: BTreeMap<Role, RoleConfig>,
     pub budgets: Budgets,
     pub permissions: Permissions,
@@ -333,8 +336,8 @@ impl Routing {
         }
     }
 
-    /// Version 5: room for reasoning planners. A role's output cap is only raised
-    /// while it is the one the previous release shipped.
+    /// Version 5: room for reasoning planners and the image shapes list. A role's
+    /// output cap is only raised while it is the one the previous release shipped.
     fn add_reasoning_headroom(&mut self, defaults: &Self) {
         for (role, old) in superseded_roles() {
             let (Some(saved), Some(current)) =
@@ -346,6 +349,10 @@ impl Routing {
                 saved.max_tokens = current.max_tokens;
                 saved.max_tokens_floor = saved.max_tokens_floor.or(current.max_tokens_floor);
             }
+        }
+        if self.image_aspect_ratios.is_empty() {
+            self.image_aspect_ratios
+                .clone_from(&defaults.image_aspect_ratios);
         }
     }
 

@@ -121,7 +121,10 @@ pub fn asset_tool_spec() -> ToolSpec {
     ToolSpec {
         name: ASSET_TOOL_NAME.into(),
         description: "Create an image asset such as a tileable texture, PBR map, 360 degree sky, \
-                      decal or concept sheet. Returns the project path of the saved file."
+                      decal or concept sheet. A sky is a seamless equirectangular panorama with \
+                      width twice the height (for example 2048x1024), and is saved at exactly that \
+                      size; describe light and surroundings, not a room. Returns the project path \
+                      of the saved file."
             .into(),
         schema: json!({
             "type": "object",
