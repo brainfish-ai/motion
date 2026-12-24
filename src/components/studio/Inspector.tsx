@@ -14,6 +14,7 @@ import { selectedObject, useSnapshot, useStudio, type InspectorTab } from "../..
 import { NumberBox, Segmented, Slider, Toggle } from "../controls";
 import { Popover } from "../Popover";
 import { usesLiveViewport } from "../../viewport3d/compile";
+import { evaluate } from "../../viewport3d/timeline";
 import {
   AssignSection,
   CameraExtras,
@@ -29,9 +30,28 @@ const AXES = ["x", "y", "z"] as const;
 
 const FIXED_HINT = `${NOT_DRAGGABLE[0].toUpperCase()}${NOT_DRAGGABLE.slice(1)}`;
 
-function TransformRows({ object }: { object: SceneObject }) {
+function TransformRows({ object: base }: { object: SceneObject }) {
   const dispatch = useStudio((s) => s.dispatch);
-  const fixed = fixedOnSample(useSnapshot().document, object);
+  const doc = useSnapshot().document;
+  const frame = useStudio((s) => s.frame);
+  const fixed = fixedOnSample(doc, base);
+  // Animated values are shown, and keyed, as they are at the playhead.
+  const live = usesLiveViewport(doc);
+  const object = live ? evaluate(doc, frame).objects.find((o) => o.id === base.id)! : base;
+  const commit = (field: "position" | "rotation" | "scale", axis: number, value: number) => {
+    const next = [...object.transform[field]] as Vec3;
+    next[axis] = value;
+    const prefix = { position: "pos", rotation: "rot", scale: "scale" }[field];
+    const property = `${prefix}.${AXES[axis]}`;
+    const tracked = doc.timeline.tracks.find(
+      (t) => t.object === object.id && (t.property === property || (field === "scale" && t.property === "scale")),
+    );
+    void dispatch(
+      live && tracked
+        ? { type: "SetKeyframe", object_id: object.id, property: tracked.property, frame, value }
+        : { type: "SetTransform", object: object.id, [field]: next },
+    );
+  };
   const rows = [
     { label: "Position", field: "position", decimals: 3, suffix: "", step: 0.01, min: -POSITION_LIMIT, max: POSITION_LIMIT },
     { label: "Rotation", field: "rotation", decimals: 1, suffix: "°", step: 1, min: undefined, max: undefined },
@@ -64,11 +84,7 @@ function TransformRows({ object }: { object: SceneObject }) {
                         ? undefined
                         : `${row.label}: ${row.min} to ${row.max}`
                 }
-                onCommit={(v) => {
-                  const next = [...object.transform[row.field]] as Vec3;
-                  next[i] = v;
-                  void dispatch({ type: "SetTransform", object: object.id, [row.field]: next });
-                }}
+                onCommit={(v) => commit(row.field, i, v)}
               />
             ))}
           </div>
