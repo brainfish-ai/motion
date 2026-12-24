@@ -3,7 +3,7 @@
   "active_preset": "balanced_hybrid",
   "active_provider": null,
   "providers": [
-    { "id": "ollama", "label": "Ollama (Local)", "short": "Ollama", "kind": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1", "needs_key": false, "icon": "cpu",
+    { "id": "ollama", "label": "Ollama (Local)", "short": "Ollama", "kind": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1", "needs_key": false, "icon": "cpu", "logo": "ollama",
       "models": ["brainfish/motion-scene-coder-0.5b", "qwen3.8:27b", "gemma4:12b"],
       "role_models": {
         "planner": { "models": ["qwen3.8:27b"], "tool_mode": "xml_fallback", "context_window": 32768 },
@@ -11,7 +11,7 @@
         "vision_reviewer": { "models": ["gemma4:12b"], "tool_mode": "xml_fallback", "context_window": 32768 },
         "asset_gen": { "models": [] }
       } },
-    { "id": "featherless", "label": "Featherless.ai", "short": "Featherless.ai", "kind": "openai_compatible", "base_url": "https://api.featherless.ai/v1", "needs_key": true, "icon": "cloud",
+    { "id": "featherless", "label": "Featherless.ai", "short": "Featherless.ai", "kind": "openai_compatible", "base_url": "https://api.featherless.ai/v1", "needs_key": true, "icon": "cloud", "logo": "featherless",
       "models": ["brainfish/motion-scene-coder-0.5b", "Qwen/Qwen3.8-27B"],
       "role_models": {
         "planner": { "models": ["Qwen/Qwen3.8-27B"], "tool_mode": "xml_fallback", "context_window": 32768 },
@@ -19,7 +19,7 @@
         "vision_reviewer": { "models": [] },
         "asset_gen": { "models": [] }
       } },
-    { "id": "anthropic", "label": "Anthropic", "short": "Anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com/v1", "needs_key": true, "icon": "cloud",
+    { "id": "anthropic", "label": "Anthropic", "short": "Anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com/v1", "needs_key": true, "icon": "cloud", "logo": "anthropic",
       "models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"],
       "tool_result_images": "inline", "show_thinking": true,
       "role_models": {
@@ -29,7 +29,7 @@
         "asset_gen": { "models": [] }
       },
       "effort_style": "output_config", "prompt_cache": "content_block" },
-    { "id": "openai", "label": "OpenAI", "short": "OpenAI", "kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "needs_key": true, "icon": "cloud", "max_completion_tokens": true,
+    { "id": "openai", "label": "OpenAI", "short": "OpenAI", "kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "needs_key": true, "icon": "cloud", "logo": "openai", "max_completion_tokens": true,
       "models": ["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"],
       "role_models": {
         "planner": { "models": ["gpt-6.2-sol"], "tool_mode": "native_json" },
@@ -37,7 +37,7 @@
         "vision_reviewer": { "models": ["gpt-6.2-sol"], "tool_mode": "native_json" },
         "asset_gen": { "models": [] }
       }, "effort_style": "reasoning_effort" },
-    { "id": "google", "label": "Google Gemini", "short": "Google", "kind": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta", "needs_key": true, "icon": "cloud",
+    { "id": "google", "label": "Google Gemini", "short": "Google", "kind": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta", "needs_key": true, "icon": "cloud", "logo": "gemini",
       "models": ["gemini-3.8-flash", "gemini-helium", "gemini-4-carbon"],
       "show_thinking": true,
       "role_models": {
@@ -46,7 +46,7 @@
         "vision_reviewer": { "models": ["gemini-3.8-flash"], "tool_mode": "native_json" },
         "asset_gen": { "models": [] }
       }, "effort_style": "thinking_level" },
-    { "id": "xai", "label": "xAI", "short": "xAI", "kind": "openai_compatible", "base_url": "https://api.x.ai/v1", "needs_key": true, "icon": "cloud",
+    { "id": "xai", "label": "xAI", "short": "xAI", "kind": "openai_compatible", "base_url": "https://api.x.ai/v1", "needs_key": true, "icon": "cloud", "logo": "xai",
       "models": ["grok-4.7", "grok-4.6"],
       "role_models": {
         "planner": { "models": ["grok-4.7", "grok-4.6"], "tool_mode": "native_json" },
@@ -54,7 +54,7 @@
         "vision_reviewer": { "models": ["grok-4.7"], "tool_mode": "native_json" },
         "asset_gen": { "models": [] }
       }, "effort_style": "reasoning_effort" },
-    { "id": "openrouter", "label": "OpenRouter", "short": "OpenRouter", "kind": "openai_compatible", "base_url": "https://openrouter.ai/api/v1", "needs_key": true, "icon": "cloud",
+    { "id": "openrouter", "label": "OpenRouter", "short": "OpenRouter", "kind": "openai_compatible", "base_url": "https://openrouter.ai/api/v1", "needs_key": true, "icon": "cloud", "logo": "openrouter",
       "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3"],
       "role_models": {
         "planner": { "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6"], "tool_mode": "native_json" },
@@ -64,7 +64,7 @@
       },
       "image_api": { "endpoint": "chat_completions", "sizing": "image_config" }, "key_check_path": "/key",
       "effort_style": "reasoning_object", "prompt_cache": "content_block" },
-    { "id": "vercel_gateway", "label": "Vercel AI Gateway", "short": "Vercel", "kind": "openai_compatible", "base_url": "https://ai-gateway.vercel.sh/v1", "needs_key": true, "icon": "cloud",
+    { "id": "vercel_gateway", "label": "Vercel AI Gateway", "short": "Vercel", "kind": "openai_compatible", "base_url": "https://ai-gateway.vercel.sh/v1", "needs_key": true, "icon": "cloud", "logo": "vercel",
       "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3"],
       "role_models": {
         "planner": { "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6"], "tool_mode": "native_json" },

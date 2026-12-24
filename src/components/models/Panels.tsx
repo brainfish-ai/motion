@@ -7,6 +7,7 @@ import type { McpInfo } from "../../transport/types";
 import { Toggle } from "../controls";
 import { Icon } from "../Icon";
 import { CardNumber, Select, useConnectionTest } from "./fields";
+import { ProviderLogo } from "./ProviderLogo";
 
 interface Props {
   routing: Routing;
@@ -142,7 +143,10 @@ export function ProviderPanel({ routing, onChange, id }: Props & { id: string })
   return (
     <>
       <div className="sec-header">
-        <span className="sec-title">{provider.label}</span>
+        <span className="sec-title">
+          <ProviderLogo provider={provider} />
+          {provider.label}
+        </span>
         <span className="sec-sub">{KINDS[provider.kind]}</span>
       </div>
       <div className="detail-panel fit">

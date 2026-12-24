@@ -37,6 +37,8 @@ export interface ProviderConfig {
   base_url: string;
   needs_key: boolean;
   icon: string;
+  /** Which bundled brand mark the app draws for this provider. Unset means a monogram. */
+  logo?: string;
   models: string[];
   image_api?: ImageApi;
   /** Route the connection test calls. Some gateways list models without checking the key. */
@@ -160,6 +162,10 @@ export function defaultRouting(): Routing {
 }
 
 export const providerOf = (routing: Routing, id: string) => routing.providers.find((p) => p.id === id);
+
+/** A routing saved before providers named their logo still shows the shipped one. */
+export const logoOf = (provider: ProviderConfig): string | undefined =>
+  provider.logo ?? (defaults.providers as ProviderConfig[]).find((p) => p.id === provider.id)?.logo;
 
 export const activeProvider = (routing: Routing) =>
   routing.active_provider ? providerOf(routing, routing.active_provider) : undefined;

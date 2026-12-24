@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { connectionKey, type ConnectionReport, type Routing } from "../../agent/routing";
 import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
 import { Icon } from "../Icon";
+import { Popover } from "../Popover";
 
 /** A styled field with a native select laid over it, so keyboard and screen readers keep working. */
 export function Select({
@@ -33,6 +34,97 @@ export function Select({
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/** A provider picker. A native select cannot draw a logo in its options, so this is a listbox. */
+export function ProviderSelect({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: ReactNode; shown?: ReactNode }[];
+  onChange(value: string): void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const shownId = useId();
+  const chosen = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const move = (event: KeyboardEvent) => {
+    if (event.key === "Tab") return close();
+    const items = [...list.current!.querySelectorAll<HTMLElement>('[role="option"]')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    items[Math.max(0, Math.min(items.length - 1, to))]?.focus();
+  };
+
+  return (
+    <div className="provider-select">
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        align="left"
+        trigger={
+          <button
+            ref={trigger}
+            type="button"
+            className="f-input sans"
+            aria-label={label}
+            aria-describedby={shownId}
+            aria-haspopup="listbox"
+            data-value={value}
+            disabled={disabled}
+            onClick={() => setOpen(!open)}
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+              event.preventDefault();
+              setOpen(true);
+            }}
+          >
+            <span className="f-value" id={shownId}>
+              {chosen?.shown ?? chosen?.label}
+            </span>
+            <Icon name="chevronDown" style={{ color: "var(--ink-3)" }} />
+          </button>
+        }
+      >
+        <div className="provider-list" role="listbox" aria-label={label} ref={list} onKeyDown={move}>
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="option"
+              className="provider-option"
+              aria-selected={o.value === value}
+              data-value={o.value}
+              onClick={() => {
+                if (o.value !== value) onChange(o.value);
+                close();
+              }}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </Popover>
     </div>
   );
 }

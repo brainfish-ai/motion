@@ -10,6 +10,7 @@ import {
   providerOf,
   roleConfig,
   type ModelRef,
+  type ProviderConfig,
   type Role,
   type RoleConfig,
   type Routing,
@@ -21,7 +22,8 @@ import { isDesktop } from "../../transport";
 import { Icon } from "../Icon";
 import { Popover } from "../Popover";
 import { Toggle } from "../controls";
-import { CardNumber, Select, useConnectionTest } from "./fields";
+import { CardNumber, ProviderSelect, Select, useConnectionTest } from "./fields";
+import { ProviderLogo } from "./ProviderLogo";
 
 const ROLE_NAMES: Record<Role, string> = {
   planner: "Planner / Architect",
@@ -87,6 +89,7 @@ function assetTags(routing: Routing, keys: Record<string, boolean>, active: bool
 function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role: Role; active: boolean; onSelect(): void }) {
   const config = roleConfig(routing, role);
   const empty = !config.model;
+  const provider = providerOf(routing, config.provider);
   const keys = useStudio((s) => s.keys);
   return (
     <button
@@ -102,6 +105,7 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
         {empty ? <span className="rc-cost">Optional</span> : cardCost(routing, role, config)}
       </span>
       <span className="rc-model" style={empty ? { color: "var(--ink-3)" } : undefined}>
+        {!empty && provider && <ProviderLogo provider={provider} />}
         {empty ? (role === "asset_gen" ? "Unassigned · Image assets" : "Unassigned") : cardModel(routing, config)}
       </span>
       <span className="rc-tags">
@@ -129,6 +133,28 @@ const providersFor = (routing: Routing, role: Role) =>
       (role !== "asset_gen" || p.kind === "openai_compatible") &&
       (!activeProvider(routing) || p.id === routing.active_provider),
   );
+
+function ProviderMark({ routing, id }: { routing: Routing; id: string }) {
+  const provider = providerOf(routing, id);
+  return provider ? <ProviderLogo provider={provider} /> : null;
+}
+
+/** A logo and name, as one row of a provider picker. */
+const named = (provider: ProviderConfig, detail?: string) => (
+  <>
+    <ProviderLogo provider={provider} />
+    {provider.label}
+    {detail && <span className="provider-detail">{detail}</span>}
+  </>
+);
+
+/** The picker row that names no provider, lined up with those that show a logo. */
+const unnamed = (label: string) => (
+  <>
+    <span className="provider-gap" />
+    {label}
+  </>
+);
 
 function FallbackChain({
   routing,
@@ -170,7 +196,8 @@ function FallbackChain({
       {chain.map((ref, i) => (
         <div className="chain-row" key={`${ref.provider}/${ref.model}`}>
           <span className="mono">
-            {i + 1}. {providerOf(routing, ref.provider)?.short} · {ref.model}
+            {i + 1}. <ProviderMark routing={routing} id={ref.provider} />
+            {providerOf(routing, ref.provider)?.short} · {ref.model}
           </span>
           <button
             aria-label={`Remove ${ref.model} from the fallback chain`}
@@ -210,6 +237,7 @@ function AssetKeys({ routing, onOpenProvider }: { routing: Routing; onOpenProvid
       {entries.map((entry, i) => (
         <div className="asset-key" key={`${entry.provider}/${entry.model}`}>
           <span>
+            <ProviderMark routing={routing} id={entry.provider} />
             {i === 0 ? "Primary" : `Fallback ${i}`} · {entry.label} ·{" "}
             <span title={entry.model}>{modelName(entry.model, routing.model_labels)}</span>
           </span>
@@ -289,14 +317,17 @@ function RoleDetail({
       <div className="form-grid">
         <div className="field">
           <span className="f-lbl">Provider Endpoint</span>
-          <Select
-            sans
+          <ProviderSelect
             disabled={!!routed}
             label="Provider Endpoint"
             value={config.provider}
             options={[
-              ...(images ? [{ value: "", label: "Unassigned" }] : []),
-              ...providersFor(routing, role).map((p) => ({ value: p.id, label: `${p.label} (${host(p.base_url)})` })),
+              ...(images ? [{ value: "", label: unnamed("Unassigned"), shown: "Unassigned" }] : []),
+              ...providersFor(routing, role).map((p) => ({
+                value: p.id,
+                label: named(p, host(p.base_url)),
+                shown: named(p, routed ? "active provider" : host(p.base_url)),
+              })),
             ]}
             onChange={(id) => {
               const listed = providerOf(routing, id)?.models ?? [];
@@ -304,18 +335,6 @@ function RoleDetail({
               const model = images && listed.includes(config.model) ? config.model : (listed[0] ?? "");
               onChange({ provider: id, model });
             }}
-            display={
-              provider ? (
-                <>
-                  {provider.label}:{" "}
-                  <span className="mono" style={{ color: "var(--ink-3)", fontSize: 10.2 }}>
-                    {routed ? "active provider" : host(provider.base_url)}
-                  </span>
-                </>
-              ) : (
-                "Unassigned"
-              )
-            }
           />
         </div>
 
@@ -417,16 +436,18 @@ function ActiveProvider({
     <div className="active-provider">
       <div className="field">
         <span className="f-lbl">Active provider</span>
-        <Select
-          sans
+        <ProviderSelect
           label="Active provider"
           value={chosen?.id ?? ""}
           options={[
-            { value: "", label: "Per role (default)" },
-            ...routing.providers.map((p) => ({ value: p.id, label: `${p.label} · ${state(p.id, p.needs_key)}` })),
+            { value: "", label: unnamed("Per role (default)"), shown: "Per role (default)" },
+            ...routing.providers.map((p) => ({
+              value: p.id,
+              label: named(p, state(p.id, p.needs_key)),
+              shown: named(p),
+            })),
           ]}
           onChange={(id) => onChange({ ...routing, active_provider: id || null })}
-          display={chosen ? chosen.label : "Per role (default)"}
         />
       </div>
       <p className="active-provider-note">

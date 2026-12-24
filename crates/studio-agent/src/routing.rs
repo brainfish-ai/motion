@@ -81,6 +81,9 @@ pub struct ProviderConfig {
     pub base_url: String,
     pub needs_key: bool,
     pub icon: String,
+    /// Which bundled brand mark the app draws for this provider. Unset means a monogram.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
     pub models: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_api: Option<ImageApi>,

@@ -233,6 +233,10 @@ On Linux the app also links the system's WebKitGTK and GTK, which are LGPL. The 
 copies of them; see the licence notes in
 [docs/RELEASING.md](docs/RELEASING.md#licences).
 
+Provider logos come from `@lobehub/icons-static-svg` (MIT), except the Featherless mark, which is
+taken from its own site. Each provider's `logo` in `routing.json` picks one. They are trademarks of
+their owners and are used only to identify each provider.
+
 ## Releases
 
 A GitHub Actions workflow builds, signs and publishes installers for macOS, Windows and Linux.

@@ -891,14 +891,36 @@ async function activeProvider() {
   await open(page, "?project=architectural-desk-lamp&mode=bot");
   await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
   const dialog = page.getByRole("dialog", { name: "Models & Providers" });
-  const picker = dialog.getByLabel("Active provider", { exact: true });
-  check("Active provider starts per role", (await picker.inputValue()) === "");
-  await picker.selectOption("vercel_gateway");
+  const marks = (where) =>
+    where.locator(".provider-logo").evaluateAll((all) =>
+      all.map((el) => ({ logo: el.dataset.logo, width: el.querySelector("svg")?.getBoundingClientRect().width ?? 0 })),
+    );
+  const drawn = (all) => all.length === 8 && new Set(all.map((m) => m.logo)).size === 8 && all.every((m) => m.width === 14);
+  const listed = await marks(dialog.locator(".nav-group.providers"));
+  check("every listed provider shows its own logo", drawn(listed), JSON.stringify(listed));
+
+  const picker = dialog.getByRole("button", { name: "Active provider", exact: true });
+  check("Active provider starts per role", (await picker.getAttribute("data-value")) === "");
+  await picker.press("ArrowDown");
+  const options = dialog.getByRole("listbox", { name: "Active provider" });
+  const offeredMarks = await marks(options);
+  check("every provider option shows its logo", drawn(offeredMarks), JSON.stringify(offeredMarks));
+  await page.keyboard.press("Escape");
+  check("Escape closes the picker, not the dialog", (await options.count()) === 0 && (await dialog.count()) === 1);
+  await picker.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await wait();
+  check("the picker works from the keyboard", (await picker.getAttribute("data-value")) === "ollama");
+  await click(picker);
+  await click(options.locator('[data-value="vercel_gateway"]'));
+  check("the picker button shows the chosen logo", (await picker.locator('.provider-logo[data-logo="vercel"]').count()) === 1);
   const cards = await dialog.locator(".role-card .rc-model").allTextContents();
   check("every role is routed through the active provider", cards.length === 4 && cards.every((c) => c.startsWith("Vercel")), cards.join(" | "));
   await click(dialog.locator(".role-card", { hasText: "Fast Coder" }));
-  check("the role's endpoint is locked to it", await dialog.getByLabel("Provider Endpoint").isDisabled());
+  const endpoint = dialog.getByRole("button", { name: "Provider Endpoint" });
+  check("the role's endpoint is locked to it", await endpoint.isDisabled());
+  check("role cards and the endpoint show the logo", (await dialog.locator('.role-card .provider-logo[data-logo="vercel"]').count()) === 4 && (await endpoint.locator('[data-logo="vercel"]').count()) === 1);
   await click(dialog.getByRole("button", { name: "Fallback Chain" }));
   const offered = await dialog.locator(".chain-add option").allTextContents();
   check("fallbacks offered stay on the active provider", offered.length > 1 && offered.slice(1).every((o) => o.startsWith("Vercel")), offered.join(" | "));
@@ -953,7 +975,8 @@ async function desktopTurns() {
     core.routing = { ...core.routing, active_provider: null };
     await open(d, "?project=empty-studio&mode=bot");
     await d.getByRole("button", { name: "Models" }).first().click();
-    await sheet.getByLabel("Active provider", { exact: true }).selectOption("vercel_gateway");
+    await sheet.getByRole("button", { name: "Active provider", exact: true }).click();
+    await sheet.getByRole("option", { name: /Vercel AI Gateway/ }).click();
     await sheet.getByRole("button", { name: "Save Routing" }).click();
     await d.locator(".budget-tag").waitFor();
     check("a stored key is not green until it answers", (await d.locator(".model-pill .dot-sage").count()) === 0 && (await pill()).includes("Opus 5.6"), await pill());
