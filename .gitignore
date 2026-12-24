@@ -5,3 +5,4 @@ target/
 .DS_Store
 artifacts/
 src-tauri/gen/
+tauri.updater.json

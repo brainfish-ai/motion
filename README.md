@@ -122,8 +122,14 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
 
 Motion Studio is MIT or Apache-2.0. `npm run licenses` prints the dependencies outside the usual
 permissive set: five MPL-2.0 crates that Tauri itself requires, and the Geist fonts (OFL-1.1).
-On Linux the app also links the system's WebKitGTK and GTK, which are LGPL. AppImage is left
-out of the bundle targets so those libraries are not copied into an artifact.
+On Linux the app also links the system's WebKitGTK and GTK, which are LGPL. The AppImage carries
+copies of them, and may carry GPL codecs; see the licence notes in
+[docs/RELEASING.md](docs/RELEASING.md#licences).
+
+## Releases
+
+A GitHub Actions workflow builds, signs and publishes installers for macOS, Windows and Linux.
+Setup and secrets are in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Troubleshooting
 
