@@ -98,7 +98,21 @@ fn point(name: &str, v: [f64; 3]) -> Result<(), CommandError> {
 pub(crate) fn geometry(g: &Geometry) -> Result<(), CommandError> {
     let size = |name: &str, v: f64| range(name, v, 0.001, MAX_EXTENT).map(|_| ());
     match g {
-        Geometry::Box { size: s } => s.iter().try_for_each(|v| size("box size", *v)),
+        Geometry::Box {
+            size: s,
+            bevel,
+            irregularity,
+            seed: _,
+        } => {
+            s.iter().try_for_each(|v| size("box size", *v))?;
+            if let Some(v) = bevel {
+                range("bevel", *v, 0.0, MAX_EXTENT)?;
+            }
+            if let Some(v) = irregularity {
+                range("irregularity", *v, 0.0, 1.0)?;
+            }
+            Ok(())
+        }
         Geometry::Sphere { radius } => size("radius", *radius),
         Geometry::Cylinder { radius, height } | Geometry::Cone { radius, height } => {
             size("radius", *radius)?;
@@ -330,6 +344,9 @@ fn set_fields(material: &mut Material, fields: &MaterialFields) -> Result<(), Co
     if let Some(v) = amount("opacity", fields.opacity)? {
         material.opacity = Some(v);
     }
+    if let Some(v) = fields.normal_scale {
+        material.normal_scale = Some(range("normal_scale", v, 0.0, 10.0)?);
+    }
     if let Some(c) = &fields.emissive {
         material.emissive = Some(color("emissive", c)?);
     }
@@ -388,6 +405,7 @@ fn new_material(id: &str, label: Option<&str>) -> Result<Material, CommandError>
         transmission: None,
         ior: None,
         opacity: None,
+        normal_scale: None,
         emissive: None,
         emissive_intensity: None,
         textures: None,

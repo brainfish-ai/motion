@@ -55,6 +55,7 @@ function materialExtras(changes: Change[], prefix: string, old: Material, next: 
     ["transmission", old.transmission, next.transmission],
     ["ior", old.ior, next.ior],
     ["opacity", old.opacity, next.opacity],
+    ["normalScale", old.normal_scale, next.normal_scale],
     ["emissiveIntensity", old.emissive_intensity, next.emissive_intensity],
   ];
   for (const [name, a, b] of pairs) push(changes, `${prefix}.${name}`, maybe(a), maybe(b));

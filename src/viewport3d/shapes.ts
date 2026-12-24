@@ -4,6 +4,7 @@ import type { Command, Geometry, SceneDocument, Vec3 } from "../engine/types";
 
 export type ShapeId =
   | "box"
+  | "ice"
   | "sphere"
   | "cylinder"
   | "cone"
@@ -22,6 +23,7 @@ export const SHAPES: { id: ShapeId; label: string; group: string }[] = [
   { id: "can", label: "Can (lathe)", group: "Product" },
   { id: "glass", label: "Glass (lathe)", group: "Product" },
   { id: "box", label: "Box", group: "Primitive" },
+  { id: "ice", label: "Ice cube", group: "Product" },
   { id: "sphere", label: "Sphere", group: "Primitive" },
   { id: "cylinder", label: "Cylinder", group: "Primitive" },
   { id: "cone", label: "Cone", group: "Primitive" },
@@ -39,6 +41,12 @@ const GEOMETRY: Record<string, { geometry: Geometry; base: number; color: string
   box: { geometry: { type: "box", size: [0.3, 0.3, 0.3] }, base: 0.15, color: "#b4b6ba", roughness: 0.45 },
   sphere: { geometry: { type: "sphere", radius: 0.18 }, base: 0.18, color: "#b4b6ba", roughness: 0.35 },
   cylinder: { geometry: { type: "cylinder", radius: 0.15, height: 0.4 }, base: 0.2, color: "#b4b6ba", roughness: 0.4 },
+  ice: {
+    geometry: { type: "box", size: [0.14, 0.13, 0.14], bevel: 0.022, irregularity: 0.35 },
+    base: 0.065,
+    color: "#eaf4f8",
+    roughness: 0.08,
+  },
   cone: { geometry: { type: "cone", radius: 0.18, height: 0.36 }, base: 0.18, color: "#b4b6ba", roughness: 0.45 },
   torus: { geometry: { type: "torus", radius: 0.2, tube: 0.05 }, base: 0.05, color: "#b4b6ba", roughness: 0.3 },
   capsule: { geometry: { type: "capsule", radius: 0.1, length: 0.25 }, base: 0.225, color: "#b4b6ba", roughness: 0.45 },
@@ -112,7 +120,11 @@ export function addShape(doc: SceneDocument, shape: ShapeId): { commands: Comman
         ? { metallic: 1 }
         : shape === "bottle"
           ? { clearcoat: 1 }
-          : {};
+          : shape === "ice"
+            ? { transmission: 0.92, ior: 1.31, clearcoat: 0.6, clearcoat_roughness: 0.05 }
+            : {};
+  // Every cube gets its own uneven shape.
+  const geometry = shape === "ice" ? { ...found.geometry, seed: Number(id.split("_").pop()) } : found.geometry;
   return {
     id,
     commands: [
@@ -128,7 +140,7 @@ export function addShape(doc: SceneDocument, shape: ShapeId): { commands: Comman
         type: "AddObject",
         id,
         label,
-        geometry: found.geometry,
+        geometry,
         material_id: material,
         transform: { position: [x, found.base, 0] },
       },

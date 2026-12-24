@@ -4,6 +4,7 @@ export type Vec3 = [number, number, number];
 
 export type ObjectKind = "root" | "group" | "mesh" | "floor" | "light" | "camera";
 export type ModifierKind = "bevel" | "radial_knurl" | "subdivision" | "mirror" | "array";
+/** `path_trace` is the saved name of the final raster mode; it predates the honest label. */
 export type Shading = "solid" | "lit" | "path_trace";
 
 export interface Transform {
@@ -25,7 +26,8 @@ export type Easing = "linear" | "ease_in" | "ease_out" | "ease_in_out" | "hold";
 
 /** Mirrors `studio_db::Geometry`. Sizes are metres. */
 export type Geometry =
-  | { type: "box"; size: Vec3 }
+  /** `bevel` rounds the edges (metres); `irregularity` 0..1 makes a faceted block shaped by `seed`. */
+  | { type: "box"; size: Vec3; bevel?: number; irregularity?: number; seed?: number }
   | { type: "sphere"; radius: number }
   | { type: "cylinder"; radius: number; height: number }
   | { type: "cone"; radius: number; height: number }
@@ -99,6 +101,8 @@ export interface Material {
   transmission?: number;
   ior?: number;
   opacity?: number;
+  /** Strength of the normal map, 0..10; 1 as baked. */
+  normal_scale?: number;
   emissive?: string;
   emissive_intensity?: number;
   textures?: TextureSet;
@@ -114,6 +118,7 @@ export interface PostSettings {
 }
 
 export interface RenderSettings {
+  /** Saved with the project, like `spp`, `max_spp` and `bounces`; the renderer reads none of them. */
   path_tracer: boolean;
   shading: Shading;
   spp: number;
@@ -244,6 +249,7 @@ export interface MaterialFields {
   transmission?: number;
   ior?: number;
   opacity?: number;
+  normal_scale?: number;
   emissive?: string;
   emissive_intensity?: number;
   textures?: Partial<Record<TextureSlot, string | null>>;

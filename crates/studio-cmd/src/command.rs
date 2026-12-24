@@ -79,6 +79,8 @@ pub struct MaterialFields {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_scale: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive_intensity: Option<f64>,

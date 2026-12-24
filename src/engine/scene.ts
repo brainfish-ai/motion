@@ -72,8 +72,11 @@ export function normalizeGeometry(input: GeometryInput): Geometry {
   const g = input as Record<string, unknown>;
   const n = (key: string, fallback: number) => (g[key] === undefined ? fallback : (g[key] as number));
   switch (input.type) {
-    case "box":
-      return { type: "box", size: (g.size as Vec3 | undefined) ?? [1, 1, 1] };
+    case "box": {
+      const shape: Geometry = { type: "box", size: (g.size as Vec3 | undefined) ?? [1, 1, 1] };
+      for (const key of ["bevel", "irregularity", "seed"] as const) if (g[key] != null) shape[key] = g[key] as number;
+      return shape;
+    }
     case "sphere":
       return { type: "sphere", radius: n("radius", 0.5) };
     case "cylinder":
@@ -105,6 +108,8 @@ function checkGeometry(g: Geometry) {
   switch (g.type) {
     case "box":
       g.size.forEach((v) => size("box size", v));
+      if (g.bevel !== undefined) range("bevel", g.bevel, 0, MAX_EXTENT);
+      if (g.irregularity !== undefined) range("irregularity", g.irregularity, 0, 1);
       return;
     case "sphere":
       size("radius", g.radius);
@@ -228,6 +233,7 @@ function setFields(material: Material, fields: MaterialFields) {
   if (fields.transmission != null) material.transmission = unit("transmission", fields.transmission);
   if (fields.ior != null) material.ior = range("ior", fields.ior, 1, 3);
   if (fields.opacity != null) material.opacity = unit("opacity", fields.opacity);
+  if (fields.normal_scale != null) material.normal_scale = range("normal_scale", fields.normal_scale, 0, 10);
   if (fields.emissive != null) material.emissive = color("emissive", fields.emissive);
   if (fields.emissive_intensity != null) {
     material.emissive_intensity = range("emissive_intensity", fields.emissive_intensity, 0, 100);

@@ -103,7 +103,31 @@ export function GeometrySection({ object }: { object: SceneObject }) {
         <span>Geometry</span>
         <span className="mono insp-head-meta">{shape.type}</span>
       </div>
-      {shape.type === "box" && <Vector label="Size" value={shape.size} disabled={object.locked} onCommit={(size) => set({ size })} />}
+      {shape.type === "box" && (
+        <>
+          <Vector label="Size" value={shape.size} disabled={object.locked} onCommit={(size) => set({ size })} />
+          {(
+            [
+              ["bevel", "Bevel", 0.005, 1],
+              ["irregularity", "Irregularity", 0.1, 1],
+            ] as const
+          ).map(([field, label, step, max]) => (
+            <div className="toggle-row" key={field}>
+              <span>{label}</span>
+              <span className="insp-number">
+                <NumberBox
+                  label={label}
+                  value={shape[field] ?? 0}
+                  decimals={3}
+                  step={step}
+                  disabled={object.locked}
+                  onCommit={(n) => set({ [field]: Math.min(max, Math.max(0, n)) })}
+                />
+              </span>
+            </div>
+          ))}
+        </>
+      )}
       {shape.type === "plane" &&
         (["Width", "Depth"] as const).map((label, i) => (
           <div className="toggle-row" key={label}>
@@ -229,6 +253,18 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
         disabled={locked}
         onChange={(v, c) => update({ ior: v }, c)}
       />
+      {material.textures?.normal && (
+        <Slider
+          label="Normal strength"
+          neutral
+          min={0}
+          max={2}
+          step={0.05}
+          value={material.normal_scale ?? 1}
+          disabled={locked}
+          onChange={(v, c) => update({ normal_scale: v }, c)}
+        />
+      )}
       <div className="insp-sec-head">
         <span>Textures</span>
       </div>
