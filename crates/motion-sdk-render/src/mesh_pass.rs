@@ -1036,13 +1036,16 @@ struct Batch {
     flags: f32,
     /// Colours ride in the vertices (`color` nodes on a plain material).
     packed: bool,
+    /// The members' shared 2D clip region.
+    clip: crate::clip::ClipSpec,
     /// Member node, its transform relative to `root`, its node color.
     members: Vec<(u32, Mat4, Option<motion_sdk_spec::Color>)>,
 }
 
-/// What shapes share to merge: root, variant, material, shadow flags, packed colors.
+/// What shapes share to merge: root, variant, material, shadow flags, packed
+/// colors, clip region.
 #[cfg(feature = "motion-graphics")]
-type GroupKey = (Option<u32>, Variant, u32, u32, bool);
+type GroupKey = (Option<u32>, Variant, u32, u32, bool, crate::clip::ClipSpec);
 
 /// Fewer shapes than this aren't worth merging.
 #[cfg(feature = "motion-graphics")]
@@ -4636,7 +4639,7 @@ impl MeshPass {
                 })
         };
         // Candidates by (root, variant, material, shadow flags, packed
-        // colors), each with its item and transform relative to the root.
+        // colors, clip), each with its item and transform relative to the root.
         let mut groups: Vec<(GroupKey, Vec<(usize, Mat4)>)> = Vec::new();
         for (k, it) in self.items.iter().enumerate() {
             let Some(node) = scene.nodes.get(&graph.ids[it.node as usize]) else {
@@ -4689,13 +4692,14 @@ impl MeshPass {
                 it.material,
                 it.shadow_flags as u32,
                 node.color.is_some(),
+                it.clip,
             );
             match groups.iter_mut().find(|g| g.0 == key) {
                 Some(g) => g.1.push((k, rel)),
                 None => groups.push((key, vec![(k, rel)])),
             }
         }
-        for ((root, variant, material, flags, packed), group) in groups {
+        for ((root, variant, material, flags, packed, clip), group) in groups {
             if group.len() < MIN_BATCH {
                 continue;
             }
@@ -4763,6 +4767,7 @@ impl MeshPass {
                 material,
                 flags: flags as f32,
                 packed,
+                clip,
                 members,
             });
         }
@@ -5339,7 +5344,7 @@ impl MeshPass {
                     if b.packed { 2.0 } else { 0.0 },
                     b.flags,
                 ],
-                clip: [[0.0; 4]; 2],
+                clip: crate::clip::raw(&b.clip, frame),
             });
             #[cfg(feature = "motion-blur")]
             self.prev_models.push(model.to_cols_array_2d());

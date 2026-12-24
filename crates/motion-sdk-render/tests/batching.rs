@@ -107,3 +107,110 @@ fn a_member_moved_at_runtime_falls_back_to_single_draws() {
     draw(&mut a);
     assert_eq!(a.stats().draw_calls, 2, "{:?}", a.stats());
 }
+
+/// The scene of `nodes` on black, one pixel per 1/16 unit.
+fn flat(nodes: Value) -> Scene {
+    serde_json::from_value(json!({
+        "camera": {"projection": "orthographic", "position": [0, 0, 10], "target": [0, 0, 0], "ortho_height": 6},
+        "post": {"bloom": 0, "vignette": 0, "grain": 0, "tone_mapping": "none", "msaa": 1},
+        "environment": {"background": {"solid": "#000000"}, "reflections": "none"},
+        "materials": {"red": {"color": "#ff0000", "unlit": true}},
+        "timeline": {"duration": 2, "tracks": {
+            "slide": {"target": "right", "property": "position", "keyframes": [
+                {"t": 0, "value": [1.5, 0, 0]}, {"t": 1, "value": [1.5, 1.5, 0]}
+            ]}
+        }},
+        "nodes": nodes
+    }))
+    .unwrap()
+}
+
+/// `cols` x 4 rectangles over the whole view, one SVG unit per pixel, in a
+/// group with `group` attributes.
+fn svg(cols: usize, paint: &str, group: &str) -> Scene {
+    let w = S as usize / cols;
+    let rects: String = (0..cols * 4)
+        .map(|i| {
+            let (x, y) = (i % cols * w + 3, i / cols * 24 + 3);
+            format!(
+                "<rect x='{x}' y='{y}' width='{}' height='18' {paint}/>",
+                w - 6
+            )
+        })
+        .collect();
+    let src = format!(
+        "<svg viewBox='0 0 {S} {S}'><clipPath id='c'><rect x='20' y='28' width='50' height='40'/></clipPath>\
+         <g id='art' {group}>{rects}</g></svg>"
+    );
+    flat(json!({"right": {}, "d": {"svg": {"src": src, "width": 6}}}))
+}
+
+/// A clipped SVG group draws in one call and matches the unclipped drawing
+/// inside the clip rect, with only background outside it.
+fn assert_svg_clipped(cols: usize, paint: &str) {
+    let (clipped, open) = (
+        svg(cols, paint, "clip-path='url(#c)'"),
+        svg(cols, paint, ""),
+    );
+    let (Some(mut a), Some(mut b)) = (common::renderer(&clipped), common::renderer(&open)) else {
+        return;
+    };
+    let (img, full) = (draw(&mut a), draw(&mut b));
+    assert_eq!(a.stats().draw_calls, 1, "{:?}", a.stats());
+    let (mut inside, mut hidden) = (0, 0);
+    for (x, y) in (0..S).flat_map(|y| (0..S).map(move |x| (x, y))) {
+        let (got, open) = (img.pixel(x, y), full.pixel(x, y));
+        let lit = open[..3] != [0; 3];
+        if (20..70).contains(&x) && (28..68).contains(&y) {
+            assert_eq!(got, open, "inside the clip at {x},{y}");
+            inside += lit as u32;
+        } else {
+            assert_eq!(got[..3], [0; 3], "outside the clip at {x},{y}");
+            hidden += lit as u32;
+        }
+    }
+    assert!(inside > 500 && hidden > 500, "{inside} in, {hidden} out");
+}
+
+#[test]
+fn a_batched_fill_only_svg_group_keeps_its_clip() {
+    assert_svg_clipped(4, "fill='#ff0000'");
+}
+
+#[test]
+fn a_batched_fill_and_stroke_svg_group_keeps_its_clip() {
+    assert_svg_clipped(2, "fill='#ff0000' stroke='#0000ff' stroke-width='4'");
+}
+
+/// Shapes sharing a material but not a clip batch apart, each masked by its
+/// own region, which follows its node.
+#[test]
+fn each_clip_region_batches_apart_and_follows_its_node() {
+    let mut nodes = Map::new();
+    for (id, x) in [("left", -1.5), ("right", 1.5)] {
+        nodes.insert(
+            id.into(),
+            json!({"transform": {"position": [x, 0, 0]}, "clip": {"rect": [1, 1]}}),
+        );
+        for i in 0..16 {
+            let (cx, cy) = ((i % 4) as f32, (i / 4) as f32);
+            nodes.insert(format!("{id}{i}"), json!({
+                "parent": id,
+                "transform": {"position": [cx * 0.75 - 1.125, cy * 0.75 - 1.125, 0]},
+                "mesh": {"geometry": {"shape": {"rect": [0.75, 0.75]}}, "material": "red", "cast_shadows": false}
+            }));
+        }
+    }
+    let Some(mut r) = common::renderer(&flat(Value::Object(nodes))) else {
+        return;
+    };
+    for (t, right) in [(0.0, 40..56), (1.0, 16..32)] {
+        let img = r.render(t, RenderOptions::new(S, S)).unwrap();
+        assert_eq!(r.stats().draw_calls, 2, "{:?}", r.stats());
+        for (x, y) in (0..S).flat_map(|y| (0..S).map(move |x| (x, y))) {
+            let lit = (16..32).contains(&x) && (40..56).contains(&y)
+                || (64..80).contains(&x) && right.contains(&y);
+            assert_eq!(img.pixel(x, y)[0] > 200, lit, "t {t} at {x},{y}");
+        }
+    }
+}
