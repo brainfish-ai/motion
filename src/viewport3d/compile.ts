@@ -162,6 +162,8 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
         const maps = library.materials.get(material.id);
         name = built.open ? `m_${material.id}__open` : `m_${material.id}`;
         materials[name] = compileMaterial(material, maps, built.open);
+        // Grazing reflections of the studio map show as creases across a wide backdrop.
+        if (shape.type === "cyclorama") materials[name].specular = 0.04;
         for (const texture of [maps?.map, maps?.normal, maps?.metalRough]) if (texture) usedTextures.add(texture);
       } else {
         name = built.open ? "m_default__open" : "m_default";

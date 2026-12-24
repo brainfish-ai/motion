@@ -121,6 +121,7 @@ describe("scene compilation", () => {
     expect(Object.keys(scene.nodes)).toEqual(expect.arrayContaining(["cyclorama_floor", "bottle_1"]));
     expect(scene.nodes.bottle_1.mesh.geometry.model.src).toMatch(/^data:model\/gltf-binary;base64,/);
     expect(scene.materials.m_bottle_mat_1).toMatchObject({ color: "#2f5d46", clearcoat: 1 });
+    expect(scene.materials.m_cyclorama__open).toMatchObject({ specular: 0.04, double_sided: true });
     expect(scene.lighting.lights.softbox_key.spot.cast_shadows).toBe(true);
     expect(scene.camera.target).toEqual([0, 0.45, 0]);
     expect(scene.post.dof).toBeUndefined();

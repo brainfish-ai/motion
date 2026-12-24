@@ -1,8 +1,7 @@
 // Meshes the engine's primitives don't cover: UV-mapped surfaces of revolution (bottles,
 // cans, glasses), floors and the studio cyclorama.
 
-import { cyclorama } from "@motion-sdk/scene/kits";
-import { modelGeometry, toMesh, type Mesh } from "@motion-sdk/scene/model";
+import { modelGeometry, type Mesh } from "@motion-sdk/scene/model";
 import type { Geometry } from "../engine/types";
 
 /** Edges sharper than this stay hard. */
@@ -100,6 +99,63 @@ export function floorPlane(width: number, depth: number): Mesh {
   };
 }
 
+/** Columns across the studio sheet: long thin triangles would show as creases in the light. */
+const CYCLORAMA_COLUMNS = 32;
+
+/**
+ * A seamless backdrop: a floor curving up into a wall through a quarter circle, with exact
+ * normals. The floor reaches 65% of `depth` toward the camera. UVs are metres along the sheet.
+ */
+export function cycloramaSheet(width: number, depth: number, height: number, radius: number): Mesh {
+  const front = depth * 0.65;
+  const back = depth * 0.35;
+  const r = Math.min(radius, height, depth);
+  const bend = -back + r;
+  // [z, y, normal z, normal y] from the front edge to the top of the wall.
+  const profile: [number, number, number, number][] = [];
+  const line = (from: [number, number], to: [number, number], nz: number, ny: number, steps: number) => {
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      profile.push([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, nz, ny]);
+    }
+  };
+  line([front, 0], [bend, 0], 0, 1, 12);
+  for (let i = 1; i <= 32; i++) {
+    const a = (i / 32) * (Math.PI / 2);
+    profile.push([bend - r * Math.sin(a), r - r * Math.cos(a), Math.sin(a), Math.cos(a)]);
+  }
+  if (height > r) line([-back, r + (height - r) / 8], [-back, height], 1, 0, 7);
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let along = 0;
+  profile.forEach(([z, y, nz, ny], i) => {
+    if (i > 0) along += Math.hypot(z - profile[i - 1][0], y - profile[i - 1][1]);
+    for (let j = 0; j <= CYCLORAMA_COLUMNS; j++) {
+      const x = (j / CYCLORAMA_COLUMNS - 0.5) * width;
+      positions.push(x, y, z);
+      normals.push(0, ny, nz);
+      uvs.push(x, -along);
+    }
+  });
+  const columns = CYCLORAMA_COLUMNS + 1;
+  for (let i = 0; i < profile.length - 1; i++) {
+    for (let j = 0; j < CYCLORAMA_COLUMNS; j++) {
+      const a = i * columns + j;
+      const c = a + columns;
+      indices.push(a, a + 1, c + 1, a, c + 1, c);
+    }
+  }
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint32Array(indices),
+  };
+}
+
 /** Engine geometry for a document geometry; `open` marks single-sided shells. */
 export interface Built {
   geometry: Record<string, unknown>;
@@ -133,16 +189,8 @@ function build(shape: Geometry): Built {
       const open = profile.length > 0 && (profile[0][0] > 1e-6 || profile[profile.length - 1][0] > 1e-6);
       return model(revolve(shape.points, shape.segments), "lathe", open);
     }
-    case "cyclorama": {
-      const poly = cyclorama({
-        width: shape.width,
-        front: shape.depth * 0.65,
-        back: shape.depth * 0.35,
-        height: shape.height,
-        radius: shape.radius,
-      });
-      return model(toMesh(poly), "cyclorama");
-    }
+    case "cyclorama":
+      return model(cycloramaSheet(shape.width, shape.depth, shape.height, shape.radius), "cyclorama", true);
   }
 }
 
@@ -212,6 +260,6 @@ export function triangles(shape: Geometry): number {
     case "lathe":
       return (cleanProfile(shape.points).length - 1) * shape.segments * 2;
     case "cyclorama":
-      return 16 * 8 + 12;
+      return 52 * CYCLORAMA_COLUMNS * 2;
   }
 }
