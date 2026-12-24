@@ -33472,8 +33472,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -33492,7 +33492,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -33566,7 +33566,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -33870,8 +33871,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -33890,7 +33891,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -34046,10 +34047,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -34239,7 +34241,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -34543,8 +34546,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -34563,7 +34566,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -34719,10 +34722,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -34918,7 +34922,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -35222,8 +35227,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -35242,7 +35247,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -35398,10 +35403,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -35593,7 +35599,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -35897,8 +35904,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -35917,7 +35924,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -36073,10 +36080,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -36268,7 +36276,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -36572,8 +36581,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -36592,7 +36601,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -36748,10 +36757,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -36944,7 +36954,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -37248,8 +37259,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -37268,7 +37279,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -37424,10 +37435,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -37621,7 +37633,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -37925,8 +37938,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -37945,7 +37958,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -38010,10 +38023,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -38191,7 +38205,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -38495,8 +38510,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -38515,7 +38530,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -38671,10 +38686,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -38869,7 +38885,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -39173,8 +39190,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -39193,7 +39210,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -39349,10 +39366,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -39547,7 +39565,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -39851,8 +39870,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -39871,7 +39890,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -40027,10 +40046,11 @@
             "light": {
               "intensity": 1.4,
               "kelvin": 7200.0,
-              "kind": "spot",
+              "kind": "area",
+              "color": "#ffe4c4",
               "target": [
                 0.0,
-                0.4,
+                0.6,
                 0.0
               ],
               "angle": 24.0
@@ -40224,7 +40244,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -40528,8 +40549,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -40548,7 +40569,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -40852,7 +40873,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -41156,8 +41178,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -41176,7 +41198,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -41481,7 +41503,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -41785,8 +41808,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -41805,7 +41828,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -42101,7 +42124,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -42405,8 +42429,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -42425,7 +42449,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -42721,7 +42745,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -43025,8 +43050,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -43045,7 +43070,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -43341,7 +43366,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -43645,8 +43671,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -43665,7 +43691,7 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
                 0.0
               ]
             }
@@ -43961,7 +43987,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -44265,8 +44292,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -44285,7 +44312,628 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "bottle",
+            "name": "Soda_Bottle",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "label",
+            "geometry": {
+              "type": "lathe",
+              "points": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.16,
+                  0.0
+                ],
+                [
+                  0.18,
+                  0.04
+                ],
+                [
+                  0.18,
+                  0.55
+                ],
+                [
+                  0.07,
+                  0.72
+                ],
+                [
+                  0.07,
+                  0.82
+                ],
+                [
+                  0.0,
+                  0.82
+                ]
+              ],
+              "segments": 64
+            }
+          },
+          {
+            "id": "cap",
+            "name": "cap",
+            "kind": "mesh",
+            "parent": "bottle",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.85,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "label",
+            "geometry": {
+              "type": "torus",
+              "radius": 0.06,
+              "tube": 0.01
+            }
+          },
+          {
+            "id": "stage",
+            "name": "stage",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": true,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.6,
+                0.05,
+                0.6
+              ]
+            }
+          },
+          {
+            "id": "cam_orbit",
+            "name": "Orbit_85",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.6,
+                0.7,
+                2.6
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 85.0,
+              "aperture": 2.8,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#1c1d20",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "label",
+            "name": "Label Foil",
+            "kind": "physical",
+            "base_color": "#b3261e",
+            "metallic": 0.6,
+            "roughness": 0.35,
+            "anisotropy": 0.0,
+            "clearcoat": 0.8,
+            "textures": {
+              "albedo": "assets/albedo-soda.png"
+            },
+            "decal_rect": [
+              0.0,
+              0.25,
+              1.0,
+              0.7
+            ]
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 120,
+          "markers": [
+            0.0,
+            60.0,
+            120.0
+          ],
+          "tracks": [
+            {
+              "id": "bottle:rot.y",
+              "object": "bottle",
+              "property": "rot.y",
+              "label": "Soda_Bottle.rot.y",
+              "keys": [
+                {
+                  "frame": 0.0,
+                  "value": -20.0
+                },
+                {
+                  "frame": 120.0,
+                  "value": 200.0,
+                  "easing": "linear"
+                }
+              ]
+            },
+            {
+              "id": "dolly",
+              "object": "cam_orbit",
+              "property": "cam.pos.z",
+              "label": "Orbit_85.cam.pos.z",
+              "keys": [
+                {
+                  "frame": 0.0,
+                  "value": 3.1,
+                  "easing": "ease_out"
+                },
+                {
+                  "frame": 96.0,
+                  "value": 2.3
+                }
+              ]
+            }
+          ],
+          "loop": false
+        },
+        "environment": {
+          "sky_asset": "assets/sky-studio.png",
+          "intensity": 0.8,
+          "rotation": 35.0,
+          "cyclorama_color": "#22252a"
+        },
+        "activeCamera": "cam_orbit",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 4.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": "unknown object `strip`",
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Bot: Add material Label Paper",
+          "Key Soda_Bottle rot.y at frame 60",
+          "Delete Soda_Bottle.rot.y key at frame 60",
+          "Update material Label Foil",
+          "Set cap geometry",
+          "Assign Label Foil to cap",
+          "Delete Strip_Rim",
+          "Delete material cap_metal"
+        ],
+        "redo": [],
+        "turnStatuses": [
+          "applied"
+        ],
+        "turn": {
+          "status": "applied",
+          "label": "Bot: Add material Label Paper",
+          "reply": "Done.",
+          "ops": [
+            "Add material Label Paper",
+            "Add material cap_metal",
+            "Add Soda_Bottle",
+            "Add cap",
+            "Add stage",
+            "Add light Strip_Rim",
+            "Add camera Orbit_85",
+            "Look through Orbit_85",
+            "Set environment",
+            "Set timeline to 120 frames at 24 fps",
+            "Key Soda_Bottle rot.y at frame 0",
+            "Key Soda_Bottle rot.y at frame 120",
+            "Key Orbit_85 cam.pos.z at frame 0",
+            "Key Orbit_85 cam.pos.z at frame 96",
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
+          ],
+          "diff": [
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "material.label",
+                  "value": "#b3261e"
+                },
+                {
+                  "key": "label.textures",
+                  "value": "albedo=assets/albedo-soda.png decal=assets/decal-soda.png"
+                },
+                {
+                  "key": "material.cap_metal",
+                  "value": "#c9ccd2"
+                }
+              ]
+            },
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "Soda_Bottle",
+                  "value": "lathe"
+                },
+                {
+                  "key": "cap",
+                  "value": "cylinder"
+                },
+                {
+                  "key": "stage",
+                  "value": "box"
+                },
+                {
+                  "key": "Strip_Rim",
+                  "value": "light"
+                },
+                {
+                  "key": "Orbit_85",
+                  "value": "camera"
+                }
+              ]
+            },
+            {
+              "sign": "-",
+              "fields": [
+                {
+                  "key": "env.intensity",
+                  "value": "1"
+                },
+                {
+                  "key": "env.rotation",
+                  "value": "0"
+                },
+                {
+                  "key": "env.cyclorama",
+                  "value": "#1c1d20"
+                },
+                {
+                  "key": "camera.active",
+                  "value": "camera_hero"
+                }
+              ]
+            },
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "env.sky",
+                  "value": "assets/sky-studio.png"
+                },
+                {
+                  "key": "env.intensity",
+                  "value": "0.8"
+                },
+                {
+                  "key": "env.rotation",
+                  "value": "35"
+                },
+                {
+                  "key": "env.cyclorama",
+                  "value": "#22252a"
+                },
+                {
+                  "key": "camera.active",
+                  "value": "cam_orbit"
+                }
+              ]
+            },
+            {
+              "sign": "-",
+              "fields": [
+                {
+                  "key": "timeline.frames",
+                  "value": "144"
+                },
+                {
+                  "key": "timeline.loop",
+                  "value": "true"
+                }
+              ]
+            },
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "timeline.frames",
+                  "value": "120"
+                },
+                {
+                  "key": "timeline.loop",
+                  "value": "false"
+                },
+                {
+                  "key": "Soda_Bottle.rot.y.keys",
+                  "value": "0:-20 120:200"
+                },
+                {
+                  "key": "Orbit_85.cam.pos.z.keys",
+                  "value": "0:3.1 96:2.3"
+                },
+                {
+                  "key": "Strip_Rim.light.intensity.keys",
+                  "value": "48:2"
+                }
+              ]
+            }
+          ],
+          "added": 4,
+          "removed": 2,
+          "passed": true,
+          "clips": 0,
+          "checks": [
+            {
+              "label": "Manifold",
+              "value": "Pass",
+              "tone": "ok"
+            },
+            {
+              "label": "Collisions",
+              "value": "0 clips",
+              "tone": "val"
+            },
+            {
+              "label": "Meshes",
+              "value": "3",
+              "tone": "val"
+            },
+            {
+              "label": "Exposure",
+              "value": "+0.0 EV",
+              "tone": "val"
+            },
+            {
+              "label": "Normals",
+              "value": "Outward",
+              "tone": "ok"
+            }
+          ]
+        },
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 4.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
                 0.0
               ]
             }
@@ -44555,417 +45203,10 @@
           "Update material Label Foil",
           "Set cap geometry",
           "Assign Label Foil to cap",
-          "Delete Strip_Rim",
-          "Delete material cap_metal",
-          "Revert Bot: Add material Label Paper"
-        ],
-        "redo": [],
-        "turnStatuses": [
-          "reverted"
-        ],
-        "turn": {
-          "status": "reverted",
-          "label": "Bot: Add material Label Paper",
-          "reply": "Done.",
-          "ops": [
-            "Add material Label Paper",
-            "Add material cap_metal",
-            "Add Soda_Bottle",
-            "Add cap",
-            "Add stage",
-            "Add light Strip_Rim",
-            "Add camera Orbit_85",
-            "Look through Orbit_85",
-            "Set environment",
-            "Set timeline to 120 frames at 24 fps",
-            "Key Soda_Bottle rot.y at frame 0",
-            "Key Soda_Bottle rot.y at frame 120",
-            "Key Orbit_85 cam.pos.z at frame 0",
-            "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
-          ],
-          "diff": [
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "material.label",
-                  "value": "#b3261e"
-                },
-                {
-                  "key": "label.textures",
-                  "value": "albedo=assets/albedo-soda.png decal=assets/decal-soda.png"
-                },
-                {
-                  "key": "material.cap_metal",
-                  "value": "#c9ccd2"
-                }
-              ]
-            },
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "Soda_Bottle",
-                  "value": "lathe"
-                },
-                {
-                  "key": "cap",
-                  "value": "cylinder"
-                },
-                {
-                  "key": "stage",
-                  "value": "box"
-                },
-                {
-                  "key": "Strip_Rim",
-                  "value": "light"
-                },
-                {
-                  "key": "Orbit_85",
-                  "value": "camera"
-                }
-              ]
-            },
-            {
-              "sign": "-",
-              "fields": [
-                {
-                  "key": "env.intensity",
-                  "value": "1"
-                },
-                {
-                  "key": "env.rotation",
-                  "value": "0"
-                },
-                {
-                  "key": "env.cyclorama",
-                  "value": "#1c1d20"
-                },
-                {
-                  "key": "camera.active",
-                  "value": "camera_hero"
-                }
-              ]
-            },
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "env.sky",
-                  "value": "assets/sky-studio.png"
-                },
-                {
-                  "key": "env.intensity",
-                  "value": "0.8"
-                },
-                {
-                  "key": "env.rotation",
-                  "value": "35"
-                },
-                {
-                  "key": "env.cyclorama",
-                  "value": "#22252a"
-                },
-                {
-                  "key": "camera.active",
-                  "value": "cam_orbit"
-                }
-              ]
-            },
-            {
-              "sign": "-",
-              "fields": [
-                {
-                  "key": "timeline.frames",
-                  "value": "144"
-                },
-                {
-                  "key": "timeline.loop",
-                  "value": "true"
-                }
-              ]
-            },
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "timeline.frames",
-                  "value": "120"
-                },
-                {
-                  "key": "timeline.loop",
-                  "value": "false"
-                },
-                {
-                  "key": "Soda_Bottle.rot.y.keys",
-                  "value": "0:-20 120:200"
-                },
-                {
-                  "key": "Orbit_85.cam.pos.z.keys",
-                  "value": "0:3.1 96:2.3"
-                },
-                {
-                  "key": "Strip_Rim.light.intensity.keys",
-                  "value": "48:2"
-                }
-              ]
-            }
-          ],
-          "added": 4,
-          "removed": 2,
-          "passed": true,
-          "clips": 0,
-          "checks": [
-            {
-              "label": "Manifold",
-              "value": "Pass",
-              "tone": "ok"
-            },
-            {
-              "label": "Collisions",
-              "value": "0 clips",
-              "tone": "val"
-            },
-            {
-              "label": "Meshes",
-              "value": "3",
-              "tone": "val"
-            },
-            {
-              "label": "Exposure",
-              "value": "+0.0 EV",
-              "tone": "val"
-            },
-            {
-              "label": "Normals",
-              "value": "Outward",
-              "tone": "ok"
-            }
-          ]
-        },
-        "objects": [
-          {
-            "id": "scene_root",
-            "name": "Scene Root",
-            "kind": "root",
-            "parent": null,
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            }
-          },
-          {
-            "id": "cyclorama_floor",
-            "name": "Cyclorama_Floor",
-            "kind": "floor",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "material": "cyclorama",
-            "geometry": {
-              "type": "cyclorama",
-              "width": 12.0,
-              "depth": 9.0,
-              "height": 6.0,
-              "radius": 1.6
-            }
-          },
-          {
-            "id": "softbox_key",
-            "name": "Softbox_Key",
-            "kind": "light",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                -1.5,
-                2.4,
-                1.5
-              ],
-              "rotation": [
-                -48.0,
-                -32.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "light": {
-              "intensity": 1.0,
-              "kelvin": 5000.0,
-              "kind": "area",
-              "target": [
-                0.0,
-                0.3,
-                0.0
-              ]
-            },
-            "diff_key": "softboxKey"
-          },
-          {
-            "id": "rim_fill",
-            "name": "Rim_Fill_Cool",
-            "kind": "light",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                1.6,
-                1.8,
-                -1.9
-              ],
-              "rotation": [
-                -30.0,
-                140.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "light": {
-              "intensity": 0.6,
-              "kelvin": 6500.0,
-              "kind": "spot",
-              "target": [
-                0.0,
-                0.45,
-                0.0
-              ],
-              "angle": 30.0
-            },
-            "diff_key": "rimFillCool"
-          },
-          {
-            "id": "camera_hero",
-            "name": "Camera_Hero_50mm",
-            "kind": "camera",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                0.0,
-                0.55,
-                2.4
-              ],
-              "rotation": [
-                -5.0,
-                0.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "camera": {
-              "focal_mm": 50.0,
-              "aperture": 4.0,
-              "iso": 100.0,
-              "target": [
-                0.0,
-                0.35,
-                0.0
-              ]
-            }
-          }
-        ],
-        "materials": [
-          {
-            "id": "cyclorama",
-            "name": "Matte Cyclorama",
-            "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
-            "metallic": 0.0,
-            "roughness": 0.92,
-            "anisotropy": 0.0
-          }
-        ],
-        "post": {
-          "ao": 0.4,
-          "ao_enabled": true,
-          "exposure_ev": 0.0,
-          "tonemap": "agx"
-        },
-        "timeline": {
-          "fps": 24,
-          "frames": 144,
-          "markers": [
-            0.0,
-            144.0
-          ],
-          "tracks": [],
-          "loop": true
-        },
-        "environment": {
-          "intensity": 1.0,
-          "rotation": 0.0,
-          "cyclorama_color": "#1c1d20"
-        },
-        "activeCamera": "camera_hero",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 4.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
-        "diagnostics": []
-      },
-      {
-        "error": null,
-        "branch": "main",
-        "branches": [
-          "main"
-        ],
-        "undo": [
-          "Bot: Add material Label Paper",
-          "Key Soda_Bottle rot.y at frame 60",
-          "Delete Soda_Bottle.rot.y key at frame 60",
-          "Update material Label Foil",
-          "Set cap geometry",
-          "Assign Label Foil to cap",
-          "Delete Strip_Rim",
-          "Delete material cap_metal"
+          "Delete Strip_Rim"
         ],
         "redo": [
-          "Revert Bot: Add material Label Paper"
+          "Delete material cap_metal"
         ],
         "turnStatuses": [
           "applied"
@@ -44989,7 +45230,8 @@
             "Key Soda_Bottle rot.y at frame 120",
             "Key Orbit_85 cam.pos.z at frame 0",
             "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
           ],
           "diff": [
             {
@@ -45293,8 +45535,8 @@
             "transform": {
               "position": [
                 0.0,
-                0.55,
-                2.4
+                0.72,
+                3.0
               ],
               "rotation": [
                 -5.0,
@@ -45313,7 +45555,637 @@
               "iso": 100.0,
               "target": [
                 0.0,
-                0.35,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "bottle",
+            "name": "Soda_Bottle",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "label",
+            "geometry": {
+              "type": "lathe",
+              "points": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.16,
+                  0.0
+                ],
+                [
+                  0.18,
+                  0.04
+                ],
+                [
+                  0.18,
+                  0.55
+                ],
+                [
+                  0.07,
+                  0.72
+                ],
+                [
+                  0.07,
+                  0.82
+                ],
+                [
+                  0.0,
+                  0.82
+                ]
+              ],
+              "segments": 64
+            }
+          },
+          {
+            "id": "cap",
+            "name": "cap",
+            "kind": "mesh",
+            "parent": "bottle",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.85,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "label",
+            "geometry": {
+              "type": "torus",
+              "radius": 0.06,
+              "tube": 0.01
+            }
+          },
+          {
+            "id": "stage",
+            "name": "stage",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": true,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.6,
+                0.05,
+                0.6
+              ]
+            }
+          },
+          {
+            "id": "cam_orbit",
+            "name": "Orbit_85",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.6,
+                0.7,
+                2.6
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 85.0,
+              "aperture": 2.8,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#1c1d20",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "label",
+            "name": "Label Foil",
+            "kind": "physical",
+            "base_color": "#b3261e",
+            "metallic": 0.6,
+            "roughness": 0.35,
+            "anisotropy": 0.0,
+            "clearcoat": 0.8,
+            "textures": {
+              "albedo": "assets/albedo-soda.png"
+            },
+            "decal_rect": [
+              0.0,
+              0.25,
+              1.0,
+              0.7
+            ]
+          },
+          {
+            "id": "cap_metal",
+            "name": "cap_metal",
+            "kind": "physical",
+            "base_color": "#c9ccd2",
+            "metallic": 1.0,
+            "roughness": 0.28,
+            "anisotropy": 0.0
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 120,
+          "markers": [
+            0.0,
+            60.0,
+            120.0
+          ],
+          "tracks": [
+            {
+              "id": "bottle:rot.y",
+              "object": "bottle",
+              "property": "rot.y",
+              "label": "Soda_Bottle.rot.y",
+              "keys": [
+                {
+                  "frame": 0.0,
+                  "value": -20.0
+                },
+                {
+                  "frame": 120.0,
+                  "value": 200.0,
+                  "easing": "linear"
+                }
+              ]
+            },
+            {
+              "id": "dolly",
+              "object": "cam_orbit",
+              "property": "cam.pos.z",
+              "label": "Orbit_85.cam.pos.z",
+              "keys": [
+                {
+                  "frame": 0.0,
+                  "value": 3.1,
+                  "easing": "ease_out"
+                },
+                {
+                  "frame": 96.0,
+                  "value": 2.3
+                }
+              ]
+            }
+          ],
+          "loop": false
+        },
+        "environment": {
+          "sky_asset": "assets/sky-studio.png",
+          "intensity": 0.8,
+          "rotation": 35.0,
+          "cyclorama_color": "#22252a"
+        },
+        "activeCamera": "cam_orbit",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 4.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Bot: Add material Label Paper",
+          "Key Soda_Bottle rot.y at frame 60",
+          "Delete Soda_Bottle.rot.y key at frame 60",
+          "Update material Label Foil",
+          "Set cap geometry",
+          "Assign Label Foil to cap",
+          "Delete Strip_Rim",
+          "Delete material cap_metal"
+        ],
+        "redo": [],
+        "turnStatuses": [
+          "applied"
+        ],
+        "turn": {
+          "status": "applied",
+          "label": "Bot: Add material Label Paper",
+          "reply": "Done.",
+          "ops": [
+            "Add material Label Paper",
+            "Add material cap_metal",
+            "Add Soda_Bottle",
+            "Add cap",
+            "Add stage",
+            "Add light Strip_Rim",
+            "Add camera Orbit_85",
+            "Look through Orbit_85",
+            "Set environment",
+            "Set timeline to 120 frames at 24 fps",
+            "Key Soda_Bottle rot.y at frame 0",
+            "Key Soda_Bottle rot.y at frame 120",
+            "Key Orbit_85 cam.pos.z at frame 0",
+            "Key Orbit_85 cam.pos.z at frame 96",
+            "Key Strip_Rim light.intensity at frame 48",
+            "Set Strip_Rim"
+          ],
+          "diff": [
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "material.label",
+                  "value": "#b3261e"
+                },
+                {
+                  "key": "label.textures",
+                  "value": "albedo=assets/albedo-soda.png decal=assets/decal-soda.png"
+                },
+                {
+                  "key": "material.cap_metal",
+                  "value": "#c9ccd2"
+                }
+              ]
+            },
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "Soda_Bottle",
+                  "value": "lathe"
+                },
+                {
+                  "key": "cap",
+                  "value": "cylinder"
+                },
+                {
+                  "key": "stage",
+                  "value": "box"
+                },
+                {
+                  "key": "Strip_Rim",
+                  "value": "light"
+                },
+                {
+                  "key": "Orbit_85",
+                  "value": "camera"
+                }
+              ]
+            },
+            {
+              "sign": "-",
+              "fields": [
+                {
+                  "key": "env.intensity",
+                  "value": "1"
+                },
+                {
+                  "key": "env.rotation",
+                  "value": "0"
+                },
+                {
+                  "key": "env.cyclorama",
+                  "value": "#1c1d20"
+                },
+                {
+                  "key": "camera.active",
+                  "value": "camera_hero"
+                }
+              ]
+            },
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "env.sky",
+                  "value": "assets/sky-studio.png"
+                },
+                {
+                  "key": "env.intensity",
+                  "value": "0.8"
+                },
+                {
+                  "key": "env.rotation",
+                  "value": "35"
+                },
+                {
+                  "key": "env.cyclorama",
+                  "value": "#22252a"
+                },
+                {
+                  "key": "camera.active",
+                  "value": "cam_orbit"
+                }
+              ]
+            },
+            {
+              "sign": "-",
+              "fields": [
+                {
+                  "key": "timeline.frames",
+                  "value": "144"
+                },
+                {
+                  "key": "timeline.loop",
+                  "value": "true"
+                }
+              ]
+            },
+            {
+              "sign": "+",
+              "fields": [
+                {
+                  "key": "timeline.frames",
+                  "value": "120"
+                },
+                {
+                  "key": "timeline.loop",
+                  "value": "false"
+                },
+                {
+                  "key": "Soda_Bottle.rot.y.keys",
+                  "value": "0:-20 120:200"
+                },
+                {
+                  "key": "Orbit_85.cam.pos.z.keys",
+                  "value": "0:3.1 96:2.3"
+                },
+                {
+                  "key": "Strip_Rim.light.intensity.keys",
+                  "value": "48:2"
+                }
+              ]
+            }
+          ],
+          "added": 4,
+          "removed": 2,
+          "passed": true,
+          "clips": 0,
+          "checks": [
+            {
+              "label": "Manifold",
+              "value": "Pass",
+              "tone": "ok"
+            },
+            {
+              "label": "Collisions",
+              "value": "0 clips",
+              "tone": "val"
+            },
+            {
+              "label": "Meshes",
+              "value": "3",
+              "tone": "val"
+            },
+            {
+              "label": "Exposure",
+              "value": "+0.0 EV",
+              "tone": "val"
+            },
+            {
+              "label": "Normals",
+              "value": "Outward",
+              "tone": "ok"
+            }
+          ]
+        },
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 4.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
                 0.0
               ]
             }
@@ -45567,412 +46439,6 @@
           "cyclorama_color": "#22252a"
         },
         "activeCamera": "cam_orbit",
-        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 4.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
-        "diagnostics": []
-      },
-      {
-        "error": null,
-        "branch": "main",
-        "branches": [
-          "main"
-        ],
-        "undo": [
-          "Bot: Add material Label Paper",
-          "Key Soda_Bottle rot.y at frame 60",
-          "Delete Soda_Bottle.rot.y key at frame 60",
-          "Update material Label Foil",
-          "Set cap geometry",
-          "Assign Label Foil to cap",
-          "Delete Strip_Rim",
-          "Delete material cap_metal",
-          "Revert Bot: Add material Label Paper"
-        ],
-        "redo": [],
-        "turnStatuses": [
-          "reverted"
-        ],
-        "turn": {
-          "status": "reverted",
-          "label": "Bot: Add material Label Paper",
-          "reply": "Done.",
-          "ops": [
-            "Add material Label Paper",
-            "Add material cap_metal",
-            "Add Soda_Bottle",
-            "Add cap",
-            "Add stage",
-            "Add light Strip_Rim",
-            "Add camera Orbit_85",
-            "Look through Orbit_85",
-            "Set environment",
-            "Set timeline to 120 frames at 24 fps",
-            "Key Soda_Bottle rot.y at frame 0",
-            "Key Soda_Bottle rot.y at frame 120",
-            "Key Orbit_85 cam.pos.z at frame 0",
-            "Key Orbit_85 cam.pos.z at frame 96",
-            "Key Strip_Rim light.intensity at frame 48"
-          ],
-          "diff": [
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "material.label",
-                  "value": "#b3261e"
-                },
-                {
-                  "key": "label.textures",
-                  "value": "albedo=assets/albedo-soda.png decal=assets/decal-soda.png"
-                },
-                {
-                  "key": "material.cap_metal",
-                  "value": "#c9ccd2"
-                }
-              ]
-            },
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "Soda_Bottle",
-                  "value": "lathe"
-                },
-                {
-                  "key": "cap",
-                  "value": "cylinder"
-                },
-                {
-                  "key": "stage",
-                  "value": "box"
-                },
-                {
-                  "key": "Strip_Rim",
-                  "value": "light"
-                },
-                {
-                  "key": "Orbit_85",
-                  "value": "camera"
-                }
-              ]
-            },
-            {
-              "sign": "-",
-              "fields": [
-                {
-                  "key": "env.intensity",
-                  "value": "1"
-                },
-                {
-                  "key": "env.rotation",
-                  "value": "0"
-                },
-                {
-                  "key": "env.cyclorama",
-                  "value": "#1c1d20"
-                },
-                {
-                  "key": "camera.active",
-                  "value": "camera_hero"
-                }
-              ]
-            },
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "env.sky",
-                  "value": "assets/sky-studio.png"
-                },
-                {
-                  "key": "env.intensity",
-                  "value": "0.8"
-                },
-                {
-                  "key": "env.rotation",
-                  "value": "35"
-                },
-                {
-                  "key": "env.cyclorama",
-                  "value": "#22252a"
-                },
-                {
-                  "key": "camera.active",
-                  "value": "cam_orbit"
-                }
-              ]
-            },
-            {
-              "sign": "-",
-              "fields": [
-                {
-                  "key": "timeline.frames",
-                  "value": "144"
-                },
-                {
-                  "key": "timeline.loop",
-                  "value": "true"
-                }
-              ]
-            },
-            {
-              "sign": "+",
-              "fields": [
-                {
-                  "key": "timeline.frames",
-                  "value": "120"
-                },
-                {
-                  "key": "timeline.loop",
-                  "value": "false"
-                },
-                {
-                  "key": "Soda_Bottle.rot.y.keys",
-                  "value": "0:-20 120:200"
-                },
-                {
-                  "key": "Orbit_85.cam.pos.z.keys",
-                  "value": "0:3.1 96:2.3"
-                },
-                {
-                  "key": "Strip_Rim.light.intensity.keys",
-                  "value": "48:2"
-                }
-              ]
-            }
-          ],
-          "added": 4,
-          "removed": 2,
-          "passed": true,
-          "clips": 0,
-          "checks": [
-            {
-              "label": "Manifold",
-              "value": "Pass",
-              "tone": "ok"
-            },
-            {
-              "label": "Collisions",
-              "value": "0 clips",
-              "tone": "val"
-            },
-            {
-              "label": "Meshes",
-              "value": "3",
-              "tone": "val"
-            },
-            {
-              "label": "Exposure",
-              "value": "+0.0 EV",
-              "tone": "val"
-            },
-            {
-              "label": "Normals",
-              "value": "Outward",
-              "tone": "ok"
-            }
-          ]
-        },
-        "objects": [
-          {
-            "id": "scene_root",
-            "name": "Scene Root",
-            "kind": "root",
-            "parent": null,
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            }
-          },
-          {
-            "id": "cyclorama_floor",
-            "name": "Cyclorama_Floor",
-            "kind": "floor",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "material": "cyclorama",
-            "geometry": {
-              "type": "cyclorama",
-              "width": 12.0,
-              "depth": 9.0,
-              "height": 6.0,
-              "radius": 1.6
-            }
-          },
-          {
-            "id": "softbox_key",
-            "name": "Softbox_Key",
-            "kind": "light",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                -1.5,
-                2.4,
-                1.5
-              ],
-              "rotation": [
-                -48.0,
-                -32.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "light": {
-              "intensity": 1.0,
-              "kelvin": 5000.0,
-              "kind": "area",
-              "target": [
-                0.0,
-                0.3,
-                0.0
-              ]
-            },
-            "diff_key": "softboxKey"
-          },
-          {
-            "id": "rim_fill",
-            "name": "Rim_Fill_Cool",
-            "kind": "light",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                1.6,
-                1.8,
-                -1.9
-              ],
-              "rotation": [
-                -30.0,
-                140.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "light": {
-              "intensity": 0.6,
-              "kelvin": 6500.0,
-              "kind": "spot",
-              "target": [
-                0.0,
-                0.45,
-                0.0
-              ],
-              "angle": 30.0
-            },
-            "diff_key": "rimFillCool"
-          },
-          {
-            "id": "camera_hero",
-            "name": "Camera_Hero_50mm",
-            "kind": "camera",
-            "parent": "scene_root",
-            "visible": true,
-            "locked": false,
-            "transform": {
-              "position": [
-                0.0,
-                0.55,
-                2.4
-              ],
-              "rotation": [
-                -5.0,
-                0.0,
-                0.0
-              ],
-              "scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "camera": {
-              "focal_mm": 50.0,
-              "aperture": 4.0,
-              "iso": 100.0,
-              "target": [
-                0.0,
-                0.35,
-                0.0
-              ]
-            }
-          }
-        ],
-        "materials": [
-          {
-            "id": "cyclorama",
-            "name": "Matte Cyclorama",
-            "kind": "matte_backdrop",
-            "base_color": "#1c1d20",
-            "metallic": 0.0,
-            "roughness": 0.92,
-            "anisotropy": 0.0
-          }
-        ],
-        "post": {
-          "ao": 0.4,
-          "ao_enabled": true,
-          "exposure_ev": 0.0,
-          "tonemap": "agx"
-        },
-        "timeline": {
-          "fps": 24,
-          "frames": 144,
-          "markers": [
-            0.0,
-            144.0
-          ],
-          "tracks": [],
-          "loop": true
-        },
-        "environment": {
-          "intensity": 1.0,
-          "rotation": 0.0,
-          "cyclorama_color": "#1c1d20"
-        },
-        "activeCamera": "camera_hero",
         "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 4.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#1c1d20\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
         "diagnostics": []
       }

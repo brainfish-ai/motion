@@ -71,12 +71,18 @@ describe("viewport drag", () => {
 });
 
 describe("viewport transform tools", () => {
-  it("work on the lamp dial and nothing else", () => {
-    for (const id of PROJECT_IDS) {
+  it("work on the lamp dial alone among the sample pictures", () => {
+    for (const id of PROJECT_IDS.filter((id) => id !== "empty-studio")) {
       const doc = loadSeed(id)!.document;
       const movable = doc.objects.filter((o) => canDrag(doc, o)).map((o) => o.id);
       expect(movable, id).toEqual(id === "architectural-desk-lamp" ? ["dimmer_dial"] : []);
     }
+  });
+
+  it("work on the stage and lights of an empty 3D project", () => {
+    const doc = loadSeed("empty-studio")!.document;
+    const movable = doc.objects.filter((o) => canDrag(doc, o)).map((o) => o.id);
+    expect(movable).toEqual(["cyclorama_floor", "softbox_key", "rim_fill"]);
   });
 });
 

@@ -535,7 +535,8 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
         | Command::RemoveLight { .. }
         | Command::AddCamera { .. }
         | Command::SetActiveCamera { .. }
-        | Command::RestoreCamera { .. }
+        | Command::RestoreObject { .. }
+        | Command::SetLight { .. }
         | Command::SetEnvironment { .. }
         | Command::RestoreEnvironment { .. }
         | Command::SetTimeline { .. }

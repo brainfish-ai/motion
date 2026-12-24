@@ -13,7 +13,7 @@ pub const MAX_OPS: usize = 64;
 const ASSET_OPEN: &str = "<motion_asset>";
 const ASSET_CLOSE: &str = "</motion_asset>";
 
-const OP_TYPES: [&str; 26] = [
+const OP_TYPES: [&str; 27] = [
     "SetMaterialParam",
     "SetTransform",
     "MoveLight",
@@ -34,6 +34,7 @@ const OP_TYPES: [&str; 26] = [
     "AssignMaterial",
     "AddLight",
     "RemoveLight",
+    "SetLight",
     "AddCamera",
     "SetActiveCamera",
     "SetEnvironment",
@@ -204,7 +205,7 @@ are centred on the object position. Use lathe with points [[radius, height], ...
 starting and ending at radius 0, for bottles, cans, glasses and caps. SetGeometry, DeleteObject, \
 AssignMaterial {object_id, material_id}.
 - AddLight: id, kind directional|spot|point|area, pos, target, kelvin or color, intensity 0..10. \
-RemoveLight.
+SetLight {id, kind, target, color, angle} re-aims or restyles one. RemoveLight.
 - AddCamera/SetActiveCamera: id, pos, target, focal_mm (50..100 for products), aperture (f-number).
 - SetEnvironment: sky_asset (equirectangular assets/ image), env_intensity, env_rotation, \
 cyclorama_color.

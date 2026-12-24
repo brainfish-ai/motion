@@ -921,28 +921,69 @@ pub(crate) fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied
             store.settings.active_camera = Some(id.clone());
             Applied {
                 label: format!("Look through {name}"),
-                inverse: Command::RestoreCamera {
-                    camera: previous,
+                inverse: Command::RestoreObject {
+                    object: previous,
                     active_camera: previous_active,
                 },
             }
         }
-        Command::RestoreCamera {
-            camera,
+        Command::RestoreObject {
+            object,
             active_camera,
         } => {
-            check_object(camera)?;
+            check_object(object)?;
             let previous_active =
                 std::mem::replace(&mut store.settings.active_camera, active_camera.clone());
             let target = store
-                .object_mut(&camera.id)
-                .ok_or_else(|| CommandError::UnknownObject(camera.id.clone()))?;
-            let previous = std::mem::replace(target, camera.clone());
+                .object_mut(&object.id)
+                .ok_or_else(|| CommandError::UnknownObject(object.id.clone()))?;
+            let previous = std::mem::replace(target, object.clone());
             Applied {
-                label: format!("Restore {}", camera.name),
-                inverse: Command::RestoreCamera {
-                    camera: previous,
+                label: format!("Restore {}", object.name),
+                inverse: Command::RestoreObject {
+                    object: previous,
                     active_camera: previous_active,
+                },
+            }
+        }
+        Command::SetLight {
+            id,
+            kind,
+            target,
+            color: tint,
+            angle,
+        } => {
+            if let Some(t) = target {
+                point("light target", *t)?;
+            }
+            let active = store.settings.active_camera.clone();
+            let object = editable(store, id)?;
+            let previous = object.clone();
+            let props = object
+                .light
+                .as_mut()
+                .ok_or_else(|| invalid(format!("`{id}` is not a light")))?;
+            if let Some(kind) = kind {
+                props.kind = Some(*kind);
+            }
+            if let Some(t) = target {
+                props.target = Some(*t);
+            }
+            if let Some(c) = tint {
+                props.color = if c.is_empty() {
+                    None
+                } else {
+                    Some(color("color", c)?)
+                };
+            }
+            if let Some(a) = angle {
+                props.angle = Some(range("angle", *a, 1.0, 89.0)?);
+            }
+            Applied {
+                label: format!("Set {}", object.name),
+                inverse: Command::RestoreObject {
+                    object: previous,
+                    active_camera: active,
                 },
             }
         }

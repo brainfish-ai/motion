@@ -574,22 +574,38 @@ export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
       doc.active_camera = command.id;
       return {
         label: `Look through ${camera.name}`,
-        inverse: { type: "RestoreCamera", camera: previous, active_camera: previousActive },
+        inverse: { type: "RestoreObject", object: previous, active_camera: previousActive },
       };
     }
-    case "RestoreCamera": {
-      checkObject(command.camera);
+    case "RestoreObject": {
+      checkObject(command.object);
       const previousActive = doc.active_camera ?? null;
       if (command.active_camera === null) delete doc.active_camera;
       else doc.active_camera = command.active_camera;
-      const at = doc.objects.findIndex((o) => o.id === command.camera.id);
-      if (at < 0) throw unknownObject(command.camera.id);
+      const at = doc.objects.findIndex((o) => o.id === command.object.id);
+      if (at < 0) throw unknownObject(command.object.id);
       const previous = doc.objects[at];
-      doc.objects[at] = structuredClone(command.camera);
+      doc.objects[at] = structuredClone(command.object);
       return {
-        label: `Restore ${command.camera.name}`,
-        inverse: { type: "RestoreCamera", camera: previous, active_camera: previousActive },
+        label: `Restore ${command.object.name}`,
+        inverse: { type: "RestoreObject", object: previous, active_camera: previousActive },
       };
+    }
+    case "SetLight": {
+      if (command.target) point("light target", command.target);
+      const active = doc.active_camera ?? null;
+      const object = editable(doc, command.id);
+      const previous = structuredClone(object);
+      const props = object.light;
+      if (!props) throw invalid(`\`${command.id}\` is not a light`);
+      if (command.kind) props.kind = command.kind;
+      if (command.target) props.target = command.target;
+      if (command.color != null) {
+        if (command.color === "") delete props.color;
+        else props.color = color("color", command.color);
+      }
+      if (command.angle != null) props.angle = range("angle", command.angle, 1, 89);
+      return { label: `Set ${object.name}`, inverse: { type: "RestoreObject", object: previous, active_camera: active } };
     }
     case "SetEnvironment": {
       const previous = doc.environment ? structuredClone(doc.environment) : null;

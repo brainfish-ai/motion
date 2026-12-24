@@ -304,9 +304,10 @@ export type SceneCommand =
       angle?: number;
     }
   | { type: "RemoveLight"; id: string }
+  | { type: "SetLight"; id: string; kind?: LightKind; target?: Vec3; color?: string; angle?: number }
   | { type: "AddCamera"; id: string; label?: string; pos: Vec3; target?: Vec3; focal_mm?: number; aperture?: number }
   | { type: "SetActiveCamera"; id: string; label?: string; pos?: Vec3; target?: Vec3; focal_mm?: number; aperture?: number }
-  | { type: "RestoreCamera"; camera: SceneObject; active_camera: string | null }
+  | { type: "RestoreObject"; object: SceneObject; active_camera: string | null }
   | { type: "SetEnvironment"; sky_asset?: string; intensity?: number; rotation?: number; cyclorama_color?: string }
   | { type: "RestoreEnvironment"; environment: Environment | null }
   | { type: "SetTimeline"; fps?: number; frames?: number; loop?: boolean; markers?: number[] }

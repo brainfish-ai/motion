@@ -260,6 +260,18 @@ pub enum Command {
     RemoveLight {
         id: String,
     },
+    /// Re-aims or restyles a light. An empty `color` returns to the `kelvin` colour.
+    SetLight {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<LightKind>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        angle: Option<f64>,
+    },
     AddCamera {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -286,8 +298,8 @@ pub enum Command {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         aperture: Option<f64>,
     },
-    RestoreCamera {
-        camera: SceneObject,
+    RestoreObject {
+        object: SceneObject,
         active_camera: Option<String>,
     },
     SetEnvironment {
