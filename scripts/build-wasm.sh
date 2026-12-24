@@ -122,7 +122,9 @@ for bundle in "${bundles[@]}"; do
     # CPU path tracer (opt-in, loaded only by @motion-sdk/core/path-trace):
     # its own crate with no GPU code, so it runs in Node and browsers and no
     # other bundle grows. Compiled for speed (opt-level 3, wasm-opt -O3):
-    # tracing time matters more than download size here.
+    # tracing time matters more than download size here. The spec crate only
+    # parses and validates the scene, once per render, so it stays at `z` like
+    # in every other bundle (89 kB brotli less, same tracing time).
     path-trace) crate=motion-sdk-path-trace-wasm ;;
     *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet | path-trace)" >&2; exit 1 ;;
   esac
@@ -132,7 +134,8 @@ for bundle in "${bundles[@]}"; do
       --profile "$profile" --no-default-features --features "$features" --locked
   else
     CARGO_PROFILE_WASM_RELEASE_OPT_LEVEL=3 cargo build -p "$crate" --lib --target wasm32-unknown-unknown \
-      --profile "$profile" --locked
+      --profile "$profile" --locked \
+      --config 'profile.wasm-release.package.motion-sdk-spec.opt-level="z"'
   fi
   dir_name="$profile"
   [[ "$profile" == "dev" ]] && dir_name=debug
