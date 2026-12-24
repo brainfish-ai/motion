@@ -161,7 +161,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
-            libarchive-tools fakeroot dpkg gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav
+            libarchive-tools fakeroot dpkg gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 
       - name: Install npm packages
         run: |
@@ -275,7 +275,8 @@ jobs:
           done
           ls -l release-assets
 
-      - name: Verify the GStreamer plugins in the AppImage
+      # bundleMediaFramework copies whatever plugins the runner has, including GPL codecs.
+      - name: Verify the media libraries in the AppImage
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
@@ -289,6 +290,11 @@ jobs:
               exit 1
             fi
           done
+          gpl=$(find "$work/squashfs-root" -name 'libx264.so*' -o -name 'libx265.so*' -o -name 'libpostproc.so*')
+          if [ -n "$gpl" ]; then
+            echo "::error::GPL codec libraries are in the AppImage: ${gpl//$'\n'/ }"
+            exit 1
+          fi
 
       # Tauri notarizes the app but not the disk image around it.
       - name: Notarize the DMG

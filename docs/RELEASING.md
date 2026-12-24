@@ -136,10 +136,10 @@ Releases carry signatures and `latest.json`, but the app does not check for upda
   and `option-ext`.
 - The AppImage is different from the other installers: it carries copies of system libraries.
   WebKitGTK, GTK and GStreamer are LGPL.
-- **Check before publishing:** the workflow installs `gstreamer1.0-libav`, and
-  `bundleMediaFramework` copies its FFmpeg libraries into the AppImage, including x264, x265 and
-  libpostproc. Ubuntu builds these as **GPL**. Motion Studio plays no media, so deleting
-  `gstreamer1.0-libav` from the workflow's package list removes them, shrinks the AppImage from
-  about 156 MB to 96 MB, and keeps the two GStreamer plugins the workflow checks for.
+- The workflow leaves out `gstreamer1.0-libav`, whose FFmpeg libraries bring in GPL codecs, and
+  fails if x264, x265 or libpostproc end up in the AppImage.
+- **The AppImage is still not GPL-free.** Built on Ubuntu 24.04, it includes `libslang` and
+  `libgpm` (used by GStreamer's text-mode video sinks) and `libjbig` (used by GTK's TIFF image
+  loader), all GPL.
 
 `npm run licenses` covers npm and Cargo dependencies, not the system libraries in the AppImage.
