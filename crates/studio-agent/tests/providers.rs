@@ -147,7 +147,7 @@ async fn anthropic_tool_call() {
         json!({"type": "message_start", "message": {"usage": {"input_tokens": 500}}}),
         json!({"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "name": "apply_scene_ops"}}),
         json!({"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta",
-            "partial_json": "{\"reply\":\"Done\",\"ops\":[{\"type\":\"SetPostParam\",\"param\":\"ao\",\"value\":\"0.6\"}]}"}}),
+            "partial_json": "{\"reply\":\"Done\",\"done\":true,\"ops\":[{\"type\":\"SetPostParam\",\"param\":\"ao\",\"value\":\"0.6\"}]}"}}),
         json!({"type": "message_delta", "usage": {"output_tokens": 40}}),
     ]);
     let server = mock(vec![events]).await;
@@ -298,7 +298,7 @@ fn ask(max_tokens: u32) -> ChatRequest {
         model: "any/model".into(),
         temperature: None,
         max_tokens,
-        tools: Vec::new(),
+        ..ChatRequest::default()
     }
 }
 
@@ -336,14 +336,14 @@ async fn every_wire_format_reports_a_reply_cut_off_at_the_limit() {
         ("google", cut_gemini),
     ] {
         let response = complete(provider, body, 100).await.unwrap();
-        assert!(response.truncated, "{provider}");
+        assert!(response.truncated(), "{provider}");
         assert!(response.tool_calls.is_empty(), "{provider}");
     }
 
     let done = complete("vercel_gateway", openai_text("ok"), 100)
         .await
         .unwrap();
-    assert!(!done.truncated);
+    assert!(!done.truncated());
 }
 
 #[tokio::test]

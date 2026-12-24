@@ -277,6 +277,7 @@ pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Res
             verify_source: "scene rule check · local".into(),
             cost_usd: proposal.cost_usd,
             assets: proposal.assets,
+            memory: proposal.memory,
         },
         // A direct image request does not need a chat model.
         (Err(_), Some(image)) => {
@@ -299,6 +300,7 @@ pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Res
                 verify_source: "scene rule check · local".into(),
                 cost_usd: cost,
                 assets: steps,
+                memory: Default::default(),
             }
         }
         (Err(AgentError::Unavailable(reason)), None) => {

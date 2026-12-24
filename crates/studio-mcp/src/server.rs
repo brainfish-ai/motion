@@ -136,6 +136,7 @@ impl MotionServer {
                     verify_source: "local rules".into(),
                     cost_usd: 0.0,
                     assets: Vec::new(),
+                    memory: Default::default(),
                 });
                 if turn.status == TurnStatus::Rejected {
                     return Err(turn.reply);

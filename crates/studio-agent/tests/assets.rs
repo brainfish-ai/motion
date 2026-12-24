@@ -423,7 +423,8 @@ async fn falls_back_on_server_and_rate_limit_errors() {
     for status in [500, 429] {
         let primary = mock(vec![(status, b"busy".to_vec())]).await;
         let fallback = mock(vec![image_url_reply()]).await;
-        let routing = gateways(&primary.url, &fallback.url);
+        let mut routing = gateways(&primary.url, &fallback.url);
+        routing.harness.retry.base_delay_ms = 1;
         let store = keys(&routing, &["vercel_gateway", "openrouter"]);
         let root = scratch();
         let pipeline = AssetPipeline {
@@ -435,15 +436,35 @@ async fn falls_back_on_server_and_rate_limit_errors() {
         let step = pipeline.generate(&request("walnut"), 1.0).await;
         assert_eq!(step.status, AssetStatus::Generated);
         assert_eq!(step.provider, "openrouter");
-        assert_eq!((primary.count(), fallback.count()), (1, 1));
+        // The primary is retried before the fallback is tried.
+        assert_eq!((primary.count(), fallback.count()), (4, 1));
 
         // The next identical request must not try the failing primary again.
         let again = pipeline.generate(&request("walnut"), 1.0).await;
         assert_eq!(again.status, AssetStatus::Cached);
         assert_eq!(again.provider, "openrouter");
-        assert_eq!((primary.count(), fallback.count()), (1, 1));
+        assert_eq!((primary.count(), fallback.count()), (4, 1));
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+
+#[tokio::test]
+async fn a_rate_limited_image_is_retried_on_the_same_model() {
+    let primary = mock(vec![(429, b"busy".to_vec()), image_url_reply()]).await;
+    let mut routing = gateways(&primary.url, &primary.url);
+    routing.harness.retry.base_delay_ms = 1;
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+    let step = pipeline.generate(&request("walnut"), 1.0).await;
+    assert_eq!(step.status, AssetStatus::Generated);
+    assert_eq!(step.provider, "vercel_gateway");
+    assert_eq!(primary.count(), 2);
+    std::fs::remove_dir_all(root).unwrap();
 }
 
 #[tokio::test]

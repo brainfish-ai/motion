@@ -397,6 +397,7 @@ export interface Turn {
   inverse: Command[];
   cost_usd?: number;
   assets?: AssetStep[];
+  memory?: TurnMemory;
 }
 
 export type AssetKind =
@@ -429,6 +430,16 @@ export interface AssetStep {
   message: string | null;
 }
 
+/** What the agent carries forward from a turn beyond its prompt and reply. */
+export interface TurnMemory {
+  /** Notes the user added while the turn ran. */
+  steers?: string[];
+  /** Review findings, failed edits and why the turn stopped early. */
+  findings?: string[];
+  /** Prompt tokens the provider reported over the estimate for that request. */
+  token_ratio?: number;
+}
+
 export interface TurnRequest {
   thread: string;
   prompt: string;
@@ -439,6 +450,7 @@ export interface TurnRequest {
   verify_source: string;
   cost_usd?: number;
   assets?: AssetStep[];
+  memory?: TurnMemory;
 }
 
 export interface Thread {

@@ -4044,6 +4044,7 @@ dependencies = [
  "studio-db",
  "thiserror 2.0.24",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
