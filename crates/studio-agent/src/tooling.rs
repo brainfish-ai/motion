@@ -62,7 +62,10 @@ pub fn tool_spec() -> ToolSpec {
         "material": text, "object": text, "light": text, "camera": text,
         "modifier": text, "param": text, "kind": text,
         "value": {"type": "string", "description": "Number, boolean or #rrggbb"},
-        "position": vector, "rotation": vector, "scale": vector,
+        "position": {"type": "array", "items": {"type": "number"}, "description":
+            "[x, y, z] in metres. The only field name for a place, on MoveLight, SetTransform, \
+             AddLight, AddCamera and SetActiveCamera"},
+        "rotation": vector, "scale": vector,
         "enabled": flag, "visible": flag, "locked": flag,
     });
     // Split so the macro stays within its recursion limit.
@@ -78,7 +81,7 @@ pub fn tool_spec() -> ToolSpec {
             "emissive": text, "emissive_intensity": number, "textures": textures, "decal_rect": vector,
         }),
         json!({
-            "pos": vector, "target": vector, "kelvin": number, "color": text, "intensity": number,
+            "target": vector, "kelvin": number, "color": text, "intensity": number,
             "angle": number, "focal_mm": number, "aperture": number,
             "sky_asset": text, "env_intensity": number, "env_rotation": number, "cyclorama_color": text,
         }),
@@ -204,18 +207,24 @@ geometry {type: box|sphere|cylinder|cone|torus|plane|capsule|lathe|cyclorama, ..
 are centred on the object position. Use lathe with points [[radius, height], ...] bottom to top, \
 starting and ending at radius 0, for bottles, cans, glasses and caps. SetGeometry, DeleteObject, \
 AssignMaterial {object_id, material_id}.
-- AddLight: id, kind directional|spot|point|area, pos, target, kelvin or color, intensity 0..10. \
+- AddLight: id, kind directional|spot|point|area, position, target, kelvin or color, intensity 0..10. \
 SetLight {id, kind, target, color, angle} re-aims or restyles one. RemoveLight.
-- AddCamera/SetActiveCamera: id, pos, target, focal_mm (50..100 for products), aperture (f-number).
+- AddCamera/SetActiveCamera: id, position, target, focal_mm (50..100 for products), aperture (f-number).
 - SetEnvironment: sky_asset (equirectangular assets/ image), env_intensity, env_rotation, \
 cyclorama_color.
 - SetTimeline: fps, frames, loop, markers. SetKeyframe: object_id, property, frame, value, easing \
 linear|ease_in|ease_out|ease_in_out|hold. Properties: pos.x/y/z, rot.x/y/z, scale, \
 cam.pos.x/y/z, cam.target.x/y/z, cam.focal_mm, light.intensity, light.kelvin, material.roughness, \
 material.metallic, material.opacity, material.emissive_intensity. DeleteKeyframe {track_id, frame}.
-- SetMaterialParam, SetTransform, MoveLight, SetLightParam, SetCameraParam, AddModifier, \
-RemoveModifier, SetModifierParam, SetModifierEnabled, SetVisibility, SetPostParam (ao, \
-ao_enabled, exposure_ev).
+- SetTransform {object, position, rotation, scale} with at least one of the last three. MoveLight \
+{light, position}. A place is always called position.
+- SetLightParam {light, param: intensity|kelvin, value}. SetCameraParam {camera, param: \
+focal_mm|aperture|iso, value}. SetMaterialParam {material, param: \
+roughness|metallic|anisotropy|bump|base_color, value}.
+- AddModifier {object, kind: bevel|radial_knurl|subdivision|mirror|array}. RemoveModifier {object, \
+modifier}. SetModifierParam {object, modifier, param, value}. SetModifierEnabled {object, \
+modifier, enabled}.
+- SetVisibility {object, visible}. SetPostParam {param: ao|ao_enabled|exposure_ev, value}.
 For a product ad: a hero product on the cyclorama at real proportions (about 0.6 to 1 m tall), \
 a few generated maps, key and rim lights, an animated camera move over 4 to 6 seconds, and the \
 camera framing the whole product. Refer to existing ids from the scene snapshot; new ids use \
@@ -307,6 +316,24 @@ fn loosen(value: &mut Value) {
 }
 
 fn coerce(mut op: Value) -> Value {
+    // Placing a new object at the top level would otherwise be dropped without a word.
+    if op["type"] == "AddObject"
+        && let Some(fields) = op.as_object_mut()
+    {
+        for (from, to) in [
+            ("position", "position"),
+            ("pos", "position"),
+            ("rotation", "rotation"),
+            ("scale", "scale"),
+        ] {
+            if let Some(v) = fields.remove(from) {
+                let transform = fields.entry("transform").or_insert_with(|| json!({}));
+                if let Some(transform) = transform.as_object_mut() {
+                    transform.entry(to).or_insert(v);
+                }
+            }
+        }
+    }
     // The tool schema names these apart from the vector `rotation` of a transform.
     if op["type"] == "SetEnvironment"
         && let Some(fields) = op.as_object_mut()
@@ -335,7 +362,26 @@ fn command(op: Value) -> Result<Command, String> {
     if !OP_TYPES.contains(&kind.as_str()) {
         return Err(format!("unsupported operation `{kind}`"));
     }
+    if let Some(problem) = would_be_ignored(&op) {
+        return Err(format!("{kind}: {problem}"));
+    }
     serde_json::from_value(coerce(op)).map_err(|e| format!("{kind}: {e}"))
+}
+
+/// Unknown fields are skipped when a command is read, so an edit that would quietly do
+/// nothing is reported to the model instead.
+fn would_be_ignored(op: &Value) -> Option<&'static str> {
+    let has = |key: &str| !op[key].is_null();
+    let placed = has("position") || has("pos");
+    match op["type"].as_str()? {
+        "SetTransform" if !placed && !has("rotation") && !has("scale") => {
+            Some("give `position`, `rotation` or `scale` next to `object`")
+        }
+        "SetLight" if placed => {
+            Some("SetLight cannot move a light; use MoveLight {light, position}")
+        }
+        _ => None,
+    }
 }
 
 fn tagged<'a>(text: &'a str, open: &str, close: &str) -> (Vec<&'a str>, String) {
@@ -435,4 +481,57 @@ pub fn parse(mode: ToolMode, response: &ChatResponse, main_script: &str) -> Resu
         return Err("no edits were proposed".into());
     }
     Ok(parsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn edit(op: Value) -> Result<Value, String> {
+        command(op).map(|c| serde_json::to_value(c).unwrap())
+    }
+
+    #[test]
+    fn the_planner_is_told_one_name_for_a_place() {
+        let spec = tool_spec();
+        let fields = &spec.schema["properties"]["ops"]["items"]["properties"];
+        assert!(fields["position"]["description"].is_string());
+        assert!(fields.get("pos").is_none());
+
+        let told = instructions(ToolMode::NativeJson, "main.ts");
+        for part in [
+            "MoveLight {light, position}",
+            "SetTransform {object, position, rotation, scale}",
+            "AddLight: id, kind directional|spot|point|area, position, target",
+            "AddCamera/SetActiveCamera: id, position, target",
+        ] {
+            assert!(told.contains(part), "{part}");
+        }
+        assert!(!told.contains(" pos,"));
+    }
+
+    #[test]
+    fn a_light_moved_with_pos_is_accepted() {
+        let moved = edit(json!({"type": "MoveLight", "light": "softbox_key", "pos": [1, 2, 3]}));
+        assert_eq!(moved.unwrap()["position"], json!([1.0, 2.0, 3.0]));
+    }
+
+    #[test]
+    fn a_new_object_placed_at_the_top_level_keeps_its_place() {
+        let added = edit(json!({"type": "AddObject", "id": "can", "pos": [0, 1, 0],
+            "rotation": [0, 90, 0], "transform": {"scale": [2, 2, 2]}}))
+        .unwrap();
+        assert_eq!(added["transform"]["position"], json!([0.0, 1.0, 0.0]));
+        assert_eq!(added["transform"]["rotation"], json!([0.0, 90.0, 0.0]));
+        assert_eq!(added["transform"]["scale"], json!([2.0, 2.0, 2.0]));
+    }
+
+    #[test]
+    fn edits_that_would_do_nothing_are_reported() {
+        let nested = json!({"type": "SetTransform", "object": "can",
+            "transform": {"position": [1, 0, 0]}});
+        assert!(edit(nested).unwrap_err().contains("give `position`"));
+        let aimed = json!({"type": "SetLight", "id": "key", "position": [1, 2, 3]});
+        assert!(edit(aimed).unwrap_err().contains("use MoveLight"));
+    }
 }

@@ -115,7 +115,18 @@ export interface Applied {
   inverse: Command;
 }
 
-export function apply(doc: SceneDocument, command: Command): Applied {
+/** `pos` is read as `position`, as the desktop app reads it. */
+function canonical(command: Command): Command {
+  const rename = <T extends object>(fields: T): T => {
+    const { pos, ...rest } = fields as T & { pos?: Vec3 };
+    return pos === undefined ? fields : ({ ...rest, position: pos } as T);
+  };
+  const next = rename(command);
+  return next.type === "AddObject" && next.transform ? { ...next, transform: rename(next.transform) } : next;
+}
+
+export function apply(doc: SceneDocument, written: Command): Applied {
+  const command = canonical(written);
   switch (command.type) {
     case "SetMaterialParam": {
       const m = doc.materials.find((m) => m.id === command.material);

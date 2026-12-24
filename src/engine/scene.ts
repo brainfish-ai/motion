@@ -264,7 +264,7 @@ function newMaterial(id: string, label: string | undefined): Material {
 }
 
 interface Aim {
-  pos?: Vec3;
+  position?: Vec3;
   target?: Vec3;
   focal_mm?: number;
   aperture?: number;
@@ -273,9 +273,9 @@ interface Aim {
 function applyAim(camera: SceneObject, aim: Aim) {
   const props = camera.camera;
   if (!props) throw invalid(`\`${camera.id}\` is not a camera`);
-  if (aim.pos) {
-    point("camera position", aim.pos);
-    camera.transform = { ...camera.transform, position: aim.pos };
+  if (aim.position) {
+    point("camera position", aim.position);
+    camera.transform = { ...camera.transform, position: aim.position };
   }
   if (aim.target) {
     point("camera target", aim.target);
@@ -530,11 +530,11 @@ export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
     }
     case "AddLight": {
       freeObject(doc, command.id);
-      point("light position", command.pos);
+      point("light position", command.position);
       if (command.target) point("light target", command.target);
       const object = blank(command.id, command.label, "light");
       object.parent = defaultParent(doc);
-      object.transform.position = command.pos;
+      object.transform.position = command.position;
       object.light = {
         intensity: range("intensity", command.intensity ?? 1, 0, 10),
         kelvin: range("kelvin", command.kelvin ?? 5500, 1000, 12000),

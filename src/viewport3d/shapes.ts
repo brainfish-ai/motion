@@ -89,13 +89,13 @@ export function addShape(doc: SceneDocument, shape: ShapeId): { commands: Comman
   const label = title(id);
   const aim: Vec3 = [0, 0.4, 0];
   if (shape === "camera") {
-    return { id, commands: [{ type: "AddCamera", id, label, pos: [1.2, 0.9, 2.4], target: aim, focal_mm: 70 }] };
+    return { id, commands: [{ type: "AddCamera", id, label, position: [1.2, 0.9, 2.4], target: aim, focal_mm: 70 }] };
   }
   if (shape === "area_light" || shape === "spot_light") {
     return {
       id,
       commands: [
-        { type: "AddLight", id, label, kind: shape === "area_light" ? "area" : "spot", pos: [1.3, 1.8, 1.2], target: aim },
+        { type: "AddLight", id, label, kind: shape === "area_light" ? "area" : "spot", position: [1.3, 1.8, 1.2], target: aim },
       ],
     };
   }

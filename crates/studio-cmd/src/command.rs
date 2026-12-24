@@ -51,7 +51,7 @@ pub enum RenderParam {
 /// Parts of a transform to set; anything left out keeps its default or current value.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct TransformPatch {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, alias = "pos", skip_serializing_if = "Option::is_none")]
     pub position: Option<[f64; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation: Option<[f64; 3]>,
@@ -114,7 +114,7 @@ pub enum Command {
     },
     SetTransform {
         object: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(default, alias = "pos", skip_serializing_if = "Option::is_none")]
         position: Option<[f64; 3]>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rotation: Option<[f64; 3]>,
@@ -123,6 +123,7 @@ pub enum Command {
     },
     MoveLight {
         light: String,
+        #[serde(alias = "pos")]
         position: [f64; 3],
     },
     SetLightParam {
@@ -245,6 +246,7 @@ pub enum Command {
         label: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<LightKind>,
+        #[serde(rename = "position", alias = "pos")]
         pos: [f64; 3],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<[f64; 3]>,
@@ -276,6 +278,7 @@ pub enum Command {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
+        #[serde(rename = "position", alias = "pos")]
         pos: [f64; 3],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<[f64; 3]>,
@@ -289,7 +292,12 @@ pub enum Command {
         id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            rename = "position",
+            alias = "pos",
+            skip_serializing_if = "Option::is_none"
+        )]
         pos: Option<[f64; 3]>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         target: Option<[f64; 3]>,
@@ -404,4 +412,46 @@ pub enum CommandError {
     Locked(String),
     #[error("{0}")]
     Invalid(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn places_are_written_as_position_and_still_read_from_pos() {
+        let at = json!([1.0, 2.0, 3.0]);
+        let with = |mut op: Value, key: &str| {
+            op[key] = at.clone();
+            serde_json::from_value::<Command>(op).unwrap()
+        };
+        for op in [
+            json!({"type": "MoveLight", "light": "key"}),
+            json!({"type": "SetTransform", "object": "can"}),
+            json!({"type": "AddLight", "id": "key"}),
+            json!({"type": "AddCamera", "id": "cam"}),
+            json!({"type": "SetActiveCamera", "id": "cam"}),
+        ] {
+            let command = with(op.clone(), "position");
+            assert_eq!(command, with(op.clone(), "pos"), "{op}");
+            let written = serde_json::to_value(&command).unwrap();
+            assert_eq!(written["position"], at, "{op}");
+            assert!(written.get("pos").is_none(), "{op}");
+        }
+        let add = |key: &str| {
+            serde_json::from_value::<Command>(
+                json!({"type": "AddObject", "id": "can", "transform": {key: [1.0, 2.0, 3.0]}}),
+            )
+            .unwrap()
+        };
+        assert_eq!(add("position"), add("pos"));
+    }
+
+    #[test]
+    fn the_command_schema_names_only_position() {
+        let schema = serde_json::to_string(&schemars::schema_for!(Command)).unwrap();
+        assert!(schema.contains("\"position\""));
+        assert!(!schema.contains("\"pos\""));
+    }
 }
