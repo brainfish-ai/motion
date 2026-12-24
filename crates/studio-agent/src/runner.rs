@@ -1,7 +1,7 @@
 //! Proposes scene edits: fallback chain, budget caps, a bounded multi-step tool loop and
 //! verify-and-retry.
 
-use crate::assets::{self, AssetPipeline, MAX_ASSETS_PER_TURN};
+use crate::assets::{self, AssetPipeline};
 use crate::control::TurnControl;
 use crate::events::TurnEvent;
 use crate::loop_guard::{self, LoopGuard, Verdict};
@@ -18,7 +18,9 @@ use crate::routing::{
 };
 use crate::secrets::{self, SecretStore};
 use crate::snapshot;
+use crate::svg_gen;
 use crate::tooling::{self, Parsed, SideCall};
+use crate::vectorize;
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -1213,6 +1215,11 @@ pub async fn propose(
     let config = &config;
     let cap = config.turn_budget_usd.min(routing.budgets.turn_cap_usd);
     let chain = routing.chain(role);
+    let max_steps = routing.harness.max_steps;
+    let max_turn_commands = routing.harness.max_turn_commands;
+    let max_assets_per_turn = routing.assets.max_per_turn;
+    let svg_pipeline = pipeline;
+    let vectorize_dirs = pipeline.map(|p| p.dirs.clone());
     let pipeline = pipeline.filter(|p| p.assigned());
     let mut budget = Budget {
         role_cap: cap,
@@ -1238,6 +1245,10 @@ pub async fn propose(
         "You are the artist's assistant in a 3D studio. You build and animate the open scene. \
          {instructions}"
     );
+    if tooling::is_promo_prompt(prompt) {
+        system.push_str("\n\n");
+        system.push_str(tooling::PROMO_2D_GUIDE);
+    }
     let previews = native
         && host.can_render()
         && routing.render_preview.enabled
@@ -1316,7 +1327,7 @@ pub async fn propose(
         let mut roomier: Option<u32> = None;
         let mut enlarged = false;
         let mut step = 0;
-        while step < MAX_STEPS + retries {
+        while step < max_steps + retries {
             if control.is_cancelled() {
                 note = Some(STOPPED.into());
                 work.done = true;
@@ -1333,7 +1344,12 @@ pub async fn propose(
                 if native {
                     tools.push(tooling::tool_spec());
                     if pipeline.is_some() {
-                        tools.push(tooling::asset_tool_spec());
+                        tools.push(tooling::asset_tool_spec_for(&routing.assets));
+                        tools.push(tooling::asset_batch_tool_spec(&routing.assets));
+                    }
+                    if vectorize_dirs.is_some() {
+                        tools.push(tooling::svg_gen_tool_spec(&routing.assets));
+                        tools.push(tooling::vectorize_tool_spec(&routing.assets.vectorize));
                     }
                     if outline {
                         tools.push(tooling::inspect_tool_spec());
@@ -1484,9 +1500,9 @@ pub async fn propose(
                                     format!("Already requested: {}", assets::describe(step)),
                                     false,
                                 )
-                            } else if work.assets.len() >= MAX_ASSETS_PER_TURN {
+                            } else if work.assets.len() >= max_assets_per_turn {
                                 let limit = format!(
-                                    "Not generated: at most {MAX_ASSETS_PER_TURN} images a turn."
+                                    "Not generated: at most {max_assets_per_turn} images a turn."
                                 );
                                 (limit, true)
                             } else {
@@ -1530,6 +1546,217 @@ pub async fn propose(
                         invalid_asset = Some(error);
                     }
                 }
+                if !cancelled {
+                    match tooling::asset_batch_calls(mode, &response) {
+                        Ok(batch_calls) => {
+                            for (id, batch) in batch_calls {
+                                let remaining_slots =
+                                    max_assets_per_turn.saturating_sub(work.assets.len());
+                                if remaining_slots == 0 {
+                                    let answer = Answer::new(
+                                        format!(
+                                            "Not generated: at most {max_assets_per_turn} images a turn."
+                                        ),
+                                        true,
+                                    );
+                                    finished_tool(
+                                        &observed,
+                                        &id,
+                                        tooling::ASSET_BATCH_TOOL_NAME,
+                                        &answer,
+                                    );
+                                    answers.insert(id, answer);
+                                    continue;
+                                }
+                                let steps = tokio::select! {
+                                    () = control.token().cancelled() => {
+                                        cancelled = true;
+                                        break;
+                                    }
+                                    steps = pipeline.generate_batch(&batch, budget.for_asset(), remaining_slots) => steps,
+                                };
+                                asked_assets += steps.len();
+                                for made in &steps {
+                                    let cost = made.cost_usd.unwrap_or(0.0);
+                                    budget.assets += cost;
+                                    host.charge(cost);
+                                    work.assets.push(made.clone());
+                                    created.push(made.clone());
+                                }
+                                let any_ok = steps.iter().any(|s| {
+                                    matches!(s.status, AssetStatus::Generated | AssetStatus::Cached)
+                                });
+                                let summary = if steps.is_empty() {
+                                    "Batch produced no assets.".to_string()
+                                } else {
+                                    assets::describe(&steps)
+                                };
+                                let answer = Answer::new(summary, !any_ok);
+                                finished_tool(
+                                    &observed,
+                                    &id,
+                                    tooling::ASSET_BATCH_TOOL_NAME,
+                                    &answer,
+                                );
+                                answers.insert(id, answer);
+                            }
+                        }
+                        Err(error) => {
+                            for c in response
+                                .tool_calls
+                                .iter()
+                                .filter(|c| c.name == tooling::ASSET_BATCH_TOOL_NAME)
+                            {
+                                let answer = Answer::new(error.clone(), true);
+                                finished_tool(
+                                    &observed,
+                                    &c.id,
+                                    tooling::ASSET_BATCH_TOOL_NAME,
+                                    &answer,
+                                );
+                                answers.insert(c.id.clone(), answer);
+                            }
+                            if invalid_asset.is_none() {
+                                invalid_asset = Some(error);
+                            }
+                        }
+                    }
+                }
+            }
+            if !cancelled && let Some(svg_pipe) = svg_pipeline {
+                match tooling::svg_gen_calls(mode, &response) {
+                    Ok(svg_calls) => {
+                        for (call_id, req) in svg_calls {
+                            let svg_left = routing
+                                .roles
+                                .get(&Role::SvgGen)
+                                .map_or(0.0, |c| c.turn_budget_usd)
+                                .min(routing.budgets.turn_cap_usd)
+                                .min(budget.session_left);
+                            let answer = match svg_gen::generate_svg(
+                                routing,
+                                svg_pipe.secrets,
+                                &svg_pipe.dirs,
+                                &req,
+                                svg_left,
+                            )
+                            .await
+                            {
+                                Ok(res) => {
+                                    asked_assets += 1;
+                                    budget.assets += res.cost_usd;
+                                    let note = res
+                                        .fallback_reason
+                                        .as_deref()
+                                        .map(|r| format!(" Fallback: {r}."))
+                                        .unwrap_or_default();
+                                    Answer::new(
+                                        format!(
+                                            "Saved SVG `{}` via {} ({}/{}, {}x{}, {} paths, {} shapes, {} bytes, ${:.4}).{note}",
+                                            res.path,
+                                            res.backend,
+                                            res.provider,
+                                            res.model,
+                                            res.width,
+                                            res.height,
+                                            res.path_count,
+                                            res.shape_count,
+                                            res.bytes,
+                                            res.cost_usd
+                                        ),
+                                        false,
+                                    )
+                                }
+                                Err(err) => {
+                                    Answer::new(format!("SVG generation failed: {err}"), true)
+                                }
+                            };
+                            finished_tool(
+                                &observed,
+                                call_id.as_deref().unwrap_or_default(),
+                                tooling::SVG_GEN_TOOL_NAME,
+                                &answer,
+                            );
+                            match call_id {
+                                Some(id) => {
+                                    answers.insert(id, answer);
+                                }
+                                None => said_back.push(answer.content),
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        for c in response
+                            .tool_calls
+                            .iter()
+                            .filter(|c| c.name == tooling::SVG_GEN_TOOL_NAME)
+                        {
+                            let answer = Answer::new(error.clone(), true);
+                            finished_tool(&observed, &c.id, tooling::SVG_GEN_TOOL_NAME, &answer);
+                            answers.insert(c.id.clone(), answer);
+                        }
+                        if invalid_asset.is_none() {
+                            invalid_asset = Some(error);
+                        }
+                    }
+                }
+            }
+            if !cancelled && let Some(dirs) = &vectorize_dirs {
+                match tooling::vectorize_calls(mode, &response) {
+                    Ok(vec_calls) => {
+                        for (call_id, req) in vec_calls {
+                            let answer = match vectorize::vectorize_asset(
+                                dirs,
+                                &req,
+                                &routing.assets.vectorize,
+                            ) {
+                                Ok(res) => {
+                                    asked_assets += 1;
+                                    Answer::new(
+                                        format!(
+                                            "Vectorized `{}` -> `{}` ({}x{}, {} paths, {} shapes, {} bytes).",
+                                            res.source,
+                                            res.path,
+                                            res.width,
+                                            res.height,
+                                            res.path_count,
+                                            res.shape_count,
+                                            res.bytes
+                                        ),
+                                        false,
+                                    )
+                                }
+                                Err(err) => Answer::new(format!("Vectorize failed: {err}"), true),
+                            };
+                            finished_tool(
+                                &observed,
+                                call_id.as_deref().unwrap_or_default(),
+                                tooling::VECTORIZE_TOOL_NAME,
+                                &answer,
+                            );
+                            match call_id {
+                                Some(id) => {
+                                    answers.insert(id, answer);
+                                }
+                                None => said_back.push(answer.content),
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        for c in response
+                            .tool_calls
+                            .iter()
+                            .filter(|c| c.name == tooling::VECTORIZE_TOOL_NAME)
+                        {
+                            let answer = Answer::new(error.clone(), true);
+                            finished_tool(&observed, &c.id, tooling::VECTORIZE_TOOL_NAME, &answer);
+                            answers.insert(c.id.clone(), answer);
+                        }
+                        if invalid_asset.is_none() {
+                            invalid_asset = Some(error);
+                        }
+                    }
+                }
             }
             if cancelled {
                 note = Some(STOPPED.into());
@@ -1566,8 +1793,8 @@ pub async fn propose(
                     }) => {
                         let mut all = work.commands.clone();
                         all.extend(commands.iter().cloned());
-                        if all.len() > MAX_TURN_COMMANDS {
-                            problem = Some(format!("at most {MAX_TURN_COMMANDS} edits per turn"));
+                        if all.len() > max_turn_commands {
+                            problem = Some(format!("at most {max_turn_commands} edits per turn"));
                         } else {
                             match host.preview(&all) {
                                 Ok(report) if report.passed => {
@@ -1849,13 +2076,13 @@ pub async fn propose(
             }
             // Small local models answer in one go once they have edited.
             let answered = finished || (!native && edits);
-            let last_step = step + 1 >= MAX_STEPS;
+            let last_step = step + 1 >= max_steps;
             if (answered && (control.try_close() || last_step)) || (claimed_done && last_step) {
                 work.done = true;
                 break;
             }
-            if step + 1 >= MAX_STEPS && !claimed_done {
-                note = Some(format!("the limit of {MAX_STEPS} steps was reached"));
+            if step + 1 >= max_steps && !claimed_done {
+                note = Some(format!("the limit of {max_steps} steps was reached"));
                 // More steps from another model would only repeat the reading.
                 work.done |= work.looked;
                 break;

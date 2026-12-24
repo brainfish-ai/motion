@@ -295,7 +295,16 @@ async fn authors_an_ad_with(gateway: &str) {
         .iter()
         .map(|t| t["function"]["name"].as_str().unwrap())
         .collect();
-    assert_eq!(tools, ["apply_scene_ops", "generate_asset"]);
+    assert_eq!(
+        tools,
+        [
+            "apply_scene_ops",
+            "generate_asset",
+            "generate_asset_batch",
+            "generate_svg",
+            "vectorize_asset"
+        ]
+    );
     let messages = chats[0]["messages"].as_array().unwrap();
     assert!(text_of(&messages[0]).contains("AddObject"));
     assert!(text_of(messages.last().unwrap()).contains("\"lights\""));
@@ -557,7 +566,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 8);
+    assert_eq!(shipped.version, 9);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -592,7 +601,7 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 8);
+    assert_eq!(migrated.version, 9);
     assert_eq!(migrated.budgets, shipped.budgets);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");

@@ -212,13 +212,14 @@ fn an_active_provider_routes_every_role_to_itself() {
             Role::FastCoder,
             Role::VisionReviewer,
             Role::AssetGen,
+            Role::SvgGen,
         ] {
             let chain = routing.chain(role);
             assert!(
                 chain.iter().all(|t| t.provider == active),
                 "{active} {role:?}"
             );
-            if role != Role::AssetGen {
+            if !matches!(role, Role::AssetGen | Role::SvgGen) {
                 assert!(!chain.is_empty(), "{active} {role:?}");
                 let config = routing.role_config(role).unwrap();
                 assert_eq!(config.tool_mode, ToolMode::NativeJson, "{active} {role:?}");
@@ -232,6 +233,16 @@ fn an_active_provider_routes_every_role_to_itself() {
         assert_eq!(chain, [planner, fallback]);
     }
     assert!(via("anthropic").chain(Role::AssetGen).is_empty());
+    assert!(via("anthropic").chain(Role::SvgGen).is_empty());
+    let vercel_svg: Vec<String> = via("vercel_gateway")
+        .chain(Role::SvgGen)
+        .into_iter()
+        .map(|t| t.model)
+        .collect();
+    assert_eq!(
+        vercel_svg,
+        ["quiverai/arrow-2.5", "quiverai/arrow-2.5-telos"]
+    );
 
     let local = via("ollama");
     assert_eq!(local.chain(Role::Planner)[0].model, "qwen3.8:27b");
@@ -267,6 +278,7 @@ fn a_provider_without_a_model_map_serves_chat_with_its_first_model() {
     assert_eq!(routing.chain(Role::Planner)[0].model, "gpt-6.2-sol");
     assert_eq!(routing.chain(Role::VisionReviewer)[0].model, "gpt-6.2-sol");
     assert!(routing.chain(Role::AssetGen).is_empty());
+    assert!(routing.chain(Role::SvgGen).is_empty());
 }
 
 #[tokio::test]
