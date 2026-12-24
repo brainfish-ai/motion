@@ -1,6 +1,6 @@
 {
   "name": "@motion-sdk/mesh-gen",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Build-time procedural 3D mesh generator and deterministic glTF (.glb) baker for Motion SDK scenes. Dev/authoring only — 0 bytes in runtime bundles.",
   "license": "MIT OR Apache-2.0",
   "private": true,
@@ -12,7 +12,7 @@
   },
   "sideEffects": false,
   "dependencies": {
-    "@motion-sdk/scene": "0.8.0"
+    "@motion-sdk/scene": "0.8.1"
   },
   "scripts": {
     "test": "node --experimental-strip-types --test test/*.test.ts",
