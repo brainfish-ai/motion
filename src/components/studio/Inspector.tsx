@@ -381,7 +381,7 @@ function RenderSection({ full }: { full?: boolean }) {
         </>
       )}
       <div className="toggle-row">
-        <span>AgX tonemap · WebGL 2 raster</span>
+        <span>{post.tonemap === "agx" ? "AgX" : "Neutral"} tonemap · WebGL 2 raster</span>
       </div>
     </div>
   );
