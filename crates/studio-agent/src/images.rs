@@ -10,29 +10,14 @@ use std::time::Duration;
 const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(180);
 
-const ASPECT_RATIOS: [(u32, u32); 14] = [
-    (1, 1),
-    (1, 4),
-    (1, 8),
-    (2, 3),
-    (3, 2),
-    (3, 4),
-    (4, 1),
-    (4, 3),
-    (4, 5),
-    (5, 4),
-    (8, 1),
-    (9, 16),
-    (16, 9),
-    (21, 9),
-];
-
 #[derive(Debug, Clone)]
 pub struct ImageJob {
     pub model: String,
     pub prompt: String,
     pub width: u32,
     pub height: u32,
+    /// The supported shape to ask for, as `width:height`.
+    pub aspect_ratio: Option<String>,
     pub seed: Option<u64>,
     /// Reference images as data URLs.
     pub refs: Vec<String>,
@@ -54,15 +39,66 @@ pub struct ImageReply {
     pub cost_usd: Option<f64>,
 }
 
-pub fn aspect_ratio(width: u32, height: u32) -> String {
+/// The supported `width:height` closest to the requested shape. A panorama takes the
+/// closest one that is no wider, so fitting it only trims the top and bottom and the
+/// left and right edges still join.
+pub fn aspect_ratio(
+    width: u32,
+    height: u32,
+    supported: &[String],
+    panorama: bool,
+) -> Option<String> {
     let wanted = (f64::from(width.max(1)) / f64::from(height.max(1))).ln();
-    let distance = |(w, h): &(u32, u32)| ((f64::from(*w) / f64::from(*h)).ln() - wanted).abs();
-    let (w, h) = ASPECT_RATIOS
+    let shapes: Vec<(f64, &String)> = supported
         .iter()
-        .min_by(|a, b| distance(a).total_cmp(&distance(b)))
-        .copied()
-        .unwrap_or((1, 1));
-    format!("{w}:{h}")
+        .filter_map(|shape| {
+            let (w, h) = shape.split_once(':')?;
+            let ratio = w.parse::<f64>().ok()? / h.parse::<f64>().ok()?;
+            (ratio.is_finite() && ratio > 0.0).then(|| (ratio.ln(), shape))
+        })
+        .collect();
+    let closest = |keep: &dyn Fn(f64) -> bool| {
+        shapes
+            .iter()
+            .filter(|(ratio, _)| keep(*ratio))
+            .min_by(|a, b| (a.0 - wanted).abs().total_cmp(&(b.0 - wanted).abs()))
+            .map(|(_, shape)| (*shape).clone())
+    };
+    closest(&|ratio| !panorama || ratio <= wanted + 1.0e-9).or_else(|| closest(&|_| true))
+}
+
+/// Whether a request is for an equirectangular panorama, which is twice as wide as high.
+pub fn is_panorama(sky: bool, prompt: &str, width: u32, height: u32) -> bool {
+    let lower = prompt.to_lowercase();
+    let named = sky || lower.contains("equirectangular") || lower.contains("panorama");
+    named && (f64::from(width) / f64::from(height.max(1)) - 2.0).abs() < 0.02
+}
+
+/// Center-crops to the shape of `width` x `height`, then resizes to exactly that size.
+pub fn fit(image: Image, width: u32, height: u32) -> Result<Image, String> {
+    let source = image::load_from_memory(&image.bytes)
+        .map_err(|e| format!("the returned image could not be read: {e}"))?;
+    let (from_w, from_h) = (source.width(), source.height());
+    if (from_w, from_h) == (width, height) {
+        return Ok(image);
+    }
+    let scaled = |value: u32, by: u32, per: u32| {
+        let exact = u64::from(value) * u64::from(by) / u64::from(per.max(1));
+        u32::try_from(exact).unwrap_or(u32::MAX).max(1)
+    };
+    let crop_w = from_w.min(scaled(from_h, width, height));
+    let crop_h = from_h.min(scaled(from_w, height, width));
+    let fitted = source
+        .crop_imm((from_w - crop_w) / 2, (from_h - crop_h) / 2, crop_w, crop_h)
+        .resize_exact(width, height, image::imageops::FilterType::Lanczos3);
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    fitted
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .map_err(|e| format!("the image could not be resized: {e}"))?;
+    Ok(Image {
+        bytes: bytes.into_inner(),
+        mime: "image/png",
+    })
 }
 
 pub fn size_tier(width: u32, height: u32) -> &'static str {
@@ -114,20 +150,27 @@ fn request_body(api: ImageApi, job: &ImageJob) -> Value {
     if let Some(seed) = job.seed {
         body["seed"] = seed.into();
     }
-    let ratio = aspect_ratio(job.width, job.height);
+    let ratio = job.aspect_ratio.clone();
     let tier = size_tier(job.width, job.height);
     match api.sizing {
         ImageSizing::None => {}
         ImageSizing::ImageConfig if api.endpoint == ImageEndpoint::ImagesGenerations => {
-            body["aspect_ratio"] = ratio.into();
             body["resolution"] = tier.into();
+            if let Some(ratio) = ratio {
+                body["aspect_ratio"] = ratio.into();
+            }
         }
         ImageSizing::ImageConfig => {
-            body["image_config"] = json!({"aspect_ratio": ratio, "image_size": tier});
+            body["image_config"] = json!({"image_size": tier});
+            if let Some(ratio) = ratio {
+                body["image_config"]["aspect_ratio"] = ratio.into();
+            }
         }
         ImageSizing::GoogleProviderOptions => {
-            body["providerOptions"] =
-                json!({"google": {"imageConfig": {"aspectRatio": ratio, "imageSize": tier}}});
+            body["providerOptions"] = json!({"google": {"imageConfig": {"imageSize": tier}}});
+            if let Some(ratio) = ratio {
+                body["providerOptions"]["google"]["imageConfig"]["aspectRatio"] = ratio.into();
+            }
         }
     }
     body
@@ -347,12 +390,41 @@ mod tests {
 
     #[test]
     fn picks_the_nearest_supported_shape() {
-        assert_eq!(aspect_ratio(1024, 1024), "1:1");
-        assert_eq!(aspect_ratio(2048, 1024), "16:9");
-        assert_eq!(aspect_ratio(1024, 1536), "2:3");
+        let shipped = crate::routing::Routing::default().image_aspect_ratios;
+        let shape = |w, h| aspect_ratio(w, h, &shipped, false).unwrap();
+        assert_eq!(shape(1024, 1024), "1:1");
+        assert_eq!(shape(2048, 1024), "16:9");
+        assert_eq!(shape(1024, 1536), "2:3");
         assert_eq!(size_tier(1024, 512), "1K");
         assert_eq!(size_tier(2048, 1024), "2K");
         assert_eq!(size_tier(4096, 4096), "4K");
+    }
+
+    #[test]
+    fn a_panorama_is_never_given_a_wider_shape_than_asked() {
+        let shapes: Vec<String> = ["16:9", "21:10", "1:1"].map(String::from).into();
+        assert_eq!(
+            aspect_ratio(2048, 1024, &shapes, false).as_deref(),
+            Some("21:10")
+        );
+        assert_eq!(
+            aspect_ratio(2048, 1024, &shapes, true).as_deref(),
+            Some("16:9")
+        );
+        let wide = [String::from("21:9")];
+        assert_eq!(
+            aspect_ratio(2048, 1024, &wide, true).as_deref(),
+            Some("21:9")
+        );
+        assert_eq!(aspect_ratio(2048, 1024, &[], true), None);
+    }
+
+    #[test]
+    fn panoramas_are_two_to_one_and_named_as_such() {
+        assert!(is_panorama(true, "dusk", 2048, 1024));
+        assert!(is_panorama(false, "an Equirectangular studio", 4096, 2048));
+        assert!(!is_panorama(true, "dusk", 1024, 1024));
+        assert!(!is_panorama(false, "walnut", 2048, 1024));
     }
 
     #[test]
@@ -362,6 +434,7 @@ mod tests {
             prompt: "walnut".into(),
             width: 1024,
             height: 1024,
+            aspect_ratio: Some("1:1".into()),
             seed: None,
             refs: Vec::new(),
             temperature: 0.5,

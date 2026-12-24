@@ -1,6 +1,8 @@
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { SceneDocument, SceneObject, Transform } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
+import { usesLiveViewport } from "../../viewport3d/compile";
+import { LiveViewport } from "./LiveViewport";
 import {
   animated,
   assetUrl,
@@ -414,7 +416,13 @@ function markerPosition(
   return [0, 1].map((i) => CAMERA_ORIGIN[i] + (at[i] - CAMERA_ORIGIN[i]) * zoom) as [number, number];
 }
 
-export function Scene({ framing, children }: { framing: Framing; children?: ReactNode }) {
+/** Scenes with real geometry are drawn in 3D; sample projects keep their picture. */
+export function Scene(props: { framing: Framing; children?: ReactNode }) {
+  const doc = useSnapshot().document;
+  return usesLiveViewport(doc) ? <LiveViewport {...props} /> : <SampleScene {...props} />;
+}
+
+function SampleScene({ framing, children }: { framing: Framing; children?: ReactNode }) {
   const snapshot = useSnapshot();
   const frame = useStudio((s) => s.frame);
   const select = useStudio((s) => s.select);
@@ -448,7 +456,7 @@ export function Scene({ framing, children }: { framing: Framing; children?: Reac
   const marker = selected?.visible ? markerPosition(doc, selected, framing, stage, image, zoom) : null;
   const isLamp = reference.id === "architectural-desk-lamp";
   const floor = doc.objects.find((o) => o.kind === "floor");
-  const approximate = doc.render_asset ? previewNote(doc, isLamp) : null;
+  const approximate = previewNote(doc, isLamp);
 
   const pick = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -472,31 +480,25 @@ export function Scene({ framing, children }: { framing: Framing; children?: Reac
         style={{ position: "absolute", ...stage }}
       >
         <div className="vp-camera" style={{ transform: zoom === 1 ? undefined : `scale(${zoom})` }}>
-          {doc.render_asset ? (
-            <div className="vp-render" style={{ ...image, filter: filter || undefined }}>
-              <img src={assetUrl(doc.render_asset)} alt={`${doc.name} render`} draggable={false} />
-              {isLamp && <LampLayers doc={doc} frame={frame} />}
-              <ContactShadow doc={doc} />
-              {floor && !floor.visible && <div className="vp-layer vp-floor-grid" />}
-              {layers.map((l) => (
-                <div
-                  key={l.key}
-                  className="vp-layer"
-                  style={{
-                    inset: 0,
-                    mixBlendMode: l.blend,
-                    opacity: l.opacity,
-                    background: `radial-gradient(ellipse 48% 62% at ${l.x}% ${l.y}%, ${l.color}, transparent 100%)`,
-                  }}
-                />
-              ))}
-              <div className="vp-hit" onPointerDown={pick} />
-            </div>
-          ) : (
-            <div className="vp-empty" style={{ filter: filter || undefined }}>
-              <div className="vp-layer vp-floor-grid" />
-            </div>
-          )}
+          <div className="vp-render" style={{ ...image, filter: filter || undefined }}>
+            <img src={assetUrl(doc.render_asset!)} alt={`${doc.name} render`} draggable={false} />
+            {isLamp && <LampLayers doc={doc} frame={frame} />}
+            <ContactShadow doc={doc} />
+            {floor && !floor.visible && <div className="vp-layer vp-floor-grid" />}
+            {layers.map((l) => (
+              <div
+                key={l.key}
+                className="vp-layer"
+                style={{
+                  inset: 0,
+                  mixBlendMode: l.blend,
+                  opacity: l.opacity,
+                  background: `radial-gradient(ellipse 48% 62% at ${l.x}% ${l.y}%, ${l.color}, transparent 100%)`,
+                }}
+              />
+            ))}
+            <div className="vp-hit" onPointerDown={pick} />
+          </div>
         </div>
         {marker && selected && framing === "bot" && (
           <Gizmo doc={doc} object={selected} at={marker} scale={image.width * zoom} stageWidth={stage.width} visibleRight={size.w - stage.left} />

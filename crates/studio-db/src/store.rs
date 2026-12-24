@@ -77,6 +77,47 @@ impl SceneStore {
         self.objects.get_mut(key)
     }
 
+    pub fn object_index(&self, id: &str) -> Option<usize> {
+        let key = self.object_ids.get(id)?;
+        self.object_order.iter().position(|k| k == key)
+    }
+
+    /// Adds an object at `index` in outliner order. The caller checks the id is free.
+    pub fn insert_object(&mut self, index: usize, object: SceneObject) {
+        let id = object.id.clone();
+        let key = self.objects.insert(object);
+        let index = index.min(self.object_order.len());
+        self.object_order.insert(index, key);
+        self.object_ids.insert(id, key);
+    }
+
+    pub fn remove_object(&mut self, id: &str) -> Option<(usize, SceneObject)> {
+        let index = self.object_index(id)?;
+        let key = self.object_ids.remove(id)?;
+        self.object_order.remove(index);
+        self.objects.remove(key).map(|object| (index, object))
+    }
+
+    pub fn material_index(&self, id: &str) -> Option<usize> {
+        let key = self.material_ids.get(id)?;
+        self.material_order.iter().position(|k| k == key)
+    }
+
+    pub fn insert_material(&mut self, index: usize, material: Material) {
+        let id = material.id.clone();
+        let key = self.materials.insert(material);
+        let index = index.min(self.material_order.len());
+        self.material_order.insert(index, key);
+        self.material_ids.insert(id, key);
+    }
+
+    pub fn remove_material(&mut self, id: &str) -> Option<(usize, Material)> {
+        let index = self.material_index(id)?;
+        let key = self.material_ids.remove(id)?;
+        self.material_order.remove(index);
+        self.materials.remove(key).map(|material| (index, material))
+    }
+
     pub fn material(&self, id: &str) -> Option<&Material> {
         self.material_ids.get(id).map(|k| &self.materials[*k])
     }

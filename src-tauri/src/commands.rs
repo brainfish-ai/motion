@@ -1,21 +1,84 @@
 //! IPC surface. The WebView sends typed commands and never receives a credential.
 
+use crate::export;
 use crate::mcp::{Mcp, McpInfo};
 use crate::session::{Result, Session, lock};
+use async_trait::async_trait;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use studio_agent::assets;
 use studio_agent::routing::role_for;
 use studio_agent::secrets::account;
 use studio_agent::{
-    AgentError, AssetDirs, AssetPipeline, ConnectionReport, KeyringStore, Role, Routing, SceneHost,
-    Secret, SecretStore, propose,
+    AgentError, AssetDirs, AssetPipeline, ConnectionReport, FrameRenderer, KeyringStore, Role,
+    Routing, SceneHost, Secret, SecretStore, propose,
 };
 use studio_cmd::{Command, Snapshot, TurnRequest};
-use tauri::{AppHandle, Manager, State};
+use studio_db::Document;
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+use tokio::sync::oneshot;
+
+/// Longest the agent waits for the WebView to draw a review frame.
+const RENDER_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Review frames the agent is waiting on.
+#[derive(Default)]
+pub struct Renders {
+    next: AtomicU64,
+    waiting: Mutex<HashMap<u64, oneshot::Sender<Option<String>>>>,
+}
+
+#[derive(Clone, Serialize)]
+struct RenderRequest {
+    id: u64,
+    document: Document,
+}
+
+/// Asks the WebView, which owns the renderer, to draw a scene.
+struct WebviewRenderer {
+    app: AppHandle,
+}
+
+#[async_trait]
+impl FrameRenderer for WebviewRenderer {
+    async fn render(&self, document: Document) -> Option<String> {
+        let renders = self.app.state::<Renders>();
+        let id = renders.next.fetch_add(1, Ordering::Relaxed);
+        let (send, receive) = oneshot::channel();
+        lock(&renders.waiting).ok()?.insert(id, send);
+        let sent = self
+            .app
+            .emit("render-request", RenderRequest { id, document })
+            .is_ok();
+        let image = if sent {
+            tokio::time::timeout(RENDER_TIMEOUT, receive)
+                .await
+                .ok()
+                .and_then(|r| r.ok())
+                .flatten()
+        } else {
+            None
+        };
+        lock(&renders.waiting).ok()?.remove(&id);
+        image
+    }
+}
+
+#[tauri::command]
+pub fn submit_render(renders: State<'_, Renders>, id: u64, image: Option<String>) -> Result<()> {
+    // Only an image small enough to send to a model is accepted.
+    let image = image
+        .filter(|url| export::decode(url, &["image/png", "image/jpeg"], 8 * 1024 * 1024).is_ok());
+    if let Some(send) = lock(&renders.waiting)?.remove(&id) {
+        let _ = send.send(image);
+    }
+    Ok(())
+}
 
 /// Cloud spend since the app started, checked against the session cap.
 #[derive(Default)]
@@ -141,21 +204,36 @@ pub fn asset_preview(app: AppHandle, path: String) -> Result<String> {
     assets::preview_data_url(&asset_dirs(&app)?, &path)
 }
 
+/// The image files under the project's `assets/` folder.
+#[tauri::command]
+pub fn list_assets(app: AppHandle) -> Result<Vec<String>> {
+    Ok(assets::list(&asset_dirs(&app)?))
+}
+
 #[tauri::command]
 pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Result<TurnOutcome> {
     let session = app.state::<Session>();
     let spend = app.state::<Spend>();
     let mut routing = lock(&session.routing)?.clone();
     let generation = session.generation()?;
-    let host = SceneHost::new(&*lock(&session.studio)?);
+    let already = *lock(&spend.0)?;
+    let dirs = asset_dirs(&app)?;
+    let host = {
+        let studio = lock(&session.studio)?;
+        SceneHost::new(&studio)
+            .with_thread(&studio, &thread)
+            .with_assets(assets::list(&dirs))
+            .with_session_spent(already)
+            .with_renderer(Arc::new(WebviewRenderer { app: app.clone() }))
+    };
 
-    let remaining = (routing.budgets.session_cap_usd - *lock(&spend.0)?).max(0.0);
+    let remaining = (routing.budgets.session_cap_usd - already).max(0.0);
     // A single turn may not take the session past its cap either.
     routing.budgets.turn_cap_usd = routing.budgets.turn_cap_usd.min(remaining);
     let pipeline = AssetPipeline {
         routing: &routing,
         secrets: &KeyringStore,
-        dirs: asset_dirs(&app)?,
+        dirs,
     };
 
     let image = assets::intent(&prompt);
@@ -312,6 +390,21 @@ pub async fn mcp_set_enabled(app: AppHandle, enabled: bool) -> Result<McpInfo> {
     app.state::<Mcp>().set(&app, enabled).await
 }
 
+// Linux without XDG user directories has no download folder to report.
+fn downloads(app: &AppHandle) -> Result<PathBuf> {
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir().map(|home| home.join("Downloads")))
+        .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir)
+}
+
+fn export_cache(app: &AppHandle) -> Result<PathBuf> {
+    app.path().app_cache_dir().map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn export_bundle(
     app: AppHandle,
@@ -326,17 +419,70 @@ pub fn export_bundle(
         ));
     }
     let document = session.snapshot()?.document;
-    // Linux without XDG user directories has no download folder to report.
-    let dir = app
-        .path()
-        .download_dir()
-        .or_else(|_| app.path().home_dir().map(|home| home.join("Downloads")))
-        .map_err(|e| e.to_string())?;
-    let file = dir.join(format!(
+    let file = downloads(&app)?.join(format!(
         "{}.scene-bundle.ts",
         studio_cmd::templates::slug(&document.id)
     ));
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     std::fs::write(&file, contents).map_err(|e| e.to_string())?;
+    Ok(format!("Saved {}", file.display()))
+}
+
+#[tauri::command]
+pub fn export_still(app: AppHandle, name: String, image: String) -> Result<String> {
+    let bytes = export::png(&image)?;
+    let file = export::free_file(
+        &downloads(&app)?,
+        &studio_cmd::templates::slug(&name),
+        "png",
+    );
+    std::fs::write(&file, bytes).map_err(|e| e.to_string())?;
+    Ok(format!("Saved {}", file.display()))
+}
+
+/// Stages one rendered frame for [`export_video`].
+#[tauri::command]
+pub async fn export_video_frame(
+    app: AppHandle,
+    job: String,
+    index: u32,
+    image: String,
+) -> Result<()> {
+    export::stage_frame(&export::job_dir(&export_cache(&app)?, &job)?, index, &image)
+}
+
+/// Writes `webm` bytes as they are, or encodes the staged frames as H.264 MP4.
+#[tauri::command]
+pub async fn export_video(
+    app: AppHandle,
+    job: String,
+    fps: u32,
+    format: String,
+    name: String,
+    video: Option<String>,
+) -> Result<String> {
+    let frames = export::job_dir(&export_cache(&app)?, &job)?;
+    let dir = downloads(&app)?;
+    let slug = studio_cmd::templates::slug(&name);
+    let file = match (format.as_str(), video) {
+        ("webm", Some(video)) => {
+            let bytes = export::video(&video)?;
+            let extension = if video.starts_with("data:video/mp4") {
+                "mp4"
+            } else {
+                "webm"
+            };
+            let file = export::free_file(&dir, &slug, extension);
+            std::fs::write(&file, bytes).map_err(|e| e.to_string())?;
+            file
+        }
+        ("mp4", _) => {
+            let file = export::free_file(&dir, &slug, "mp4");
+            let result = export::mux_mp4(&frames, fps, &file);
+            let _ = std::fs::remove_dir_all(&frames);
+            result?;
+            file
+        }
+        _ => return Err(format!("{format} export is not supported")),
+    };
     Ok(format!("Saved {}", file.display()))
 }

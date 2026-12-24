@@ -4,6 +4,7 @@ use crate::command::{
     CameraParam, Command, CommandError, LightParam, MaterialParam, PostParam, RenderParam,
 };
 use crate::format;
+use crate::scene;
 use serde_json::{Value, json};
 use studio_db::{Modifier, SceneObject, SceneStore, Shading};
 
@@ -17,19 +18,18 @@ const POSITION_LIMIT: f64 = 100.0;
 const SCALE_MIN: f64 = 0.01;
 const SCALE_MAX: f64 = 20.0;
 
-const SAMPLE_PLATE_ASSET: &str = "assets/hero-lamp.jpg";
 pub(crate) const NOT_DRAGGABLE: &str = "can’t be dragged on the sample image";
 
-/// The lamp's viewport is a photograph with one cut-out part, its dial. Transforming any other
-/// part would move the data away from what is shown, so those transforms are refused.
+/// A part baked into a pre-rendered sample picture cannot be transformed while the picture is
+/// shown, or the data would drift from what is seen. Once the scene holds real geometry the
+/// 3D viewport draws it, and everything can move.
 pub(crate) fn fixed_on_sample(store: &SceneStore, object: &SceneObject) -> bool {
-    store.settings.render_asset.as_deref() == Some(SAMPLE_PLATE_ASSET)
-        && object.id != "dimmer_dial"
-        && object.light.is_none()
-        && object.camera.is_none()
+    object.baked
+        && store.settings.render_asset.is_some()
+        && store.objects().all(|o| o.geometry.is_none())
 }
 
-fn unit(name: &str, v: f64) -> Result<f64, CommandError> {
+pub(crate) fn unit(name: &str, v: f64) -> Result<f64, CommandError> {
     range(name, v, 0.0, 1.0)
 }
 
@@ -55,7 +55,10 @@ fn boolean(name: &str, v: &Value) -> Result<bool, CommandError> {
         .ok_or_else(|| CommandError::Invalid(format!("{name} expects true or false")))
 }
 
-fn editable<'a>(store: &'a mut SceneStore, id: &str) -> Result<&'a mut SceneObject, CommandError> {
+pub(crate) fn editable<'a>(
+    store: &'a mut SceneStore,
+    id: &str,
+) -> Result<&'a mut SceneObject, CommandError> {
     let object = store
         .object_mut(id)
         .ok_or_else(|| CommandError::UnknownObject(id.to_string()))?;
@@ -95,6 +98,27 @@ fn param_name<T: serde::Serialize>(param: T) -> String {
         Ok(Value::String(s)) => s,
         _ => String::new(),
     }
+}
+
+pub(crate) fn check_transform(
+    position: Option<[f64; 3]>,
+    rotation: Option<[f64; 3]>,
+    scale: Option<[f64; 3]>,
+) -> Result<(), CommandError> {
+    for v in position.iter().flatten() {
+        range("position", *v, -POSITION_LIMIT, POSITION_LIMIT)?;
+    }
+    if rotation
+        .iter()
+        .flatten()
+        .any(|v| !v.is_finite() || v.abs() > 1.0e6)
+    {
+        return Err(CommandError::Invalid("rotation is out of range".into()));
+    }
+    for v in scale.iter().flatten() {
+        range("scale", *v, SCALE_MIN, SCALE_MAX)?;
+    }
+    Ok(())
 }
 
 pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, CommandError> {
@@ -175,19 +199,7 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
         } => {
             let target = editable(store, object)?;
             let old = target.transform;
-            for v in position.iter().flatten() {
-                range("position", *v, -POSITION_LIMIT, POSITION_LIMIT)?;
-            }
-            if rotation
-                .iter()
-                .flatten()
-                .any(|v| !v.is_finite() || v.abs() > 1.0e6)
-            {
-                return Err(CommandError::Invalid("rotation is out of range".into()));
-            }
-            for v in scale.iter().flatten() {
-                range("scale", *v, SCALE_MIN, SCALE_MAX)?;
-            }
+            check_transform(*position, *rotation, *scale)?;
             if let Some(s) = scale {
                 target.transform.scale = *s;
             }
@@ -508,6 +520,30 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
                 },
             }
         }
+        Command::AddObject { .. }
+        | Command::DeleteObject { .. }
+        | Command::UndoAdd { .. }
+        | Command::UndoAddMaterial { .. }
+        | Command::RestoreObjects { .. }
+        | Command::SetGeometry { .. }
+        | Command::AddMaterial { .. }
+        | Command::UpdateMaterial { .. }
+        | Command::DeleteMaterial { .. }
+        | Command::RestoreMaterial { .. }
+        | Command::AssignMaterial { .. }
+        | Command::AddLight { .. }
+        | Command::RemoveLight { .. }
+        | Command::AddCamera { .. }
+        | Command::SetActiveCamera { .. }
+        | Command::RestoreObject { .. }
+        | Command::SetLight { .. }
+        | Command::SetEnvironment { .. }
+        | Command::RestoreEnvironment { .. }
+        | Command::SetTimeline { .. }
+        | Command::RestoreTimeline { .. }
+        | Command::SetKeyframe { .. }
+        | Command::DeleteKeyframe { .. }
+        | Command::RestoreTrack { .. } => scene::apply(store, command)?,
         Command::SelectNode { .. }
         | Command::UpdateSceneScript { .. }
         | Command::RevertTurn { .. }

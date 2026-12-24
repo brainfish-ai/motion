@@ -7,7 +7,41 @@ import { sceneBundle } from "../engine/bundle";
 import { plan } from "../engine/planner";
 import type { Template } from "../engine/templates";
 import type { Command, Snapshot } from "../engine/types";
+import { createFrameSource } from "../viewport3d/frames";
+import { bundledAsset } from "../viewport3d/bundled";
 import type { ExportFormat, McpInfo, Transport } from "./types";
+
+interface RenderRequest {
+  id: number;
+  document: Snapshot["document"];
+}
+
+const REVIEW_SIZE = { width: 960, height: 540 };
+
+/** Draws the agent's work in progress so the vision reviewer can look at it. */
+async function answerRender({ id, document }: RenderRequest, preview: (path: string) => Promise<string | null>) {
+  let image: string | null = null;
+  try {
+    const source = await createFrameSource(document, async (path) => (await preview(path)) ?? bundledAsset(path), REVIEW_SIZE);
+    try {
+      image = await source.render(Math.round(document.timeline.frames / 2));
+    } finally {
+      source.dispose();
+    }
+  } catch (error) {
+    console.warn("could not draw a review frame", error);
+  }
+  await invoke("submit_render", { id, image });
+}
+
+async function blobUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
 type TurnOutcome = { status: "applied"; snapshot: Snapshot } | { status: "needs_local"; snapshot: Snapshot; reason: string };
 
@@ -25,7 +59,8 @@ export class TauriTransport implements Transport {
   redo = () => invoke<Snapshot>("redo");
 
   async botTurn(thread: string, prompt: string): Promise<Snapshot> {
-    const outcome = await invoke<TurnOutcome>("propose_turn", { thread, prompt });
+    const stop = await listen<RenderRequest>("render-request", (event) => void answerRender(event.payload, this.assetPreview));
+    const outcome = await invoke<TurnOutcome>("propose_turn", { thread, prompt }).finally(stop);
     if (outcome.status === "applied") return outcome.snapshot;
     // No model is usable: fall back to the built-in rules and say why.
     const proposal = plan(prompt, outcome.snapshot.document, outcome.snapshot.selection);
@@ -55,6 +90,15 @@ export class TauriTransport implements Transport {
     invoke<ConnectionReport>("test_connection", { routing, provider });
   mcpInfo = () => invoke<McpInfo>("mcp_info");
   setMcpEnabled = (enabled: boolean) => invoke<McpInfo>("mcp_set_enabled", { enabled });
+  listAssets = () => invoke<string[]>("list_assets");
+  exportStill = (name: string, image: string) => invoke<string>("export_still", { name, image });
+  readonly canExportMp4 = true;
+  exportVideoFrame = (job: string, index: number, image: string) =>
+    invoke<void>("export_video_frame", { job, index, image });
+  async exportVideo(job: string, fps: number, format: "webm" | "mp4", name: string, video: Blob | null) {
+    return invoke<string>("export_video", { job, fps, format, name, video: video && (await blobUrl(video)) });
+  }
+
   async exportBundle(format: ExportFormat) {
     const contents = format === "ts" ? sceneBundle((await invoke<Snapshot>("get_snapshot")).document) : "";
     return invoke<string>("export_bundle", { format, contents });

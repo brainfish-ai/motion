@@ -15,7 +15,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::Instant;
 use studio_cmd::{AssetKind, AssetStatus, AssetStep};
 
-pub const MAX_ASSETS_PER_TURN: usize = 4;
+pub const MAX_ASSETS_PER_TURN: usize = 6;
 pub const MAX_REFS: usize = 14;
 const MAX_PROMPT_CHARS: usize = 4000;
 const MAX_REF_BYTES: u64 = 10 * 1024 * 1024;
@@ -68,6 +68,9 @@ struct CacheKey<'a> {
     seed: Option<u64>,
     refs: &'a [String],
     format: &'a str,
+    /// Set when the saved file is cropped and resized, so an earlier raw reply is not reused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fit: Option<&'a str>,
 }
 
 struct Candidate<'a> {
@@ -95,6 +98,12 @@ fn normalise(prompt: &str) -> String {
     prompt.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+const PANORAMA: &str = "Seamless 360 degree equirectangular panorama, not a photo: the left \
+                        and right edges join and the horizon is level and centred. Only smooth \
+                        surroundings and soft light, with no ceiling trusses, lighting rigs, room \
+                        corners, wall or floor edges, or perspective vanishing lines. Keep the top \
+                        and bottom tenth plain, since they are trimmed.";
+
 fn guidance(kind: AssetKind) -> &'static str {
     match kind {
         AssetKind::Albedo => {
@@ -109,9 +118,7 @@ fn guidance(kind: AssetKind) -> &'static str {
         }
         AssetKind::Detail => "Seamless tileable grayscale detail map centred on mid gray.",
         AssetKind::Texture => "Seamless tileable material texture, flat even lighting.",
-        AssetKind::Sky => {
-            "Equirectangular 360 degree sky panorama with a continuous horizon and matching edges."
-        }
+        AssetKind::Sky => PANORAMA,
         AssetKind::Decal => "Single centred decal on a plain background with clean edges.",
         AssetKind::Concept => "Reference sheet for a 3D artist with clear, well separated views.",
     }
@@ -158,6 +165,33 @@ fn data_url(image: &Image) -> String {
         image.mime,
         STANDARD.encode(&image.bytes)
     )
+}
+
+/// Every image under the project's `assets/` folder, as the paths scenes use.
+pub fn list(dirs: &AssetDirs) -> Vec<String> {
+    fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = format!("{prefix}/{name}");
+            // Only regular files and folders: a link could point outside the project.
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() && depth < 3 {
+                walk(&entry.path(), &path, depth + 1, out);
+            } else if kind.is_file() && studio_cmd::asset_path(&path).is_ok() {
+                out.push(path);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&dirs.assets, PREFIX, 0, &mut out);
+    out.sort();
+    out.truncate(500);
+    out
 }
 
 /// A saved asset as a data URL, for showing it in the app.
@@ -286,6 +320,12 @@ impl AssetPipeline<'_> {
             return;
         };
 
+        let panorama = images::is_panorama(
+            request.kind == AssetKind::Sky,
+            &prompt,
+            request.width,
+            request.height,
+        );
         let reference_hashes: Vec<String> = references.iter().map(|r| hex(&r.bytes)).collect();
         let candidates: Vec<Candidate> = chain
             .into_iter()
@@ -301,6 +341,7 @@ impl AssetPipeline<'_> {
                     seed: request.seed,
                     refs: &reference_hashes,
                     format: OUTPUT_FORMAT,
+                    fit: panorama.then_some("panorama"),
                 };
                 let key = hex(&serde_json::to_vec(&key).ok()?);
                 Some(Candidate {
@@ -329,12 +370,22 @@ impl AssetPipeline<'_> {
             model: model.to_string(),
             prompt: format!(
                 "{prompt}\n\n{} Target size {}x{}.",
-                guidance(request.kind),
+                if panorama {
+                    PANORAMA
+                } else {
+                    guidance(request.kind)
+                },
                 request.width,
                 request.height
             ),
             width: request.width,
             height: request.height,
+            aspect_ratio: images::aspect_ratio(
+                request.width,
+                request.height,
+                &self.routing.image_aspect_ratios,
+                panorama,
+            ),
             seed: request.seed,
             refs: references.iter().map(data_url).collect(),
             temperature: config.temperature,
@@ -380,7 +431,16 @@ impl AssetPipeline<'_> {
                 billed = true;
                 step.cost_usd = Some(spent);
             }
-            match reply.image {
+            let image = match reply.image {
+                Ok(image) if panorama => {
+                    let (width, height) = (request.width, request.height);
+                    tokio::task::spawn_blocking(move || images::fit(image, width, height))
+                        .await
+                        .unwrap_or_else(|e| Err(e.to_string()))
+                }
+                other => other.map_err(|e| e.to_string()),
+            };
+            match image {
                 Ok(image) => {
                     if let Err(error) =
                         write_atomic(&self.dirs.cache.join(&candidate.key), &image.bytes)

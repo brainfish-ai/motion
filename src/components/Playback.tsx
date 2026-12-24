@@ -13,6 +13,7 @@ export function usePlaybackClock() {
   const timeline = useStudio((s) => s.snapshot?.document.timeline);
   const fps = timeline?.fps ?? 24;
   const frames = timeline?.frames ?? 1;
+  const timelineLoops = timeline?.loop ?? true;
   useEffect(() => {
     if (!playing) return;
     let handle = 0;
@@ -25,7 +26,7 @@ export function usePlaybackClock() {
       position += ((now - last) / 1000) * fps;
       last = now;
       if (position >= frames) {
-        if (!state.loop) {
+        if (!state.loop || !timelineLoops) {
           useStudio.setState({ playing: false, frame: frames });
           return;
         }
@@ -36,7 +37,7 @@ export function usePlaybackClock() {
     };
     handle = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(handle);
-  }, [playing, fps, frames]);
+  }, [playing, fps, frames, timelineLoops]);
 }
 
 export function togglePlayback() {
@@ -108,10 +109,12 @@ export function Transport({ loopButton }: { loopButton?: boolean }) {
   const loop = useStudio((s) => s.loop);
   const frames = useStudio((s) => s.snapshot?.document.timeline.frames ?? 0);
   const markers = useStudio((s) => s.snapshot?.document.timeline.markers);
+  const tracks = useStudio((s) => s.snapshot?.document.timeline.tracks);
   const set = useStudio((s) => s.set);
   const jump = (direction: 1 | -1) => () => {
     const { frame, setFrame } = useStudio.getState();
-    const points = [0, ...(markers ?? []), frames].map(Math.round);
+    const keyed = tracks?.flatMap((t) => t.keys.map((k) => k.frame)) ?? [];
+    const points = [...new Set([0, ...(markers ?? []), ...keyed, frames].map(Math.round))].sort((a, b) => a - b);
     const next =
       direction > 0 ? points.find((p) => p > frame) : [...points].reverse().find((p) => p < frame);
     setFrame(next ?? (direction > 0 ? frames : 0));

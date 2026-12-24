@@ -4,7 +4,7 @@ import { screenOffset } from "../components/viewport/appearance";
 import { canDrag, dragTransform } from "../components/viewport/drag";
 import { PreviewTransport } from "../transport/preview";
 import { fixedOnSample } from "./apply";
-import { rejectedLine, Studio } from "./engine";
+import { edit, rejectedLine, Studio } from "./engine";
 import { plan } from "./planner";
 import { checkSyntax } from "./script";
 import { loadSeed, PROJECT_IDS } from "./seeds";
@@ -71,11 +71,35 @@ describe("viewport drag", () => {
 });
 
 describe("viewport transform tools", () => {
-  it("work on the lamp dial and nothing else", () => {
-    for (const id of PROJECT_IDS) {
+  it("work on the lamp dial alone among the sample pictures", () => {
+    for (const id of PROJECT_IDS.filter((id) => id !== "empty-studio")) {
       const doc = loadSeed(id)!.document;
       const movable = doc.objects.filter((o) => canDrag(doc, o)).map((o) => o.id);
       expect(movable, id).toEqual(id === "architectural-desk-lamp" ? ["dimmer_dial"] : []);
+    }
+  });
+
+  it("work on the stage and lights of an empty 3D project", () => {
+    const doc = loadSeed("empty-studio")!.document;
+    const movable = doc.objects.filter((o) => canDrag(doc, o)).map((o) => o.id);
+    expect(movable).toEqual(["cyclorama_floor", "softbox_key", "rim_fill"]);
+  });
+});
+
+describe("where a command places something", () => {
+  it.each(["position", "pos"])("reads `%s` for lights, cameras and objects", (key) => {
+    const doc = loadSeed("empty-studio")!.document;
+    const at = [1, 2, 3];
+    const commands = [
+      { type: "MoveLight", light: "softbox_key", [key]: at },
+      { type: "SetTransform", object: "rim_fill", [key]: at },
+      { type: "AddLight", id: "rim_warm", [key]: at },
+      { type: "AddCamera", id: "cam_ad", [key]: at },
+      { type: "AddObject", id: "can", transform: { [key]: at } },
+    ] as unknown as Command[];
+    for (const command of commands) edit(doc, command);
+    for (const id of ["softbox_key", "rim_fill", "rim_warm", "cam_ad", "can"]) {
+      expect(doc.objects.find((o) => o.id === id)!.transform.position, id).toEqual(at);
     }
   });
 });

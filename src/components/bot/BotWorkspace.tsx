@@ -2,6 +2,8 @@ import type { Shading } from "../../engine/types";
 import { useSnapshot, useStudio, type Tool } from "../../store/studio";
 import { Icon, type IconName } from "../Icon";
 import { PlaybackStrip } from "../Playback";
+import { activeCamera } from "../../viewport3d/camera";
+import { usesLiveViewport } from "../../viewport3d/compile";
 import { Scene } from "../viewport/Scene";
 import { AxisWidget } from "../viewport/AxisWidget";
 import { canDrag } from "../viewport/drag";
@@ -32,7 +34,7 @@ function Toolbar() {
           <button
             key={t.id}
             className={`tool-btn${tool === t.id && !off ? " active" : ""}`}
-            title={off ? `${t.label}: ${selected.name} can’t be dragged on the sample image` : t.label}
+            title={off && !usesLiveViewport(doc) ? `${t.label}: ${selected.name} can’t be dragged on the sample image` : t.label}
             aria-label={t.label}
             aria-pressed={tool === t.id}
             disabled={off}
@@ -62,7 +64,8 @@ function Toolbar() {
 
 export function BotWorkspace() {
   const { document: doc } = useSnapshot();
-  const camera = doc.objects.find((o) => o.camera);
+  const live = usesLiveViewport(doc);
+  const camera = activeCamera(doc);
   const focal = camera?.camera?.focal_mm ?? 50;
   return (
     <div className="scope scope-bot">
@@ -91,11 +94,18 @@ export function BotWorkspace() {
               <span className="sep">·</span>
               <span>{doc.objects.length} objects</span>
               <span className="sep">·</span>
-              <span>{(doc.tris / 1000).toFixed(1)}k tris</span>
+              <span>{live ? "Live 3D" : `${(doc.tris / 1000).toFixed(1)}k tris`}</span>
             </div>
           </div>
-          <div className="vp-live-badge" title="The viewport shows a pre-rendered sample image with live scene adjustments">
-            <span>AgX · Sample render</span>
+          <div
+            className="vp-live-badge"
+            title={
+              live
+                ? "Real-time 3D preview through the active camera. Drag to orbit, double-click to return."
+                : "The viewport shows a pre-rendered sample image with live scene adjustments"
+            }
+          >
+            <span>{live ? "AgX · Live 3D" : "AgX · Sample render"}</span>
           </div>
         </div>
         <PlaybackStrip />

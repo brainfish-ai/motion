@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyPreset,
+  chain,
   defaultRouting,
   fastLabel,
   modelName,
@@ -43,5 +44,81 @@ describe("routing", () => {
     expect(restore(saved).roles.planner.model).toBe("qwen3.8:27b");
     expect(restore({ providers: "nope" }).roles.planner.model).toBe("claude-opus-5-6");
     expect(restore(null).active_preset).toBe("balanced_hybrid");
+  });
+
+  const versionThree = () => {
+    const old = defaultRouting();
+    old.version = 3;
+    old.models_without_temperature = [];
+    providerOf(old, "vercel_gateway")!.models = ["google/gemini-nano-banana-3"];
+    old.roles.planner.fallback = [{ provider: "anthropic", model: "claude-sonnet-5-6" }];
+    old.roles.vision_reviewer.fallback = [];
+    old.roles.planner.max_tokens = 8192;
+    old.roles.planner.turn_budget_usd = 0.5;
+    old.budgets.turn_cap_usd = 0.5;
+    delete old.roles.planner.max_tokens_floor;
+    return old;
+  };
+
+  it("adds gateway chat to a version 3 routing whose fallbacks were untouched", () => {
+    const next = restore(versionThree());
+    expect(next.version).toBe(defaultRouting().version);
+    expect(next.budgets).toEqual(defaultRouting().budgets);
+    expect(next.roles.planner.fallback).toEqual(defaultRouting().roles.planner.fallback);
+    expect(chain(next, "planner").map((r) => r.provider)).toEqual(
+      expect.arrayContaining(["vercel_gateway", "openrouter"]),
+    );
+    expect(providerOf(next, "vercel_gateway")!.models).toContain("anthropic/claude-opus-5.6");
+    expect(next.models_without_temperature).toContain("anthropic/claude-opus-5.6");
+  });
+
+  it("keeps a cleared fallback and a local choice when migrating", () => {
+    const old = versionThree();
+    old.roles.planner.fallback = [];
+    old.roles.vision_reviewer = { ...old.roles.vision_reviewer, provider: "ollama", model: "gemma4:12b" };
+    const next = restore(old);
+    expect(next.roles.planner.fallback).toEqual([]);
+    expect(next.roles.vision_reviewer.fallback).toEqual([]);
+  });
+
+  it("raises a version 4 planner only while it has the shipped output cap", () => {
+    const old = defaultRouting();
+    old.version = 4;
+    old.budgets.turn_cap_usd = 0.5;
+    old.roles.planner.turn_budget_usd = 0.5;
+    old.roles.planner.max_tokens = 8192;
+    delete old.roles.planner.max_tokens_floor;
+    delete (old as Partial<typeof old>).image_aspect_ratios;
+
+    const raised = restore(JSON.parse(JSON.stringify(old)));
+    expect(raised.roles.planner).toEqual(defaultRouting().roles.planner);
+    expect(raised.roles.planner.max_tokens).toBe(32000);
+    expect(raised.image_aspect_ratios).toEqual(defaultRouting().image_aspect_ratios);
+
+    old.roles.planner.max_tokens = 4000;
+    const chosen = restore(old);
+    expect(chosen.roles.planner.max_tokens).toBe(4000);
+    expect(chosen.roles.planner.max_tokens_floor).toBeUndefined();
+  });
+
+  it("raises a turn budget only while it is the shipped one", () => {
+    const migrated = (planner: number, cap: number) => {
+      const old = defaultRouting();
+      old.version = 5;
+      old.roles.planner.turn_budget_usd = planner;
+      old.budgets.turn_cap_usd = cap;
+      const next = restore(old);
+      return [next.roles.planner.turn_budget_usd, next.budgets.turn_cap_usd];
+    };
+    expect(migrated(0.5, 0.5)).toEqual([1.5, 1.5]);
+    expect(migrated(0.2, 0.5)).toEqual([0.2, 1.5]);
+    expect(migrated(0.5, 0)).toEqual([1.5, 0]);
+    expect(migrated(3, 2)).toEqual([3, 2]);
+  });
+
+  it("keeps shipped-only sections out of the saved routing", () => {
+    expect(Object.keys(defaultRouting())).not.toEqual(expect.arrayContaining(["presets"]));
+    expect(Object.keys(defaultRouting())).not.toContain("superseded_turn_cap_usd");
+    expect(PRESETS.map((p) => p.id)).toEqual(["balanced_hybrid", "local_first", "frontier"]);
   });
 });

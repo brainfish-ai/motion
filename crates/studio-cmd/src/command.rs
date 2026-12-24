@@ -1,7 +1,10 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use studio_db::ModifierKind;
+use std::collections::BTreeMap;
+use studio_db::{
+    Easing, Environment, Geometry, LightKind, Material, ModifierKind, SceneObject, Track,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -45,9 +48,64 @@ pub enum RenderParam {
     MaxSpp,
 }
 
+/// Parts of a transform to set; anything left out keeps its default or current value.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TransformPatch {
+    #[serde(default, alias = "pos", skip_serializing_if = "Option::is_none")]
+    pub position: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<[f64; 3]>,
+}
+
+/// Material values a command sets. Anything left out is unchanged.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct MaterialFields {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metallic: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roughness: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearcoat: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearcoat_roughness: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transmission: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ior: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_intensity: Option<f64>,
+    /// Slot (`albedo`, `normal`, `roughness`, `metallic`, `decal`) to an `assets/` path.
+    /// `null` or an empty string unbinds the slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub textures: Option<BTreeMap<String, Option<String>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decal_rect: Option<[f64; 4]>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RemovedObject {
+    pub index: usize,
+    pub object: SceneObject,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct RemovedTrack {
+    pub index: usize,
+    pub track: Track,
+}
+
 /// Every mutation of a project goes through one of these.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type")]
+#[allow(clippy::large_enum_variant)]
 pub enum Command {
     SetMaterialParam {
         material: String,
@@ -56,7 +114,7 @@ pub enum Command {
     },
     SetTransform {
         object: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(default, alias = "pos", skip_serializing_if = "Option::is_none")]
         position: Option<[f64; 3]>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rotation: Option<[f64; 3]>,
@@ -65,6 +123,7 @@ pub enum Command {
     },
     MoveLight {
         light: String,
+        #[serde(alias = "pos")]
         position: [f64; 3],
     },
     SetLightParam {
@@ -117,6 +176,191 @@ pub enum Command {
         param: RenderParam,
         value: Value,
     },
+    AddObject {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<String>,
+        /// Without geometry the object is an empty group.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        geometry: Option<Geometry>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        transform: Option<TransformPatch>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        material_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        visible: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        locked: Option<bool>,
+    },
+    /// Removes an object, its children and their keyframes.
+    DeleteObject {
+        id: String,
+    },
+    /// The inverse of an add: removes what was added, even if it has since been locked, and
+    /// does nothing if it is already gone.
+    UndoAdd {
+        id: String,
+    },
+    UndoAddMaterial {
+        id: String,
+    },
+    RestoreObjects {
+        objects: Vec<RemovedObject>,
+        tracks: Vec<RemovedTrack>,
+        active_camera: Option<String>,
+    },
+    SetGeometry {
+        id: String,
+        geometry: Option<Geometry>,
+    },
+    AddMaterial {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(flatten)]
+        fields: MaterialFields,
+    },
+    UpdateMaterial {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(flatten)]
+        fields: MaterialFields,
+    },
+    DeleteMaterial {
+        id: String,
+    },
+    RestoreMaterial {
+        material: Material,
+        index: usize,
+    },
+    AssignMaterial {
+        object_id: String,
+        material_id: Option<String>,
+    },
+    AddLight {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<LightKind>,
+        #[serde(rename = "position", alias = "pos")]
+        pos: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kelvin: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        intensity: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        angle: Option<f64>,
+    },
+    RemoveLight {
+        id: String,
+    },
+    /// Re-aims or restyles a light. An empty `color` returns to the `kelvin` colour.
+    SetLight {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<LightKind>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        angle: Option<f64>,
+    },
+    AddCamera {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(rename = "position", alias = "pos")]
+        pos: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        focal_mm: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        aperture: Option<f64>,
+    },
+    /// Looks through a camera, optionally repositioning it first.
+    SetActiveCamera {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        label: Option<String>,
+        #[serde(
+            default,
+            rename = "position",
+            alias = "pos",
+            skip_serializing_if = "Option::is_none"
+        )]
+        pos: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        target: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        focal_mm: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        aperture: Option<f64>,
+    },
+    RestoreObject {
+        object: SceneObject,
+        active_camera: Option<String>,
+    },
+    SetEnvironment {
+        /// An empty string removes the sky.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        sky_asset: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        intensity: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rotation: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cyclorama_color: Option<String>,
+    },
+    RestoreEnvironment {
+        environment: Option<Environment>,
+    },
+    SetTimeline {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fps: Option<u32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frames: Option<u32>,
+        #[serde(default, rename = "loop", skip_serializing_if = "Option::is_none")]
+        looped: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        markers: Option<Vec<f64>>,
+    },
+    RestoreTimeline {
+        fps: u32,
+        frames: u32,
+        #[serde(rename = "loop")]
+        looped: Option<bool>,
+        markers: Vec<f64>,
+    },
+    /// Adds or replaces a key. Without `track_id` the object's track for the property is used.
+    SetKeyframe {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        track_id: Option<String>,
+        object_id: String,
+        property: String,
+        frame: f64,
+        value: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        easing: Option<Easing>,
+    },
+    DeleteKeyframe {
+        track_id: String,
+        frame: f64,
+    },
+    RestoreTrack {
+        track_id: String,
+        index: usize,
+        previous: Option<Track>,
+    },
     SelectNode {
         object: Option<String>,
     },
@@ -168,4 +412,46 @@ pub enum CommandError {
     Locked(String),
     #[error("{0}")]
     Invalid(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn places_are_written_as_position_and_still_read_from_pos() {
+        let at = json!([1.0, 2.0, 3.0]);
+        let with = |mut op: Value, key: &str| {
+            op[key] = at.clone();
+            serde_json::from_value::<Command>(op).unwrap()
+        };
+        for op in [
+            json!({"type": "MoveLight", "light": "key"}),
+            json!({"type": "SetTransform", "object": "can"}),
+            json!({"type": "AddLight", "id": "key"}),
+            json!({"type": "AddCamera", "id": "cam"}),
+            json!({"type": "SetActiveCamera", "id": "cam"}),
+        ] {
+            let command = with(op.clone(), "position");
+            assert_eq!(command, with(op.clone(), "pos"), "{op}");
+            let written = serde_json::to_value(&command).unwrap();
+            assert_eq!(written["position"], at, "{op}");
+            assert!(written.get("pos").is_none(), "{op}");
+        }
+        let add = |key: &str| {
+            serde_json::from_value::<Command>(
+                json!({"type": "AddObject", "id": "can", "transform": {key: [1.0, 2.0, 3.0]}}),
+            )
+            .unwrap()
+        };
+        assert_eq!(add("position"), add("pos"));
+    }
+
+    #[test]
+    fn the_command_schema_names_only_position() {
+        let schema = serde_json::to_string(&schemars::schema_for!(Command)).unwrap();
+        assert!(schema.contains("\"position\""));
+        assert!(!schema.contains("\"pos\""));
+    }
 }

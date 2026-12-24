@@ -1,6 +1,8 @@
 import type { Shading } from "../../engine/types";
 import { selectedObject, useSnapshot, useStudio } from "../../store/studio";
 import { BotBar } from "../BotBar";
+import { activeCamera } from "../../viewport3d/camera";
+import { usesLiveViewport } from "../../viewport3d/compile";
 import { Scene } from "../viewport/Scene";
 import { Dopesheet } from "./Dopesheet";
 import { Inspector } from "./Inspector";
@@ -14,9 +16,10 @@ const SHADING: { id: Shading; label: string }[] = [
 
 function Viewport() {
   const snapshot = useSnapshot();
-  const { render, objects } = snapshot.document;
+  const { render } = snapshot.document;
   const dispatch = useStudio((s) => s.dispatch);
-  const camera = objects.find((o) => o.camera);
+  const live = usesLiveViewport(snapshot.document);
+  const camera = activeCamera(snapshot.document);
   const selected = selectedObject(snapshot);
   return (
     <div className="pro-viewport">
@@ -38,10 +41,17 @@ function Viewport() {
           </button>
         ))}
       </div>
-      <div className="vp-right-stats" title="The viewport shows a pre-rendered sample image with live scene adjustments">
+      <div
+        className="vp-right-stats"
+        title={
+          live
+            ? "Real-time 3D preview through the active camera. Drag to orbit, double-click to return."
+            : "The viewport shows a pre-rendered sample image with live scene adjustments"
+        }
+      >
         <span>AgX</span>
         <span style={{ color: "var(--ink-4)" }}>·</span>
-        <span style={{ color: "var(--sage)" }}>Sample render</span>
+        <span style={{ color: "var(--sage)" }}>{live ? "Live 3D" : "Sample render"}</span>
       </div>
       <div className="vp-cam-bottom">
         {camera?.camera && (

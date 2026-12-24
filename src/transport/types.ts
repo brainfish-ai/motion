@@ -32,5 +32,15 @@ export interface Transport {
   mcpInfo(): Promise<McpInfo>;
   setMcpEnabled(enabled: boolean): Promise<McpInfo>;
   exportBundle(format: ExportFormat): Promise<string>;
+  /** The image files a material or the sky can use. */
+  listAssets(): Promise<string[]>;
+  /** Saves one rendered PNG. Resolves to a message saying where. */
+  exportStill(name: string, image: string): Promise<string>;
+  /** Whether H.264 MP4 can be written, which needs the desktop app and ffmpeg. */
+  readonly canExportMp4: boolean;
+  /** Stages a PNG frame for an MP4 export. */
+  exportVideoFrame(job: string, index: number, image: string): Promise<void>;
+  /** Writes the recorded WebM, or with no recording encodes the staged frames to MP4. */
+  exportVideo(job: string, fps: number, format: "webm" | "mp4", name: string, video: Blob | null): Promise<string>;
   onSceneChanged(listener: (snapshot: Snapshot) => void): () => void;
 }

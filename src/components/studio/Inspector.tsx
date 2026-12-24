@@ -13,15 +13,45 @@ import type { Material, Modifier, ModifierKind, SceneObject, Vec3 } from "../../
 import { selectedObject, useSnapshot, useStudio, type InspectorTab } from "../../store/studio";
 import { NumberBox, Segmented, Slider, Toggle } from "../controls";
 import { Popover } from "../Popover";
+import { usesLiveViewport } from "../../viewport3d/compile";
+import { evaluate } from "../../viewport3d/timeline";
+import {
+  AssignSection,
+  CameraExtras,
+  DeleteSection,
+  EnvironmentSection,
+  GeometrySection,
+  LightExtras,
+  SurfaceSection,
+} from "./LiveSections";
 
 const TABS: InspectorTab[] = ["object", "material", "light", "render"];
 const AXES = ["x", "y", "z"] as const;
 
 const FIXED_HINT = `${NOT_DRAGGABLE[0].toUpperCase()}${NOT_DRAGGABLE.slice(1)}`;
 
-function TransformRows({ object }: { object: SceneObject }) {
+function TransformRows({ object: base }: { object: SceneObject }) {
   const dispatch = useStudio((s) => s.dispatch);
-  const fixed = fixedOnSample(useSnapshot().document, object);
+  const doc = useSnapshot().document;
+  const frame = useStudio((s) => s.frame);
+  const fixed = fixedOnSample(doc, base);
+  // Animated values are shown, and keyed, as they are at the playhead.
+  const live = usesLiveViewport(doc);
+  const object = live ? evaluate(doc, frame).objects.find((o) => o.id === base.id)! : base;
+  const commit = (field: "position" | "rotation" | "scale", axis: number, value: number) => {
+    const next = [...object.transform[field]] as Vec3;
+    next[axis] = value;
+    const prefix = { position: "pos", rotation: "rot", scale: "scale" }[field];
+    const property = `${prefix}.${AXES[axis]}`;
+    const tracked = doc.timeline.tracks.find(
+      (t) => t.object === object.id && (t.property === property || (field === "scale" && t.property === "scale")),
+    );
+    void dispatch(
+      live && tracked
+        ? { type: "SetKeyframe", object_id: object.id, property: tracked.property, frame, value }
+        : { type: "SetTransform", object: object.id, [field]: next },
+    );
+  };
   const rows = [
     { label: "Position", field: "position", decimals: 3, suffix: "", step: 0.01, min: -POSITION_LIMIT, max: POSITION_LIMIT },
     { label: "Rotation", field: "rotation", decimals: 1, suffix: "°", step: 1, min: undefined, max: undefined },
@@ -54,11 +84,7 @@ function TransformRows({ object }: { object: SceneObject }) {
                         ? undefined
                         : `${row.label}: ${row.min} to ${row.max}`
                 }
-                onCommit={(v) => {
-                  const next = [...object.transform[row.field]] as Vec3;
-                  next[i] = v;
-                  void dispatch({ type: "SetTransform", object: object.id, [row.field]: next });
-                }}
+                onCommit={(v) => commit(row.field, i, v)}
               />
             ))}
           </div>
@@ -304,7 +330,9 @@ function ModifierSection({ object }: { object: SceneObject }) {
 }
 
 function PathTracerSection({ full }: { full?: boolean }) {
-  const { render, post } = useSnapshot().document;
+  const doc = useSnapshot().document;
+  const { render, post } = doc;
+  const live = usesLiveViewport(doc);
   const dispatch = useStudio((s) => s.dispatch);
   const ao = post.ao ?? 0;
   return (
@@ -314,7 +342,11 @@ function PathTracerSection({ full }: { full?: boolean }) {
         <button
           className="pt-state"
           aria-pressed={render.path_tracer}
-          title="Path tracing setting. The viewport shows a sample image and does not trace rays."
+          title={
+            live
+              ? "Full effects in the viewport and export. Real-time rendering, not ray tracing."
+              : "Path tracing setting. The viewport shows a sample image and does not trace rays."
+          }
           onClick={() => dispatch({ type: "SetRenderParam", param: "path_tracer", value: !render.path_tracer })}
         >
           {render.path_tracer ? "Path trace" : "Off"}
@@ -377,6 +409,7 @@ function PathTracerSection({ full }: { full?: boolean }) {
 }
 
 function LightSection({ light }: { light: SceneObject }) {
+  const live = usesLiveViewport(useSnapshot().document);
   const dispatch = useStudio((s) => s.dispatch);
   const select = useStudio((s) => s.select);
   const [x, y, z] = light.transform.position;
@@ -429,12 +462,23 @@ function LightSection({ light }: { light: SceneObject }) {
         format={(v) => `${v}K`}
         onChange={(value, c) => void dispatch({ type: "SetLightParam", light: light.id, param: "kelvin", value }, c)}
       />
+      {live && <LightExtras light={light} />}
+      {live && (
+        <button
+          className="btn btn-subtle"
+          disabled={light.locked}
+          onClick={() => void dispatch({ type: "RemoveLight", id: light.id })}
+        >
+          Remove light
+        </button>
+      )}
     </div>
   );
 }
 
 function ObjectTab({ object }: { object: SceneObject }) {
   const dispatch = useStudio((s) => s.dispatch);
+  const live = usesLiveViewport(useSnapshot().document);
   return (
     <>
       <SelectionSection object={object}>
@@ -495,15 +539,19 @@ function ObjectTab({ object }: { object: SceneObject }) {
               onChange={(value, c) => void dispatch({ type: "SetCameraParam", camera: object.id, param, value }, c)}
             />
           ))}
+          {live && <CameraExtras camera={object} />}
         </div>
       )}
-      {object.kind === "mesh" && <ModifierSection object={object} />}
+      {object.geometry && <GeometrySection object={object} />}
+      {object.kind === "mesh" && !object.geometry && <ModifierSection object={object} />}
+      {live && <DeleteSection object={object} />}
     </>
   );
 }
 
 export function Inspector() {
   const snapshot = useSnapshot();
+  const live = usesLiveViewport(snapshot.document);
   const tab = useStudio((s) => s.inspectorTab);
   const set = useStudio((s) => s.set);
   const object = selectedObject(snapshot);
@@ -535,18 +583,30 @@ export function Inspector() {
         {tab === "material" && object && (
           <>
             <SelectionSection object={object} />
+            {live && !object.light && !object.camera && <AssignSection object={object} />}
             {material ? (
               <MaterialSection object={object} material={material} />
             ) : (
               <div className="insp-sec insp-empty">This object has no material.</div>
             )}
-            {object.kind === "mesh" && <ModifierSection object={object} />}
+            {live && material && (
+              <SurfaceSection
+                material={material}
+                locked={snapshot.document.objects.some((o) => o.locked && o.material === material.id)}
+              />
+            )}
+            {object.kind === "mesh" && !object.geometry && <ModifierSection object={object} />}
             <PathTracerSection />
           </>
         )}
         {tab === "light" && lights.map((light) => <LightSection key={light.id} light={light} />)}
         {tab === "light" && lights.length === 0 && <div className="insp-sec insp-empty">No lights in this scene.</div>}
-        {tab === "render" && <PathTracerSection full />}
+        {tab === "render" && (
+          <>
+            <PathTracerSection full />
+            {live && <EnvironmentSection />}
+          </>
+        )}
       </div>
     </aside>
   );

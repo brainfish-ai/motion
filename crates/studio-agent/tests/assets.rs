@@ -290,10 +290,110 @@ async fn identical_requests_reuse_the_cache() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
+/// What a gateway returns for a 2:1 request: a 16:9 picture. Red and blue mark the
+/// strips above and below the 2:1 middle, green and white its left and right edges.
+fn wide_reply() -> (u16, Vec<u8>) {
+    let picture = image::RgbImage::from_fn(2720, 1530, |x, y| {
+        image::Rgb(match (x, y) {
+            (_, ..85) => [255, 0, 0],
+            (_, 1445..) => [0, 0, 255],
+            (..40, _) => [0, 255, 0],
+            (2680.., _) => [255, 255, 255],
+            _ => [20, 40, 60],
+        })
+    });
+    let mut png = std::io::Cursor::new(Vec::new());
+    picture.write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let url = format!(
+        "data:image/png;base64,{}",
+        STANDARD.encode(png.into_inner())
+    );
+    chat_image(json!({"type": "image_url", "image_url": {"url": url}}))
+}
+
+fn sky(width: u32, height: u32) -> AssetRequest {
+    AssetRequest {
+        kind: AssetKind::Sky,
+        width,
+        height,
+        ..request("crimson studio")
+    }
+}
+
+#[tokio::test]
+async fn a_panorama_is_saved_at_exactly_the_requested_two_to_one_size() {
+    let server = mock(vec![wide_reply()]).await;
+    let routing = gateways(&server.url, &server.url);
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+
+    let step = pipeline.generate(&sky(2048, 1024), 1.0).await;
+
+    assert_eq!(step.status, AssetStatus::Generated, "{:?}", step.message);
+    let body = server.body(0);
+    assert_eq!(
+        body["providerOptions"]["google"]["imageConfig"],
+        json!({"aspectRatio": "16:9", "imageSize": "2K"})
+    );
+    let prompt = body["messages"][0]["content"].as_str().unwrap();
+    for part in [
+        "equirectangular panorama",
+        "no ceiling trusses",
+        "2048x1024",
+    ] {
+        assert!(prompt.contains(part), "{part}: {prompt}");
+    }
+
+    let path = step.path.unwrap();
+    let saved = image::open(root.join(&path)).unwrap().into_rgb8();
+    assert_eq!(saved.dimensions(), (2048, 1024));
+    // The strips above and below are trimmed; both ends of the 360 degree turn remain.
+    assert_eq!(saved.get_pixel(1024, 0).0, [20, 40, 60]);
+    assert_eq!(saved.get_pixel(1024, 1023).0, [20, 40, 60]);
+    assert_eq!(saved.get_pixel(0, 512).0, [0, 255, 0]);
+    assert_eq!(saved.get_pixel(2047, 512).0, [255, 255, 255]);
+
+    let again = pipeline.generate(&sky(2048, 1024), 1.0).await;
+    assert_eq!(again.status, AssetStatus::Cached);
+    assert_eq!(again.path.as_deref(), Some(path.as_str()));
+    assert_eq!(server.count(), 1);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn only_a_two_to_one_panorama_is_refitted() {
+    let server = mock(vec![image_url_reply()]).await;
+    let routing = gateways(&server.url, &server.url);
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+
+    let square = pipeline.generate(&sky(1024, 1024), 1.0).await;
+    assert_eq!(square.status, AssetStatus::Generated);
+    assert_eq!(std::fs::read(root.join(square.path.unwrap())).unwrap(), PNG);
+
+    // `PNG` has no real pixels, so a panorama cannot be fitted and nothing is saved.
+    let broken = pipeline.generate(&sky(2048, 1024), 1.0).await;
+    assert_eq!(broken.status, AssetStatus::Failed);
+    assert_eq!(broken.path, None);
+    let why = broken.message.unwrap();
+    assert!(why.contains("could not be read"), "{why}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 #[tokio::test]
 async fn falls_back_when_the_primary_has_no_key() {
     let primary = mock(vec![image_url_reply()]).await;
-    let fallback = mock(vec![image_url_reply()]).await;
+    let fallback = mock(vec![wide_reply()]).await;
     let routing = gateways(&primary.url, &fallback.url);
     let store = keys(&routing, &["openrouter"]);
     let root = scratch();

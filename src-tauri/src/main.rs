@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod export;
 mod mcp;
 mod session;
 
@@ -33,6 +34,7 @@ fn main() {
             let config = app.path().app_config_dir()?;
             app.manage(session::Session::new(&config)?);
             app.manage(commands::Spend::default());
+            app.manage(commands::Renders::default());
             app.manage(mcp::Mcp::default());
 
             let handle = app.handle().clone();
@@ -71,6 +73,11 @@ fn main() {
             commands::mcp_info,
             commands::mcp_set_enabled,
             commands::export_bundle,
+            commands::export_still,
+            commands::export_video_frame,
+            commands::export_video,
+            commands::list_assets,
+            commands::submit_render,
         ])
         .run(tauri::generate_context!())
         .expect("Motion Studio failed to start");

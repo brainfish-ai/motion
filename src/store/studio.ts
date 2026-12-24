@@ -3,6 +3,7 @@ import { connectionKey, defaultRouting, type Role, type Routing } from "../agent
 import type { Template } from "../engine/templates";
 import type { Command, SceneObject, Snapshot } from "../engine/types";
 import { transport } from "../transport";
+import { usesLiveViewport } from "../viewport3d/compile";
 
 export type Mode = "bot" | "studio" | "nodes" | "code";
 export type Tool = "select" | "move" | "rotate" | "scale";
@@ -68,6 +69,10 @@ let toastId = 0;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Sample pictures were made at frame 36; a live scene starts at the beginning. */
+const startFrame = (snapshot: Snapshot) =>
+  usesLiveViewport(snapshot.document) ? 0 : Math.min(36, snapshot.document.timeline.frames);
+
 /** Keeps the thread and script tab valid for whichever project is now open. */
 function opened(snapshot: Snapshot) {
   return {
@@ -75,7 +80,7 @@ function opened(snapshot: Snapshot) {
     screen: "workspace" as const,
     thread: snapshot.threads[0]?.id ?? "",
     activeScript: snapshot.document.main_script,
-    frame: Math.min(36, snapshot.document.timeline.frames),
+    frame: startFrame(snapshot),
     playing: false,
     modal: null,
     popover: null,

@@ -31,9 +31,28 @@ export async function ensureServer() {
   throw new Error(`No server at ${BASE_URL}`);
 }
 
-export function launch() {
+export function launch(options = {}) {
   const executablePath = process.env.CHROME_PATH ?? ["/usr/local/bin/google-chrome"].find(existsSync);
-  return chromium.launch(executablePath ? { executablePath } : {});
+  return chromium.launch({ ...options, ...(executablePath && { executablePath }) });
+}
+
+/** Linux flags that reach the GPU, or Mesa's multithreaded software GL, from headless Chrome. */
+const NATIVE_GL = ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"];
+
+/**
+ * A browser for rendering frames: with native GL where it can make a WebGL 2 context, which is
+ * many times faster than Chrome's own software renderer, and otherwise the default.
+ */
+export async function launchForRendering() {
+  if (process.platform === "linux") {
+    const browser = await launch({ args: NATIVE_GL });
+    const page = await browser.newPage();
+    const works = await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"));
+    await page.close();
+    if (works) return browser;
+    await browser.close();
+  }
+  return launch();
 }
 
 /** A 1440×900 window. Reports the macOS platform so key labels match the design (⌘ rather than Ctrl). */

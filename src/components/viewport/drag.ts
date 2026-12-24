@@ -1,12 +1,15 @@
 import { POSITION_LIMIT, SCALE_MAX, SCALE_MIN } from "../../engine/apply";
 import type { SceneDocument, SceneObject, Transform, Vec3 } from "../../engine/types";
+import { usesLiveViewport } from "../../viewport3d/compile";
 import { referenceFor, screenOffset } from "./appearance";
 
 export type DragTool = "move" | "rotate" | "scale";
 
-/** Only the lamp's dial has a cut-out clean enough to transform on the sample image. */
+/** In 3D anything but the root can be dragged; on a sample picture only its cut-out part. */
 export const canDrag = (doc: SceneDocument, object: SceneObject) =>
-  object.id === "dimmer_dial" && referenceFor(doc).id === "architectural-desk-lamp";
+  usesLiveViewport(doc)
+    ? object.kind !== "root" && !object.camera
+    : object.id === "dimmer_dial" && referenceFor(doc).id === "architectural-desk-lamp";
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));

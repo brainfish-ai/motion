@@ -46,15 +46,48 @@ cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS key
 | Project folders (`project.motion.json` plus `scene/`) | Real in the desktop app |
 | API keys in the OS keychain | Real in the desktop app; the browser preview never accepts a key |
 | Model providers (OpenAI-compatible, Anthropic, Gemini), routing, budgets, retry | Implemented and tested against fake servers; **not yet run against a live provider** |
-| Image assets (textures, material maps, skies, decals, reference sheets) | Implemented and tested against fake servers; **not yet run against a live gateway**. Desktop app only. Saved to the project, not yet drawn in the sample viewport |
+| Image assets (textures, material maps, skies, decals, reference sheets) | Implemented and tested against fake servers; **not yet run against a live gateway**. Desktop app only. Bound to materials and the sky in 3D scenes |
 | MCP over stdio and `127.0.0.1:7420` | Real |
-| Viewport | **Pre-rendered sample images** with live adjustments. There is no 3D renderer yet |
+| Viewport | Scenes with real geometry, including every new Empty Studio project, render live in 3D with `@motion-sdk/core` (WebGL 2). The four older samples are **pre-rendered images** with live adjustments |
 | Four-view sheet | A reference image that is not re-rendered after edits. The checklist beside it is computed from the scene data |
-| GLB, USD and MP4 export | Not implemented. TypeScript bundle export works |
+| Frame and video export | PNG frames and WebM video; H.264 MP4 in the desktop app when `ffmpeg` is installed |
+| GLB and USD export | Not implemented. TypeScript bundle export works |
 
 When no model can be used, prompts are handled by a small set of built-in rules, and the reply
 says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 mm",
 "move the softbox left" and "AO 0.6".
+
+## Building a 3D scene
+
+Start an **Empty Studio** project. It has a cyclorama stage, a key and a rim light and a camera,
+and no picture behind it.
+
+- **Outliner +** adds products (lathed bottle, can, glass), primitives, lights and cameras.
+  Delete with the Delete key or the inspector.
+- **Inspector** edits geometry, material values (clearcoat, transmission, IOR, opacity) and
+  texture slots (albedo, normal, roughness, metallic, decal) from the project's `assets/` folder,
+  light kind and target, camera target and focal length, and the sky and backdrop.
+- **Viewport**: drag to orbit, right- or Shift-drag to pan, wheel to zoom, double-click to return
+  to the camera. Click an object to select it and drag its handle with the Move, Rotate or Scale
+  tool. The faint frame is the 16:9 area that exports.
+- **Dopesheet**: select an object, move the playhead and press **+ Key**. Editing an animated
+  value keys it at the playhead. Keys have easing and can be deleted; FPS, length and looping
+  are set in the same bar.
+- **Export**: a PNG of the current frame, or a video of the timeline at 720p or 1080p.
+
+The bot does the same with typed commands: it can generate maps, build and light the scene, key
+the camera and objects, and, when a vision model is assigned, check one rendered frame.
+
+### Recording from the command line
+
+```sh
+node scripts/author-ad-scene.mjs artifacts/ad-project   # draws textures, builds the scene over MCP
+node scripts/record-scene.mjs artifacts/ad-project --out artifacts/record
+```
+
+`record-scene.mjs` loads any project folder, renders every frame with the app's own renderer in
+headless Chromium and encodes H.264 with `ffmpeg`. On Linux it uses native GL (Mesa's llvmpipe
+without a GPU), which is many times faster than Chrome's software renderer.
 
 ## Image assets
 
@@ -68,6 +101,8 @@ Models & Providers. Keys for the gateways are added there too.
 - An identical request is served from a content-addressed cache under `.motion/cache/assets`
   without a second call. Sample projects keep both in the app's data folders.
 - With no key stored, the turn says so and offers to open the settings. Nothing is generated.
+- One Vercel AI Gateway or OpenRouter key is enough for both planning and images: the planner,
+  fast coder and vision roles fall back to those gateways when no other key is stored.
 - The browser preview never generates images, and the MCP server does not offer the tool.
 
 ## Scripts and export
@@ -78,10 +113,19 @@ top, the project's scripts in dependency order, one default export, and a `scene
 with the transforms and materials at the time of export. Running it needs `@motion-sdk` packages
 that provide the names the sample scripts import, which the published 0.8.0 packages mostly do not.
 
+## Limits of the 3D viewport
+
+- Rendering is real time, not path traced; "Path Trace" turns on the full set of effects.
+- The sky image is drawn as a dome and tints the fill light. Reflections use the built-in studio.
+- Modifiers (bevel, knurl and the rest) apply to the sample parts only, not to 3D geometry.
+- Software GL gets a lighter preview (no ambient occlusion or depth of field). Export always
+  renders the full effects, which takes seconds per frame without a GPU.
+
 ## Limits of the sample viewport
 
-Edits change the scene and its scripts exactly, but the picture can only approximate them, and
-says so in a label over the viewport:
+The four older samples keep their pictures until you add 3D geometry to them. Edits change the
+scene and its scripts exactly, but the picture can only approximate them, and says so in a label
+over the viewport:
 
 - On the desk lamp, the dial and base are cut-out layers. Moving the dial shows a rebuilt stem
   behind it. Knurl spacing is not redrawn, and rotation is shown as the ridges rolling.
@@ -101,6 +145,7 @@ supported window is 1024×700.
 
 ```
 src/                React UI; src/engine mirrors the Rust command bus for the browser preview
+src/viewport3d/     scene compiler, renderer, timeline, picking and export for the 3D viewport
 src-tauri/          desktop shell: IPC, project folders, keychain, MCP lifecycle
 crates/studio-db    scene model, history, project files, sample projects
 crates/studio-cmd   typed commands, transactional turns, script sync, scene checks
@@ -130,7 +175,8 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
 - Keys are written to and read from the OS keychain by the Rust side only. They are bound to the
   endpoint host, never logged, and never stored in a project.
 - Endpoints must use HTTPS, or HTTP on localhost.
-- Models can send typed scene commands and request images. They have no file, shell or general
+- Models can send typed scene commands and request images, and a vision model can be sent one
+  rendered frame. They have no file, shell or general
   network tools, and do not choose where an image is sent or saved. Image requests go only to the
   configured Asset Generation endpoints. An image a provider returns by link is fetched over
   HTTPS (or from localhost) without your key.

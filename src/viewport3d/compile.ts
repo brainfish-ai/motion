@@ -1,0 +1,252 @@
+// Turns a scene document at one frame into the engine's scene description.
+
+import type { Scene } from "@motion-sdk/scene";
+import type { Geometry, LightProps, Material, SceneDocument, SceneObject, Shading, Vec3 } from "../engine/types";
+import { activeCamera, cameraPose, fittedFov, isShown, normalize, sub, worldPoint } from "./camera";
+import { kelvinHex } from "./color";
+import { engineGeometry } from "./geometry";
+
+/** Texture names bound to one material, after compositing. */
+export interface MaterialMaps {
+  map?: string;
+  /** The colour map already holds the base colour. */
+  tinted?: boolean;
+  normal?: string;
+  metalRough?: string;
+}
+
+export interface TextureLibrary {
+  textures: Record<string, { src: string; size?: number }>;
+  materials: Map<string, MaterialMaps>;
+  sky: { name: string; average: string } | null;
+  /** Asset paths that could not be read. */
+  missing: string[];
+}
+
+export const emptyLibrary = (): TextureLibrary => ({ textures: {}, materials: new Map(), sky: null, missing: [] });
+
+export interface CompileOptions {
+  /** Width over height of the canvas being drawn. */
+  aspect: number;
+  /** Width over height of the exported picture, which the camera frames. */
+  outputAspect?: number;
+  shading?: Shading;
+  /** `preview` drops the costly effects. */
+  quality?: "preview" | "final";
+  /** A free viewport camera in place of the scene's. */
+  camera?: { position: Vec3; target: Vec3 } | null;
+  library?: TextureLibrary;
+}
+
+const DEFAULT_FLOOR: Geometry = { type: "cyclorama", width: 12, depth: 9, height: 6, radius: 1.6 };
+const DEFAULT_BACKDROP = "#1c1d20";
+const SKY_ID = "__sky";
+
+/** The geometry to draw: declared, or derived for sample parts that only carry a size. */
+export function geometryOf(object: SceneObject): Geometry | null {
+  if (object.geometry) return object.geometry;
+  if (object.light || object.camera) return null;
+  if (object.kind === "floor") return DEFAULT_FLOOR;
+  if (object.kind === "mesh" && object.size_mm) {
+    const { diameter, height, rectangular } = object.size_mm;
+    return rectangular
+      ? { type: "box", size: [diameter / 1000, height / 1000, diameter / 1000] }
+      : { type: "cylinder", radius: diameter / 2000, height: height / 1000 };
+  }
+  return null;
+}
+
+/** Whether the document is drawn by the live 3D viewport rather than a sample picture. */
+export const usesLiveViewport = (doc: SceneDocument) =>
+  doc.render_asset === null || doc.objects.some((o) => o.geometry);
+
+export const backdropColor = (doc: SceneDocument) => {
+  const floor = doc.objects.find((o) => o.kind === "floor");
+  return (
+    doc.environment?.cyclorama_color ??
+    doc.materials.find((m) => m.id === floor?.material)?.base_color ??
+    DEFAULT_BACKDROP
+  );
+};
+
+function compileMaterial(material: Material, maps: MaterialMaps | undefined, open: boolean) {
+  const out: Record<string, unknown> = {
+    color: maps?.tinted ? "#ffffff" : material.base_color,
+    roughness: material.roughness,
+    metalness: material.metallic,
+  };
+  for (const key of ["clearcoat", "clearcoat_roughness", "transmission", "ior", "opacity"] as const) {
+    if (material[key] !== undefined) out[key] = material[key];
+  }
+  if (material.emissive && (material.emissive_intensity ?? 1) > 0) {
+    out.emissive = material.emissive;
+    out.emissive_intensity = material.emissive_intensity ?? 1;
+  }
+  if (open) out.double_sided = true;
+  if (maps?.map) out.map = { texture: maps.map };
+  if (maps?.normal) out.normal_map = { texture: maps.normal };
+  if (maps?.metalRough) out.metallic_roughness_map = { texture: maps.metalRough };
+  return out;
+}
+
+/** Spot intensity that lands like `effective` on a target `distance` away. */
+const falloff = (effective: number, distance: number) => Number((effective * (1 + 0.08 * distance * distance)).toFixed(4));
+
+function compileLight(props: LightProps, position: Vec3, castShadows: boolean) {
+  const color = props.color ?? kelvinHex(props.kelvin);
+  const target = props.target ?? [0, 0, 0];
+  const distance = Math.hypot(...sub(target, position));
+  switch (props.kind ?? "area") {
+    case "directional":
+      return {
+        directional: { color, intensity: props.intensity * 2.5, direction: normalize(sub(target, position)), cast_shadows: castShadows },
+      };
+    case "point":
+      return { point: { color, intensity: falloff(props.intensity * 4, distance), position } };
+    case "spot":
+      return {
+        spot: {
+          color,
+          intensity: falloff(props.intensity * 7, distance),
+          position,
+          target,
+          angle: props.angle ?? 30,
+          penumbra: 0.7,
+          cast_shadows: castShadows,
+        },
+      };
+    case "area":
+      return {
+        spot: {
+          color,
+          intensity: falloff(props.intensity * 6, distance),
+          position,
+          target,
+          angle: props.angle ?? 55,
+          penumbra: 1,
+          cast_shadows: castShadows,
+        },
+      };
+  }
+}
+
+export function compileScene(doc: SceneDocument, options: CompileOptions): Scene {
+  const shading = options.shading ?? doc.render.shading;
+  const quality = options.quality ?? "final";
+  const clay = shading === "solid";
+  const library = options.library ?? emptyLibrary();
+  const nodes: Record<string, Record<string, unknown>> = {};
+  const materials: Record<string, Record<string, unknown>> = {};
+  const lights: Record<string, unknown> = {};
+  const usedTextures = new Set<string>();
+  const drawable = doc.objects.filter((o) => !o.light && !o.camera);
+  const ids = new Set(drawable.map((o) => o.id));
+
+  for (const object of drawable) {
+    const node: Record<string, unknown> = {};
+    const t = object.transform;
+    const shape = geometryOf(object);
+    node.transform = {
+      position: t.position,
+      rotation: t.rotation,
+      // A sample floor's size lives in its scale, which the cyclorama already covers.
+      scale: !object.geometry && object.kind === "floor" ? [1, 1, 1] : t.scale,
+    };
+    if (object.parent && ids.has(object.parent)) node.parent = object.parent;
+    if (!isShown(doc, object)) node.visible = false;
+    if (shape) {
+      const built = engineGeometry(shape);
+      const material = doc.materials.find((m) => m.id === object.material);
+      let name = "m_default";
+      if (!clay && material) {
+        const maps = library.materials.get(material.id);
+        name = built.open ? `m_${material.id}__open` : `m_${material.id}`;
+        materials[name] = compileMaterial(material, maps, built.open);
+        // Grazing reflections of the studio map show as creases across a wide backdrop.
+        if (shape.type === "cyclorama") materials[name].specular = 0.04;
+        for (const texture of [maps?.map, maps?.normal, maps?.metalRough]) if (texture) usedTextures.add(texture);
+      } else {
+        name = built.open ? "m_default__open" : "m_default";
+        materials[name] = { color: "#a4a6ab", roughness: 0.62, metalness: 0, ...(built.open && { double_sided: true }) };
+      }
+      node.mesh = {
+        geometry: built.geometry,
+        material: name,
+        ...(shape.type === "cyclorama" && { cast_shadows: false }),
+      };
+      if (object.kind === "floor" && doc.environment?.cyclorama_color && !clay) {
+        node.color = doc.environment.cyclorama_color;
+      }
+    }
+    nodes[object.id] = node;
+  }
+
+  const shown = doc.objects.filter((o) => o.light && isShown(doc, o) && o.light.intensity > 0);
+  const key = shown.find((o) => o.id === "softbox_key") ?? shown[0];
+  for (const object of shown) {
+    lights[object.id] = compileLight(object.light!, worldPoint(doc, object), object === key);
+  }
+  const environment = doc.environment;
+  const intensity = environment?.intensity ?? 1;
+  const backdrop = backdropColor(doc);
+  const sky = !clay && environment?.sky_asset ? library.sky : null;
+  lights.__ambient = { ambient: { color: sky ? sky.average : "#e8edff", intensity: (sky ? 0.35 : 0.1) * intensity } };
+  if (sky) {
+    usedTextures.add(sky.name);
+    materials.__sky = {
+      color: "#ffffff",
+      unlit: true,
+      double_sided: true,
+      map: { texture: sky.name },
+    };
+    nodes[SKY_ID] = {
+      transform: { rotation: [0, environment!.rotation, 0] },
+      mesh: { geometry: { sphere: { radius: 40, segments: 96 } }, material: "__sky", cast_shadows: false, receive_shadows: false },
+    };
+  }
+
+  const pose = cameraPose(doc);
+  const view = options.camera ?? pose;
+  const outputAspect = options.outputAspect ?? 16 / 9;
+  const camera = {
+    position: view.position,
+    target: view.target,
+    fov: Number(fittedFov(pose.focalMm, options.aspect, outputAspect).toFixed(4)),
+    near: activeCamera(doc)?.camera?.near ?? 0.02,
+    far: activeCamera(doc)?.camera?.far ?? 200,
+  };
+
+  const effects = shading === "path_trace" && quality === "final";
+  const post: Record<string, unknown> = {
+    tone_mapping: doc.post.tonemap === "agx" ? "agx" : "neutral",
+    exposure: Number((doc.post.exposure_ev - 0.8).toFixed(3)),
+    bloom: 0,
+    vignette: clay ? 0 : 0.14,
+    msaa: quality === "final" ? 4 : 1,
+  };
+  if (effects) {
+    post.bloom = 0.1;
+    post.bloom_threshold = 1.6;
+    post.grade = { contrast: 1.05, saturation: 1.05 };
+    const ao = doc.post.ao_enabled ? (doc.post.ao ?? 0) : 0;
+    if (ao > 0) post.ao = { strength: ao, radius: 0.25, contact_shadows: ao, contact_length: 0.2 };
+    if (pose.aperture <= 5.6 && !options.camera) {
+      const distance = Math.max(0.05, Math.hypot(...sub(view.position, view.target)));
+      post.dof = { aperture: pose.aperture, distance: Number(distance.toFixed(4)), max_blur: 0.012 };
+    }
+  }
+
+  const textures = Object.fromEntries(
+    [...usedTextures].filter((n) => library.textures[n]).map((n) => [n, library.textures[n]]),
+  );
+  return {
+    textures,
+    materials,
+    nodes,
+    camera,
+    environment: { background: { solid: clay ? "#2c2e33" : backdrop }, reflections: "studio" },
+    lighting: { lights, shadows: { softness: 2, strength: 0.9 } },
+    post,
+    timeline: { duration: 1, autoplay: false },
+  } as unknown as Scene;
+}

@@ -713,3 +713,42 @@ button.toggle-sw { padding: 0; }
   .titlebar { gap: 8px; padding: 0 10px; }
   .project-crumb .proj { max-width: 150px; }
 }
+
+/* Still and video export */
+.video-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+}
+
+.export-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.export-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.export-length {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: 10.5px;
+}
+
+.export-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.export-progress progress {
+  flex: 1;
+  accent-color: var(--brass);
+}

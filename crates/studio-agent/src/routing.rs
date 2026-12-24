@@ -61,6 +61,9 @@ pub struct ProviderConfig {
     /// Route the connection test calls. Some gateways list models without checking the key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_check_path: Option<String>,
+    /// Chat requests send `max_completion_tokens` and no `temperature`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_completion_tokens: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -94,6 +97,10 @@ pub struct RoleConfig {
     pub fallback: Vec<ModelRef>,
     pub temperature: f64,
     pub max_tokens: u32,
+    /// When set, a request may ask for fewer than `max_tokens` output tokens so that it
+    /// fits the turn budget, but never fewer than this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens_floor: Option<u32>,
     pub context_window: u32,
     pub turn_budget_usd: f64,
     pub verify_retry: bool,
@@ -126,9 +133,47 @@ pub struct Routing {
     /// Display names for model IDs.
     #[serde(default)]
     pub model_labels: BTreeMap<String, String>,
+    /// Models that reject `temperature`, so chat requests leave it out.
+    #[serde(default)]
+    pub models_without_temperature: Vec<String>,
+    /// `width:height` shapes the image models accept.
+    #[serde(default)]
+    pub image_aspect_ratios: Vec<String>,
     pub roles: BTreeMap<Role, RoleConfig>,
     pub budgets: Budgets,
     pub permissions: Permissions,
+}
+
+/// A role as a previous release shipped it, used to tell untouched choices from edits.
+#[derive(Debug, Clone, Deserialize)]
+struct Superseded {
+    provider: String,
+    model: String,
+    fallback: Vec<ModelRef>,
+    #[serde(default)]
+    max_tokens: Option<u32>,
+    #[serde(default)]
+    turn_budget_usd: Option<f64>,
+}
+
+fn superseded_roles() -> BTreeMap<Role, Superseded> {
+    #[derive(Deserialize)]
+    struct File {
+        superseded_roles: BTreeMap<Role, Superseded>,
+    }
+    serde_json::from_str::<File>(DEFAULT_ROUTING)
+        .expect("default routing parses")
+        .superseded_roles
+}
+
+fn superseded_turn_cap() -> f64 {
+    #[derive(Deserialize)]
+    struct File {
+        superseded_turn_cap_usd: f64,
+    }
+    serde_json::from_str::<File>(DEFAULT_ROUTING)
+        .expect("default routing parses")
+        .superseded_turn_cap_usd
 }
 
 /// Applied to models without a listed price, so budgets stay conservative.
@@ -140,9 +185,27 @@ impl Default for Routing {
     }
 }
 
+/// Words that ask for something new to be built, which needs the planner even when the
+/// prompt is short and has numbers in it.
+const BUILD_WORDS: [&str; 9] = [
+    "create",
+    "build",
+    "design",
+    "animate",
+    "ad",
+    "advert",
+    "commercial",
+    "video",
+    "scene",
+];
+
 /// Short numeric tweaks go to the fast patcher; open-ended requests go to the planner.
 pub fn role_for(prompt: &str) -> Role {
-    let tweak = prompt.len() <= 90 && prompt.chars().any(|c| c.is_ascii_digit());
+    let lower = prompt.to_lowercase();
+    let builds = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| BUILD_WORDS.contains(&word));
+    let tweak = !builds && prompt.len() <= 90 && prompt.chars().any(|c| c.is_ascii_digit());
     if tweak {
         Role::FastCoder
     } else {
@@ -182,6 +245,15 @@ impl Routing {
             self.add_asset_generation(&defaults);
         }
         self.add_request_options(&defaults);
+        if self.version < 4 {
+            self.add_scene_authoring(&defaults);
+        }
+        if self.version < 5 {
+            self.add_reasoning_headroom(&defaults);
+        }
+        if self.version < 6 {
+            self.raise_turn_budget(&defaults);
+        }
         self.version = defaults.version;
         self
     }
@@ -228,6 +300,95 @@ impl Routing {
         }
     }
 
+    /// Version 4: gateway chat models and their fallbacks. A role's fallbacks are
+    /// only replaced while they are the ones the previous release shipped.
+    fn add_scene_authoring(&mut self, defaults: &Self) {
+        for provider in &defaults.providers {
+            if let Some(saved) = self
+                .providers
+                .iter_mut()
+                .find(|p| p.id == provider.id && p.base_url == provider.base_url)
+            {
+                for model in &provider.models {
+                    if !saved.models.contains(model) {
+                        saved.models.push(model.clone());
+                    }
+                }
+                saved.max_completion_tokens = saved
+                    .max_completion_tokens
+                    .or(provider.max_completion_tokens);
+            }
+        }
+        for (model, price) in &defaults.pricing {
+            self.pricing.entry(model.clone()).or_insert(*price);
+        }
+        for (model, label) in &defaults.model_labels {
+            self.model_labels
+                .entry(model.clone())
+                .or_insert_with(|| label.clone());
+        }
+        for model in &defaults.models_without_temperature {
+            if !self.models_without_temperature.contains(model) {
+                self.models_without_temperature.push(model.clone());
+            }
+        }
+        for (role, old) in superseded_roles() {
+            let local = self
+                .roles
+                .get(&role)
+                .and_then(|c| self.provider(&c.provider))
+                .is_some_and(|p| !p.needs_key);
+            let (Some(saved), Some(current)) =
+                (self.roles.get_mut(&role), defaults.roles.get(&role))
+            else {
+                continue;
+            };
+            let primary = saved.provider == old.provider && saved.model == old.model;
+            // A role moved to a local model keeps its choice not to reach further.
+            if saved.fallback == old.fallback && (primary || !local) {
+                saved.fallback.clone_from(&current.fallback);
+            }
+        }
+    }
+
+    /// Version 5: room for reasoning planners and the image shapes list. A role's
+    /// output cap is only raised while it is the one the previous release shipped.
+    fn add_reasoning_headroom(&mut self, defaults: &Self) {
+        for (role, old) in superseded_roles() {
+            let (Some(saved), Some(current)) =
+                (self.roles.get_mut(&role), defaults.roles.get(&role))
+            else {
+                continue;
+            };
+            if old.max_tokens == Some(saved.max_tokens) {
+                saved.max_tokens = current.max_tokens;
+                saved.max_tokens_floor = saved.max_tokens_floor.or(current.max_tokens_floor);
+            }
+        }
+        if self.image_aspect_ratios.is_empty() {
+            self.image_aspect_ratios
+                .clone_from(&defaults.image_aspect_ratios);
+        }
+    }
+
+    /// Version 6: a larger turn budget for planning. A limit is only raised while it
+    /// is the one the previous release shipped.
+    fn raise_turn_budget(&mut self, defaults: &Self) {
+        for (role, old) in superseded_roles() {
+            let (Some(saved), Some(current)) =
+                (self.roles.get_mut(&role), defaults.roles.get(&role))
+            else {
+                continue;
+            };
+            if old.turn_budget_usd == Some(saved.turn_budget_usd) {
+                saved.turn_budget_usd = current.turn_budget_usd;
+            }
+        }
+        if self.budgets.turn_cap_usd == superseded_turn_cap() {
+            self.budgets.turn_cap_usd = defaults.budgets.turn_cap_usd;
+        }
+    }
+
     /// Version 3: request quirks of a shipped endpoint, filled where unset.
     fn add_request_options(&mut self, defaults: &Self) {
         for provider in &defaults.providers {
@@ -244,7 +405,11 @@ impl Routing {
     }
 
     pub fn price(&self, target: &ModelRef) -> [f64; 2] {
-        if target.provider == "ollama" {
+        // Endpoints that need no key run on this machine.
+        if self
+            .provider(&target.provider)
+            .is_some_and(|p| !p.needs_key)
+        {
             return [0.0, 0.0];
         }
         self.pricing
@@ -252,6 +417,19 @@ impl Routing {
             .or_else(|| self.pricing.get(&target.model))
             .copied()
             .unwrap_or(UNKNOWN_PRICE)
+    }
+
+    /// The most output tokens `usd` pays for after the input, or `None` when output is free.
+    pub fn affordable_output(&self, target: &ModelRef, input_tokens: u64, usd: f64) -> Option<u64> {
+        let [_, output] = self.price(target);
+        (output > 0.0).then(|| {
+            let left = usd - self.cost(target, input_tokens, 0);
+            (left.max(0.0) * 1.0e6 / output) as u64
+        })
+    }
+
+    pub fn temperature(&self, model: &str, configured: f64) -> Option<f64> {
+        (!self.models_without_temperature.iter().any(|m| m == model)).then_some(configured)
     }
 
     pub fn cost(&self, target: &ModelRef, input_tokens: u64, output_tokens: u64) -> f64 {
@@ -311,6 +489,10 @@ mod tests {
         assert_eq!(super::role_for("roughness 0.4"), super::Role::FastCoder);
         assert_eq!(
             super::role_for("make it feel like dusk"),
+            super::Role::Planner
+        );
+        assert_eq!(
+            super::role_for("create a 5 second ad for coke"),
             super::Role::Planner
         );
     }

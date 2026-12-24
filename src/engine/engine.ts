@@ -226,6 +226,10 @@ export class Studio {
     return this.doc;
   }
 
+  private pruneSelection() {
+    if (this.selection !== null && !this.doc.objects.some((o) => o.id === this.selection)) this.selection = null;
+  }
+
   snapshot(): Snapshot {
     return structuredClone({
       document: this.doc,
@@ -298,10 +302,12 @@ export class Studio {
         if (!merge) this.history.record(label, this.doc);
         this.doc = fork;
         this.coalesce = coalesce ?? null;
+        this.pruneSelection();
         return;
       }
     }
     this.coalesce = null;
+    this.pruneSelection();
   }
 
   private revert(turnId: string) {
@@ -328,6 +334,7 @@ export class Studio {
     this.doc = entry.doc;
     if (entry.mark) this.setStatus(entry.mark.id, entry.mark.before);
     this.coalesce = null;
+    this.pruneSelection();
     return entry.label;
   }
 
@@ -338,6 +345,7 @@ export class Studio {
     this.doc = entry.doc;
     if (entry.mark) this.setStatus(entry.mark.id, entry.mark.after);
     this.coalesce = null;
+    this.pruneSelection();
     return entry.label;
   }
 
@@ -406,6 +414,7 @@ export class Studio {
       this.history.record(turn.label, this.doc, { id: turn.id, before: "undone", after: "applied" });
       this.doc = fork;
       this.coalesce = null;
+      this.pruneSelection();
     }
     this.turns.push(turn);
     return structuredClone(turn);

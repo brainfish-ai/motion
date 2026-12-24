@@ -20,6 +20,7 @@ const PATHS = {
   skipFwd: '<path d="M18 5v14M6 6l9 6-9 6V6z"/>',
   download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h8a1.5 1.5 0 0 0 1.5-1.5L18.5 7M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/>',
   chevronDown: '<path d="M6.5 9.5l5.5 5 5.5-5"/>',
   chevronRight: '<path d="M9.5 6.5l5 5.5-5 5.5"/>',
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2"/>',

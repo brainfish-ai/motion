@@ -76,11 +76,33 @@ pub struct Modifier {
     pub params: BTreeMap<String, f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LightKind {
+    Directional,
+    Spot,
+    Point,
+    /// A softbox: wide, soft-edged and aimed at its target.
+    Area,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LightProps {
     /// Relative intensity, 1.0 is the rig default.
     pub intensity: f64,
     pub kelvin: f64,
+    /// Unset means `area`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<LightKind>,
+    /// `#rrggbb` that replaces the colour derived from `kelvin`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// Where the light points, in metres. Unset means the origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<[f64; 3]>,
+    /// Cone half-angle in degrees for spot lights.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -88,6 +110,130 @@ pub struct CameraProps {
     pub focal_mm: f64,
     pub aperture: f64,
     pub iso: f64,
+    /// Look-at point in metres. Unset means the camera's rotation aims it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub near: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub far: Option<f64>,
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+fn half() -> f64 {
+    0.5
+}
+
+fn quarter() -> f64 {
+    0.25
+}
+
+fn unit_box() -> [f64; 3] {
+    [1.0, 1.0, 1.0]
+}
+
+fn unit_plane() -> [f64; 2] {
+    [1.0, 1.0]
+}
+
+fn lathe_segments() -> u32 {
+    64
+}
+
+fn cyc_width() -> f64 {
+    12.0
+}
+
+fn cyc_depth() -> f64 {
+    9.0
+}
+
+fn cyc_height() -> f64 {
+    6.0
+}
+
+fn cyc_radius() -> f64 {
+    1.6
+}
+
+/// Real geometry drawn by the 3D viewport. Sizes are metres. Primitives are
+/// centred on the object's origin, `lathe` points are measured from it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Geometry {
+    Box {
+        #[serde(default = "unit_box")]
+        size: [f64; 3],
+    },
+    Sphere {
+        #[serde(default = "half")]
+        radius: f64,
+    },
+    Cylinder {
+        #[serde(default = "half")]
+        radius: f64,
+        #[serde(default = "one")]
+        height: f64,
+    },
+    Cone {
+        #[serde(default = "half")]
+        radius: f64,
+        #[serde(default = "one")]
+        height: f64,
+    },
+    Torus {
+        #[serde(default = "half")]
+        radius: f64,
+        #[serde(default = "quarter")]
+        tube: f64,
+    },
+    /// A horizontal sheet, `[width, depth]`.
+    Plane {
+        #[serde(default = "unit_plane")]
+        size: [f64; 2],
+    },
+    Capsule {
+        #[serde(default = "quarter")]
+        radius: f64,
+        #[serde(default = "one")]
+        length: f64,
+    },
+    /// A profile of `[radius, height]` points, bottom to top, revolved about Y.
+    Lathe {
+        points: Vec<[f64; 2]>,
+        #[serde(default = "lathe_segments")]
+        segments: u32,
+    },
+    /// A seamless studio floor that curves up into a back wall.
+    Cyclorama {
+        #[serde(default = "cyc_width")]
+        width: f64,
+        #[serde(default = "cyc_depth")]
+        depth: f64,
+        #[serde(default = "cyc_height")]
+        height: f64,
+        #[serde(default = "cyc_radius")]
+        radius: f64,
+    },
+}
+
+impl Geometry {
+    pub fn kind_name(&self) -> &'static str {
+        match self {
+            Self::Box { .. } => "box",
+            Self::Sphere { .. } => "sphere",
+            Self::Cylinder { .. } => "cylinder",
+            Self::Cone { .. } => "cone",
+            Self::Torus { .. } => "torus",
+            Self::Plane { .. } => "plane",
+            Self::Capsule { .. } => "capsule",
+            Self::Lathe { .. } => "lathe",
+            Self::Cyclorama { .. } => "cyclorama",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -124,6 +270,59 @@ pub struct SceneObject {
     /// Short name used in scene diffs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<Geometry>,
+    /// Part of a pre-rendered sample picture, so it cannot be moved on that picture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub baked: bool,
+}
+
+/// Image files under `assets/` bound to a material.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct TextureSet {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub albedo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<String>,
+    /// Multiplies `roughness`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub roughness: Option<String>,
+    /// Multiplies `metallic`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metallic: Option<String>,
+    /// A label laid over the albedo (or base colour) inside `decal_rect`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decal: Option<String>,
+}
+
+impl TextureSet {
+    pub const SLOTS: [&'static str; 5] = ["albedo", "normal", "roughness", "metallic", "decal"];
+
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn slot(&self, name: &str) -> Option<&String> {
+        match name {
+            "albedo" => self.albedo.as_ref(),
+            "normal" => self.normal.as_ref(),
+            "roughness" => self.roughness.as_ref(),
+            "metallic" => self.metallic.as_ref(),
+            "decal" => self.decal.as_ref(),
+            _ => None,
+        }
+    }
+
+    pub fn slot_mut(&mut self, name: &str) -> Option<&mut Option<String>> {
+        match name {
+            "albedo" => Some(&mut self.albedo),
+            "normal" => Some(&mut self.normal),
+            "roughness" => Some(&mut self.roughness),
+            "metallic" => Some(&mut self.metallic),
+            "decal" => Some(&mut self.decal),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -139,6 +338,25 @@ pub struct Material {
     pub bump: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearcoat: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clearcoat_roughness: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transmission: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ior: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emissive_intensity: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub textures: Option<TextureSet>,
+    /// `[u0, v0, u1, v1]` region the decal covers, v measured from the top of the image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decal_rect: Option<[f64; 4]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -166,10 +384,23 @@ pub struct RenderSettings {
     pub bounces: u32,
 }
 
+/// How a value travels from a keyframe to the next one. Unset means `ease_in_out`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Easing {
+    Linear,
+    EaseIn,
+    EaseOut,
+    EaseInOut,
+    Hold,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Keyframe {
     pub frame: f64,
     pub value: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub easing: Option<Easing>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -188,6 +419,39 @@ pub struct Timeline {
     #[serde(default)]
     pub markers: Vec<f64>,
     pub tracks: Vec<Track>,
+    /// Whether playback and export wrap around. Unset means `true`.
+    #[serde(default, rename = "loop", skip_serializing_if = "Option::is_none")]
+    pub looped: Option<bool>,
+}
+
+fn full_intensity() -> f64 {
+    1.0
+}
+
+/// The sky and backdrop around the subject.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Environment {
+    /// Equirectangular image under `assets/`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky_asset: Option<String>,
+    #[serde(default = "full_intensity")]
+    pub intensity: f64,
+    /// Degrees about Y.
+    #[serde(default)]
+    pub rotation: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cyclorama_color: Option<String>,
+}
+
+impl Default for Environment {
+    fn default() -> Self {
+        Self {
+            sky_asset: None,
+            intensity: 1.0,
+            rotation: 0.0,
+            cyclorama_color: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -262,4 +526,9 @@ pub struct Document {
     pub bindings: Vec<ScriptBinding>,
     /// Node graph layout, interpreted by the UI.
     pub graph: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<Environment>,
+    /// Camera the viewport and exports look through. Unset means the first camera.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_camera: Option<String>,
 }
