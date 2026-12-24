@@ -179,13 +179,24 @@ export function Segmented({ label, options, value, disabled, onChange }: Segment
   );
 }
 
-export function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange(on: boolean): void }) {
+export function Toggle({
+  on,
+  label,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  label: string;
+  disabled?: boolean;
+  onChange(on: boolean): void;
+}) {
   return (
     <button
       className={`toggle-sw${on ? "" : " off"}`}
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!on)}
     />
   );

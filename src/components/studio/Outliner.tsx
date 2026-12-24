@@ -31,7 +31,7 @@ function AddMenu() {
       }
     >
       <div className="add-menu">
-        {["Product", "Primitive", "Studio"].map((group) => (
+        {["Product", "Primitive", "2D & Motion", "Studio"].map((group) => (
           <div key={group}>
             <div className="popover-title">{group}</div>
             {SHAPES.filter((s) => s.group === group).map((shape) => (
@@ -57,7 +57,12 @@ function glyph(object: SceneObject): IconName {
       return "sun";
     case "camera":
       return "camera";
+    case "svg":
+      return "svg";
+    case "text":
+      return "type";
     case "mesh":
+      if (object.geometry?.type === "shape") return "shape";
       return object.modifiers?.length ? "cube" : "sphere";
   }
 }

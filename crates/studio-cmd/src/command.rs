@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use studio_db::{
-    Easing, Environment, Geometry, LightKind, Material, ModifierKind, SceneObject, Track,
+    ClipRect, Easing, Environment, Geometry, LightKind, Material, ModifierKind, Projection,
+    SceneObject, Shot, SvgProps, TextProps, Track,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -29,6 +30,7 @@ pub enum CameraParam {
     FocalMm,
     Aperture,
     Iso,
+    OrthoHeight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -84,12 +86,14 @@ pub struct MaterialFields {
     pub emissive: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive_intensity: Option<f64>,
-    /// Slot (`albedo`, `normal`, `roughness`, `metallic`, `decal`) to an `assets/` path.
-    /// `null` or an empty string unbinds the slot.
+    /// Slot (`albedo`, `normal`, `roughness`, `metallic`, `decal`) to an `assets/` path
+    /// (or a procedural gradient/pattern string for `albedo`). `null` or an empty string unbinds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub textures: Option<BTreeMap<String, Option<String>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decal_rect: Option<[f64; 4]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlit: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -184,9 +188,23 @@ pub enum Command {
         label: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
-        /// Without geometry the object is an empty group.
+        /// Without geometry/svg/text the object is an empty group.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         geometry: Option<Geometry>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        svg: Option<SvgProps>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<TextProps>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        layer: Option<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clip: Option<ClipRect>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        opacity: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(default, rename = "with", skip_serializing_if = "Option::is_none")]
+        with_overrides: Option<BTreeMap<String, Value>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         transform: Option<TransformPatch>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -216,6 +234,35 @@ pub enum Command {
     SetGeometry {
         id: String,
         geometry: Option<Geometry>,
+    },
+    SetSvg {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        svg: Option<SvgProps>,
+    },
+    SetText {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<TextProps>,
+    },
+    SetNode2d {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        layer: Option<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clip: Option<ClipRect>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        clear_clip: Option<bool>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        opacity: Option<f64>,
+        /// Empty string clears `color`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(default, rename = "with", skip_serializing_if = "Option::is_none")]
+        with_overrides: Option<BTreeMap<String, Value>>,
+    },
+    SetShots {
+        shots: Vec<Shot>,
     },
     AddMaterial {
         id: String,
@@ -288,6 +335,10 @@ pub enum Command {
         focal_mm: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         aperture: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        projection: Option<Projection>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ortho_height: Option<f64>,
     },
     /// Looks through a camera, optionally repositioning it first.
     SetActiveCamera {
@@ -307,6 +358,10 @@ pub enum Command {
         focal_mm: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         aperture: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        projection: Option<Projection>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ortho_height: Option<f64>,
     },
     RestoreObject {
         object: SceneObject,

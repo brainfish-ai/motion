@@ -183,7 +183,10 @@ pub fn list(dirs: &AssetDirs) -> Vec<String> {
             };
             if kind.is_dir() && depth < 3 {
                 walk(&entry.path(), &path, depth + 1, out);
-            } else if kind.is_file() && studio_cmd::asset_path(&path).is_ok() {
+            } else if kind.is_file()
+                && (studio_cmd::asset_path(&path).is_ok()
+                    || studio_cmd::svg_asset_path(&path).is_ok())
+            {
                 out.push(path);
             }
         }
@@ -195,10 +198,21 @@ pub fn list(dirs: &AssetDirs) -> Vec<String> {
     out
 }
 
-/// A saved asset as a data URL, for showing it in the app.
+/// A saved asset as a data URL, for showing it in the app or inlining SVG markup.
 pub fn preview_data_url(dirs: &AssetDirs, path: &str) -> Result<String, String> {
     let file = resolve(dirs, path)?;
     let bytes = fs::read(file).map_err(|_| format!("`{path}` does not exist"))?;
+    if studio_cmd::svg_asset_path(path).is_ok() {
+        let text =
+            std::str::from_utf8(&bytes).map_err(|_| format!("`{path}` is not valid UTF-8 SVG"))?;
+        if !text.contains("<svg") || !text.contains("</svg>") {
+            return Err(format!("`{path}` is not a valid SVG file"));
+        }
+        return Ok(data_url(&Image {
+            bytes,
+            mime: "image/svg+xml",
+        }));
+    }
     let mime = images::sniff(&bytes).ok_or_else(|| format!("`{path}` is not an image"))?;
     Ok(data_url(&Image { bytes, mime }))
 }

@@ -215,6 +215,7 @@ describe("lighting and materials", () => {
       textures: { normal_1: { src: "data:," } },
       materials: new Map([["wet", { normal: "normal_1" }]]),
       sky: null,
+      svgs: new Map<string, string>(),
       missing: [],
     };
     const materials = compileScene(doc, { aspect: 16 / 9, library }).materials as Record<string, Record<string, unknown>>;

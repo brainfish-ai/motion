@@ -4,6 +4,22 @@
 import { createPlayer, type PatchOp, type Player } from "@motion-sdk/core";
 import type { Scene } from "@motion-sdk/scene";
 
+type ValidatorBundle = { bundle?: { validate?: (json: string, finalDoc?: boolean) => string } };
+
+function validateWithPlayer(player: Player, scene: SceneRecord): string[] {
+  const run = (player as unknown as ValidatorBundle).bundle?.validate;
+  if (!run) return [];
+  try {
+    const raw = run(JSON.stringify(scene), false);
+    const parsed = JSON.parse(raw) as { issues?: { severity?: string; path?: string; message?: string }[] };
+    return (parsed.issues ?? [])
+      .filter((issue) => issue.severity === "error")
+      .map((issue) => (issue.path ? `${issue.path}: ${issue.message ?? "invalid scene"}` : (issue.message ?? "invalid scene")));
+  } catch {
+    return [];
+  }
+}
+
 /** Engine internals the on-demand loop needs; absent ones leave it drawing continuously. */
 interface Loop {
   raf?: number;
@@ -30,8 +46,17 @@ export function diffScene(before: SceneRecord, after: SceneRecord): PatchOp[] {
   for (const section of SECTIONS) {
     compare(`/${section}`, (before[section] ?? {}) as SceneRecord, (after[section] ?? {}) as SceneRecord, json);
   }
-  for (const key of ["camera", "environment", "lighting", "post"] as const) {
-    if (!json(before[key], after[key])) ops.push({ op: "replace", path: `/${key}`, value: after[key] } as PatchOp);
+  for (const key of ["camera", "environment", "lighting", "post", "timeline"] as const) {
+    if (!json(before[key], after[key])) {
+      if (after[key] === undefined) ops.push({ op: "remove", path: `/${key}` });
+      else if (before[key] === undefined) ops.push({ op: "add", path: `/${key}`, value: after[key] } as PatchOp);
+      else ops.push({ op: "replace", path: `/${key}`, value: after[key] } as PatchOp);
+    }
+  }
+  if (!json(before.shots, after.shots)) {
+    if (after.shots === undefined) ops.push({ op: "remove", path: "/shots" });
+    else if (before.shots === undefined) ops.push({ op: "add", path: "/shots", value: after.shots } as PatchOp);
+    else ops.push({ op: "replace", path: "/shots", value: after.shots } as PatchOp);
   }
   return ops;
 }
@@ -39,8 +64,8 @@ export function diffScene(before: SceneRecord, after: SceneRecord): PatchOp[] {
 /** Content the engine must fetch before a frame is complete. */
 export function assetsOf(scene: SceneRecord) {
   const all = Object.entries((scene.textures ?? {}) as Record<string, { src: string; size?: number }>);
-  // The engine draws gradients itself, so they never count as loaded.
-  const images = all.filter(([, texture]) => !/^(linear|radial)-gradient\(/.test(texture.src));
+  // The engine draws gradients and procedural patterns itself, so they never count as loaded.
+  const images = all.filter(([, texture]) => !/^(linear|radial)-gradient\(|^(paper|watercolor|bristle)\(/.test(texture.src));
   const textures = images.map(([name]) => name);
   const large = images.filter(([, texture]) => (texture.size ?? 0) > 1024).map(([name]) => name);
   const edge = Math.max(0, ...images.map(([, texture]) => texture.size ?? 0));
@@ -101,6 +126,7 @@ export class SceneRenderer {
         outdoor: false,
         splats: false,
         maxPixelRatio: options.maxPixelRatio ?? 1.5,
+        fontBase: `${import.meta.env.BASE_URL}fonts/`,
         onError: (message) => (renderer ? renderer.report(message) : options.onError?.(message)),
         onFrame: () => renderer?.onFrame(),
       });
@@ -113,7 +139,9 @@ export class SceneRenderer {
   }
 
   private report(message: string) {
-    this.errors++;
+    if (!/^could not load font/i.test(message)) {
+      this.errors++;
+    }
     this.onError?.(message);
   }
 
@@ -178,6 +206,13 @@ export class SceneRenderer {
     }
   }
 
+  /** Moves the engine timeline clock (seconds) and draws the updated frame. */
+  seek(seconds: number) {
+    if (this.destroyed) return;
+    this.player.seek(Math.max(0, seconds));
+    this.wake(2);
+  }
+
   /** Shows `scene`, patching only what changed. */
   update(scene: Scene) {
     if (this.destroyed) return;
@@ -186,6 +221,11 @@ export class SceneRenderer {
     const next = { ...given, textures: { ...(this.current.textures as SceneRecord), ...(given.textures as SceneRecord) } };
     const ops = diffScene(this.current, next);
     if (!ops.length) return;
+    const issues = validateWithPlayer(this.player, next);
+    if (issues.length) {
+      this.report(issues[0]);
+      return;
+    }
     this.current = next;
     this.track(next);
     this.player.patch(ops);

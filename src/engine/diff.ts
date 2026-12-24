@@ -60,12 +60,14 @@ function materialExtras(changes: Change[], prefix: string, old: Material, next: 
   ];
   for (const [name, a, b] of pairs) push(changes, `${prefix}.${name}`, maybe(a), maybe(b));
   push(changes, `${prefix}.emissive`, old.emissive ?? null, next.emissive ?? null);
+  push(changes, `${prefix}.unlit`, old.unlit == null ? null : String(old.unlit), next.unlit == null ? null : String(next.unlit));
   push(changes, `${prefix}.textures`, textures(old.textures), textures(next.textures));
   const rect = (r: number[] | undefined) => (r ? r.map((v) => fmt.num(v)).join(" ") : null);
   push(changes, `${prefix}.decalRect`, rect(old.decal_rect), rect(next.decal_rect));
 }
 
-const objectKind = (o: SceneObject) => o.geometry?.type ?? (o.light ? "light" : o.camera ? "camera" : "group");
+const objectKind = (o: SceneObject) =>
+  o.geometry?.type ?? (o.light ? "light" : o.camera ? "camera" : o.svg ? "svg" : o.text ? "text" : "group");
 
 function objectExtras(changes: Change[], key: string, old: SceneObject, next: SceneObject) {
   const a = old.geometry;
@@ -80,7 +82,26 @@ function objectExtras(changes: Change[], key: string, old: SceneObject, next: Sc
     push(changes, `${key}.color`, old.light.color ?? null, next.light.color ?? null);
     push(changes, `${key}.target`, vec(old.light.target), vec(next.light.target));
   }
-  if (old.camera && next.camera) push(changes, "camera.target", vec(old.camera.target), vec(next.camera.target));
+  if (old.camera && next.camera) {
+    push(changes, "camera.target", vec(old.camera.target), vec(next.camera.target));
+    push(changes, "camera.projection", old.camera.projection ?? null, next.camera.projection ?? null);
+    push(changes, "camera.orthoHeight", maybe(old.camera.ortho_height), maybe(next.camera.ortho_height));
+  }
+  if (JSON.stringify(old.svg ?? null) !== JSON.stringify(next.svg ?? null)) {
+    push(changes, `${key}.svg`, old.svg ? old.svg.src.slice(0, 40) : null, next.svg ? next.svg.src.slice(0, 40) : null);
+  }
+  if (JSON.stringify(old.text ?? null) !== JSON.stringify(next.text ?? null)) {
+    push(changes, `${key}.text`, old.text ? old.text.content : null, next.text ? next.text.content : null);
+  }
+  push(changes, `${key}.layer`, maybe(old.layer), maybe(next.layer));
+  push(changes, `${key}.opacity`, maybe(old.opacity), maybe(next.opacity));
+  push(changes, `${key}.color`, old.color ?? null, next.color ?? null);
+  if (JSON.stringify(old.clip ?? null) !== JSON.stringify(next.clip ?? null)) {
+    push(changes, `${key}.clip`, old.clip ? JSON.stringify(old.clip) : null, next.clip ? JSON.stringify(next.clip) : null);
+  }
+  if (JSON.stringify(old.with ?? null) !== JSON.stringify(next.with ?? null)) {
+    push(changes, `${key}.with`, old.with ? JSON.stringify(old.with) : null, next.with ? JSON.stringify(next.with) : null);
+  }
 }
 
 const sameGeometry = (a: SceneObject["geometry"], b: SceneObject["geometry"]) =>
@@ -135,6 +156,17 @@ function structural(out: SceneDiff, before: SceneDocument, after: SceneDocument)
     if (!b.tracks.some((t) => t.id === track.id)) push(changes, `${track.label}.keys`, keys(track), null);
   }
   emit(out, changes);
+
+  if (JSON.stringify(before.shots ?? null) !== JSON.stringify(after.shots ?? null)) {
+    const shotChanges: Change[] = [];
+    push(
+      shotChanges,
+      "shots",
+      before.shots ? `${before.shots.length} shots` : null,
+      after.shots ? `${after.shots.length} shots` : null,
+    );
+    emit(out, shotChanges);
+  }
 }
 
 function emit(diff: SceneDiff, changes: Change[]) {

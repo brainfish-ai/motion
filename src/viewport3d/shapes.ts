@@ -14,6 +14,11 @@ export type ShapeId =
   | "bottle"
   | "can"
   | "glass"
+  | "rect2d"
+  | "circle2d"
+  | "line2d"
+  | "text2d"
+  | "svg2d"
   | "area_light"
   | "spot_light"
   | "camera";
@@ -30,6 +35,11 @@ export const SHAPES: { id: ShapeId; label: string; group: string }[] = [
   { id: "torus", label: "Torus", group: "Primitive" },
   { id: "capsule", label: "Capsule", group: "Primitive" },
   { id: "plane", label: "Plane", group: "Primitive" },
+  { id: "rect2d", label: "Rounded rect", group: "2D & Motion" },
+  { id: "circle2d", label: "Circle", group: "2D & Motion" },
+  { id: "line2d", label: "Stroke line", group: "2D & Motion" },
+  { id: "text2d", label: "Kinetic text", group: "2D & Motion" },
+  { id: "svg2d", label: "SVG drawing", group: "2D & Motion" },
   { id: "area_light", label: "Area light", group: "Studio" },
   { id: "spot_light", label: "Spot light", group: "Studio" },
   { id: "camera", label: "Camera", group: "Studio" },
@@ -104,6 +114,57 @@ export function addShape(doc: SceneDocument, shape: ShapeId): { commands: Comman
       id,
       commands: [
         { type: "AddLight", id, label, kind: shape === "area_light" ? "area" : "spot", position: [1.3, 1.8, 1.2], target: aim },
+      ],
+    };
+  }
+  if (shape === "text2d") {
+    return {
+      id,
+      commands: [
+        {
+          type: "AddObject",
+          id,
+          label,
+          text: { content: "Motion Studio", font: "space_grotesk", size: 0.45, align: "center", animate_in: { preset: "fade_up", start: 0, stagger: 0.04 } },
+          color: "#f4f6fa",
+          layer: 20,
+          transform: { position: [0, 0, 0] },
+        },
+      ],
+    };
+  }
+  if (shape === "svg2d") {
+    return {
+      id,
+      commands: [
+        {
+          type: "AddObject",
+          id,
+          label,
+          svg: {
+            src: '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><circle id="ring" cx="60" cy="60" r="44" fill="none" stroke="#38bdf8" stroke-width="6"/><polygon id="mark" points="60,28 88,78 32,78" fill="#f59e0b"/></svg>',
+            width: 1.6,
+          },
+          layer: 10,
+          transform: { position: [0, 0, 0] },
+        },
+      ],
+    };
+  }
+  if (shape === "rect2d" || shape === "circle2d" || shape === "line2d") {
+    const materialIds = new Set(doc.materials.map((m) => m.id));
+    const material = freeId(materialIds, `${shape}_mat`);
+    const geometry: Geometry =
+      shape === "rect2d"
+        ? { type: "shape", rect: [1.8, 1.0], radius: 0.14 }
+        : shape === "circle2d"
+          ? { type: "shape", circle: 0.55 }
+          : { type: "shape", line: [[-1.0, 0], [1.0, 0]], stroke: 0.06, round: true, trim: [0, 1] };
+    return {
+      id,
+      commands: [
+        { type: "AddMaterial", id: material, label: `${title(id)} material`, base_color: shape === "line2d" ? "#38bdf8" : "#6366f1", unlit: true },
+        { type: "AddObject", id, label, geometry, material_id: material, layer: 5, transform: { position: [0, 0, 0] } },
       ],
     };
   }

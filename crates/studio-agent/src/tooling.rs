@@ -21,7 +21,7 @@ const INSPECT_CLOSE: &str = "</motion_inspect>";
 const NOTES_OPEN: &str = "<motion_notes>";
 const NOTES_CLOSE: &str = "</motion_notes>";
 
-const OP_TYPES: [&str; 27] = [
+const OP_TYPES: [&str; 31] = [
     "SetMaterialParam",
     "SetTransform",
     "MoveLight",
@@ -36,6 +36,10 @@ const OP_TYPES: [&str; 27] = [
     "AddObject",
     "DeleteObject",
     "SetGeometry",
+    "SetSvg",
+    "SetText",
+    "SetNode2d",
+    "SetShots",
     "AddMaterial",
     "UpdateMaterial",
     "DeleteMaterial",
@@ -56,15 +60,50 @@ pub fn tool_spec() -> ToolSpec {
     let vector = json!({"type": "array", "items": {"type": "number"}});
     let text = json!({"type": "string"});
     let flag = json!({"type": "boolean"});
+    let pts2 = json!({"type": "array", "items": vector});
     let geometry = json!({"type": "object", "required": ["type"], "properties": {
-        "type": {"type": "string", "enum": ["box", "sphere", "cylinder", "cone", "torus", "plane", "capsule", "lathe", "cyclorama"]},
+        "type": {"type": "string", "enum": ["box", "sphere", "cylinder", "cone", "torus", "plane", "capsule", "lathe", "cyclorama", "shape"]},
         "size": vector, "radius": number, "height": number, "tube": number, "length": number,
         "points": {"type": "array", "items": vector, "description": "Lathe profile [radius, height] bottom to top"},
         "segments": number, "width": number, "depth": number,
+        "rect": vector, "circle": number, "ellipse": vector,
+        "polygon": pts2, "bezier": pts2, "line": pts2,
+        "closed": flag, "smooth": flag, "stroke": number, "round": flag,
+        "trim": vector, "contours": {"type": "array", "items": pts2}, "evenodd": flag,
+        "morph": {"type": "array", "items": pts2},
+        "taper": vector, "pressure": vector, "wobble": number, "seed": number,
     }});
+    let svg = json!({"type": "object", "required": ["src"], "properties": {
+        "src": {"type": "string", "description": "Inline <svg>...</svg> markup or assets/*.svg path"},
+        "width": number, "anchor": vector, "material": text,
+        "bones": {"type": "object"}, "morph": {"type": "object", "description": "Map part id to array of target part ids in the same SVG; put hidden morph targets inside <defs> so they do not also render"},
+    }});
+    let text_spec = json!({"type": "object", "required": ["content"], "properties": {
+        "content": text,
+        "font": {"type": "string", "enum": ["inter", "inter_bold", "space_grotesk", "jetbrains_mono", "playfair_display", "display_black"]},
+        "size": number, "max_width": number,
+        "align": {"type": "string", "enum": ["left", "center", "right"]},
+        "depth": number, "letter_spacing": number, "material": text,
+        "stroke": {"type": "object", "properties": {"color": text, "width": number}},
+        "animate_in": {"type": "object", "required": ["preset"], "properties": {
+            "preset": {"type": "string", "enum": ["typewriter", "fade_up", "pop_in", "blur_in", "split_flip", "flip_in", "drop_in", "spin_in", "tumble_in"]},
+            "start": number, "stagger": number,
+        }},
+        "dynamic": {"type": "object", "description": "One of {counter}, {scramble}, or {swap}"},
+    }});
+    let clip = json!({"type": "object", "required": ["rect"], "properties": {
+        "rect": vector, "radius": number, "offset": vector,
+    }});
+    let shots = json!({"type": "array", "items": {"type": "object", "required": ["duration"], "properties": {
+        "name": text, "duration": number,
+        "camera": {"type": "object"}, "to": {"type": "object"},
+        "easing": {"type": "string", "description": "Easing name such as linear, ease_in, ease_out, ease_in_out, ease_in_cubic, ease_out_cubic, ease_in_out_cubic, ease_out_back or spring_snappy"},
+        "transition": {"type": "object", "description": "One of {flash}, {fade}, {wipe}, or {whip}"},
+        "motion_blur": {"type": "object", "properties": {"samples": number, "shutter": number}, "description": "samples 2..64, shutter 0..1"},
+    }}});
     let textures = json!({"type": "object", "properties": {
         "albedo": text, "normal": text, "roughness": text, "metallic": text, "decal": text,
-    }, "description": "assets/ paths; an empty string unbinds"});
+    }, "description": "assets/ paths; albedo also accepts linear-gradient(90deg, #0a84ff, #ffffff00 80%), radial-gradient(at 50% 50%, #fff, #0a84ff), paper(0.2), watercolor(0.35, 7) or bristle(0.5) (amount 0..1, optional whole-number seed); an empty string unbinds"});
     let mut properties = json!({
         "type": {"type": "string", "enum": OP_TYPES},
         "material": text, "object": text, "light": text, "camera": text,
@@ -80,17 +119,23 @@ pub fn tool_spec() -> ToolSpec {
     let extras = [
         json!({
             "id": text, "label": text, "parent": text, "object_id": text, "material_id": text,
-            "geometry": geometry,
+            "geometry": geometry, "svg": svg, "text": text_spec,
+            "layer": number, "clip": clip, "clear_clip": flag,
+            "with": {"type": "object", "description": "Map SVG element id to node override fields, e.g. {\"part_id\": {\"visible\": false}}"},
+            "shots": shots,
             "transform": {"type": "object", "properties": {"position": vector, "rotation": vector, "scale": vector}},
         }),
         json!({
             "base_color": text, "metallic": number, "roughness": number, "clearcoat": number,
             "clearcoat_roughness": number, "transmission": number, "ior": number, "opacity": number,
             "emissive": text, "emissive_intensity": number, "textures": textures, "decal_rect": vector,
+            "unlit": flag,
         }),
         json!({
             "target": vector, "kelvin": number, "color": text, "intensity": number,
             "angle": number, "focal_mm": number, "aperture": number,
+            "projection": {"type": "string", "enum": ["perspective", "orthographic"]},
+            "ortho_height": number,
             "sky_asset": text, "env_intensity": number, "env_rotation": number, "cyclorama_color": text,
         }),
         json!({
@@ -334,37 +379,55 @@ pub fn has_edits(mode: ToolMode, response: &ChatResponse) -> bool {
 const AUTHORING: &str = "Units are metres with y up; the floor is y=0. Build what the request \
 needs from these ops:
 - AddMaterial/UpdateMaterial: id, label, base_color, roughness, metallic, clearcoat, \
-clearcoat_roughness, transmission, ior, opacity, emissive, emissive_intensity (all 0..1 except \
-ior 1..3 and emissive_intensity), textures {albedo, normal, roughness, metallic, decal} with \
-assets/ paths, decal_rect [u0,v0,u1,v1] (where a label wraps; u=0.5 faces +z, v=0 is the top). \
+clearcoat_roughness, transmission, ior, opacity, unlit (true for flat 2D graphics), emissive, \
+emissive_intensity (all 0..1 except ior 1..3 and emissive_intensity), textures {albedo, normal, \
+roughness, metallic, decal} with assets/ paths (albedo also accepts linear-gradient(...), \
+radial-gradient(...), paper(...), watercolor(...), bristle(...)), decal_rect [u0,v0,u1,v1]. \
 Maps multiply the scalar, so set metallic 1 with a metallic map.
-- AddObject: id, label, parent, material_id, transform {position, rotation (degrees), scale}, \
-geometry {type: box|sphere|cylinder|cone|torus|plane|capsule|lathe|cyclorama, ...}. Primitives \
-are centred on the object position. Use lathe with points [[radius, height], ...] bottom to top, \
-starting and ending at radius 0, for bottles, cans, glasses and caps. SetGeometry, DeleteObject, \
+- AddObject: id, label, parent, material_id, layer (-1000..1000), clip {rect [w,h], radius, \
+offset [x,y]}, opacity (0..1), color (#rrggbb), with {partId: {...}}, transform {position, \
+rotation (degrees), scale}, and one of: geometry {type: box|sphere|cylinder|cone|torus|plane|\
+capsule|lathe|cyclorama|shape, ...}, svg {src (inline <svg>...</svg> or assets/*.svg), width, \
+anchor, material, bones, morph {partId: [targetPartId]}}, or text {content, font \
+inter|inter_bold|space_grotesk|jetbrains_mono|playfair_display|display_black, size, max_width, \
+align left|center|right, depth, letter_spacing, material, stroke {color, width}, animate_in \
+{preset typewriter|fade_up|pop_in|blur_in|split_flip|flip_in|drop_in|spin_in|tumble_in, start, \
+stagger}, dynamic {counter|scramble|swap}}. For shape geometry supply one of rect, circle, \
+ellipse, polygon, bezier or line, plus optional radius, smooth, stroke, round, trim [start, end], \
+contours, evenodd, morph, taper, pressure, wobble, seed. Note: html nodes are not supported by \
+the installed 0.8.0 runtime. SetGeometry, SetSvg, SetText, SetNode2d, DeleteObject, \
 AssignMaterial {object_id, material_id}.
 - AddLight: id, kind directional|spot|point|area, position, target, kelvin or color, intensity 0..10. \
 SetLight {id, kind, target, color, angle} re-aims or restyles one. RemoveLight.
-- AddCamera/SetActiveCamera: id, position, target, focal_mm (50..100 for products), aperture (f-number).
+- AddCamera/SetActiveCamera: id, position, target, focal_mm (50..100 for products), aperture \
+(f-number), projection perspective|orthographic, ortho_height (for 2D scenes).
 - SetEnvironment: sky_asset (equirectangular assets/ image), env_intensity, env_rotation, \
 cyclorama_color.
-- SetTimeline: fps, frames, loop, markers. SetKeyframe: object_id, property, frame, value, easing \
-linear|ease_in|ease_out|ease_in_out|hold. Properties: pos.x/y/z, rot.x/y/z, scale, \
-cam.pos.x/y/z, cam.target.x/y/z, cam.focal_mm, light.intensity, light.kelvin, material.roughness, \
-material.metallic, material.opacity, material.emissive_intensity. DeleteKeyframe {track_id, frame}.
+- SetShots {shots: [{name, duration, camera, to, easing, transition {flash|fade|wipe|whip}, \
+motion_blur {samples, shutter}}]}. (dissolve and dip are not in the 0.8.0 runtime.)
+- SetTimeline: fps, frames, loop, markers. SetKeyframe: object_id (or svgId#partId for SVG parts), \
+property, frame, value, easing linear|ease_in|ease_out|ease_in_out|hold. Properties: pos.x/y/z, \
+rot.x/y/z, rotation.z, scale, opacity, trim_start, trim_end, morph, bend, cam.pos.x/y/z, \
+cam.target.x/y/z, cam.focal_mm, cam.ortho_height, light.intensity, light.kelvin, \
+material.roughness, material.metallic, material.opacity, material.emissive_intensity. \
+DeleteKeyframe {track_id, frame}.
 - SetTransform {object, position, rotation, scale} with at least one of the last three. MoveLight \
 {light, position}. A place is always called position.
 - SetLightParam {light, param: intensity|kelvin, value}. SetCameraParam {camera, param: \
-focal_mm|aperture|iso, value}. SetMaterialParam {material, param: \
+focal_mm|aperture|iso|ortho_height, value}. SetMaterialParam {material, param: \
 roughness|metallic|anisotropy|bump|base_color, value}.
 - AddModifier {object, kind: bevel|radial_knurl|subdivision|mirror|array}. RemoveModifier {object, \
 modifier}. SetModifierParam {object, modifier, param, value}. SetModifierEnabled {object, \
 modifier, enabled}.
 - SetVisibility {object, visible}. SetPostParam {param: ao|ao_enabled|exposure_ev, value}.
-For a product ad: a hero product on the cyclorama at real proportions (about 0.6 to 1 m tall), \
-a few generated maps, key and rim lights, an animated camera move over 4 to 6 seconds, and the \
-camera framing the whole product. Refer to existing ids from the scene snapshot; new ids use \
-letters, digits, _ and -.";
+For a 2D/SVG motion-graphics piece: use an orthographic camera (projection: orthographic, \
+ortho_height: 4.5 to 6), unlit materials with flat colours or CSS gradients, explicit layer \
+values, vector shapes with trim_end draw-on tracks, kinetic text with animate_in, SVG artwork \
+with node#part tracks, rounded-rect clip masks for reveals, and shots with flash/fade/wipe/whip \
+transitions. For a product ad: a hero product on the cyclorama at real proportions (about 0.6 to \
+1 m tall), a few generated maps, key and rim lights, an animated camera move over 4 to 6 seconds, \
+and the camera framing the whole product. Refer to existing ids from the scene snapshot; new ids \
+use letters, digits, _ and -.";
 
 pub fn instructions(mode: ToolMode, main_script: &str) -> String {
     let ops = format!("Operation types: {}. {AUTHORING}", OP_TYPES.join(", "));
@@ -393,7 +456,7 @@ pub struct Parsed {
     pub done: bool,
 }
 
-const NUMBER_FIELDS: [&str; 24] = [
+const NUMBER_FIELDS: [&str; 36] = [
     "roughness",
     "metallic",
     "clearcoat",
@@ -407,6 +470,7 @@ const NUMBER_FIELDS: [&str; 24] = [
     "angle",
     "focal_mm",
     "aperture",
+    "ortho_height",
     "frame",
     "fps",
     "frames",
@@ -418,9 +482,32 @@ const NUMBER_FIELDS: [&str; 24] = [
     "width",
     "depth",
     "rotation",
+    "layer",
+    "size",
+    "circle",
+    "max_width",
+    "letter_spacing",
+    "stagger",
+    "shutter",
+    "stroke",
+    "wobble",
+    "seed",
+    "duration",
 ];
-const INTEGER_FIELDS: [&str; 3] = ["fps", "frames", "segments"];
-const BOOL_FIELDS: [&str; 4] = ["visible", "locked", "loop", "enabled"];
+const INTEGER_FIELDS: [&str; 5] = ["fps", "frames", "segments", "seed", "samples"];
+const SIGNED_INTEGER_FIELDS: [&str; 1] = ["layer"];
+const BOOL_FIELDS: [&str; 10] = [
+    "visible",
+    "locked",
+    "loop",
+    "enabled",
+    "unlit",
+    "closed",
+    "smooth",
+    "round",
+    "evenodd",
+    "clear_clip",
+];
 
 /// Models often quote numbers and booleans, so known fields are read either way.
 fn loosen(value: &mut Value) {
@@ -437,6 +524,11 @@ fn loosen(value: &mut Value) {
                     && let Some(n) = field.as_f64().filter(|n| n.fract() == 0.0 && *n >= 0.0)
                 {
                     *field = json!(n as u64);
+                }
+                if SIGNED_INTEGER_FIELDS.contains(&key)
+                    && let Some(n) = field.as_f64().filter(|n| n.fract() == 0.0)
+                {
+                    *field = json!(n as i64);
                 }
                 if BOOL_FIELDS.contains(&key)
                     && let Some(b) = field.as_str().and_then(|t| t.parse::<bool>().ok())
@@ -509,12 +601,33 @@ fn command(op: Value) -> Result<Command, String> {
 fn would_be_ignored(op: &Value) -> Option<&'static str> {
     let has = |key: &str| !op[key].is_null();
     let placed = has("position") || has("pos");
+    if has("html") {
+        return Some(
+            "`html` nodes are not supported by the installed @motion-sdk/core 0.8.0 webgl WASM runtime",
+        );
+    }
+    if op["svg"].is_object() && !op["svg"]["with"].is_null() {
+        return Some("put `with` overrides on the object itself, not inside `svg`");
+    }
     match op["type"].as_str()? {
         "SetTransform" if !placed && !has("rotation") && !has("scale") => {
             Some("give `position`, `rotation` or `scale` next to `object`")
         }
         "SetLight" if placed => {
             Some("SetLight cannot move a light; use MoveLight {light, position}")
+        }
+        "SetShots" => {
+            if let Some(shots) = op["shots"].as_array() {
+                for shot in shots {
+                    let tr = &shot["transition"];
+                    if tr.is_object() && (!tr["dissolve"].is_null() || !tr["dip"].is_null()) {
+                        return Some(
+                            "shot transitions `dissolve` and `dip` are not supported by @motion-sdk/core 0.8.0 webgl WASM; use flash, fade, wipe or whip",
+                        );
+                    }
+                }
+            }
+            None
         }
         _ => None,
     }
@@ -660,6 +773,75 @@ mod tests {
         assert_eq!(added["transform"]["position"], json!([0.0, 1.0, 0.0]));
         assert_eq!(added["transform"]["rotation"], json!([0.0, 90.0, 0.0]));
         assert_eq!(added["transform"]["scale"], json!([2.0, 2.0, 2.0]));
+    }
+
+    #[test]
+    fn parses_svg_text_node2d_and_shots_ops() {
+        let svg_cmd = edit(json!({
+            "type": "SetSvg",
+            "id": "badge",
+            "svg": {"src": "<svg viewBox=\"0 0 10 10\"></svg>", "width": 2.0}
+        }))
+        .unwrap();
+        assert_eq!(svg_cmd["type"], "SetSvg");
+
+        let text_cmd = edit(json!({
+            "type": "SetText",
+            "id": "title",
+            "text": {"content": "Hello 2D", "font": "space_grotesk", "size": 0.6}
+        }))
+        .unwrap();
+        assert_eq!(text_cmd["type"], "SetText");
+
+        let node2d_cmd = edit(json!({
+            "type": "SetNode2d",
+            "id": "title",
+            "layer": 10,
+            "opacity": 0.85,
+            "clip": {"rect": [3.0, 1.5], "radius": 0.1}
+        }))
+        .unwrap();
+        assert_eq!(node2d_cmd["type"], "SetNode2d");
+
+        let shots_cmd = edit(json!({
+            "type": "SetShots",
+            "shots": [{"name": "Open", "duration": 2.0, "transition": {"wipe": {"duration": 0.4}}}]
+        }))
+        .unwrap();
+        assert_eq!(shots_cmd["type"], "SetShots");
+    }
+
+    #[test]
+    fn rejects_unsupported_080_fields_with_readable_errors() {
+        let html_err = edit(json!({
+            "type": "AddObject",
+            "id": "card",
+            "html": "<div>nope</div>"
+        }))
+        .unwrap_err();
+        assert!(html_err.contains("html"), "{html_err}");
+        assert!(html_err.contains("0.8.0"), "{html_err}");
+
+        let with_err = edit(json!({
+            "type": "SetSvg",
+            "id": "badge",
+            "svg": {"src": "<svg></svg>", "with": {"opacity": 0.5}}
+        }))
+        .unwrap_err();
+        assert!(with_err.contains("with"), "{with_err}");
+
+        for variant in ["dissolve", "dip"] {
+            let tr_err = edit(json!({
+                "type": "SetShots",
+                "shots": [{"name": "A", "duration": 1.0, "transition": {variant: {"duration": 0.3}}}]
+            }))
+            .unwrap_err();
+            assert!(
+                tr_err.contains("dissolve") || tr_err.contains("dip"),
+                "{tr_err}"
+            );
+            assert!(tr_err.contains("flash, fade, wipe or whip"), "{tr_err}");
+        }
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // Camera maths shared by the renderer, picking and overlays.
 
 import { eulerDeg, mat4Mul, scaling, translation, xformPoint, type M4 } from "@motion-sdk/scene/model";
-import type { SceneDocument, SceneObject, Vec3 } from "../engine/types";
+import type { Projection, SceneDocument, SceneObject, Vec3 } from "../engine/types";
 
 /** Full-frame sensor width in millimetres; the height follows the picture's shape. */
 export const SENSOR_MM = 36;
@@ -73,6 +73,8 @@ export interface Pose {
   target: Vec3;
   focalMm: number;
   aperture: number;
+  projection?: Projection;
+  orthoHeight?: number;
 }
 
 /** Where the active camera is and what it looks at. */
@@ -87,7 +89,14 @@ export function cameraPose(doc: SceneDocument): Pose {
     const direction = normalize(sub(ahead, position));
     target = add(position, scale(direction, Math.max(0.5, length(position))));
   }
-  return { position, target, focalMm: camera.camera.focal_mm, aperture: camera.camera.aperture };
+  return {
+    position,
+    target,
+    focalMm: camera.camera.focal_mm,
+    aperture: camera.camera.aperture,
+    projection: camera.camera.projection,
+    orthoHeight: camera.camera.ortho_height,
+  };
 }
 
 export interface View {
@@ -97,6 +106,8 @@ export interface View {
   fov: number;
   width: number;
   height: number;
+  projection?: Projection;
+  orthoHeight?: number;
 }
 
 function basis(view: View) {
@@ -111,6 +122,13 @@ export function project(view: View, point: Vec3): [number, number] | null {
   const { forward, right, up } = basis(view);
   const d = sub(point, view.position);
   const depth = dot(d, forward);
+  if (view.projection === "orthographic") {
+    const halfH = (view.orthoHeight ?? 4.5) / 2;
+    const halfW = halfH * (view.width / view.height);
+    const x = dot(d, right) / halfW;
+    const y = dot(d, up) / halfH;
+    return [((x + 1) / 2) * view.width, ((1 - y) / 2) * view.height];
+  }
   if (depth <= 0.01) return null;
   const half = Math.tan((view.fov * Math.PI) / 360);
   const x = dot(d, right) / (depth * half * (view.width / view.height));
@@ -121,9 +139,15 @@ export function project(view: View, point: Vec3): [number, number] | null {
 /** The world ray through a viewport pixel. */
 export function ray(view: View, px: number, py: number): { origin: Vec3; direction: Vec3 } {
   const { forward, right, up } = basis(view);
-  const half = Math.tan((view.fov * Math.PI) / 360);
   const x = (px / view.width) * 2 - 1;
   const y = 1 - (py / view.height) * 2;
+  if (view.projection === "orthographic") {
+    const halfH = (view.orthoHeight ?? 4.5) / 2;
+    const halfW = halfH * (view.width / view.height);
+    const origin = add(view.position, add(scale(right, x * halfW), scale(up, y * halfH)));
+    return { origin, direction: forward };
+  }
+  const half = Math.tan((view.fov * Math.PI) / 360);
   const direction = add(forward, add(scale(right, x * half * (view.width / view.height)), scale(up, y * half)));
   return { origin: view.position, direction: normalize(direction) };
 }
@@ -162,7 +186,10 @@ export function orbit(pose: { position: Vec3; target: Vec3 }, yaw: number, pitch
 
 export function pan(view: View, dx: number, dy: number): { position: Vec3; target: Vec3 } {
   const { right, up } = basis(view);
-  const perPixel = (2 * length(sub(view.position, view.target)) * Math.tan((view.fov * Math.PI) / 360)) / view.height;
+  const perPixel =
+    view.projection === "orthographic"
+      ? (view.orthoHeight ?? 4.5) / view.height
+      : (2 * length(sub(view.position, view.target)) * Math.tan((view.fov * Math.PI) / 360)) / view.height;
   const shift = add(scale(right, -dx * perPixel), scale(up, dy * perPixel));
   return { position: add(view.position, shift), target: add(view.target, shift) };
 }

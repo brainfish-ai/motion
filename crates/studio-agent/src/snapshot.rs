@@ -67,6 +67,13 @@ pub fn scene(store: &SceneStore, selection: Option<&str>, assets: &[String]) -> 
                 json!({
                     "kind": object.kind,
                     "geometry": object.geometry,
+                    "svg": object.svg,
+                    "text": object.text,
+                    "layer": object.layer,
+                    "clip": object.clip,
+                    "opacity": object.opacity,
+                    "color": object.color,
+                    "with": object.with_overrides,
                     "material": object.material,
                     "size_mm": object.size_mm,
                     "modifiers": (!object.modifiers.is_empty()).then_some(&object.modifiers),
@@ -105,6 +112,7 @@ pub fn scene(store: &SceneStore, selection: Option<&str>, assets: &[String]) -> 
             "loop": doc.timeline.looped.unwrap_or(true),
             "tracks": tracks,
         },
+        "shots": (!doc.shots.is_empty()).then_some(&doc.shots),
         "assets": assets,
     }))
     .to_string()
@@ -137,6 +145,38 @@ fn half_size(object: &SceneObject) -> Option<[f64; 3]> {
         }
         // The backdrop would swallow the bounds of everything on it.
         Some(Geometry::Cyclorama { .. }) => return None,
+        Some(Geometry::Shape(shape)) => {
+            if let Some([w, h]) = shape.rect {
+                [w / 2.0, h / 2.0, 0.05]
+            } else if let Some(r) = shape.circle {
+                [r, r, 0.05]
+            } else if let Some([rx, ry]) = shape.ellipse {
+                [rx, ry, 0.05]
+            } else if let Some(pts) = shape
+                .polygon
+                .as_deref()
+                .or(shape.bezier.as_deref())
+                .or(shape.line.as_deref())
+            {
+                let max_x = pts.iter().map(|p| p[0].abs()).fold(0.05, f64::max);
+                let max_y = pts.iter().map(|p| p[1].abs()).fold(0.05, f64::max);
+                [max_x, max_y, 0.05]
+            } else {
+                [0.5, 0.5, 0.05]
+            }
+        }
+        None if object.svg.is_some() => {
+            let w = object.svg.as_ref().and_then(|s| s.width).unwrap_or(2.0);
+            [w / 2.0, w / 2.0, 0.05]
+        }
+        None if object.text.is_some() => {
+            let t = object.text.as_ref().unwrap();
+            let size = t.size.unwrap_or(0.5);
+            let w = t
+                .max_width
+                .unwrap_or((t.content.chars().count().max(1) as f64) * size * 0.55);
+            [w / 2.0, size * 0.75, t.depth.unwrap_or(0.05) / 2.0]
+        }
         None => {
             let size = object.size_mm?;
             [
@@ -234,6 +274,7 @@ pub fn compact_scene(store: &SceneStore, selection: Option<&str>, assets: &[Stri
         "active_camera": active_camera(store),
         "exposure_ev": doc.post.exposure_ev,
         "timeline": {"fps": doc.timeline.fps, "frames": doc.timeline.frames},
+        "shots": doc.shots.len(),
         "sky_asset": doc.environment.as_ref().and_then(|e| e.sky_asset.clone()),
     }))
     .to_string()
@@ -322,6 +363,7 @@ pub fn inspect(store: &SceneStore, assets: &[String], query: &Value, max_chars: 
             "environment": doc.environment, "post": doc.post, "render": doc.render,
             "timeline": {"fps": doc.timeline.fps, "frames": doc.timeline.frames,
                          "loop": doc.timeline.looped, "markers": doc.timeline.markers},
+            "shots": (!doc.shots.is_empty()).then_some(&doc.shots),
             "active_camera": active_camera(store),
         })));
     }

@@ -52,6 +52,9 @@ const PATHS = {
   terminal: '<path d="M5 7l5 5-5 5M12 17h7"/>',
   zap: '<path d="M13 2.5L4.5 13.5h6.5l-1 8 8.5-11h-6.5l1-8z"/>',
   checkCircle: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.3 2.3 4.7-4.7"/>',
+  type: '<path d="M5 6h14M12 6v13M8.5 19h7"/>',
+  shape: '<rect x="3.5" y="4.5" width="11" height="11" rx="2"/><circle cx="16.5" cy="15.5" r="4.5"/>',
+  svg: '<path d="M4 17C8 5 16 19 20 7"/><circle cx="4" cy="17" r="1.8"/><circle cx="20" cy="7" r="1.8"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

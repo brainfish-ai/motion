@@ -241,7 +241,11 @@ fn touched(scene: &SceneStore, inverse: &[Command], out: &mut Touched) {
             Command::AssignMaterial { object_id, .. } => {
                 out.mark(group_of(scene, object_id), object_id, Changed);
             }
-            Command::SetGeometry { id, .. } => out.mark("objects", id, Changed),
+            Command::SetGeometry { id, .. }
+            | Command::SetSvg { id, .. }
+            | Command::SetText { id, .. }
+            | Command::SetNode2d { id, .. } => out.mark("objects", id, Changed),
+            Command::SetShots { .. } => out.mark("scene settings", "shots", Changed),
             Command::MoveLight { light, .. } | Command::SetLightParam { light, .. } => {
                 out.mark("lights", light, Changed);
             }

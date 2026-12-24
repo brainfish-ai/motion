@@ -2,7 +2,7 @@
 
 export type Vec3 = [number, number, number];
 
-export type ObjectKind = "root" | "group" | "mesh" | "floor" | "light" | "camera";
+export type ObjectKind = "root" | "group" | "mesh" | "floor" | "light" | "camera" | "svg" | "text";
 export type ModifierKind = "bevel" | "radial_knurl" | "subdivision" | "mirror" | "array";
 /** `path_trace` is the saved name of the final raster mode; it predates the honest label. */
 export type Shading = "solid" | "lit" | "path_trace";
@@ -24,6 +24,148 @@ export interface Modifier {
 export type LightKind = "directional" | "spot" | "point" | "area";
 export type Easing = "linear" | "ease_in" | "ease_out" | "ease_in_out" | "hold";
 
+export type Vec2 = [number, number];
+
+export interface Shape2d {
+  type: "shape";
+  rect?: Vec2;
+  circle?: number;
+  ellipse?: Vec2;
+  polygon?: Vec2[];
+  bezier?: Vec2[];
+  line?: Vec2[];
+  closed?: boolean;
+  radius?: number;
+  smooth?: boolean;
+  stroke?: number;
+  round?: boolean;
+  trim?: Vec2;
+  contours?: Vec2[][];
+  evenodd?: boolean;
+  morph?: Vec2[][];
+  taper?: Vec2;
+  pressure?: number[];
+  wobble?: number;
+  seed?: number;
+}
+
+export interface SvgBone {
+  pivot?: Vec2;
+  base?: Vec2;
+  joints?: Vec2[];
+  parent?: string;
+}
+
+export interface SvgProps {
+  src: string;
+  width?: number;
+  anchor?: Vec2;
+  material?: string;
+  bones?: Record<string, SvgBone>;
+  morph?: Record<string, string[]>;
+}
+
+export type FontFamily =
+  | "inter"
+  | "inter_bold"
+  | "space_grotesk"
+  | "jetbrains_mono"
+  | "playfair_display"
+  | "display_black";
+
+export type TextAlign = "left" | "center" | "right";
+
+export type TextAnimationPreset =
+  | "typewriter"
+  | "fade_up"
+  | "pop_in"
+  | "blur_in"
+  | "split_flip"
+  | "flip_in"
+  | "drop_in"
+  | "spin_in"
+  | "tumble_in";
+
+export interface TextAnimation {
+  preset: TextAnimationPreset;
+  start?: number;
+  stagger?: number;
+}
+
+export interface TextStroke {
+  color?: string;
+  width: number;
+}
+
+export type TextDynamic =
+  | {
+      counter: {
+        from?: number;
+        to: number;
+        start?: number;
+        duration?: number;
+        decimals?: number;
+        prefix?: string;
+        suffix?: string;
+        separator?: string;
+        easing?: string;
+      };
+    }
+  | { scramble: { start?: number; duration?: number; rate?: number; glitch?: number; charset?: string } }
+  | { swap: { words: string[]; start?: number; every?: number; loop?: boolean } };
+
+export interface TextProps {
+  content: string;
+  font?: FontFamily;
+  size?: number;
+  max_width?: number;
+  align?: TextAlign;
+  depth?: number;
+  letter_spacing?: number;
+  material?: string;
+  stroke?: TextStroke;
+  animate_in?: TextAnimation;
+  dynamic?: TextDynamic;
+}
+
+export interface ClipRect {
+  rect: Vec2;
+  radius?: number;
+  offset?: Vec2;
+}
+
+export type Projection = "perspective" | "orthographic";
+
+export interface MotionBlur {
+  samples?: number;
+  shutter?: number;
+}
+
+export interface ShotCamera {
+  position?: Vec3;
+  target?: Vec3;
+  fov?: number;
+  focal_length?: number;
+  projection?: Projection;
+  ortho_height?: number;
+}
+
+export type ShotTransition =
+  | { flash: { color?: string; duration?: number } }
+  | { fade: { color?: string; duration?: number } }
+  | { wipe: { angle?: number; color?: string; duration?: number } }
+  | { whip: { angle?: number; distance?: number; duration?: number } };
+
+export interface Shot {
+  name?: string;
+  duration: number;
+  camera?: ShotCamera;
+  to?: ShotCamera;
+  easing?: string;
+  transition?: ShotTransition;
+  motion_blur?: MotionBlur;
+}
+
 /** Mirrors `studio_db::Geometry`. Sizes are metres. */
 export type Geometry =
   /** `bevel` rounds the edges (metres); `irregularity` 0..1 makes a faceted block shaped by `seed`. */
@@ -35,7 +177,8 @@ export type Geometry =
   | { type: "plane"; size: [number, number] }
   | { type: "capsule"; radius: number; length: number }
   | { type: "lathe"; points: [number, number][]; segments: number }
-  | { type: "cyclorama"; width: number; depth: number; height: number; radius: number };
+  | { type: "cyclorama"; width: number; depth: number; height: number; radius: number }
+  | Shape2d;
 
 export type TextureSlot = "albedo" | "normal" | "roughness" | "metallic" | "decal";
 export type TextureSet = Partial<Record<TextureSlot, string>>;
@@ -56,6 +199,8 @@ export interface CameraProps {
   target?: Vec3;
   near?: number;
   far?: number;
+  projection?: Projection;
+  ortho_height?: number;
 }
 
 export interface Environment {
@@ -82,6 +227,13 @@ export interface SceneObject {
   size_mm?: { diameter: number; height: number; rectangular?: boolean };
   diff_key?: string;
   geometry?: Geometry;
+  svg?: SvgProps;
+  text?: TextProps;
+  layer?: number;
+  clip?: ClipRect;
+  opacity?: number;
+  color?: string;
+  with?: Record<string, unknown>;
   /** Part of a pre-rendered sample picture, so it cannot be moved on that picture. */
   baked?: boolean;
 }
@@ -108,6 +260,7 @@ export interface Material {
   textures?: TextureSet;
   /** `[u0, v0, u1, v1]` region the decal covers, v from the top. */
   decal_rect?: [number, number, number, number];
+  unlit?: boolean;
 }
 
 export interface PostSettings {
@@ -238,6 +391,7 @@ export interface SceneDocument {
   graph: Graph;
   environment?: Environment;
   active_camera?: string;
+  shots?: Shot[];
 }
 
 export interface MaterialFields {
@@ -254,6 +408,7 @@ export interface MaterialFields {
   emissive_intensity?: number;
   textures?: Partial<Record<TextureSlot, string | null>>;
   decal_rect?: [number, number, number, number];
+  unlit?: boolean;
 }
 
 export interface TransformPatch {
@@ -282,6 +437,13 @@ export type SceneCommand =
       label?: string;
       parent?: string;
       geometry?: GeometryInput;
+      svg?: SvgProps;
+      text?: TextProps;
+      layer?: number;
+      clip?: ClipRect;
+      opacity?: number;
+      color?: string;
+      with?: Record<string, unknown>;
       transform?: TransformPatch;
       material_id?: string;
       visible?: boolean;
@@ -292,6 +454,19 @@ export type SceneCommand =
   | { type: "UndoAddMaterial"; id: string }
   | { type: "RestoreObjects"; objects: RemovedObject[]; tracks: RemovedTrack[]; active_camera: string | null }
   | { type: "SetGeometry"; id: string; geometry: GeometryInput | null }
+  | { type: "SetSvg"; id: string; svg: SvgProps | null }
+  | { type: "SetText"; id: string; text: TextProps | null }
+  | {
+      type: "SetNode2d";
+      id: string;
+      layer?: number;
+      clip?: ClipRect;
+      clear_clip?: boolean;
+      opacity?: number;
+      color?: string;
+      with?: Record<string, unknown>;
+    }
+  | { type: "SetShots"; shots: Shot[] }
   | ({ type: "AddMaterial"; id: string; label?: string } & MaterialFields)
   | ({ type: "UpdateMaterial"; id: string; label?: string } & MaterialFields)
   | { type: "DeleteMaterial"; id: string }
@@ -311,8 +486,28 @@ export type SceneCommand =
     }
   | { type: "RemoveLight"; id: string }
   | { type: "SetLight"; id: string; kind?: LightKind; target?: Vec3; color?: string; angle?: number }
-  | { type: "AddCamera"; id: string; label?: string; position: Vec3; target?: Vec3; focal_mm?: number; aperture?: number }
-  | { type: "SetActiveCamera"; id: string; label?: string; position?: Vec3; target?: Vec3; focal_mm?: number; aperture?: number }
+  | {
+      type: "AddCamera";
+      id: string;
+      label?: string;
+      position: Vec3;
+      target?: Vec3;
+      focal_mm?: number;
+      aperture?: number;
+      projection?: Projection;
+      ortho_height?: number;
+    }
+  | {
+      type: "SetActiveCamera";
+      id: string;
+      label?: string;
+      position?: Vec3;
+      target?: Vec3;
+      focal_mm?: number;
+      aperture?: number;
+      projection?: Projection;
+      ortho_height?: number;
+    }
   | { type: "RestoreObject"; object: SceneObject; active_camera: string | null }
   | { type: "SetEnvironment"; sky_asset?: string; intensity?: number; rotation?: number; cyclorama_color?: string }
   | { type: "RestoreEnvironment"; environment: Environment | null }
@@ -332,7 +527,7 @@ export type SceneCommand =
 
 export type MaterialParam = "roughness" | "metallic" | "anisotropy" | "bump" | "base_color";
 export type LightParam = "intensity" | "kelvin";
-export type CameraParam = "focal_mm" | "aperture" | "iso";
+export type CameraParam = "focal_mm" | "aperture" | "iso" | "ortho_height";
 export type PostParam = "ao" | "ao_enabled" | "exposure_ev";
 export type RenderParam = "shading" | "path_tracer" | "bounces" | "max_spp";
 

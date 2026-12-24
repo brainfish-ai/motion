@@ -51,6 +51,7 @@ export async function createFrameSource(doc: SceneDocument, load: AssetLoader, s
   return {
     async render(frame) {
       renderer.update(compile(frame));
+      renderer.seek(frame / Math.max(1, doc.timeline.fps || 24));
       return renderer.capture();
     },
     missing: library.missing,

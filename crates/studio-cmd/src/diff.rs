@@ -131,11 +131,21 @@ fn material_extras(changes: &mut Vec<Change>, prefix: &str, old: &Material, new:
         rect(old.decal_rect),
         rect(new.decal_rect),
     );
+    push(
+        changes,
+        format!("{prefix}.unlit"),
+        old.unlit.map(|v| v.to_string()),
+        new.unlit.map(|v| v.to_string()),
+    );
 }
 
 fn object_kind(object: &SceneObject) -> String {
     if let Some(geometry) = &object.geometry {
         geometry.kind_name().to_string()
+    } else if object.svg.is_some() {
+        "svg".into()
+    } else if object.text.is_some() {
+        "text".into()
     } else if object.light.is_some() {
         "light".into()
     } else if object.camera.is_some() {
@@ -174,6 +184,56 @@ fn object_extras(changes: &mut Vec<Change>, key: &str, old: &SceneObject, new: &
         old.material.clone(),
         new.material.clone(),
     );
+    push(
+        changes,
+        format!("{key}.layer"),
+        old.layer.map(|v| v.to_string()),
+        new.layer.map(|v| v.to_string()),
+    );
+    push(
+        changes,
+        format!("{key}.opacity"),
+        old.opacity.map(|v| format::num(v, 0)),
+        new.opacity.map(|v| format::num(v, 0)),
+    );
+    push(
+        changes,
+        format!("{key}.color"),
+        old.color.clone(),
+        new.color.clone(),
+    );
+    if old.svg != new.svg {
+        push(
+            changes,
+            format!("{key}.svg"),
+            old.svg.as_ref().map(|_| "previous svg".into()),
+            new.svg.as_ref().map(|_| "new svg".into()),
+        );
+    }
+    if old.text != new.text {
+        push(
+            changes,
+            format!("{key}.text"),
+            old.text.as_ref().map(|t| t.content.clone()),
+            new.text.as_ref().map(|t| t.content.clone()),
+        );
+    }
+    if old.clip != new.clip {
+        push(
+            changes,
+            format!("{key}.clip"),
+            old.clip.as_ref().map(|_| "clip".into()),
+            new.clip.as_ref().map(|_| "clip".into()),
+        );
+    }
+    if old.with_overrides != new.with_overrides {
+        push(
+            changes,
+            format!("{key}.with"),
+            old.with_overrides.as_ref().map(|_| "overrides".into()),
+            new.with_overrides.as_ref().map(|_| "overrides".into()),
+        );
+    }
     let vec = |v: Option<[f64; 3]>| v.map(|v| format::vec3(v, 0));
     if let (Some(a), Some(b)) = (&old.light, &new.light) {
         push(
@@ -195,6 +255,20 @@ fn object_extras(changes: &mut Vec<Change>, key: &str, old: &SceneObject, new: &
             "camera.target".into(),
             vec(a.target),
             vec(b.target),
+        );
+        push(
+            changes,
+            "camera.projection".into(),
+            a.projection
+                .map(|p| serde_json::to_value(p).unwrap_or_default().to_string()),
+            b.projection
+                .map(|p| serde_json::to_value(p).unwrap_or_default().to_string()),
+        );
+        push(
+            changes,
+            "camera.orthoHeight".into(),
+            a.ortho_height.map(|v| format::num(v, 0)),
+            b.ortho_height.map(|v| format::num(v, 0)),
         );
     }
 }
@@ -292,6 +366,14 @@ fn structural(out: &mut SceneDiff, before: &SceneStore, after: &SceneStore) {
         a.active_camera.clone(),
         b.active_camera.clone(),
     );
+    if a.shots != b.shots {
+        push(
+            &mut changes,
+            "shots".into(),
+            (!a.shots.is_empty()).then(|| a.shots.len().to_string()),
+            (!b.shots.is_empty()).then(|| b.shots.len().to_string()),
+        );
+    }
     emit(out, changes);
 
     let (a, b) = (&before.settings.timeline, &after.settings.timeline);
