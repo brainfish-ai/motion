@@ -14,8 +14,8 @@ use studio_agent::assets;
 use studio_agent::routing::role_for;
 use studio_agent::secrets::account;
 use studio_agent::{
-    AgentError, AssetDirs, AssetPipeline, ConnectionReport, FrameRenderer, KeyringStore, Role,
-    Routing, SceneHost, Secret, SecretStore, propose,
+    AgentError, AssetDirs, AssetPipeline, ConnectionReport, FrameRenderer, KeyringStore, Notes,
+    Role, Routing, SceneHost, Secret, SecretStore, TurnControl, propose,
 };
 use studio_cmd::{Command, Snapshot, TurnRequest};
 use studio_db::Document;
@@ -83,6 +83,48 @@ pub fn submit_render(renders: State<'_, Renders>, id: u64, image: Option<String>
 /// Cloud spend since the app started, checked against the session cap.
 #[derive(Default)]
 pub struct Spend(Mutex<f64>);
+
+/// The turns running now, by thread, so they can be cancelled or steered.
+#[derive(Default)]
+pub struct Running(Mutex<HashMap<String, TurnControl>>);
+
+impl Running {
+    fn start(&self, thread: &str) -> Result<TurnControl> {
+        let mut turns = lock(&self.0)?;
+        if turns.contains_key(thread) {
+            return Err("A turn is already running in this thread".into());
+        }
+        let control = TurnControl::default();
+        turns.insert(thread.to_string(), control.clone());
+        Ok(control)
+    }
+
+    fn finish(&self, thread: &str) {
+        if let Ok(mut turns) = lock(&self.0) {
+            turns.remove(thread);
+        }
+    }
+
+    fn get(&self, thread: &str) -> Result<Option<TurnControl>> {
+        Ok(lock(&self.0)?.get(thread).cloned())
+    }
+}
+
+#[tauri::command]
+pub fn cancel_turn(running: State<'_, Running>, thread: String) -> Result<bool> {
+    let control = running.get(&thread)?;
+    if let Some(control) = &control {
+        control.cancel();
+    }
+    Ok(control.is_some())
+}
+
+#[tauri::command]
+pub fn steer_turn(running: State<'_, Running>, thread: String, text: String) -> Result<bool> {
+    Ok(running
+        .get(&thread)?
+        .is_some_and(|control| control.steer(&text)))
+}
 
 fn changed(session: &Session) -> Result<Snapshot> {
     session.persist()?;
@@ -212,19 +254,39 @@ pub fn list_assets(app: AppHandle) -> Result<Vec<String>> {
 
 #[tauri::command]
 pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Result<TurnOutcome> {
+    let control = app.state::<Running>().start(&thread)?;
+    let outcome = run_propose(&app, thread.clone(), prompt, control).await;
+    app.state::<Running>().finish(&thread);
+    outcome
+}
+
+async fn run_propose(
+    app: &AppHandle,
+    thread: String,
+    prompt: String,
+    control: TurnControl,
+) -> Result<TurnOutcome> {
     let session = app.state::<Session>();
     let spend = app.state::<Spend>();
     let mut routing = lock(&session.routing)?.clone();
     let generation = session.generation()?;
     let already = *lock(&spend.0)?;
-    let dirs = asset_dirs(&app)?;
+    let dirs = asset_dirs(app)?;
+    let notes = session
+        .project_dir()?
+        .and_then(|dir| Notes::open(&dir, &routing.harness.notes).ok());
     let host = {
         let studio = lock(&session.studio)?;
         SceneHost::new(&studio)
             .with_thread(&studio, &thread)
             .with_assets(assets::list(&dirs))
             .with_session_spent(already)
+            .with_control(control.clone())
             .with_renderer(Arc::new(WebviewRenderer { app: app.clone() }))
+    };
+    let host = match notes {
+        Some(notes) => host.with_notes(notes),
+        None => host,
     };
 
     let remaining = (routing.budgets.session_cap_usd - already).max(0.0);
@@ -280,13 +342,16 @@ pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Res
             memory: proposal.memory,
         },
         // A direct image request does not need a chat model.
-        (Err(_), Some(image)) => {
+        (Err(_), Some(image)) if !control.is_cancelled() => {
             let budget = routing
                 .roles
                 .get(&Role::AssetGen)
                 .map_or(0.0, |c| c.turn_budget_usd)
                 .min(routing.budgets.turn_cap_usd);
-            let step = pipeline.generate(&image, budget).await;
+            let step = tokio::select! {
+                () = control.token().cancelled() => return Err("The turn was stopped".into()),
+                step = pipeline.generate(&image, budget) => step,
+            };
             let cost = step.cost_usd.unwrap_or(0.0);
             *lock(&spend.0)? += cost;
             let steps = vec![step];
@@ -303,13 +368,13 @@ pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Res
                 memory: Default::default(),
             }
         }
-        (Err(AgentError::Unavailable(reason)), None) => {
+        (Err(AgentError::Unavailable(reason)), _) if !control.is_cancelled() => {
             return Ok(TurnOutcome::NeedsLocal {
                 snapshot: Box::new(session.snapshot()?),
                 reason,
             });
         }
-        (Err(error), None) => return Err(error.to_string()),
+        (Err(error), _) => return Err(error.to_string()),
     };
     if session.generation()? != generation {
         return Err("Another project was opened while the model was working".into());
@@ -487,4 +552,27 @@ pub async fn export_video(
         _ => return Err(format!("{format} export is not supported")),
     };
     Ok(format!("Saved {}", file.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_running_turn_can_be_reached_until_it_ends() {
+        let running = Running::default();
+        let control = running.start("thread_main").unwrap();
+        assert!(running.start("thread_main").is_err());
+        assert!(running.get("thread_2").unwrap().is_none());
+
+        let found = running.get("thread_main").unwrap().unwrap();
+        assert!(found.steer("warmer"));
+        assert_eq!(control.take_steers(), ["warmer"]);
+        found.cancel();
+        assert!(control.is_cancelled());
+
+        running.finish("thread_main");
+        assert!(running.get("thread_main").unwrap().is_none());
+        assert!(running.start("thread_main").is_ok());
+    }
 }

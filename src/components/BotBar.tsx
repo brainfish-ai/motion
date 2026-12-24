@@ -13,6 +13,7 @@ export function BotBar() {
   const routing = useStudio((s) => s.routing);
   const busy = useStudio((s) => s.busy);
   const thread = useStudio((s) => s.thread);
+  const stop = useStudio((s) => s.stop);
   const setMode = useStudio((s) => s.setMode);
   const prompt = usePrompt();
   const turns = snapshot.turns.filter((t) => t.thread === thread);
@@ -48,7 +49,7 @@ export function BotBar() {
           rows={1}
           className="bar-input"
           aria-label="Ask Motion Bot"
-          placeholder={busy ? "Working on it…" : "Ask Motion Bot to edit selection…"}
+          placeholder={busy ? "Working on it… add a note for the next step" : "Ask Motion Bot to edit selection…"}
           value={prompt.text}
           onChange={(e) => prompt.setText(e.target.value)}
           onKeyDown={prompt.onKeyDown}
@@ -58,7 +59,7 @@ export function BotBar() {
         <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
         <span title={model.title}>{model.local ? model.name : `${model.name} / ${fastLabel(routing)}`}</span>
         <span style={{ color: "var(--ink-4)" }}>·</span>
-        <button onClick={prompt.submit}>Enter ↵</button>
+        {busy ? <button onClick={() => void stop()}>Stop</button> : <button onClick={prompt.submit}>Enter ↵</button>}
       </div>
     </footer>
   );

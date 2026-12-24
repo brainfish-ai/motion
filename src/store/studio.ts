@@ -31,6 +31,8 @@ interface State {
   playing: boolean;
   loop: boolean;
   busy: boolean;
+  /** The thread of the running turn, which may not be the one on screen. */
+  busyThread: string;
   modal: Modal;
   modelsSection: "roles" | "permissions";
   /** The role to show when Models opens, when a turn points at one. */
@@ -54,7 +56,9 @@ interface State {
   select(object: string | null): Promise<string | null>;
   undo(): Promise<string | null>;
   redo(): Promise<string | null>;
-  send(prompt: string): Promise<void>;
+  /** Sends a new turn, or while one runs, steers it. `false` keeps the text for later. */
+  send(prompt: string): Promise<boolean>;
+  stop(): Promise<void>;
   newThread(): Promise<void>;
   setMode(mode: Mode): void;
   toggleStudio(): void;
@@ -109,6 +113,8 @@ export const useStudio = create<State>((set, get) => {
   const open = async (action: () => Promise<Snapshot | null>, mode: Mode) => {
     try {
       const snapshot = await action();
+      // A turn still running belongs to the project being left, so its result would be dropped.
+      if (snapshot) await get().stop();
       if (snapshot) set({ ...opened(snapshot), mode });
     } catch (error) {
       get().notify(message(error), "error");
@@ -128,6 +134,7 @@ export const useStudio = create<State>((set, get) => {
     playing: false,
     loop: true,
     busy: false,
+    busyThread: "",
     modal: null,
     modelsSection: "roles",
     modelsRole: null,
@@ -158,15 +165,35 @@ export const useStudio = create<State>((set, get) => {
     redo: () => guard(() => transport.redo()),
     async send(prompt) {
       const text = prompt.trim();
-      if (!text || get().busy) return;
-      set({ busy: true, popover: null });
-      await guard(() => transport.botTurn(get().thread, text));
+      if (!text) return false;
+      if (get().busy) {
+        try {
+          const taken = await transport.steerTurn(get().busyThread, text);
+          get().notify(taken ? "Added to the running turn" : "The turn is finishing. Send this again in a moment.");
+          return taken;
+        } catch (error) {
+          get().notify(message(error), "error");
+          return false;
+        }
+      }
+      const thread = get().thread;
+      set({ busy: true, busyThread: thread, popover: null });
+      await guard(() => transport.botTurn(thread, text));
       const { routing, connected, snapshot } = get();
       const answered = snapshot?.turns.at(-1)?.provider.split("/")[0];
       if (answered && routing.providers.some((p) => p.id === answered)) {
         set({ connected: { ...connected, [connectionKey(routing, answered)]: true } });
       }
       set({ busy: false });
+      return true;
+    },
+    async stop() {
+      if (!get().busy) return;
+      try {
+        await transport.cancelTurn(get().busyThread);
+      } catch (error) {
+        get().notify(message(error), "error");
+      }
     },
     async newThread() {
       try {
