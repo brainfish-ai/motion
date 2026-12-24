@@ -137,7 +137,9 @@ reads none of those four, and the interface no longer offers them.
 - Transmission is a see-through control, not physical refraction. What is behind shows through by
   blending, undistorted. The bent ray only looks up the built-in studio, not the scene, and there
   is no thickness or absorption. What transmission leaves of the surface (1 minus the value) is
-  lit as solid colour, which reads as milkiness on white ice.
+  lit as solid colour, which reads as milkiness on white ice. Roughness barely changes how much
+  shows through; Transmission and Opacity do. Both faces of a see-through body are drawn, so it
+  veils twice.
 - Textures above 1024 px keep their detail, up to 4096. They cost GPU memory.
 - The sky image is drawn as a dome and tints the fill light. Reflections use the built-in studio.
 - Modifiers (bevel, knurl and the rest) apply to the sample parts only, not to 3D geometry.

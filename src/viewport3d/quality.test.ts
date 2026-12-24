@@ -8,7 +8,7 @@ import type { Command, Geometry, Material, SceneDocument, SceneObject, Vec3 } fr
 import { compileScene } from "./compile";
 import { cycloramaSheet, engineGeometry, facetedBox, revolve } from "./geometry";
 import { contactDiscs } from "./grounding";
-import { assetsOf } from "./renderer";
+import { assetsOf, diffScene } from "./renderer";
 import { addShape } from "./shapes";
 import { decalPlacement, prepareTextures, textureEdge } from "./textures";
 
@@ -219,6 +219,22 @@ describe("lighting and materials", () => {
     };
     const materials = compileScene(doc, { aspect: 16 / 9, library }).materials as Record<string, Record<string, unknown>>;
     expect(materials.m_wet).toMatchObject({ normal_scale: 0.4, roughness: 1, ior: 1, clearcoat: 1 });
+  });
+
+  it("sends a see-through material's edits to the engine unchanged, as a live patch", () => {
+    const ice = { transmission: 0.86, ior: 1.31, clearcoat: 0.4, clearcoat_roughness: 0.28 };
+    const scene = (roughness: number) => {
+      const doc = stage();
+      Object.assign(doc.materials.find((m) => m.id === "ice")!, ice, { roughness });
+      return compileScene(doc, { aspect: 16 / 9 }) as unknown as Record<string, unknown>;
+    };
+    expect(diffScene(scene(0.3), scene(0.12))).toEqual([
+      {
+        op: "replace",
+        path: "/materials/m_ice",
+        value: { color: "#c8101e", roughness: 0.12, metalness: 0, ...ice },
+      },
+    ]);
   });
 
   it("compiles faceted ice, rounded boxes and grounding into a scene the engine accepts", async () => {

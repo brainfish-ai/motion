@@ -45,7 +45,7 @@ const GEOMETRY: Record<string, { geometry: Geometry; base: number; color: string
     geometry: { type: "box", size: [0.14, 0.13, 0.14], bevel: 0.022, irregularity: 0.35 },
     base: 0.065,
     color: "#eaf4f8",
-    roughness: 0.08,
+    roughness: 0.05,
   },
   cone: { geometry: { type: "cone", radius: 0.18, height: 0.36 }, base: 0.18, color: "#b4b6ba", roughness: 0.45 },
   torus: { geometry: { type: "torus", radius: 0.2, tube: 0.05 }, base: 0.05, color: "#b4b6ba", roughness: 0.3 },
@@ -121,7 +121,8 @@ export function addShape(doc: SceneDocument, shape: ShapeId): { commands: Comman
         : shape === "bottle"
           ? { clearcoat: 1 }
           : shape === "ice"
-            ? { transmission: 0.92, ior: 1.31, clearcoat: 0.6, clearcoat_roughness: 0.05 }
+            ? // Anything short of full transmission is lit as solid white, which reads as milk.
+              { transmission: 1, ior: 1.31, clearcoat: 0.9, clearcoat_roughness: 0.03 }
             : {};
   // Every cube gets its own uneven shape.
   const geometry = shape === "ice" ? { ...found.geometry, seed: Number(id.split("_").pop()) } : found.geometry;

@@ -228,7 +228,7 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
   const dispatch = useStudio((s) => s.dispatch);
   const update = (fields: MaterialFields, coalesce?: string) =>
     void dispatch({ type: "UpdateMaterial", id: material.id, ...fields }, coalesce);
-  const slider = (key: "clearcoat" | "transmission" | "opacity", label: string, fallback: number) => (
+  const slider = (key: "clearcoat" | "clearcoat_roughness" | "transmission" | "opacity", label: string, fallback: number) => (
     <Slider
       label={label}
       value={material[key] ?? fallback}
@@ -242,6 +242,7 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
         <span>Surface</span>
       </div>
       {slider("clearcoat", "Clearcoat", 0)}
+      {!!material.clearcoat && slider("clearcoat_roughness", "Coat rough", 0.05)}
       {slider("transmission", "Transmission", 0)}
       {slider("opacity", "Opacity", 1)}
       <Slider
@@ -253,6 +254,12 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
         disabled={locked}
         onChange={(v, c) => update({ ior: v }, c)}
       />
+      {!!material.transmission && (
+        <div className="insp-note">
+          See-through by blending, not refraction. Transmission and Opacity set how clear it is; Roughness mostly shapes
+          highlights.
+        </div>
+      )}
       {material.textures?.normal && (
         <Slider
           label="Normals"

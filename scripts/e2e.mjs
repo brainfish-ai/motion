@@ -820,6 +820,9 @@ async function threeD() {
   await settled();
   await click(page.getByRole("tab", { name: "Object" }));
   check("adds a faceted ice cube", Number(await page.getByLabel("Irregularity").inputValue()) > 0 && Number(await page.getByLabel("Bevel").inputValue()) > 0);
+  await click(page.getByRole("tab", { name: "Material" }));
+  check("see-through materials offer coat roughness", await page.getByRole("slider", { name: "Coat rough" }).isVisible());
+  check("and say what sets their clarity", (await text(".insp-note")).includes("not refraction"));
 
   await click(button("Add object"));
   await click(button("Area light"));
