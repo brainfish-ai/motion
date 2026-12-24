@@ -62,4 +62,4 @@ The scene's triangles go into a PLOC BVH once per call. Tracing runs on the call
 
 ## Bundle size
 
-The tracer is a separate opt-in bundle (`path-trace`, about 420 kB brotli), fetched the first time you call it. The player, authoring, WebGL2 and every other bundle stay byte for byte the same: importing `@motion-sdk/core` alone never loads it.
+The tracer is a separate opt-in bundle (`path-trace`, about 340 kB brotli), fetched the first time you call it. The player, authoring, WebGL2 and every other bundle stay byte for byte the same: importing `@motion-sdk/core` alone never loads it.
