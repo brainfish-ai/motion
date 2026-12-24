@@ -62,9 +62,11 @@ says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 
 Start an **Empty Studio** project. It has a cyclorama stage, a key and a rim light and a camera,
 and no picture behind it.
 
-- **Outliner +** adds products (lathed bottle, can, glass), primitives, lights and cameras.
+- **Outliner +** adds products (lathed bottle, can, glass, ice cube), primitives, lights and
+  cameras.
   Delete with the Delete key or the inspector.
-- **Inspector** edits geometry, material values (clearcoat, transmission, IOR, opacity) and
+- **Inspector** edits geometry (a box can be bevelled, or made an uneven faceted block), material
+  values (clearcoat, transmission, IOR, opacity, how strong the normal map is) and
   texture slots (albedo, normal, roughness, metallic, decal) from the project's `assets/` folder,
   light kind and target, camera target and focal length, and the sky and backdrop.
 - **Viewport**: drag to orbit, right- or Shift-drag to pan, wheel to zoom, double-click to return
@@ -156,11 +158,33 @@ that provide the names the sample scripts import, which the published 0.8.0 pack
 
 ## Limits of the 3D viewport
 
-- Rendering is real time, not path traced; "Path Trace" turns on the full set of effects.
+The renderer is `@motion-sdk/core` on WebGL 2. It rasterises; it does not trace rays.
+
+| Mode | What runs |
+| --- | --- |
+| Solid | One grey clay material, rasterised |
+| Lit | Scene materials and lights with one shadow map |
+| Final (raster) | Lit, plus bloom, colour grade, ambient occlusion, contact shadows and, at f/5.6 or wider, depth of field |
+
+MSAA is 4× in final quality and 1× in preview quality. Exports are always final quality. The
+viewport uses preview quality on a software GPU, which skips every Final effect. Saved projects
+call Final `path_trace`, and keep `path_tracer`, `spp`, `max_spp` and `bounces`; the renderer
+reads none of those four, and the interface no longer offers them.
+
+- One light casts shadows: the key (`softbox_key`), or else the first that can.
+- Glass and ice (anything with transmission or opacity below 1) are left out of the engine's
+  shadow map and ambient occlusion. A soft disc under each one that rests on something stands in
+  while Contact AO is on.
+- Transmission is a see-through control, not physical refraction. What is behind shows through by
+  blending, undistorted. The bent ray only looks up the built-in studio, not the scene, and there
+  is no thickness or absorption. What transmission leaves of the surface (1 minus the value) is
+  lit as solid colour, which reads as milkiness on white ice. Roughness barely changes how much
+  shows through; Transmission and Opacity do. Both faces of a see-through body are drawn, so it
+  veils twice.
+- Textures above 1024 px keep their detail, up to 4096. They cost GPU memory.
 - The sky image is drawn as a dome and tints the fill light. Reflections use the built-in studio.
 - Modifiers (bevel, knurl and the rest) apply to the sample parts only, not to 3D geometry.
-- Software GL gets a lighter preview (no ambient occlusion or depth of field). Export always
-  renders the full effects, which takes seconds per frame without a GPU.
+- Export takes seconds per frame without a GPU.
 
 ## Limits of the sample viewport
 

@@ -96,6 +96,7 @@ fn material_extras(changes: &mut Vec<Change>, prefix: &str, old: &Material, new:
         ("transmission", old.transmission, new.transmission),
         ("ior", old.ior, new.ior),
         ("opacity", old.opacity, new.opacity),
+        ("normalScale", old.normal_scale, new.normal_scale),
         (
             "emissiveIntensity",
             old.emissive_intensity,

@@ -5,6 +5,7 @@ import type { Geometry, LightProps, Material, SceneDocument, SceneObject, Shadin
 import { activeCamera, cameraPose, fittedFov, isShown, normalize, sub, worldPoint } from "./camera";
 import { kelvinHex } from "./color";
 import { engineGeometry } from "./geometry";
+import { contactDiscs } from "./grounding";
 
 /** Texture names bound to one material, after compositing. */
 export interface MaterialMaps {
@@ -42,6 +43,30 @@ const DEFAULT_FLOOR: Geometry = { type: "cyclorama", width: 12, depth: 9, height
 const DEFAULT_BACKDROP = "#1c1d20";
 const SKY_ID = "__sky";
 
+/** Stops taken off the document's exposure, so studio whites keep their shape under AgX. */
+const EXPOSURE_OFFSET = 0.5;
+/** Flat fill, kept low so the key has something to be brighter than. */
+const AMBIENT = { sky: 0.2, plain: 0.08 };
+const CONTACT_TEXTURE = "__contact";
+/** Dark at the middle and gone before the edge of the disc. */
+const CONTACT_GRADIENT = "radial-gradient(#000000 0%, #000000 45%, #00000000 70%)";
+/** The ranges the engine accepts; a hand-edited project must not stop the whole scene drawing. */
+const MATERIAL_LIMITS = {
+  roughness: [0, 1],
+  metalness: [0, 1],
+  clearcoat: [0, 1],
+  clearcoat_roughness: [0, 1],
+  transmission: [0, 1],
+  ior: [1, 3],
+  opacity: [0, 1],
+  normal_scale: [0, 10],
+} as const;
+
+const within = (key: keyof typeof MATERIAL_LIMITS, value: number) => {
+  const [low, high] = MATERIAL_LIMITS[key];
+  return Math.min(high, Math.max(low, value));
+};
+
 /** The geometry to draw: declared, or derived for sample parts that only carry a size. */
 export function geometryOf(object: SceneObject): Geometry | null {
   if (object.geometry) return object.geometry;
@@ -72,11 +97,11 @@ export const backdropColor = (doc: SceneDocument) => {
 function compileMaterial(material: Material, maps: MaterialMaps | undefined, open: boolean) {
   const out: Record<string, unknown> = {
     color: maps?.tinted ? "#ffffff" : material.base_color,
-    roughness: material.roughness,
-    metalness: material.metallic,
+    roughness: within("roughness", material.roughness),
+    metalness: within("metalness", material.metallic),
   };
   for (const key of ["clearcoat", "clearcoat_roughness", "transmission", "ior", "opacity"] as const) {
-    if (material[key] !== undefined) out[key] = material[key];
+    if (material[key] != null) out[key] = within(key, material[key]);
   }
   if (material.emissive && (material.emissive_intensity ?? 1) > 0) {
     out.emissive = material.emissive;
@@ -84,7 +109,10 @@ function compileMaterial(material: Material, maps: MaterialMaps | undefined, ope
   }
   if (open) out.double_sided = true;
   if (maps?.map) out.map = { texture: maps.map };
-  if (maps?.normal) out.normal_map = { texture: maps.normal };
+  if (maps?.normal) {
+    out.normal_map = { texture: maps.normal };
+    if (material.normal_scale != null) out.normal_scale = within("normal_scale", material.normal_scale);
+  }
   if (maps?.metalRough) out.metallic_roughness_map = { texture: maps.metalRough };
   return out;
 }
@@ -182,7 +210,10 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
   }
 
   const shown = doc.objects.filter((o) => o.light && isShown(doc, o) && o.light.intensity > 0);
-  const key = shown.find((o) => o.id === "softbox_key") ?? shown[0];
+  // The engine draws one shadow map, and gives it to whichever casting light's id sorts
+  // first. Only the key may ask, or a rim or fill light would silently take its shadow.
+  const casters = shown.filter((o) => o.light!.kind !== "point");
+  const key = casters.find((o) => o.id === "softbox_key") ?? casters[0];
   for (const object of shown) {
     lights[object.id] = compileLight(object.light!, worldPoint(doc, object), object === key);
   }
@@ -190,7 +221,7 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
   const intensity = environment?.intensity ?? 1;
   const backdrop = backdropColor(doc);
   const sky = !clay && environment?.sky_asset ? library.sky : null;
-  lights.__ambient = { ambient: { color: sky ? sky.average : "#e8edff", intensity: (sky ? 0.35 : 0.1) * intensity } };
+  lights.__ambient = { ambient: { color: sky ? sky.average : "#e8edff", intensity: (sky ? AMBIENT.sky : AMBIENT.plain) * intensity } };
   if (sky) {
     usedTextures.add(sky.name);
     materials.__sky = {
@@ -219,7 +250,7 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
   const effects = shading === "path_trace" && quality === "final";
   const post: Record<string, unknown> = {
     tone_mapping: doc.post.tonemap === "agx" ? "agx" : "neutral",
-    exposure: Number((doc.post.exposure_ev - 0.8).toFixed(3)),
+    exposure: Number((doc.post.exposure_ev - EXPOSURE_OFFSET).toFixed(3)),
     bloom: 0,
     vignette: clay ? 0 : 0.14,
     msaa: quality === "final" ? 4 : 1,
@@ -229,23 +260,43 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     post.bloom_threshold = 1.6;
     post.grade = { contrast: 1.05, saturation: 1.05 };
     const ao = doc.post.ao_enabled ? (doc.post.ao ?? 0) : 0;
-    if (ao > 0) post.ao = { strength: ao, radius: 0.25, contact_shadows: ao, contact_length: 0.2 };
+    if (ao > 0) {
+      post.ao = { strength: Math.min(2, ao * 2), radius: 0.2, contact_shadows: Math.min(1, ao), contact_length: 0.2 };
+    }
     if (pose.aperture <= 5.6 && !options.camera) {
       const distance = Math.max(0.05, Math.hypot(...sub(view.position, view.target)));
       post.dof = { aperture: pose.aperture, distance: Number(distance.toFixed(4)), max_blur: 0.012 };
     }
   }
 
-  const textures = Object.fromEntries(
+  const textures: Record<string, { src: string; size?: number }> = Object.fromEntries(
     [...usedTextures].filter((n) => library.textures[n]).map((n) => [n, library.textures[n]]),
   );
+  // Part of the ambient occlusion setting: it grounds what the engine's own pass cannot see.
+  const discs = post.ao ? contactDiscs(doc) : [];
+  if (discs.length) {
+    textures[CONTACT_TEXTURE] = { src: CONTACT_GRADIENT, size: 256 };
+    materials.__contact = {
+      color: "#000000",
+      unlit: true,
+      opacity: Math.min(0.85, doc.post.ao! * 1.3),
+      map: { texture: CONTACT_TEXTURE },
+    };
+    const sheet = engineGeometry({ type: "plane", size: [1, 1] }).geometry;
+    for (const disc of discs) {
+      nodes[`__contact_${disc.id}`] = {
+        transform: { position: disc.position, scale: [disc.diameter, 1, disc.diameter] },
+        mesh: { geometry: sheet, material: "__contact", cast_shadows: false, receive_shadows: false },
+      };
+    }
+  }
   return {
     textures,
     materials,
     nodes,
     camera,
     environment: { background: { solid: clay ? "#2c2e33" : backdrop }, reflections: "studio" },
-    lighting: { lights, shadows: { softness: 2, strength: 0.9 } },
+    lighting: { lights, shadows: { softness: 1.25, strength: 1 } },
     post,
     timeline: { duration: 1, autoplay: false },
   } as unknown as Scene;

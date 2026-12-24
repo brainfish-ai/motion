@@ -1,8 +1,8 @@
 // Meshes the engine's primitives don't cover: UV-mapped surfaces of revolution (bottles,
 // cans, glasses), floors and the studio cyclorama.
 
-import { modelGeometry, type Mesh } from "@motion-sdk/scene/model";
-import type { Geometry } from "../engine/types";
+import { box, deform, modelGeometry, subdivide, toMesh, type Mesh } from "@motion-sdk/scene/model";
+import type { Geometry, Vec3 } from "../engine/types";
 
 /** Edges sharper than this stay hard. */
 const CREASE_COS = Math.cos((40 * Math.PI) / 180);
@@ -156,6 +156,50 @@ export function cycloramaSheet(width: number, depth: number, height: number, rad
   };
 }
 
+/** A fixed pseudo-random number in -1..1 for a seed and index. */
+function noise(seed: number, index: number): number {
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(index + 1, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x27d4eb2f);
+  return (((h ^ (h >>> 13)) >>> 0) / 0xffffffff) * 2 - 1;
+}
+
+/**
+ * A faceted block, such as ice: a box with support loops `bevel` in from each edge, its
+ * points nudged by `irregularity`, subdivided once and fitted back to exactly `size`.
+ */
+export function facetedBox(size: Vec3, bevel: number, irregularity: number, seed: number): Mesh {
+  const smallest = Math.min(...size);
+  const edge = Math.min(Math.max(bevel, smallest * 0.08), smallest * 0.4);
+  const jitter = smallest * 0.14 * Math.min(1, Math.max(0, irregularity));
+  // The grid's coordinates are -1, -0.5, 0, 0.5 and 1 along each axis.
+  const place = (t: number, half: number) => Math.sign(t) * (Math.abs(t) > 0.75 ? half : Math.abs(t) > 0.25 ? half - edge : 0);
+  const rough = deform(box([2, 2, 2], { div: 4 }), (v, i) => [
+    place(v[0], size[0] / 2) + noise(seed, i * 3) * jitter,
+    place(v[1], size[1] / 2) + noise(seed, i * 3 + 1) * jitter,
+    place(v[2], size[2] / 2) + noise(seed, i * 3 + 2) * jitter,
+  ]);
+  const mesh = toMesh(subdivide(rough, 1), { crease: 18, uv: "box" });
+  const { positions, normals, uvs } = mesh;
+  for (let axis = 0; axis < 3; axis++) {
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = axis; i < positions.length; i += 3) {
+      low = Math.min(low, positions[i]);
+      high = Math.max(high, positions[i]);
+    }
+    // So the block still rests where a plain box of the same size would.
+    for (let i = axis; i < positions.length; i += 3) positions[i] = ((positions[i] - low) / (high - low) - 0.5) * size[axis];
+  }
+  // One image across each face, like the engine's own box.
+  for (let i = 0; i < positions.length / 3; i++) {
+    const n = [Math.abs(normals[i * 3]), Math.abs(normals[i * 3 + 1]), Math.abs(normals[i * 3 + 2])];
+    const [a, b] = n[0] >= n[1] && n[0] >= n[2] ? [2, 1] : n[1] >= n[2] ? [0, 2] : [0, 1];
+    uvs[i * 2] = positions[i * 3 + a] / size[a] + 0.5;
+    uvs[i * 2 + 1] = 0.5 - positions[i * 3 + b] / size[b];
+  }
+  return mesh;
+}
+
 /** Engine geometry for a document geometry; `open` marks single-sided shells. */
 export interface Built {
   geometry: Record<string, unknown>;
@@ -170,8 +214,13 @@ function build(shape: Geometry): Built {
     open,
   });
   switch (shape.type) {
-    case "box":
-      return { geometry: { box: { size: shape.size } }, open: false };
+    case "box": {
+      const bevel = shape.bevel ?? 0;
+      if (shape.irregularity) return model(facetedBox(shape.size, bevel, shape.irregularity, shape.seed ?? 1), "block");
+      if (!bevel) return { geometry: { box: { size: shape.size } }, open: false };
+      const radius = Math.min(bevel, Math.min(...shape.size) / 2);
+      return { geometry: { rounded_box: { radius, size: shape.size } }, open: false };
+    }
     case "sphere":
       return { geometry: { sphere: { radius: shape.radius, segments: 96 } }, open: false };
     case "cylinder":
@@ -245,7 +294,7 @@ export function extent(shape: Geometry): [[number, number, number], [number, num
 export function triangles(shape: Geometry): number {
   switch (shape.type) {
     case "box":
-      return 12;
+      return shape.irregularity ? 768 : shape.bevel ? 600 : 12;
     case "plane":
       return 2;
     case "sphere":

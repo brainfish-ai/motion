@@ -322,7 +322,7 @@ export function apply(doc: SceneDocument, written: Command): Applied {
         render.max_spp = Math.floor(range(param, number(param, value), 16, 4096));
       }
       return {
-        label: `Set render ${param} → ${fmt.value(value)}`,
+        label: `Set render ${param} → ${param === "shading" ? fmt.SHADING_LABELS[render.shading] : fmt.value(value)}`,
         inverse: { ...command, value: old },
       };
     }

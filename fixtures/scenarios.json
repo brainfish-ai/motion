@@ -99,5 +99,19 @@
       {"op": "undo"},
       {"op": "redo"}
     ]
+  },
+  {
+    "name": "faceted blocks, normal strength and the final viewport mode",
+    "project": "empty-studio",
+    "steps": [
+      { "op": "dispatch", "command": { "type": "AddMaterial", "id": "ice", "label": "Ice", "roughness": 0.08, "transmission": 0.9, "ior": 1.31, "normal_scale": 0.3 } },
+      { "op": "dispatch", "command": { "type": "AddObject", "id": "cube", "geometry": { "type": "box", "size": [0.12, 0.11, 0.12], "bevel": 0.02, "irregularity": 0.4, "seed": 3 }, "material_id": "ice" } },
+      { "op": "dispatch", "command": { "type": "SetGeometry", "id": "cube", "geometry": { "type": "box", "size": [0.12, 0.11, 0.12], "irregularity": 2 } } },
+      { "op": "dispatch", "command": { "type": "UpdateMaterial", "id": "ice", "normal_scale": 0.5 } },
+      { "op": "dispatch", "command": { "type": "UpdateMaterial", "id": "ice", "normal_scale": 11 } },
+      { "op": "dispatch", "command": { "type": "SetRenderParam", "param": "shading", "value": "lit" } },
+      { "op": "dispatch", "command": { "type": "SetRenderParam", "param": "shading", "value": "path_trace" } },
+      { "op": "undo" }
+    ]
   }
 ]

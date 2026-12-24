@@ -329,27 +329,29 @@ function ModifierSection({ object }: { object: SceneObject }) {
   );
 }
 
-function PathTracerSection({ full }: { full?: boolean }) {
+function RenderSection({ full }: { full?: boolean }) {
   const doc = useSnapshot().document;
   const { render, post } = doc;
   const live = usesLiveViewport(doc);
   const dispatch = useStudio((s) => s.dispatch);
   const ao = post.ao ?? 0;
+  const final = render.shading === "path_trace";
   return (
     <div className="insp-sec" style={{ borderBottom: "none" }}>
       <div className="insp-sec-head">
         <span>Render Settings</span>
         <button
-          className="pt-state"
-          aria-pressed={render.path_tracer}
+          className="mode-state"
+          aria-label="Final (raster) mode"
+          aria-pressed={final}
           title={
             live
-              ? "Full effects in the viewport and export. Real-time rendering, not ray tracing."
-              : "Path tracing setting. The viewport shows a sample image and does not trace rays."
+              ? "Final adds ambient occlusion, contact shadows, bloom, grade and depth of field to exports, and to the viewport on a hardware GPU. Rasterised with WebGL 2, not ray traced."
+              : "The viewport shows a sample image; this only tints it."
           }
-          onClick={() => dispatch({ type: "SetRenderParam", param: "path_tracer", value: !render.path_tracer })}
+          onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: final ? "lit" : "path_trace" })}
         >
-          {render.path_tracer ? "Path trace" : "Off"}
+          {fmt.SHADING_LABELS[render.shading]}
         </button>
       </div>
       <div className="toggle-row">
@@ -376,33 +378,10 @@ function PathTracerSection({ full }: { full?: boolean }) {
             format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`}
             onChange={(value, c) => void dispatch({ type: "SetPostParam", param: "exposure_ev", value }, c)}
           />
-          <Slider
-            label="Bounces"
-            neutral
-            min={1}
-            max={16}
-            step={1}
-            value={render.bounces}
-            format={String}
-            onChange={(value, c) => void dispatch({ type: "SetRenderParam", param: "bounces", value }, c)}
-          />
-          <Slider
-            label="Max spp"
-            neutral
-            min={16}
-            max={1024}
-            step={16}
-            value={render.max_spp}
-            format={String}
-            onChange={(value, c) => void dispatch({ type: "SetRenderParam", param: "max_spp", value }, c)}
-          />
         </>
       )}
       <div className="toggle-row">
-        <span>AgX Tonemap · target {render.max_spp} spp</span>
-        <span className="num" style={{ color: "var(--ink-3)", fontSize: 10 }}>
-          {render.bounces} bounces
-        </span>
+        <span>{post.tonemap === "agx" ? "AgX" : "Neutral"} tonemap · WebGL 2 raster</span>
       </div>
     </div>
   );
@@ -596,14 +575,14 @@ export function Inspector() {
               />
             )}
             {object.kind === "mesh" && !object.geometry && <ModifierSection object={object} />}
-            <PathTracerSection />
+            <RenderSection />
           </>
         )}
         {tab === "light" && lights.map((light) => <LightSection key={light.id} light={light} />)}
         {tab === "light" && lights.length === 0 && <div className="insp-sec insp-empty">No lights in this scene.</div>}
         {tab === "render" && (
           <>
-            <PathTracerSection full />
+            <RenderSection full />
             {live && <EnvironmentSection />}
           </>
         )}

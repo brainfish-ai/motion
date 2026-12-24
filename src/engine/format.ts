@@ -1,4 +1,7 @@
-import type { Vec3 } from "./types";
+import type { Shading, Vec3 } from "./types";
+
+/** What each viewport mode is called. Every mode is a WebGL 2 raster pass. */
+export const SHADING_LABELS: Record<Shading, string> = { solid: "Solid", lit: "Lit", path_trace: "Final (raster)" };
 
 /** Up to three decimals, trailing zeros trimmed down to `minDecimals`. */
 export function num(value: number, minDecimals = 0): string {

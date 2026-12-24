@@ -167,6 +167,15 @@ pub enum Geometry {
     Box {
         #[serde(default = "unit_box")]
         size: [f64; 3],
+        /// Radius that rounds the edges, in metres.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bevel: Option<f64>,
+        /// 0..1; above zero the box is a faceted, uneven block such as ice.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        irregularity: Option<f64>,
+        /// Picks which uneven shape `irregularity` makes.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seed: Option<u32>,
     },
     Sphere {
         #[serde(default = "half")]
@@ -348,6 +357,9 @@ pub struct Material {
     pub ior: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opacity: Option<f64>,
+    /// Strength of the normal map, 0..10; 1 as baked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_scale: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emissive: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -372,11 +384,14 @@ pub struct PostSettings {
 pub enum Shading {
     Solid,
     Lit,
+    /// The final raster mode. Saved as `path_trace`, a name that predates the honest label.
     PathTrace,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct RenderSettings {
+    /// Saved with the project, like `spp`, `max_spp` and `bounces`. The renderer reads none
+    /// of the four: it rasterises, and only `shading` changes the picture.
     pub path_tracer: bool,
     pub shading: Shading,
     pub spp: u32,
