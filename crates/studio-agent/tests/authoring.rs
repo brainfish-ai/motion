@@ -274,10 +274,7 @@ async fn authors_an_ad_with(gateway: &str) {
     assert_eq!(chats.len(), 2, "done=true ends the loop");
     assert_eq!(chats[0]["model"], "anthropic/claude-opus-5.6");
     assert!(chats[0].get("temperature").is_none());
-    // The shipped $0.50 turn budget cannot pay for all 32,000 at this price.
-    let sent = chats[0]["max_tokens"].as_u64().unwrap();
-    assert!((8192..32_000).contains(&sent), "{sent}");
-    assert!(sent as f64 * 20.0 / 1.0e6 <= 0.5, "{sent}");
+    assert_eq!(chats[0]["max_tokens"], 32_000);
     let tools: Vec<&str> = chats[0]["tools"]
         .as_array()
         .unwrap()
@@ -529,7 +526,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 5);
+    assert_eq!(shipped.version, 6);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -553,6 +550,8 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
         ]);
         old["roles"]["vision_reviewer"]["fallback"] = json!([]);
         old["roles"]["planner"]["max_tokens"] = 8192.into();
+        old["roles"]["planner"]["turn_budget_usd"] = 0.5.into();
+        old["budgets"]["turn_cap_usd"] = 0.5.into();
         old["roles"]["planner"]
             .as_object_mut()
             .unwrap()
@@ -562,7 +561,8 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 5);
+    assert_eq!(migrated.version, 6);
+    assert_eq!(migrated.budgets, shipped.budgets);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");
     }
@@ -598,9 +598,11 @@ fn a_version_four_planner_gains_headroom_only_while_it_has_the_shipped_cap() {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 4.into();
         old.as_object_mut().unwrap().remove("image_aspect_ratios");
+        old["budgets"]["turn_cap_usd"] = 0.5.into();
         let planner = old["roles"]["planner"].as_object_mut().unwrap();
         planner.remove("max_tokens_floor");
         planner.insert("max_tokens".into(), max_tokens.into());
+        planner.insert("turn_budget_usd".into(), 0.5.into());
         serde_json::from_value::<Routing>(old).unwrap().migrate()
     };
 
@@ -612,6 +614,28 @@ fn a_version_four_planner_gains_headroom_only_while_it_has_the_shipped_cap() {
     let chosen = v4(4000);
     assert_eq!(chosen.roles[&Role::Planner].max_tokens, 4000);
     assert_eq!(chosen.roles[&Role::Planner].max_tokens_floor, None);
+}
+
+#[test]
+fn a_version_five_turn_budget_is_raised_only_while_it_is_the_shipped_one() {
+    let v5 = |planner: f64, cap: f64| {
+        let mut old = Routing {
+            version: 5,
+            ..Routing::default()
+        };
+        old.roles.get_mut(&Role::Planner).unwrap().turn_budget_usd = planner;
+        old.budgets.turn_cap_usd = cap;
+        let new = old.migrate();
+        (
+            new.roles[&Role::Planner].turn_budget_usd,
+            new.budgets.turn_cap_usd,
+        )
+    };
+
+    assert_eq!(v5(0.5, 0.5), (1.5, 1.5));
+    assert_eq!(v5(0.2, 0.5), (0.2, 1.5));
+    assert_eq!(v5(0.5, 0.0), (1.5, 0.0));
+    assert_eq!(v5(3.0, 2.0), (3.0, 2.0));
 }
 
 fn with_budget(routing: &mut Routing, usd: f64) {
@@ -710,7 +734,8 @@ async fn a_cut_off_reply_is_retried_with_a_request_for_a_smaller_batch() {
 #[tokio::test]
 async fn a_cut_off_reply_says_why_instead_of_blaming_the_tool_or_the_budget() {
     let server = mock(Box::new(cut_off)).await;
-    let (routing, store) = only("vercel_gateway", &server.url);
+    let (mut routing, store) = only("vercel_gateway", &server.url);
+    with_budget(&mut routing, 0.5);
 
     let error = plan(&routing, &store).await.unwrap_err().to_string();
 
@@ -722,6 +747,8 @@ async fn a_cut_off_reply_says_why_instead_of_blaming_the_tool_or_the_budget() {
         assert!(error.contains(part), "{part}: {error}");
     }
     assert_eq!(server.chats().len(), 1);
+    let lowered = server.chats()[0]["max_tokens"].as_u64().unwrap();
+    assert!((8192..32_000).contains(&lowered), "{lowered}");
 
     let server = mock(Box::new(cut_off)).await;
     let (mut routing, store) = only("vercel_gateway", &server.url);
@@ -731,4 +758,42 @@ async fn a_cut_off_reply_says_why_instead_of_blaming_the_tool_or_the_budget() {
 
     assert!(error.contains("Raise `max_tokens`"), "{error}");
     assert_eq!(server.chats().len(), 4, "the first try and three retries");
+}
+
+/// The output sizes of a live two-step build, at the shipped price and budgets.
+#[tokio::test]
+async fn the_shipped_budget_sends_the_full_cap_on_both_steps_of_a_build() {
+    let mut served = 0;
+    let server = mock(Box::new(move |_: &Value| {
+        served += 1;
+        let (output, done) = if served == 1 {
+            (14_292, false)
+        } else {
+            (7_416, true)
+        };
+        let args = json!({"reply": "Built.", "done": done, "ops": [
+            {"type": "AddObject", "id": format!("can_{served}"),
+             "geometry": {"type": "cylinder", "radius": 0.1, "height": 0.4}}
+        ]});
+        let events = [
+            json!({"choices": [{"delta": {"tool_calls": [{"index": 0, "function":
+                {"name": "apply_scene_ops", "arguments": args.to_string()}}]}}]}),
+            json!({"choices": [], "usage": {"prompt_tokens": 6405, "completion_tokens": output}}),
+        ];
+        let body: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+        ("text/event-stream".into(), body)
+    }))
+    .await;
+    let (routing, store) = only("vercel_gateway", &server.url);
+
+    let proposal = plan(&routing, &store).await.unwrap();
+
+    assert_eq!(proposal.commands.len(), 2);
+    assert_eq!(proposal.reply, "Built.");
+    let sent: Vec<Value> = server
+        .chats()
+        .iter()
+        .map(|c| c["max_tokens"].clone())
+        .collect();
+    assert_eq!(sent, [json!(32_000), json!(32_000)]);
 }

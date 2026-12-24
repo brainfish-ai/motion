@@ -152,6 +152,8 @@ struct Superseded {
     fallback: Vec<ModelRef>,
     #[serde(default)]
     max_tokens: Option<u32>,
+    #[serde(default)]
+    turn_budget_usd: Option<f64>,
 }
 
 fn superseded_roles() -> BTreeMap<Role, Superseded> {
@@ -162,6 +164,16 @@ fn superseded_roles() -> BTreeMap<Role, Superseded> {
     serde_json::from_str::<File>(DEFAULT_ROUTING)
         .expect("default routing parses")
         .superseded_roles
+}
+
+fn superseded_turn_cap() -> f64 {
+    #[derive(Deserialize)]
+    struct File {
+        superseded_turn_cap_usd: f64,
+    }
+    serde_json::from_str::<File>(DEFAULT_ROUTING)
+        .expect("default routing parses")
+        .superseded_turn_cap_usd
 }
 
 /// Applied to models without a listed price, so budgets stay conservative.
@@ -238,6 +250,9 @@ impl Routing {
         }
         if self.version < 5 {
             self.add_reasoning_headroom(&defaults);
+        }
+        if self.version < 6 {
+            self.raise_turn_budget(&defaults);
         }
         self.version = defaults.version;
         self
@@ -353,6 +368,24 @@ impl Routing {
         if self.image_aspect_ratios.is_empty() {
             self.image_aspect_ratios
                 .clone_from(&defaults.image_aspect_ratios);
+        }
+    }
+
+    /// Version 6: a larger turn budget for planning. A limit is only raised while it
+    /// is the one the previous release shipped.
+    fn raise_turn_budget(&mut self, defaults: &Self) {
+        for (role, old) in superseded_roles() {
+            let (Some(saved), Some(current)) =
+                (self.roles.get_mut(&role), defaults.roles.get(&role))
+            else {
+                continue;
+            };
+            if old.turn_budget_usd == Some(saved.turn_budget_usd) {
+                saved.turn_budget_usd = current.turn_budget_usd;
+            }
+        }
+        if self.budgets.turn_cap_usd == superseded_turn_cap() {
+            self.budgets.turn_cap_usd = defaults.budgets.turn_cap_usd;
         }
     }
 

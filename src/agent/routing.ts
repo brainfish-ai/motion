@@ -75,8 +75,14 @@ export const ROLES: Role[] = ["planner", "fast_coder", "vision_reviewer", "asset
 
 export function defaultRouting(): Routing {
   // Presets, short labels and superseded roles are read from the shipped file, never saved.
-  const { presets: _presets, short_labels: _short, model_names: _names, superseded_roles: _old, ...routing } =
-    structuredClone(defaults);
+  const {
+    presets: _presets,
+    short_labels: _short,
+    model_names: _names,
+    superseded_roles: _old,
+    superseded_turn_cap_usd: _oldCap,
+    ...routing
+  } = structuredClone(defaults);
   return routing as unknown as Routing;
 }
 
@@ -171,6 +177,7 @@ export function migrate(saved: Routing): Routing {
   addRequestOptions(next, current);
   if (saved.version < 4) addSceneAuthoring(next, current);
   if (saved.version < 5) addReasoningHeadroom(next, current);
+  if (saved.version < 6) raiseTurnBudget(next, current);
   next.version = current.version;
   return next;
 }
@@ -210,7 +217,7 @@ function addRequestOptions(next: Routing, current: Routing) {
   }
 }
 
-type SupersededRole = ModelRef & { fallback: ModelRef[]; max_tokens?: number };
+type SupersededRole = ModelRef & { fallback: ModelRef[]; max_tokens?: number; turn_budget_usd?: number };
 
 const sameRefs = (a: ModelRef[], b: ModelRef[]) =>
   a.length === b.length && a.every((r, i) => r.provider === b[i].provider && r.model === b[i].model);
@@ -256,6 +263,22 @@ function addReasoningHeadroom(next: Routing, current: Routing) {
     saved.max_tokens_floor ??= max_tokens_floor;
   }
   if (!next.image_aspect_ratios.length) next.image_aspect_ratios = [...current.image_aspect_ratios];
+}
+
+/**
+ * Version 6: a larger turn budget for planning. A limit is only raised while it is the one
+ * the previous release shipped.
+ */
+function raiseTurnBudget(next: Routing, current: Routing) {
+  for (const [role, old] of Object.entries(defaults.superseded_roles) as [Role, SupersededRole][]) {
+    const saved = next.roles[role];
+    if (saved && saved.turn_budget_usd === old.turn_budget_usd) {
+      saved.turn_budget_usd = current.roles[role].turn_budget_usd;
+    }
+  }
+  if (next.budgets.turn_cap_usd === defaults.superseded_turn_cap_usd) {
+    next.budgets.turn_cap_usd = current.budgets.turn_cap_usd;
+  }
 }
 
 /** Restores saved routing over the current defaults, dropping anything malformed. */
