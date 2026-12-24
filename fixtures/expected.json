@@ -46443,5 +46443,2325 @@
         "diagnostics": []
       }
     ]
+  },
+  {
+    "name": "faceted blocks, normal strength and the final viewport mode",
+    "states": [
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.3
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.3
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": "irregularity must be between 0 and 1",
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.3
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube",
+          "Update material Ice"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.5
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": "normal_scale must be between 0 and 10",
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube",
+          "Update material Ice"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.5
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube",
+          "Update material Ice",
+          "Set render shading → Lit"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.5
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube",
+          "Update material Ice",
+          "Set render shading → Lit",
+          "Set render shading → Final (raster)"
+        ],
+        "redo": [],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.5
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      },
+      {
+        "error": null,
+        "branch": "main",
+        "branches": [
+          "main"
+        ],
+        "undo": [
+          "Add material Ice",
+          "Add cube",
+          "Update material Ice",
+          "Set render shading → Lit"
+        ],
+        "redo": [
+          "Set render shading → Final (raster)"
+        ],
+        "turnStatuses": [],
+        "turn": null,
+        "objects": [
+          {
+            "id": "scene_root",
+            "name": "Scene Root",
+            "kind": "root",
+            "parent": null,
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            }
+          },
+          {
+            "id": "cyclorama_floor",
+            "name": "Cyclorama_Floor",
+            "kind": "floor",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "cyclorama",
+            "geometry": {
+              "type": "cyclorama",
+              "width": 12.0,
+              "depth": 9.0,
+              "height": 6.0,
+              "radius": 1.6
+            }
+          },
+          {
+            "id": "softbox_key",
+            "name": "Softbox_Key",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                -1.5,
+                2.4,
+                1.5
+              ],
+              "rotation": [
+                -48.0,
+                -32.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 1.0,
+              "kelvin": 5000.0,
+              "kind": "area",
+              "target": [
+                0.0,
+                0.3,
+                0.0
+              ]
+            },
+            "diff_key": "softboxKey"
+          },
+          {
+            "id": "rim_fill",
+            "name": "Rim_Fill_Cool",
+            "kind": "light",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                1.6,
+                1.8,
+                -1.9
+              ],
+              "rotation": [
+                -30.0,
+                140.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "light": {
+              "intensity": 0.6,
+              "kelvin": 6500.0,
+              "kind": "spot",
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ],
+              "angle": 30.0
+            },
+            "diff_key": "rimFillCool"
+          },
+          {
+            "id": "camera_hero",
+            "name": "Camera_Hero_50mm",
+            "kind": "camera",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.72,
+                3.0
+              ],
+              "rotation": [
+                -5.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "camera": {
+              "focal_mm": 50.0,
+              "aperture": 8.0,
+              "iso": 100.0,
+              "target": [
+                0.0,
+                0.45,
+                0.0
+              ]
+            }
+          },
+          {
+            "id": "cube",
+            "name": "cube",
+            "kind": "mesh",
+            "parent": "scene_root",
+            "visible": true,
+            "locked": false,
+            "transform": {
+              "position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "material": "ice",
+            "geometry": {
+              "type": "box",
+              "size": [
+                0.12,
+                0.11,
+                0.12
+              ],
+              "bevel": 0.02,
+              "irregularity": 0.4,
+              "seed": 3
+            }
+          }
+        ],
+        "materials": [
+          {
+            "id": "cyclorama",
+            "name": "Matte Cyclorama",
+            "kind": "matte_backdrop",
+            "base_color": "#35373c",
+            "metallic": 0.0,
+            "roughness": 0.92,
+            "anisotropy": 0.0
+          },
+          {
+            "id": "ice",
+            "name": "Ice",
+            "kind": "physical",
+            "base_color": "#b4b6ba",
+            "metallic": 0.0,
+            "roughness": 0.08,
+            "anisotropy": 0.0,
+            "transmission": 0.9,
+            "ior": 1.31,
+            "normal_scale": 0.5
+          }
+        ],
+        "post": {
+          "ao": 0.4,
+          "ao_enabled": true,
+          "exposure_ev": 0.0,
+          "tonemap": "agx"
+        },
+        "timeline": {
+          "fps": 24,
+          "frames": 144,
+          "markers": [
+            0.0,
+            144.0
+          ],
+          "tracks": [],
+          "loop": true
+        },
+        "environment": {
+          "intensity": 1.0,
+          "rotation": 0.0,
+          "cyclorama_color": "#35373c"
+        },
+        "activeCamera": "camera_hero",
+        "script": "import { studioScene } from \"@motion-sdk/core\";\n\nexport default studioScene({\n  camera: { focalMm: 50, aperture: 8.0 },\n  lights: {\n    softboxKey: { pos: [-1.5, 2.4, 1.5], kelvin: 5000 },\n    rimFillCool: { pos: [1.6, 1.8, -1.9], kelvin: 6500 },\n  },\n  cyclorama: \"#35373c\",\n  post: { ao: 0.4, tonemap: \"agx\", exposureEv: 0 },\n  parts: {},\n});\n",
+        "diagnostics": []
+      }
+    ]
   }
 ]

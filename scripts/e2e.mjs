@@ -199,9 +199,11 @@ async function studio() {
   await click(page.locator(".menu-item", { hasText: "Mirror" }));
   check("adds a modifier", (await page.locator(".mod-block", { hasText: "Mirror" }).count()) === 1);
 
-  await click(page.locator(".pt-state"));
-  check("path tracer toggles off", (await text(".pt-state")).trim() === "Off");
-  await click(page.locator(".pt-state"));
+  await click(button("Final (raster) mode"));
+  check("final mode switches off", (await text(".mode-state")).trim() === "Lit");
+  await click(button("Final (raster) mode"));
+  const shown = await page.locator("body").innerText();
+  check("no mode claims path tracing or sample counts", !/path.?trac|\bspp\b/i.test(shown));
 
   for (const tab of ["Object", "Light", "Render", "Material"]) {
     await click(page.getByRole("tab", { name: tab }));
@@ -209,7 +211,7 @@ async function studio() {
   }
   await click(page.getByRole("radio", { name: "Solid" }));
   check("viewport shading", (await attr(page.getByRole("radio", { name: "Solid" }), "aria-checked")) === "true");
-  await click(page.getByRole("radio", { name: "Path Trace" }));
+  await click(page.getByRole("radio", { name: "Final (raster)" }));
 
   const lanes = page.getByRole("slider", { name: "Playhead" });
   const area = await lanes.boundingBox();
@@ -814,6 +816,12 @@ async function threeD() {
   check("undo brings the key back", (await rotY.count()) === 2);
 
   await click(button("Add object"));
+  await click(button("Ice cube"));
+  await settled();
+  await click(page.getByRole("tab", { name: "Object" }));
+  check("adds a faceted ice cube", Number(await page.getByLabel("Irregularity").inputValue()) > 0 && Number(await page.getByLabel("Bevel").inputValue()) > 0);
+
+  await click(button("Add object"));
   await click(button("Area light"));
   check("adds a light", await page.getByRole("treeitem", { name: /Area_Light_1/ }).isVisible());
 
@@ -848,6 +856,51 @@ async function threeD() {
   await say(page.getByLabel("Message Motion Bot"), "exposure 0.3");
   await say(page.getByLabel("Message Motion Bot"), "AO 0.6");
   check("the thread keeps both turns on the 3D scene", (await turns()) === 2);
+}
+
+/** Renders a four-colour label through the real engine and reads where the colours land. */
+async function labelOrientation() {
+  await open(page, "?harness=render");
+  await page.waitForFunction(() => window.motionHarness);
+  const { document: doc } = JSON.parse(await readFile(`${ROOT}crates/studio-db/seeds/empty/project.json`, "utf8"));
+  doc.materials.push({
+    id: "label", name: "Label", kind: "physical", base_color: "#ffffff", metallic: 0, roughness: 0.9, anisotropy: 0,
+    textures: { decal: "assets/quadrants.png" }, decal_rect: [0.35, 0, 0.65, 1],
+  });
+  doc.objects.push({
+    id: "band", name: "Band", kind: "mesh", parent: "scene_root", visible: true, locked: false, material: "label",
+    geometry: { type: "lathe", points: [[0.3, -0.12], [0.3, 0.12]], segments: 96 },
+    transform: { position: [0, 0.4, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
+  });
+  const camera = doc.objects.find((o) => o.id === "camera_hero");
+  camera.transform.position = [0, 0.4, 2];
+  camera.camera = { ...camera.camera, focal_mm: 80, aperture: 16, target: [0, 0.4, 0] };
+  doc.active_camera = camera.id;
+  doc.render.shading = "lit";
+  const colours = await page.evaluate(async (document_) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [2048, 512];
+    const ctx = canvas.getContext("2d");
+    ["#e00000", "#00c000", "#0000e0", "#e0c000"].forEach((colour, i) => {
+      ctx.fillStyle = colour;
+      ctx.fillRect((i % 2) * 1024, Math.floor(i / 2) * 256, 1024, 256);
+    });
+    const assets = { "assets/quadrants.png": canvas.toDataURL("image/png") };
+    await window.motionHarness.open({ document: document_, assets, width: 320, height: 180 });
+    const image = await createImageBitmap(await (await fetch(await window.motionHarness.frame(0))).blob());
+    const out = new OffscreenCanvas(320, 180).getContext("2d");
+    out.drawImage(image, 0, 0);
+    window.motionHarness.close();
+    // Top left, top right, bottom left, bottom right of the face toward the camera.
+    return [[102, 68], [218, 68], [102, 112], [218, 112]].map(([x, y]) => [...out.getImageData(x, y, 1, 1).data.slice(0, 3)]);
+  }, doc);
+  const [red, green, blue, yellow] = colours;
+  const upright =
+    red[0] > red[1] * 1.3 && red[0] > red[2] * 1.3 &&
+    green[1] > green[0] * 1.3 && green[1] > green[2] * 1.3 &&
+    blue[2] > blue[0] * 1.3 && blue[2] > blue[1] * 1.3 &&
+    yellow[0] > yellow[2] * 1.5 && yellow[1] > yellow[2] * 1.5;
+  check("a label is drawn upright and unmirrored in its rect", upright, JSON.stringify(colours));
 }
 
 async function routingUpgrade() {
@@ -887,7 +940,7 @@ async function routingUpgrade() {
 }
 
 try {
-  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, routingUpgrade]) {
+  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, labelOrientation, routingUpgrade]) {
     try {
       await step();
     } catch (error) {
