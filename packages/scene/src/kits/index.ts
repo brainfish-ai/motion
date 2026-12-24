@@ -16,3 +16,5 @@ export type { TreeDetail, TreeKind, TreeLod, TreeLook, TreeSpecies, TreeStandOpt
 export { TREE_SPECIES, leafCrownMesh, mergeStands, treeStand } from "./trees.ts";
 export type { DirectorOptions, DirectorPreset } from "./director.ts";
 export { directedShots, directorDuration } from "./director.ts";
+export type { CycloramaOptions, StudioOptions, StudioStage, StudioTone } from "./studio.ts";
+export { cyclorama, cycloramaNode, studio, studioScene } from "./studio.ts";

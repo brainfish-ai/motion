@@ -6,7 +6,8 @@
  *   npx @motion-sdk/mcp --http --remote      # the deployed remote server: read-only tools behind GitHub sign-in
  *
  * Env: MOTION_SDK_BIN (the motion-sdk CLI for renders), MOTION_MCP_OUT (where
- * renders go), MOTION_IMG2MESH_CMD / MOTION_IMG2MESH_URL (image-to-3D backend,
+ * renders go), MOTION_MCP_WORKER=0 (start the CLI per call instead of reusing
+ * a warm `motion-sdk worker`), MOTION_IMG2MESH_CMD / MOTION_IMG2MESH_URL (image-to-3D backend,
  * enables img2scene_mesh). --remote: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET,
  * MOTION_MCP_ALLOWLIST, MOTION_MCP_PUBLIC_URL, MOTION_MCP_AUTH_SECRET.
  * stdio and local --http have no auth (local --http binds to 127.0.0.1).
@@ -23,6 +24,7 @@ import { loadContent, loadValidator } from "./node.ts";
 import { createMotionServer, type Mode, type ToolCallHook } from "./server.ts";
 import { trackerFromEnv } from "./tracking.ts";
 import { localStatus, registerLocalTools } from "./tools-local.ts";
+import { closeWorkers } from "./worker.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = existsSync(join(here, "content.json")) ? here : join(here, "../dist");
@@ -42,7 +44,7 @@ if (flag("--help") || flag("-h")) {
                                          Streamable HTTP at /mcp (no auth). --remote: the read-only tools
                                          behind GitHub sign-in, as deployed on motionsdk.dev/mcp
 
-Env: MOTION_SDK_BIN, MOTION_MCP_OUT, MOTION_IMG2MESH_CMD | MOTION_IMG2MESH_URL
+Env: MOTION_SDK_BIN, MOTION_MCP_OUT, MOTION_MCP_WORKER=0 (no warm worker), MOTION_IMG2MESH_CMD | MOTION_IMG2MESH_URL
      --remote: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, MOTION_MCP_ALLOWLIST, MOTION_MCP_PUBLIC_URL,
                MOTION_MCP_AUTH_SECRET, MOTION_MCP_RATE_LIMIT; sign-in capture: RESEND_API_KEY,
                MOTION_MCP_RESEND_AUDIENCE_ID, POSTHOG_KEY, POSTHOG_HOST
@@ -78,6 +80,14 @@ if (flag("--http")) {
   });
 } else {
   const server = make();
+  server.server.onclose = () => void closeWorkers();
   await server.connect(new StdioServerTransport());
+  process.stdin.once("end", () => void closeWorkers());
   console.error(`motion-sdk-mcp ${content.version} (${mode}, stdio). ${mode === "local" ? localStatus() : ""}`);
+}
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void closeWorkers().finally(() => process.exit(0));
+  });
 }

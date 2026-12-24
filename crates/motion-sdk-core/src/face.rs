@@ -261,7 +261,7 @@ impl Bake<'_> {
             } else {
                 return Some(0.0);
             };
-            (width > 1e-4).then(|| gap as f32 / (width * slow))
+            (width > 1e-4).then_some(gap as f32 / (width * slow))
         };
         let mut num = vec![0.0f32; n];
         let mut lo = 0;

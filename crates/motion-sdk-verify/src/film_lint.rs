@@ -780,7 +780,7 @@ fn screen_x(cx: &Ctx, s: &Subject, snaps: &[Snap]) -> Option<f32> {
         v += b.x - a.x;
         dt += (w[1].t - w[0].t) as f32;
     }
-    (dt > 0.2).then(|| v / dt)
+    (dt > 0.2).then_some(v / dt)
 }
 
 /// Which way a subject faces on screen (-1 left .. 1 right), from its
@@ -801,7 +801,7 @@ fn facing_x(cx: &Ctx, s: &Subject, snaps: &[Snap]) -> Option<f32> {
         sum += d.x / d.length();
         n += 1;
     }
-    (n > 0).then(|| sum / n as f32).filter(|v| v.abs() > 0.5)
+    (n > 0).then_some(sum / n as f32).filter(|v| v.abs() > 0.5)
 }
 
 /// Whether an actor travels along its own +z in some shot, so +z is

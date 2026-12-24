@@ -1175,7 +1175,7 @@ pub(crate) struct MeshPass {
     #[cfg(feature = "print")]
     has_hidden_back: bool,
     /// Single-sample G-buffer pipeline (`vs_gbuf` / `fs_gbuf`), created lazily.
-    #[cfg(feature = "print")]
+    #[cfg(feature = "ao")]
     gbuf_pipeline: Option<wgpu::RenderPipeline>,
     /// Occluded dashed back-line pipeline (`fs_hidden_back`), created lazily.
     #[cfg(feature = "print")]
@@ -1758,7 +1758,7 @@ impl MeshPass {
             has_outline: false,
             #[cfg(feature = "print")]
             has_hidden_back: false,
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             gbuf_pipeline: None,
             #[cfg(feature = "print")]
             hidden_back_pipeline: None,
@@ -2217,7 +2217,7 @@ impl MeshPass {
         }
     }
 
-    #[cfg(feature = "print")]
+    #[cfg(feature = "ao")]
     pub fn ensure_gbuf(&mut self, device: &wgpu::Device) {
         if self.gbuf_pipeline.is_none() {
             self.gbuf_pipeline = Some(build_gbuf_pipeline(device, &self.module, &self.layout));
@@ -2320,7 +2320,7 @@ impl MeshPass {
                 samples,
             ));
         }
-        #[cfg(feature = "print")]
+        #[cfg(feature = "ao")]
         if self.gbuf_pipeline.is_some() {
             self.gbuf_pipeline = Some(build_gbuf_pipeline(device, &self.module, &self.layout));
         }
@@ -5045,8 +5045,8 @@ impl MeshPass {
     }
 
     /// Primary directional light direction (unit vector pointing toward the
-    /// light) for screen-space contact shadows under `print` builds.
-    #[cfg(feature = "print")]
+    /// light) for screen-space contact shadows.
+    #[cfg(feature = "ao")]
     pub fn primary_light_dir(&self) -> [f32; 3] {
         if let Some(ShadowLight::Directional { direction, .. }) = self.shadow_light {
             let v = (-direction).normalize_or(Vec3::Y);
@@ -5753,7 +5753,7 @@ impl MeshPass {
         }
     }
 
-    #[cfg(feature = "print")]
+    #[cfg(feature = "ao")]
     pub fn draw_gbuf<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         if let Some(p) = &self.gbuf_pipeline {
             self.draw_range(
@@ -6305,7 +6305,7 @@ fn build_matte_pipelines(
     )
 }
 
-#[cfg(feature = "print")]
+#[cfg(feature = "ao")]
 fn build_gbuf_pipeline(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,

@@ -20,6 +20,18 @@ The Markdown is generated from the same source as the site. Property tables come
 curl -s https://<docs-host>/llms-full.txt > motion-sdk.md
 ```
 
+## TypeScript SDK Reference
+
+`@motion-sdk/scene` ships its own `llms.txt` (`node_modules/@motion-sdk/scene/llms.txt`, or `@motion-sdk/scene/llms.txt` as a package export). It covers:
+
+- the rules that pass validation the first time;
+- which `post` and `shadows` fields need which build;
+- the product studio, surface detail and text;
+- every validator range as JSON;
+- each export of `@motion-sdk/scene`, `/model` and `/kits` with its signature.
+
+It is about 35 kB. It is generated from the source, and tests check its ranges against the validator and run its examples.
+
 ## Which to Use
 
 - **Building a scene:** install the [skills](/docs/agents/skills). They're shorter and say when to read which page.

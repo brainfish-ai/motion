@@ -18,6 +18,9 @@ wgpu.workspace = true
 png.workspace = true
 ab_glyph.workspace = true
 serde_json = { workspace = true, optional = true }
+# PLOC BVH builds for the path tracers (`path-trace-cpu`, `path-trace`) and
+# the compute raycaster.
+motion-sdk-accel = { workspace = true, optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 wgpu = { workspace = true, features = ["dx12", "metal", "vulkan", "gles"] }
@@ -26,9 +29,10 @@ jpeg-decoder = { version = "0.3", default-features = false }
 # Lossy and lossless WebP (the asset library's textures); MIT OR Apache-2.0.
 # Browsers decode WebP themselves, so the wasm bundles never carry it.
 image-webp = "0.2"
+rayon.workspace = true
 
 [features]
-default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet"]
+default = ["embedded-fonts", "models", "meshopt", "wireframe", "fur", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "xr", "splat", "billboard", "outdoor", "contact", "model-materials", "gpu-skin", "humanoid", "face", "film", "lit-particles", "controlnet", "studio"]
 # Sun-lit, shadowed volumetric particles (`particles.lit`, `preset: "dust"`).
 # Native, authoring, WebGL2 and opt-in browser bundles keep it; the lean player
 # leaves it out and the loader sends lit-particle scenes to the authoring bundle.
@@ -69,7 +73,11 @@ stylise = ["motion-sdk-spec/stylise", "motion-graphics"]
 # object/light-space halftone, riso spot inks, 1-bit/Bayer dither, pixel-art
 # depth contours, tilt-shift DOF, hidden-line wireframe, wet-street reflections,
 # and rich custom post passes. Native tools and opt-in `webgpu-print`/`webgl-print`.
-print = ["stylise", "motion-sdk-spec/print", "motion-sdk-core/print"]
+print = ["stylise", "ao", "motion-sdk-spec/print", "motion-sdk-core/print"]
+# Screen-space ambient occlusion and contact shadows (`post.ao`) from a
+# single-sample G-buffer pass. Native tools, every WebGL2 browser bundle and
+# the print pair; the WebGPU player and authoring bundles leave it out.
+ao = ["motion-sdk-spec/ao"]
 # Shaders for the WebGL2 bundles (set by motion-sdk-wasm's `webgl`): leaves
 # out WGSL that naga can't translate to GLSL (the print PCSS blocker search
 # reads the shadow depth map with `textureLoad`), falling back to plain PCF.
@@ -103,7 +111,12 @@ shader-graph = ["motion-sdk-spec/shader-graph"]
 # Progressive path tracing for physically accurate offline rendering with
 # global illumination, refraction, and realistic materials. Native/CLI only;
 # never included in browser bundles due to size and compute requirements.
-path-trace = ["models"]
+path-trace = ["models", "path-trace-cpu"]
+# The same path tracer on the CPU (`path_trace_cpu`), on every target: rows
+# on every core natively, in order on wasm32. Only the opt-in `path-trace`
+# npm bundle (`motion-sdk-path-trace-wasm`) and native tools enable it; no
+# player bundle links it.
+path-trace-cpu = ["dep:motion-sdk-accel"]
 # A glTF model's own materials and textures (base colour, normal,
 # metal/rough, emissive, occlusion, `KHR_texture_transform`) shade it when
 # its node sets no `material`. Native builds; not in the browser bundles.
@@ -128,6 +141,9 @@ fur = ["motion-sdk-spec/fur", "models", "meshopt", "wireframe"]
 # `webgpu-controlnet`/`webgl-controlnet` bundles; left out of default browser
 # bundles so they stay at +0 bytes.
 controlnet = ["models", "motion-sdk-spec/humanoid"]
+# Studio 4-view inspection sheet (`studio` module) and the scene mesh
+# collection the GLB exporter shares. Native tools only; no browser bundle.
+studio = ["models"]
 
 [lints]
 workspace = true
@@ -141,9 +157,27 @@ serde_json.workspace = true
 # Zlib AND (MIT OR Apache-2.0)).
 bevy_mikktspace = "1"
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+motion-sdk-accel = { workspace = true, features = ["baseline"] }
+rayon = "1"
+
 [[bench]]
 name = "frame"
 harness = false
+
+[[bench]]
+name = "studio"
+harness = false
+required-features = ["studio"]
+
+[[bench]]
+name = "bvh_gpu"
+harness = false
+required-features = ["path-trace"]
+
+[[example]]
+name = "bvh_report"
+required-features = ["path-trace"]
 
 [[example]]
 name = "skinning_bench"

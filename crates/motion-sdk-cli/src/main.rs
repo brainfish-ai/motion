@@ -9,9 +9,12 @@
 //! motion-sdk render scene.json --export x_square             # MP4/GIF/PNG sequence per the export
 //! motion-sdk render scene.json --preset tiktok -o reel.mp4   # any preset, no export entry needed
 //! motion-sdk render scene.json --t 1.5 -o out.png            # one frame
+//! motion-sdk studio scene.json -o sheet.png                  # front/right/top/3/4 sheet
+//! motion-sdk glb scene.json -o scene.glb                     # evaluated scene as glTF
 //! motion-sdk lipsync line.wav --scene scene.json --track line --target hero -o scene.json
 //! motion-sdk assets search lamp post                         # the asset library
 //! motion-sdk plugins                                         # installed plugins
+//! motion-sdk worker                                          # warm JSON-RPC over stdio
 //! motion-sdk img2scene compare scene.json ref.png            # a plugin command
 //! ```
 //!
@@ -22,6 +25,7 @@
 
 mod assets;
 mod film;
+mod inspect;
 mod lipsync;
 
 use std::ffi::OsString;
@@ -46,6 +50,11 @@ use motion_sdk_spec::{
     after_help = "Plugins: `motion-sdk <plugin> ...` runs the `motion-sdk-<plugin>` executable found next to this binary or on PATH. `motion-sdk plugins` lists them."
 )]
 struct Cli {
+    /// Threads for parallel work: loading textures and models, encoding
+    /// frames, asset builds and scene checks. Default: one per core (or
+    /// `RAYON_NUM_THREADS`). Output does not depend on it.
+    #[arg(long, global = true, value_name = "N")]
+    jobs: Option<usize>,
     #[command(subcommand)]
     command: Command,
 }
@@ -97,6 +106,28 @@ enum Command {
         #[arg(long, value_delimiter = ',')]
         nodes: Vec<String>,
     },
+    /// Self-check a scene on the CPU, without a GPU: mesh topology
+    /// (watertight, holes, flipped faces, components, volume), placement
+    /// (floating, sunk, clipping, near gaps, broken transforms) and camera
+    /// (framing, coverage, centre ray, occlusion, lighting). Every
+    /// diagnostic names a node, a JSON Pointer, a code and a fix; exits 1
+    /// on errors (and on warnings with `--strict`).
+    Check {
+        scene: PathBuf,
+        /// Print the machine-readable report.
+        #[arg(long)]
+        json: bool,
+        /// Scene time in seconds for placement and framing.
+        #[arg(long, default_value_t = 0.0)]
+        t: f64,
+        /// Nodes that must be well framed, with their children (comma
+        /// separated): warnings when out of frame, cropped, tiny or blocked.
+        #[arg(long, value_delimiter = ',')]
+        focus: Vec<String>,
+        /// Exit 1 on warnings too.
+        #[arg(long)]
+        strict: bool,
+    },
     /// Film tools: `film lint scene.json [--render]` checks a film's edit
     /// and staging (screen direction, remaps, dissolves, continuity, void,
     /// depth of field, gliding, cropping, static shots, sparkles,
@@ -105,6 +136,13 @@ enum Command {
     Film(film::FilmCommand),
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
     Render(RenderArgs),
+    /// A 2x2 inspection sheet of the scene at one time: front, right and
+    /// top orthographic views and a 3/4 perspective, framed on its bounds
+    /// and clay-lit. One GPU pass, or the software renderer without a GPU.
+    Studio(inspect::StudioArgs),
+    /// Write the scene at one time as a binary glTF (`.glb`): every drawn
+    /// mesh and instance with its world transform and material.
+    Glb(inspect::GlbArgs),
     /// Mouth cues (visemes) for a voice recording, for `timeline.lipsync`:
     /// printed as JSON, or written into a scene's track with `--scene`.
     /// Runs Rhubarb Lip Sync when it is installed, else a built-in
@@ -123,6 +161,23 @@ enum Command {
         /// Print `[{"name", "path"}]` as JSON.
         #[arg(long)]
         json: bool,
+    },
+    /// Stay running and answer newline-delimited JSON-RPC on stdin/stdout
+    /// (open, patch, verify, render, raycast, ...), keeping the GPU, scenes
+    /// and built geometry warm between calls. Exits when stdin closes.
+    Worker {
+        /// Never open a GPU device; `render` answers with an error.
+        #[arg(long)]
+        cpu: bool,
+        /// Skip the warm-up render that compiles pipelines at start.
+        #[arg(long)]
+        no_warmup: bool,
+        /// MiB of cached geometry and BVHs kept after no scene uses them.
+        #[arg(long, default_value_t = 512, value_name = "MIB")]
+        cache_mb: usize,
+        /// Sessions kept at once; the least recently used closes beyond it.
+        #[arg(long, default_value_t = 16, value_name = "N")]
+        max_sessions: usize,
     },
     #[command(external_subcommand)]
     Plugin(Vec<OsString>),
@@ -228,7 +283,16 @@ struct RenderArgs {
 }
 
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let cli = Cli::parse();
+    if let Some(n) = cli.jobs {
+        if let Err(e) = rayon::ThreadPoolBuilder::new()
+            .num_threads(n.max(1))
+            .build_global()
+        {
+            eprintln!("warning: --jobs {n}: {e}");
+        }
+    }
+    match run(cli) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("error: {e}");
@@ -267,6 +331,34 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
+            })
+        }
+        Command::Check {
+            scene,
+            json,
+            t,
+            focus,
+            strict,
+        } => {
+            let text = read_scene(&scene)?;
+            let base = scene.parent().unwrap_or(Path::new("."));
+            let meshes = |g: &motion_sdk_spec::Geometry| {
+                motion_sdk_render::geometry::triangles(g, base).map(|(positions, indices)| {
+                    motion_sdk_verify::TriangleMesh { positions, indices }
+                })
+            };
+            let opts = motion_sdk_verify::SelfCheckOptions { t, focus };
+            let report = motion_sdk_verify::self_check_str(&text, &meshes, &opts);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", report.to_text());
+            }
+            let failed = !report.ok || (strict && report.summary.warnings > 0);
+            Ok(if failed {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
             })
         }
         Command::Expand { scene, output } => {
@@ -338,6 +430,8 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
         }
         Command::Film(cmd) => film::run(cmd),
         Command::Render(args) => render(args),
+        Command::Studio(args) => inspect::studio(args),
+        Command::Glb(args) => inspect::glb(args),
         Command::Lipsync(args) => lipsync::run(args),
         Command::Assets { command } => assets::run(command),
         Command::Plugins { json } => {
@@ -355,6 +449,30 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
                     println!("{name}\t{}", path.display());
                 }
             }
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Worker {
+            cpu,
+            no_warmup,
+            cache_mb,
+            max_sessions,
+        } => {
+            let opts = motion_sdk_worker::Options {
+                gpu: !cpu,
+                warmup: !no_warmup,
+                cache_bytes: cache_mb << 20,
+                max_sessions: max_sessions.max(1),
+            };
+            let loader: motion_sdk_worker::Loader = Box::new(|doc, base| {
+                let (any, assets) = needs_prepare(doc);
+                if !any {
+                    return Ok(Vec::new());
+                }
+                prepare_doc(doc, base, assets).map_err(|e| e.to_string())
+            });
+            let mut worker = motion_sdk_worker::Worker::new(opts, loader);
+            eprintln!("motion-sdk worker: ready {}", worker.info());
+            motion_sdk_worker::serve(&mut worker, std::io::stdin().lock(), std::io::stdout())?;
             Ok(ExitCode::SUCCESS)
         }
         Command::Plugin(args) => run_plugin(args),
@@ -449,7 +567,7 @@ fn run_plugin(args: Vec<OsString>) -> Result<ExitCode, BoxError> {
         // Exit 2 like any other usage error from clap.
         let installed: Vec<_> = plugins().into_iter().map(|(n, _)| n).collect();
         eprintln!(
-            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, lipsync, plugins; plugins: {})",
+            "error: unknown command or plugin {name:?}: no `{PLUGIN_PREFIX}{name}` next to motion-sdk or on PATH (commands: validate, expand, verify, film, render, studio, glb, lipsync, assets, plugins, worker; plugins: {})",
             if installed.is_empty() { "none".to_string() } else { installed.join(", ") }
         );
         return Ok(ExitCode::from(2));
@@ -493,11 +611,43 @@ fn read_scene_checked(
     let Ok(mut doc) = serde_json::from_str::<serde_json::Value>(&text) else {
         return Ok((text, Vec::new())); // the validator reports the syntax error
     };
+    let base = path.parent().unwrap_or(std::path::Path::new("."));
+    let issues = prepare_doc(&mut doc, base, assets)?;
+    Ok((serde_json::to_string(&doc)?, issues))
+}
+
+/// Whether a parsed document has anything [`prepare_doc`] rewrites: `svg`,
+/// `html` or `asset` keys, or a library material reference.
+fn needs_prepare(v: &serde_json::Value) -> (bool, bool) {
+    use serde_json::Value;
+    let (mut markup, mut assets) = (false, false);
+    let mut stack = vec![v];
+    while let Some(v) = stack.pop() {
+        match v {
+            Value::Object(o) => {
+                markup |= o.contains_key("svg") || o.contains_key("html");
+                assets |= o.contains_key("asset");
+                stack.extend(o.values());
+            }
+            Value::Array(a) => stack.extend(a),
+            Value::String(s) => assets |= s.starts_with("materials/"),
+            _ => {}
+        }
+    }
+    (markup || assets, assets)
+}
+
+/// Inline `svg.src` / `html.src` files and resolve library `asset`
+/// references in a parsed document, relative to `base`.
+fn prepare_doc(
+    doc: &mut serde_json::Value,
+    base: &Path,
+    assets: bool,
+) -> Result<Vec<motion_sdk_spec::Issue>, BoxError> {
     let mut issues = Vec::new();
     if assets {
-        let base = path.parent().unwrap_or(std::path::Path::new("."));
         let r = motion_sdk_assets::resolve(
-            &mut doc,
+            doc,
             &motion_sdk_assets::Library::locate(),
             &motion_sdk_assets::ResolveOptions {
                 relative_to: Some(base.to_path_buf()),
@@ -517,7 +667,6 @@ fn read_scene_checked(
         }
         issues = r.issues;
     }
-    let base = path.parent().unwrap_or(std::path::Path::new("."));
     let mut nodes: Vec<&mut serde_json::Value> = doc
         .get_mut("nodes")
         .and_then(|n| n.as_object_mut())
@@ -537,7 +686,7 @@ fn read_scene_checked(
             *src = serde_json::Value::String(markup);
         }
     }
-    Ok((serde_json::to_string(&doc)?, issues))
+    Ok(issues)
 }
 
 fn parse_format(s: &str) -> Result<ExportFormat, BoxError> {

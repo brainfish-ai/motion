@@ -12,7 +12,7 @@ use motion_sdk_assets::library::find_library_dir;
 use motion_sdk_assets::manifest::{Category, Kind, Manifest, Source, Thumbnail};
 use motion_sdk_assets::{fetch, gen, resolve, sha256, thumb, Library, ResolveOptions};
 use motion_sdk_export::FrameRenderer;
-use motion_sdk_render::Renderer;
+use motion_sdk_render::{Gpu, Output, Renderer};
 use motion_sdk_spec::{validate_value, ExportTarget, Mode};
 use serde_json::{json, Value};
 
@@ -592,7 +592,9 @@ pub fn render_png(scene: &Value, base: &Path, w: u32, h: u32, t: f64) -> Result<
         let errs: Vec<String> = v.report.errors().map(|i| i.to_string()).collect();
         return Err(errs.join("\n").into());
     };
-    let mut renderer = Renderer::new(parsed)?;
+    // One device for every thumbnail: creating one per asset cost more
+    // than rendering it.
+    let mut renderer = Renderer::with_gpu(Gpu::shared()?, parsed, Output::Headless);
     for err in renderer.load_textures(parsed, base) {
         eprintln!("warning: {err}");
     }

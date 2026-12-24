@@ -28,7 +28,10 @@ stylise = []
 # Print, ink, cel, halftone, dithering, tilt-shift, hidden-line, wet-street,
 # timing hold, and rich post passes (visual language). Native tools keep it;
 # browser bundles opt in via `webgpu-print` / `webgl-print`.
-print = ["stylise"]
+print = ["stylise", "ao"]
+# Screen-space ambient occlusion and contact shadows (`post.ao`). Native
+# tools keep it; so do every WebGL2 browser bundle and the print pair.
+ao = []
 # Opt-in shell/fin fur material (`material.fur`) with procedural tapering strands,
 # root-to-tip melanin shading, backlit rim sheen and wind gust sway. Native tools
 # keep it; browser bundles opt in via `webgpu-fur` / `webgl-fur`.

@@ -309,6 +309,7 @@ const FX_MARKERS: &[&str] = &[
     "overlay",
     "pixel",
     "light",
+    "ao",
 ];
 
 fn main() {

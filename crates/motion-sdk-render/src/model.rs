@@ -203,6 +203,28 @@ pub(crate) struct Channel {
 pub(crate) type Resolve<'a> = &'a mut dyn FnMut(&str) -> Result<Vec<u8>, String>;
 
 impl Model {
+    /// Read and parse model `src`: a base64 data URI, or a path relative to
+    /// `base` (external buffers and images relative to the file).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read(src: &str, base: &std::path::Path) -> Result<Self, String> {
+        let path = base.join(src.trim());
+        let bytes = match src.trim().strip_prefix("data:") {
+            Some(rest) => rest
+                .split_once(";base64,")
+                .and_then(|(_, d)| crate::texture::base64(d))
+                .ok_or_else(|| "data URI is not base64".to_string()),
+            None if src.starts_with("http://") || src.starts_with("https://") => {
+                Err("URLs load in the browser only; download the model and use a path".into())
+            }
+            None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
+        };
+        let dir = path.parent().unwrap_or(base).to_path_buf();
+        let mut files = |uri: &str| {
+            std::fs::read(dir.join(uri)).map_err(|e| format!("{}: {e}", dir.join(uri).display()))
+        };
+        bytes.and_then(|b| Self::parse(&b, &mut files))
+    }
+
     /// Parse `.glb` or `.gltf` bytes. `resolve` loads buffers stored in
     /// other files (by their relative URI).
     pub fn parse(bytes: &[u8], resolve: Resolve<'_>) -> Result<Self, String> {

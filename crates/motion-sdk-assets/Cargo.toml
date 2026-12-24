@@ -15,6 +15,7 @@ serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
 png.workspace = true
+rayon.workspace = true
 # Pure-Rust trig and powers: generated meshes hash the same on every platform.
 libm = "0.2"
 

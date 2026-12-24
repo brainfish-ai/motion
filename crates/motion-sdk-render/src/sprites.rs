@@ -84,9 +84,9 @@ pub(crate) struct SpritePass {
     samples: u32,
     frame_group: wgpu::BindGroup,
     atlas_group: wgpu::BindGroup,
-    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    #[cfg(all(feature = "ao", feature = "lit-particles"))]
     atlas_layout: wgpu::BindGroupLayout,
-    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    #[cfg(all(feature = "ao", feature = "lit-particles"))]
     sampler: wgpu::Sampler,
     atlas_tex: wgpu::Texture,
     atlas: Atlas,
@@ -227,7 +227,7 @@ impl SpritePass {
         frame_buf: &wgpu::Buffer,
         shadow_view: &wgpu::TextureView,
         shadow_sampler: &wgpu::Sampler,
-        #[cfg(all(feature = "print", feature = "lit-particles"))] depth_view: &wgpu::TextureView,
+        #[cfg(all(feature = "ao", feature = "lit-particles"))] depth_view: &wgpu::TextureView,
         samples: u32,
     ) -> Self {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -294,7 +294,7 @@ impl SpritePass {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
-                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                #[cfg(all(feature = "ao", feature = "lit-particles"))]
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::FRAGMENT,
@@ -368,7 +368,7 @@ impl SpritePass {
                     binding: 1,
                     resource: wgpu::BindingResource::Sampler(&sampler),
                 },
-                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                #[cfg(all(feature = "ao", feature = "lit-particles"))]
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(depth_view),
@@ -383,9 +383,9 @@ impl SpritePass {
             samples,
             frame_group,
             atlas_group,
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             atlas_layout,
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             sampler,
             atlas_tex,
             atlas: Atlas::new(),
@@ -732,13 +732,13 @@ impl SpritePass {
     }
 
     /// Whether any particle system uses lit volumetric shading.
-    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    #[cfg(all(feature = "ao", feature = "lit-particles"))]
     pub fn has_lit(&self) -> bool {
         self.particles.iter().any(|p| p.system.look.lit)
     }
 
     /// Rebind the opaque G-buffer depth texture used for soft particle depth fade.
-    #[cfg(all(feature = "print", feature = "lit-particles"))]
+    #[cfg(all(feature = "ao", feature = "lit-particles"))]
     pub fn set_depth_view(&mut self, device: &wgpu::Device, depth_view: &wgpu::TextureView) {
         self.atlas_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sprite-atlas"),

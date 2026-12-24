@@ -89,8 +89,9 @@ struct PostUniform {
     sty: [[f32; 4]; 9],
     /// Pixel-art pass (see `pixel_uniform`).
     pix: [[f32; 4]; 66],
-    /// Print/visual-language extensions (see `print_uniform`).
-    #[cfg(feature = "print")]
+    /// AO and print/visual-language extensions (see `ao_uniform` and
+    /// `print_uniform`).
+    #[cfg(feature = "ao")]
     prt: [[f32; 4]; 26],
 }
 
@@ -212,16 +213,39 @@ fn stylise_uniform(
     u
 }
 
-/// Pack `print` extensions on `post.stylise`, `post.pixel_art`, `post.ao`, and `post.grade` for composite.wgsl.
+/// Pack `post.ao` for composite.wgsl's `compute_ao` (slots 15, 16 and 18;
+/// the camera fills 17 to 22 each frame).
+#[cfg(feature = "ao")]
+fn ao_uniform(p: &motion_sdk_spec::PostFx, light_dir: [f32; 3]) -> [[f32; 4]; 26] {
+    let mut u = [[0.0; 4]; 26];
+    if let Some(ao) = &p.ao {
+        u[15] = [
+            ao.strength.clamp(0.0, 2.0),
+            ao.radius.clamp(0.05, 8.0),
+            ao.bias.clamp(0.0, 0.5),
+            ao.power.clamp(0.5, 4.0),
+        ];
+        u[16] = [
+            light_dir[0],
+            light_dir[1],
+            light_dir[2],
+            ao.contact_shadows.clamp(0.0, 1.0),
+        ];
+        u[18][0] = ao.contact_length.clamp(0.05, 4.0);
+    }
+    u
+}
+
+/// Pack `print` extensions on `post.stylise`, `post.pixel_art` and
+/// `post.grade` into the slots of `u` that `ao_uniform` leaves free.
 #[cfg(feature = "print")]
 fn print_uniform(
+    mut u: [[f32; 4]; 26],
     p: &motion_sdk_spec::PostFx,
     shots: &[motion_sdk_spec::Shot],
     t: f64,
     legacy: bool,
-    light_dir: [f32; 3],
 ) -> [[f32; 4]; 26] {
-    let mut u = [[0.0; 4]; 26];
     let shot = motion_sdk_spec::shot::shot_at(shots, t).and_then(|(i, _)| shots.get(i));
     let stylise = shot.and_then(|s| s.stylise.as_ref()).or(p.stylise.as_ref());
     let rgb = |c: motion_sdk_spec::Color| {
@@ -326,21 +350,6 @@ fn print_uniform(
             u[6][2] = b;
         }
     }
-    if let Some(ao) = &p.ao {
-        u[15] = [
-            ao.strength.clamp(0.0, 2.0),
-            ao.radius.clamp(0.05, 8.0),
-            ao.bias.clamp(0.0, 0.5),
-            ao.power.clamp(0.5, 4.0),
-        ];
-        u[16] = [
-            light_dir[0],
-            light_dir[1],
-            light_dir[2],
-            ao.contact_shadows.clamp(0.0, 1.0),
-        ];
-        u[18][0] = ao.contact_length.clamp(0.05, 4.0);
-    }
     if let Some(g) = &p.grade {
         let lut_id = match g.lut {
             None => 0.0,
@@ -441,6 +450,8 @@ mod fx {
     #[cfg_attr(not(feature = "stylise"), allow(dead_code))]
     pub const PIXEL: u32 = 1 << 17;
     pub const LIGHT: u32 = 1 << 18;
+    #[cfg_attr(not(feature = "ao"), allow(dead_code))]
+    pub const AO: u32 = 1 << 19;
     // Bit order must match FX_MARKERS in build.rs (`#0` is CA, …).
 }
 
@@ -600,11 +611,11 @@ impl CompositePass {
                 #[cfg(feature = "stylise")]
                 tex_entry(6),
                 tex_entry(7),
-                #[cfg(feature = "print")]
+                #[cfg(feature = "ao")]
                 tex_entry(8),
-                #[cfg(feature = "print")]
+                #[cfg(feature = "ao")]
                 tex_entry(9),
-                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                #[cfg(all(feature = "ao", feature = "lit-particles"))]
                 tex_entry(10),
             ],
         });
@@ -704,10 +715,10 @@ impl CompositePass {
         dof: Option<&DofTargets>,
         #[cfg(feature = "stylise")] overlay: Option<&wgpu::TextureView>,
         light: Option<&wgpu::TextureView>,
-        #[cfg(feature = "print")] gbuf: Option<(&wgpu::TextureView, &wgpu::TextureView)>,
-        #[cfg(all(feature = "print", feature = "lit-particles"))] lit: Option<&wgpu::TextureView>,
+        #[cfg(feature = "ao")] gbuf: Option<(&wgpu::TextureView, &wgpu::TextureView)>,
+        #[cfg(all(feature = "ao", feature = "lit-particles"))] lit: Option<&wgpu::TextureView>,
     ) -> wgpu::BindGroup {
-        #[cfg(feature = "print")]
+        #[cfg(feature = "ao")]
         let (gn, gl) = gbuf.unwrap_or((&self.black, &self.black));
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("composite"),
@@ -750,17 +761,17 @@ impl CompositePass {
                     binding: 7,
                     resource: wgpu::BindingResource::TextureView(light.unwrap_or(&self.black)),
                 },
-                #[cfg(feature = "print")]
+                #[cfg(feature = "ao")]
                 wgpu::BindGroupEntry {
                     binding: 8,
                     resource: wgpu::BindingResource::TextureView(gn),
                 },
-                #[cfg(feature = "print")]
+                #[cfg(feature = "ao")]
                 wgpu::BindGroupEntry {
                     binding: 9,
                     resource: wgpu::BindingResource::TextureView(gl),
                 },
-                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                #[cfg(all(feature = "ao", feature = "lit-particles"))]
                 wgpu::BindGroupEntry {
                     binding: 10,
                     resource: wgpu::BindingResource::TextureView(lit.unwrap_or(&self.black)),
@@ -861,6 +872,69 @@ pub struct Renderer {
     last_cam_target: glam::Vec3,
 }
 
+/// The triangle mesh a physics collider needs for model `$src`, when a body
+/// in the expanded scene collides with it. A macro rather than a function so
+/// sharing it with the native loader doesn't grow the browser bundles.
+#[cfg(all(feature = "models", feature = "physics"))]
+macro_rules! collider_mesh {
+    ($expanded:expr, $src:ident, $model:ident) => {{
+        let expanded = $expanded;
+        let used = expanded.nodes.values().any(|n| {
+            n.body.as_ref().is_some_and(|b| b.collider.is_some())
+                && matches!(
+                    n.mesh.as_ref().map(|m| &m.geometry),
+                    Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == $src.trim()
+                )
+        });
+        used.then(|| {
+            let md = $model.select(None, None);
+            let vertices = md
+                .vertices
+                .iter()
+                .map(|v| glam::Vec3::from(v.position))
+                .collect::<Vec<_>>();
+            let triangles = md
+                .indices
+                .chunks_exact(3)
+                .map(|c| [c[0], c[1], c[2]])
+                .collect::<Vec<_>>();
+            motion_sdk_core::physics::ColliderMesh {
+                vertices,
+                triangles,
+            }
+        })
+    }};
+}
+
+/// Upload texture `name` of the expanded `scene` (returns early on error).
+/// A macro rather than a function so sharing it with the native loader
+/// doesn't grow the browser bundles.
+macro_rules! upload_texture {
+    ($r:ident, $scene:ident, $name:ident, $image:ident) => {
+        let src = $scene
+            .textures
+            .get($name)
+            .map(|t| t.src.as_str())
+            .ok_or_else(|| {
+                RenderError::Texture(format!("`{}` is not in the scene's textures", $name))
+            })?;
+        $r.meshes
+            .insert_texture(&$r.gpu.device, &$r.gpu.queue, $name, src, $image)?;
+        #[cfg(all(feature = "shader-graph", feature = "print"))]
+        if $r.custom_post.wants_texture($name) {
+            $r.custom_post.set_extra_texture(
+                &$r.gpu.device,
+                &$r.gpu.queue,
+                $name,
+                $image.width,
+                $image.height,
+                &$image.data,
+            );
+            $r.sized = None;
+        }
+    };
+}
+
 impl Renderer {
     /// Create a headless renderer for `scene` on a new device.
     #[cfg(not(target_arch = "wasm32"))]
@@ -891,7 +965,7 @@ impl Renderer {
             &meshes.frame_buf,
             meshes.shadow_view(),
             meshes.shadow_sampler(),
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             &composite.black,
             gpu.sample_count(scene.post.msaa),
         );
@@ -1144,27 +1218,7 @@ impl Renderer {
         image: &Image,
     ) -> Result<(), RenderError> {
         let scene = &*scene.expanded();
-        let src = scene
-            .textures
-            .get(name)
-            .map(|t| t.src.as_str())
-            .ok_or_else(|| {
-                RenderError::Texture(format!("`{name}` is not in the scene's textures"))
-            })?;
-        self.meshes
-            .insert_texture(&self.gpu.device, &self.gpu.queue, name, src, image)?;
-        #[cfg(all(feature = "shader-graph", feature = "print"))]
-        if self.custom_post.wants_texture(name) {
-            self.custom_post.set_extra_texture(
-                &self.gpu.device,
-                &self.gpu.queue,
-                name,
-                image.width,
-                image.height,
-                &image.data,
-            );
-            self.sized = None;
-        }
+        upload_texture!(self, scene, name, image);
         self.meshes.rebuild(
             &self.gpu.device,
             &self.gpu.queue,
@@ -1174,6 +1228,38 @@ impl Renderer {
         #[cfg(feature = "film")]
         self.film_refresh();
         Ok(())
+    }
+
+    /// [`Renderer::load_texture`] without rebuilding the draw items, for
+    /// loaders that insert many textures and rebuild once.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn insert_texture(
+        &mut self,
+        scene: &Scene,
+        name: &str,
+        image: &Image,
+    ) -> Result<(), RenderError> {
+        upload_texture!(self, scene, name, image);
+        Ok(())
+    }
+
+    /// Rebuild the draw items of the expanded `scene` after textures,
+    /// models or clips arrived.
+    #[cfg(any(
+        not(target_arch = "wasm32"),
+        feature = "models",
+        feature = "controlnet"
+    ))]
+    #[inline(always)]
+    fn refresh_meshes(&mut self, scene: &Scene) {
+        self.meshes.rebuild(
+            &self.gpu.device,
+            &self.gpu.queue,
+            scene,
+            self.evaluator.graph(),
+        );
+        #[cfg(feature = "film")]
+        self.film_refresh();
     }
 
     /// glTF models the scene uses that are not loaded yet (their `src`s).
@@ -1212,46 +1298,13 @@ impl Renderer {
     #[doc(hidden)]
     pub fn insert_model(&mut self, scene: &Scene, src: &str, model: crate::model::Model) {
         #[cfg(feature = "physics")]
-        let collider_mesh = {
-            let expanded = scene.expanded();
-            let used = expanded.nodes.values().any(|n| {
-                n.body.as_ref().is_some_and(|b| b.collider.is_some())
-                    && matches!(
-                        n.mesh.as_ref().map(|m| &m.geometry),
-                        Some(motion_sdk_spec::Geometry::Model(m)) if m.src.trim() == src.trim()
-                    )
-            });
-            used.then(|| {
-                let md = model.select(None, None);
-                let vertices = md
-                    .vertices
-                    .iter()
-                    .map(|v| glam::Vec3::from(v.position))
-                    .collect::<Vec<_>>();
-                let triangles = md
-                    .indices
-                    .chunks_exact(3)
-                    .map(|c| [c[0], c[1], c[2]])
-                    .collect::<Vec<_>>();
-                motion_sdk_core::physics::ColliderMesh {
-                    vertices,
-                    triangles,
-                }
-            })
-        };
+        let collider_mesh = collider_mesh!(scene.expanded(), src, model);
         self.meshes.insert_model(src, model);
         #[cfg(feature = "physics")]
         if let Some(cm) = collider_mesh {
             self.evaluator.insert_collider_mesh(scene, src, cm);
         }
-        self.meshes.rebuild(
-            &self.gpu.device,
-            &self.gpu.queue,
-            &scene.expanded(),
-            self.evaluator.graph(),
-        );
-        #[cfg(feature = "film")]
-        self.film_refresh();
+        self.refresh_meshes(&scene.expanded());
     }
 
     /// Load every missing model: data URIs, and files relative to `base`
@@ -1259,29 +1312,36 @@ impl Renderer {
     /// Returns one error per model that failed; those draw nothing.
     #[cfg(all(not(target_arch = "wasm32"), feature = "models"))]
     pub fn load_models(&mut self, scene: &Scene, base: &std::path::Path) -> Vec<RenderError> {
+        use rayon::prelude::*;
         let mut errors = Vec::new();
-        for src in self.missing_models().to_vec() {
-            let err = |m: String| RenderError::Model(format!("`{src}`: {m}"));
-            let path = base.join(src.trim());
-            let bytes = match src.trim().strip_prefix("data:") {
-                Some(rest) => rest
-                    .split_once(";base64,")
-                    .and_then(|(_, d)| crate::texture::base64(d))
-                    .ok_or_else(|| "data URI is not base64".to_string()),
-                None if src.starts_with("http://") || src.starts_with("https://") => {
-                    Err("URLs load in the browser only; download the model and use a path".into())
+        let missing = self.missing_models().to_vec();
+        // Files are read and parsed in parallel; models are then inserted in
+        // the scene's order and the draw items (and baked physics) rebuilt
+        // once, not after every model.
+        let parsed: Vec<Result<crate::model::Model, String>> = missing
+            .par_iter()
+            .map(|src| crate::model::Model::read(src, base))
+            .collect();
+        let expanded = scene.expanded();
+        let mut changed = false;
+        #[cfg(feature = "physics")]
+        let mut colliders = Vec::new();
+        for (src, model) in missing.iter().zip(parsed) {
+            match model {
+                Ok(model) => {
+                    #[cfg(feature = "physics")]
+                    if let Some(cm) = collider_mesh!(&*expanded, src, model) {
+                        colliders.push((src.clone(), cm));
+                    }
+                    self.meshes.insert_model(src, model);
+                    changed = true;
                 }
-                None => std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display())),
-            };
-            let dir = path.parent().unwrap_or(base).to_path_buf();
-            let mut files = |uri: &str| {
-                std::fs::read(dir.join(uri))
-                    .map_err(|e| format!("{}: {e}", dir.join(uri).display()))
-            };
-            match bytes.and_then(|b| crate::model::Model::parse(&b, &mut files)) {
-                Ok(model) => self.insert_model(scene, &src, model),
-                Err(m) => errors.push(err(m)),
+                Err(m) => errors.push(RenderError::Model(format!("`{src}`: {m}"))),
             }
+        }
+        #[cfg(feature = "physics")]
+        if !colliders.is_empty() {
+            self.evaluator.insert_collider_meshes(scene, colliders);
         }
         #[cfg(feature = "controlnet")]
         for src in self.missing_bvhs().to_vec() {
@@ -1300,14 +1360,13 @@ impl Renderer {
                     std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
                 }
             };
-            match text {
-                Ok(t) => {
-                    if let Err(e) = self.load_bvh(scene, &src, &t) {
-                        errors.push(e);
-                    }
-                }
-                Err(m) => errors.push(err(m)),
+            match text.map_err(err).and_then(|t| self.insert_bvh(&src, &t)) {
+                Ok(()) => changed = true,
+                Err(e) => errors.push(e),
             }
+        }
+        if changed {
+            self.refresh_meshes(&expanded);
         }
         errors
     }
@@ -1325,14 +1384,15 @@ impl Renderer {
         let clip = crate::mocap::parse_bvh(text)
             .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
         self.meshes.insert_bvh(src, clip);
-        self.meshes.rebuild(
-            &self.gpu.device,
-            &self.gpu.queue,
-            &scene.expanded(),
-            self.evaluator.graph(),
-        );
-        #[cfg(feature = "film")]
-        self.film_refresh();
+        self.refresh_meshes(&scene.expanded());
+        Ok(())
+    }
+
+    #[cfg(all(not(target_arch = "wasm32"), feature = "controlnet"))]
+    fn insert_bvh(&mut self, src: &str, text: &str) -> Result<(), RenderError> {
+        let clip = crate::mocap::parse_bvh(text)
+            .map_err(|e| RenderError::Model(format!("`{src}`: {e}")))?;
+        self.meshes.insert_bvh(src, clip);
         Ok(())
     }
 
@@ -1409,16 +1469,25 @@ impl Renderer {
         if let Some(f) = self.film.as_mut() {
             f.base = Some(base.to_path_buf());
         }
-        for (name, src) in self.missing_textures() {
-            let loaded = crate::texture::decode(&src, base)
-                .and_then(|img| self.load_texture(scene, &name, &img));
-            match loaded {
+        let missing = self.missing_textures();
+        if missing.is_empty() {
+            return errors;
+        }
+        let expanded = scene.expanded();
+        let mut loaded = false;
+        // Uploads keep the scene's order; the draw items are rebuilt once at
+        // the end rather than after every texture.
+        crate::texture::decode_each(&missing, base, |name, _, image| {
+            match image.and_then(|img| self.insert_texture(&expanded, name, &img)) {
+                Ok(()) => loaded = true,
                 Err(RenderError::Texture(m)) => {
                     errors.push(RenderError::Texture(format!("`{name}`: {m}")))
                 }
                 Err(e) => errors.push(e),
-                Ok(()) => {}
             }
+        });
+        if loaded {
+            self.refresh_meshes(&expanded);
         }
         errors
     }
@@ -1505,16 +1574,16 @@ impl Renderer {
         #[cfg(feature = "stylise")]
         let grid = pixel_grid(&self.settings.post, w, h);
         let light = self.meshes.has_light();
-        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        #[cfg(all(feature = "ao", feature = "lit-particles"))]
         let has_lit = self.sprites.has_lit();
         let ok = self.sized.as_ref().is_some_and(|s| {
             #[cfg(feature = "stylise")]
             let same = s.targets.overlay.is_some() == overlay && s.grid == grid;
             #[cfg(not(feature = "stylise"))]
             let same = !overlay;
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             let same_lit = s.targets.lit.is_some() == (s.targets.gbuf.is_some() && has_lit);
-            #[cfg(not(all(feature = "print", feature = "lit-particles")))]
+            #[cfg(not(all(feature = "ao", feature = "lit-particles")))]
             let same_lit = true;
             s.targets.width == w
                 && s.targets.height == h
@@ -1530,34 +1599,38 @@ impl Renderer {
             #[cfg(feature = "splat")]
             self.splats.ensure_samples(&self.gpu.device, samples);
             let dof_on = self.dof_enabled(samples);
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             let gbuf_on = {
                 let p = &self.settings.post;
-                let sty_needs = |s: &motion_sdk_spec::Stylise| {
-                    (s.ink > 0.0 && s.ink_mode != motion_sdk_spec::InkMode::Luma)
-                        || (s.halftone > 0.0
-                            && s.halftone_mode == motion_sdk_spec::HalftoneMode::Object)
-                };
-                let sty = p.stylise.as_ref().is_some_and(sty_needs)
-                    || self
-                        .settings
-                        .shots
-                        .iter()
-                        .any(|sh| sh.stylise.as_ref().is_some_and(sty_needs));
-                let pix = p
-                    .pixel_art
-                    .as_ref()
-                    .is_some_and(|pa| pa.depth_contour > 0.0);
-                let ao =
+                let on =
                     p.ao.as_ref()
                         .is_some_and(|a| a.strength > 0.0 || a.contact_shadows > 0.0);
-                #[cfg(feature = "shader-graph")]
-                let cp = self.custom_post.needs_gbuf();
-                #[cfg(not(feature = "shader-graph"))]
-                let cp = false;
-                sty || pix || ao || cp
+                #[cfg(feature = "print")]
+                let on = on || {
+                    let sty_needs = |s: &motion_sdk_spec::Stylise| {
+                        (s.ink > 0.0 && s.ink_mode != motion_sdk_spec::InkMode::Luma)
+                            || (s.halftone > 0.0
+                                && s.halftone_mode == motion_sdk_spec::HalftoneMode::Object)
+                    };
+                    let sty = p.stylise.as_ref().is_some_and(sty_needs)
+                        || self
+                            .settings
+                            .shots
+                            .iter()
+                            .any(|sh| sh.stylise.as_ref().is_some_and(sty_needs));
+                    let pix = p
+                        .pixel_art
+                        .as_ref()
+                        .is_some_and(|pa| pa.depth_contour > 0.0);
+                    #[cfg(feature = "shader-graph")]
+                    let cp = self.custom_post.needs_gbuf();
+                    #[cfg(not(feature = "shader-graph"))]
+                    let cp = false;
+                    sty || pix || cp
+                };
+                on
             };
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             if gbuf_on {
                 self.meshes.ensure_gbuf(&self.gpu.device);
             }
@@ -1591,9 +1664,9 @@ impl Renderer {
                     overlay,
                     #[cfg(feature = "stylise")]
                     art: grid.map(|(gx, gy, _)| ((gx, gy), self.composite.format)),
-                    #[cfg(feature = "print")]
+                    #[cfg(feature = "ao")]
                     gbuf: gbuf_on,
-                    #[cfg(all(feature = "print", feature = "lit-particles"))]
+                    #[cfg(all(feature = "ao", feature = "lit-particles"))]
                     lit: gbuf_on && has_lit,
                     #[cfg(feature = "print")]
                     post_stage: post_stage_fmt,
@@ -1603,9 +1676,9 @@ impl Renderer {
             let bloom = (p.bloom > 0.0 || p.mist > 0.0)
                 .then(|| self.bloom.targets(&self.gpu.device, &targets.hdr, sw, sh));
             let bloom_view = bloom.as_ref().map_or(&self.composite.black, |b| &b.out);
-            #[cfg(feature = "print")]
+            #[cfg(feature = "ao")]
             let gbuf_views = targets.gbuf.as_ref().map(|(gn, gl, _)| (gn, gl));
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             self.sprites.set_depth_view(
                 &self.gpu.device,
                 gbuf_views.map_or(&self.composite.black, |(_, gl)| gl),
@@ -1665,9 +1738,9 @@ impl Renderer {
                 #[cfg(feature = "stylise")]
                 targets.overlay.as_ref().map(|o| &o.1),
                 targets.light.as_ref().map(|o| &o.1),
-                #[cfg(feature = "print")]
+                #[cfg(feature = "ao")]
                 gbuf_views,
-                #[cfg(all(feature = "print", feature = "lit-particles"))]
+                #[cfg(all(feature = "ao", feature = "lit-particles"))]
                 targets.lit.as_ref().map(|o| &o.1),
             );
             #[cfg(feature = "stylise")]
@@ -1739,6 +1812,8 @@ impl Renderer {
                 .as_ref()
                 .is_some_and(|s| s.targets.light.is_some()),
         );
+        #[cfg(feature = "ao")]
+        set(fx::AO, p.prt[15][0] > 0.001 || p.prt[16][3] > 0.001);
         #[cfg(feature = "motion-graphics")]
         set(
             fx::TRANSITION,
@@ -1843,7 +1918,7 @@ impl Renderer {
         }
         self.post.inv_vp = view_proj.inverse().to_cols_array_2d();
         self.post.cam[..3].copy_from_slice(&cam.position.to_array());
-        #[cfg(feature = "print")]
+        #[cfg(feature = "ao")]
         {
             let fwd = (cam.target - cam.position).normalize_or(glam::Vec3::NEG_Z);
             let is_ortho = cam.projection != motion_sdk_core::camera::Projection::Perspective;
@@ -2123,14 +2198,13 @@ impl Renderer {
             pix: pixel_uniform(p, legacy),
             #[cfg(not(feature = "stylise"))]
             pix: [[0.0; 4]; 66],
-            #[cfg(feature = "print")]
-            prt: print_uniform(
-                p,
-                &self.settings.shots,
-                t,
-                legacy,
-                self.meshes.primary_light_dir(),
-            ),
+            #[cfg(feature = "ao")]
+            prt: {
+                let u = ao_uniform(p, self.meshes.primary_light_dir());
+                #[cfg(feature = "print")]
+                let u = print_uniform(u, p, &self.settings.shots, t, legacy);
+                u
+            },
             trans,
             trans_color,
             grade,
@@ -2418,7 +2492,7 @@ impl Renderer {
         self.meshes.encode_skin(enc);
         self.meshes.encode_shadow(enc);
         self.meshes.encode_reflection(enc);
-        #[cfg(feature = "print")]
+        #[cfg(feature = "ao")]
         if let Some((gn, gl, gd)) = &t.gbuf {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("gbuf"),
@@ -2461,9 +2535,9 @@ impl Renderer {
                 Some(msaa) => (msaa, Some(&t.hdr)),
                 None => (&t.hdr, None),
             };
-            #[cfg(all(feature = "print", feature = "lit-particles"))]
+            #[cfg(all(feature = "ao", feature = "lit-particles"))]
             let lit_separate = t.lit.is_some();
-            #[cfg(not(all(feature = "print", feature = "lit-particles")))]
+            #[cfg(not(all(feature = "ao", feature = "lit-particles")))]
             let lit_separate = false;
             // Single HDR color target. Motion blur reconstructs velocity from
             // depth in its own pass (mesh MRT would need a matching second
@@ -2526,7 +2600,7 @@ impl Renderer {
                 self.sprites.draw_lit(&mut pass);
             }
         }
-        #[cfg(all(feature = "print", feature = "lit-particles"))]
+        #[cfg(all(feature = "ao", feature = "lit-particles"))]
         if let Some((ms, one)) = &t.lit {
             // Separate HDR pass for lit volumetric particles when G-buffer AO is
             // active, depth-tested against opaque geometry and composited after AO.

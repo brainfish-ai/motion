@@ -78,7 +78,7 @@ fn centroid_x(img: &motion_sdk_render::Image) -> Option<f32> {
             }
         }
     }
-    (n > 0).then(|| sum / n as f32)
+    (n > 0).then_some(sum / n as f32)
 }
 
 #[test]

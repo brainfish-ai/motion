@@ -28,7 +28,7 @@ Primitives (`box`, `capsule`, `cylinder`) read as toys. For anything that should
 1. Build a `Poly` (or use a kit) and call `toMesh(poly, { crease: 40 })` for auto-smooth shading (hard edges above 40 degrees).
 2. `modelMesh(mesh, { material })` returns a scene mesh. For a kit, `partNodes(parts, { id, materials })` makes one node per part under a group; map each material *role* to a scene material.
 3. Give each material the finish the object needs: car paint is `metalness` 0.4 to 0.6, `roughness` 0.3, `clearcoat` 0.8; glass is dark with low roughness; skin is `roughness` 0.55; cloth is rough (0.8).
-4. For surface detail, put `detailTexture("weave" | "pores" | "flake" | "grain")` in `textures`, call `withUv(parts, [role])` and set `map: { texture, repeat }` on the material.
+4. For surface detail, `detailMaterial(kind, { id, color })` returns colour, normal and roughness tiles plus the material that maps them. `kind` is `brushed` (brushed or anodised metal), `stone` (limestone, concrete), `weave`, `pores`, `flake` or `grain`. Spread its `textures` into the scene and use its `material`. Give the mesh UVs in metres with `withUv(parts, [role])` or `modelMesh(poly, { uv: "box" })`; `repeat` is then tiles per metre.
 5. Check with `motion-sdk validate`, then `motion-sdk render scene.json --t 0 -o out.png` from a few angles.
 
 ```ts
@@ -56,6 +56,6 @@ To draw modelled objects as Gaussian splats, add `splats.meshes` with `partSplat
 
 ## Known Limits
 
-- Normal and roughness maps are not supported by the engine; detail is colour only.
+- A 64 px `detailMaterial` adds about 50 kB of base64 to the scene; use `size: 32` on small or distant props.
 - glTF import reads PBR factors and base-colour textures; a mesh with several materials gets its first.
 - The humanoid's face is stylised (eyes, nose, mouth shapes): fine past 2 m, crude in a close-up.

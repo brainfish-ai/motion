@@ -1,0 +1,65 @@
+---
+title: Path Tracing
+description: Path-traced stills of a scene from TypeScript or JavaScript, on the CPU in Node or the browser, with no GPU and no Rust toolchain.
+---
+
+`@motion-sdk/core/path-trace` renders a still of a scene by tracing light paths through it: soft light from the whole background, bounce light between surfaces and glossy reflections, with no light rig to tune. It runs on the CPU in a wasm bundle of its own, in Node or the browser, so it also works in CI and on servers without a GPU.
+
+```ts title="still.ts"
+import { writeFile } from "node:fs/promises"
+import { renderPathTracedPng } from "@motion-sdk/core/path-trace"
+
+const png = await renderPathTracedPng(
+  {
+    environment: { background: { solid: "#e0e8f0" } },
+    materials: { clay: { preset: "matte_clay", color: "#c06040" } },
+    nodes: {
+      orb: { transform: { position: [0, 0.6, 0] }, mesh: { geometry: { sphere: { radius: 0.6 } }, material: "clay" } },
+      floor: { transform: { rotation: [-90, 0, 0] }, mesh: { geometry: { plane: { size: [8, 8] } } } },
+    },
+  },
+  { width: 512, height: 512, samples: 64 },
+)
+await writeFile("still.png", png)
+```
+
+`renderPathTraced` takes the same arguments and returns the raw pixels instead, to draw on a canvas or post-process:
+
+```ts title="canvas.ts"
+import { renderPathTraced } from "@motion-sdk/core/path-trace"
+
+const { width, height, data } = await renderPathTraced(scene, { samples: 32, time: 1.5 })
+canvas.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0)
+```
+
+Both take a typed `Scene`, a plain object or JSON text. An invalid scene rejects with the validator's issues, each with its JSON Pointer path and suggested fix.
+
+## Options
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `width`, `height` | `number` | the scene's `canvas` | Output size in pixels, 1 to 8192. |
+| `samples` | `number` | `16` | Paths per pixel, 1 to 65536. The first goes through the pixel centre and the rest are jittered, so edges are anti-aliased. More is smoother and slower. |
+| `bounces` | `number` | `4` | Bounces per path, 1 to 64. |
+| `time` | `number` | `0` | Scene time in seconds. Timeline tracks, camera moves and paths are evaluated at this time. |
+| `camera` | `{ position?, target?, fov? }` | the scene camera | Replace any of the camera's position, target or vertical field of view (degrees) at `time`. Fields you leave out keep the scene's values. |
+| `wasm` | `BufferSource \| URL \| Response \| string` | next to the module | Where to load the path-trace wasm from. |
+
+`data` is sRGB RGBA8, row 0 at the top, fully opaque.
+
+## What it traces
+
+- **Light:** the background lights the scene from every direction, and emissive materials glow. Light rigs and placed lights are raster-only, so a dark background gives a dark still.
+- **Materials:** base colour, metalness, roughness and emission, with a GGX specular lobe over a Lambert diffuse one.
+- **Geometry:** every visible mesh, including instanced copies and expanded prefabs, at its transform at `time`. Hidden nodes are left out.
+- **Output:** tone mapped and encoded like the raster output.
+
+## Determinism and speed
+
+Each pixel seeds its own random numbers from its position and sample index, so the same scene and options give the same pixels on every machine and every run. It is the same integrator as the native GPU path tracer, and CI checks that the two agree pixel for pixel to within float rounding.
+
+The scene's triangles go into a PLOC BVH once per call. Tracing runs on the calling thread: in a browser, call it from a Worker for large stills or high sample counts. A 256 x 256 still at 32 samples and 4 bounces takes about 1.5 s in Node on one core.
+
+## Bundle size
+
+The tracer is a separate opt-in bundle (`path-trace`, about 340 kB brotli), fetched the first time you call it. The player, authoring, WebGL2 and every other bundle stay byte for byte the same: importing `@motion-sdk/core` alone never loads it.

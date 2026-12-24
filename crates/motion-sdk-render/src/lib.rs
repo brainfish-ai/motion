@@ -78,8 +78,10 @@ mod specialize_tests {
 }
 
 mod bloom;
-#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+#[cfg(feature = "path-trace-cpu")]
 pub mod bvh;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod bvh_compute;
 mod clip;
 #[cfg(feature = "controlnet")]
 pub mod controlnet;
@@ -105,7 +107,9 @@ pub mod particles;
 pub mod path_trace;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace_config;
-#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+#[cfg(feature = "path-trace-cpu")]
+pub mod path_trace_cpu;
+#[cfg(feature = "path-trace-cpu")]
 pub mod path_trace_scene;
 mod renderer;
 #[cfg(feature = "motion-graphics")]
@@ -119,6 +123,8 @@ pub mod splat;
 mod sprites;
 #[cfg(feature = "face")]
 pub mod strands;
+#[cfg(feature = "studio")]
+pub mod studio;
 mod targets;
 pub mod text;
 #[cfg(feature = "text3d")]

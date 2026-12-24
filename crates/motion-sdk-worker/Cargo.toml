@@ -1,0 +1,25 @@
+[package]
+name = "motion-sdk-worker"
+description = "Motion SDK warm worker: a long-lived process that keeps a GPU device, compiled pipelines and a content-addressed geometry cache alive across agent edits, spoken to as newline-delimited JSON-RPC over stdio."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+motion-sdk-spec = { workspace = true, features = ["authoring"] }
+motion-sdk-core.workspace = true
+motion-sdk-render = { workspace = true, features = ["embedded-fonts"] }
+motion-sdk-export.workspace = true
+motion-sdk-verify.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+glam.workspace = true
+# Content addressing. CC0-1.0 OR Apache-2.0; native only, never in a browser bundle.
+blake3 = "1"
+
+[lints]
+workspace = true

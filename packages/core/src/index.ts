@@ -67,8 +67,8 @@ export interface PlayerOptions {
   /**
    * Load the print/visual-language bundle (G-buffer ink, cel, halftone/riso,
    * 1-bit/Bayer dither, tilt-shift DOF, hidden-line wireframes, wet streets,
-   * on-twos hold, post-stage shaders). `"auto"` (default) picks it when the
-   * scene uses those fields.
+   * on-twos hold, post-stage shaders, `post.ao`, soft shadow penumbras).
+   * `"auto"` (default) picks it when the scene uses those fields.
    */
   print?: boolean | "auto";
   /** Base URL that relative texture and model `src` paths resolve against (default: the page). */

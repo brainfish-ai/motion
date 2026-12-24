@@ -14,6 +14,10 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for Motion SD
 | `typecheck_scene` | yes | yes | Strict TypeScript against `@motion-sdk/scene`, in memory. |
 | `build_scene` | yes | no | Runs the TS in a child Node process, returns validated JSON. |
 | `render_still`, `render_video` | yes | no | Headless PNG, MP4 or GIF through the `motion-sdk` CLI. |
+| `studio_preview` | yes | no | 2x2 sheet (front, right, top, three-quarter) framed to the scene, GPU or CPU. |
+| `export_glb` | yes | no | The scene at time `t` as a binary glTF file. |
+| `verify_scene` | yes | no | Motion checks, the same report as `motion-sdk verify --json`. |
+| `patch_scene` | yes | no | RFC 6902 operations on the scene the warm worker holds. |
 | `img2scene_compare` | yes | no | img2scene plugin: score a render against a reference photo. |
 | `img2scene_mesh` | opt-in | no | Image to GLB with `MOTION_IMG2MESH_CMD` / `MOTION_IMG2MESH_URL`. |
 
@@ -31,6 +35,8 @@ node packages/mcp/dist/cli.js --http --port 3333            # http://127.0.0.1:3
 npm test -w @motion-sdk/mcp                     # MOTION_SDK_BIN=... also runs the render tests
 ```
 
+`render_still`, `verify_scene` and `patch_scene` run on a warm `motion-sdk worker` (`src/worker.ts`): one process started on first use that keeps the GPU, pipelines, scenes and built geometry between calls, restarts after a crash and stops with the server. `MOTION_MCP_WORKER=0` starts the CLI per call instead.
+
 Client setup (Cursor, Claude Desktop, Claude Code, remote URL) and deployment are in [the docs](https://motionsdk.dev/docs/agents/mcp).
 
 ## Publishing
@@ -40,7 +46,7 @@ Client setup (Cursor, Claude Desktop, Claude Code, remote URL) and deployment ar
 ## Layout
 
 - `src/server.ts`: the shared server (tools, resources, prompt), `mode: "local" | "remote"`.
-- `src/tools-local.ts`, `src/local.ts`: local-only tools.
+- `src/tools-local.ts`, `src/local.ts`: local-only tools. `src/worker.ts`: the warm worker client (JSON-RPC over stdio, restart, shutdown).
 - `src/http.ts`: stateless Streamable HTTP handler with a rate limit (per GitHub user remotely) and a body cap.
 - `src/auth.ts`, `src/remote.ts`: GitHub sign-in. The server is its own OAuth 2.1 authorization server (PKCE, RFC 9728 and RFC 8414 metadata, dynamic client registration) that delegates login to a GitHub OAuth App and issues its own sealed, short-lived tokens. No database. Env: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `MOTION_MCP_PUBLIC_URL`, `MOTION_MCP_ALLOWLIST`, `MOTION_MCP_AUTH_SECRET`, `MOTION_MCP_RATE_LIMIT`. Per-IP limits (express-rate-limit) cover `/mcp` before the token check and the consent and callback routes.
 - `src/tracking.ts`, `src/consent.ts`: optional sign-in capture on the remote server. Sign-in shows an opt-in page (unticked "Email me Motion SDK updates") and asks GitHub for `user:email`; the verified primary email goes to a Resend segment (subscribed only if ticked; an existing contact is never unsubscribed) and sign-ins and tool calls go to PostHog. Fire-and-forget, off without its env: `RESEND_API_KEY`, `MOTION_MCP_RESEND_AUDIENCE_ID`, `POSTHOG_KEY`, `POSTHOG_HOST`.

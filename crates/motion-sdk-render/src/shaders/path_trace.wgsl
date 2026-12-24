@@ -13,15 +13,14 @@ struct Uniforms {
     env_params: vec4<f32>,  // env_intensity, unused, unused, unused
 }
 
+// Depth-first order. Inner node (count == 0): first child is the next node,
+// `link` is the escape (the node after its subtree). Leaf: triangles
+// `link .. link + count`, then the next node.
 struct BvhNode {
     min: vec3<f32>,
-    is_leaf: f32,
+    link: u32,
     max: vec3<f32>,
-    right_offset_or_count: f32,
-    first_prim: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
+    count: u32,
 }
 
 struct Triangle {
@@ -102,16 +101,22 @@ fn rand_cosine_hemisphere() -> vec3<f32> {
     return vec3(disk.x, disk.y, z);
 }
 
-// Ray-AABB intersection.
-fn intersect_aabb(ray: Ray, aabb_min: vec3<f32>, aabb_max: vec3<f32>) -> bool {
-    let inv_dir = 1.0 / ray.direction;
-    let t0 = (aabb_min - ray.origin) * inv_dir;
-    let t1 = (aabb_max - ray.origin) * inv_dir;
+// Reciprocal direction kept finite so slab tests never see 0 * inf.
+fn safe_inv(d: vec3<f32>) -> vec3<f32> {
+    let eps = 1e-9;
+    let s = select(vec3(eps), vec3(-eps), d < vec3(0.0));
+    return 1.0 / select(d, s, abs(d) < vec3(eps));
+}
+
+// Ray-AABB slab test within (0, t_max).
+fn intersect_aabb(origin: vec3<f32>, inv_dir: vec3<f32>, t_max: f32, aabb_min: vec3<f32>, aabb_max: vec3<f32>) -> bool {
+    let t0 = (aabb_min - origin) * inv_dir;
+    let t1 = (aabb_max - origin) * inv_dir;
     let tmin = min(t0, t1);
     let tmax = max(t0, t1);
-    let t_near = max(max(tmin.x, tmin.y), tmin.z);
-    let t_far = min(min(tmax.x, tmax.y), tmax.z);
-    return t_near <= t_far && t_far > 0.0;
+    let t_near = max(max(max(tmin.x, tmin.y), tmin.z), 0.0);
+    let t_far = min(min(min(tmax.x, tmax.y), tmax.z), t_max);
+    return t_near <= t_far;
 }
 
 // Möller-Trumbore ray-triangle intersection.
@@ -159,59 +164,34 @@ fn intersect_triangle(ray: Ray, tri: Triangle, t_max: f32) -> HitInfo {
     return hit;
 }
 
-// BVH traversal.
+// Stackless BVH traversal: one node index per thread, no stack to overflow.
 fn intersect_scene(ray: Ray) -> HitInfo {
     var closest: HitInfo;
     closest.hit = false;
     closest.t = MAX_DIST;
 
-    if (arrayLength(&bvh_nodes) == 0u) {
-        return closest;
-    }
-
-    var stack: array<u32, 32>;
-    var stack_ptr = 0;
-    stack[0] = 0u;
-
-    while (stack_ptr >= 0) {
-        let node_idx = stack[stack_ptr];
-        stack_ptr -= 1;
-
-        if (node_idx >= arrayLength(&bvh_nodes)) {
+    let inv_dir = safe_inv(ray.direction);
+    let end = arrayLength(&bvh_nodes);
+    let tri_count = arrayLength(&triangles);
+    var i = 0u;
+    while (i < end) {
+        let node = bvh_nodes[i];
+        let inside = intersect_aabb(ray.origin, inv_dir, closest.t, node.min, node.max);
+        if (node.count == 0u) {
+            i = select(max(node.link, i + 1u), i + 1u, inside);
             continue;
         }
-
-        let node = bvh_nodes[node_idx];
-
-        if (!intersect_aabb(ray, node.min, node.max)) {
-            continue;
-        }
-
-        if (node.is_leaf > 0.5) {
-            let prim_count = u32(node.right_offset_or_count);
-            let first_prim = u32(node.first_prim);
-
-            for (var i = 0u; i < prim_count; i++) {
-                let tri_idx = first_prim + i;
-                if (tri_idx < arrayLength(&triangles)) {
-                    let hit = intersect_triangle(ray, triangles[tri_idx], closest.t);
-                    if (hit.hit) {
-                        closest = hit;
-                        closest.tri_idx = tri_idx;
-                    }
+        if (inside) {
+            let last = min(node.link + node.count, tri_count);
+            for (var tri_idx = node.link; tri_idx < last; tri_idx++) {
+                let hit = intersect_triangle(ray, triangles[tri_idx], closest.t);
+                if (hit.hit) {
+                    closest = hit;
+                    closest.tri_idx = tri_idx;
                 }
             }
-        } else {
-            let right_idx = u32(node.right_offset_or_count);
-            stack_ptr += 1;
-            if (stack_ptr < 32) {
-                stack[stack_ptr] = node_idx + 1u;
-            }
-            stack_ptr += 1;
-            if (stack_ptr < 32) {
-                stack[stack_ptr] = right_idx;
-            }
         }
+        i += 1u;
     }
 
     return closest;

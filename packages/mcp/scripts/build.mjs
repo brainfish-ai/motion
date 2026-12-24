@@ -11,12 +11,16 @@
 //                           (content and wasm inlined), when --remote is passed. Run it
 //                           after the docs build, which recreates apps/docs/out.
 //
-//   node packages/mcp/scripts/build.mjs [--remote [--remote-out <file>]] [--content-only]
+//   node packages/mcp/scripts/build.mjs [--remote [--remote-out <file>]] [--content-only] [--jobs N]
+//
+// Examples build in child processes, `--jobs` at a time (default one per core);
+// the content does not depend on it.
 
-import { execFileSync } from "node:child_process"
+import { execFile, execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { jobsArg, mapLimit } from "../../../scripts/map-limit.mjs"
 
 const pkgDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const repo = path.resolve(pkgDir, "../..")
@@ -78,25 +82,29 @@ const leadComment = (src) => {
   return text.split(/\n\s*\n/)[0].replace(/\s+/g, " ").trim()
 }
 const titleOf = (id) => id.split("-").map((w, i) => (i === 0 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ")
-const examples = []
 const exDir = path.join(repo, "examples/ts")
-for (const file of readdirSync(exDir).filter((f) => f.endsWith(".ts")).sort()) {
+const buildExample = (file) => new Promise((resolve) => {
+  execFile(process.execPath, ["--no-warnings", "--input-type=module", "-e",
+    `const m = await import(${JSON.stringify(pathToFileURL(path.join(exDir, file)).href)}); const s = m.default ?? m.scene; if (!s || typeof s !== "object") process.exit(3); process.stdout.write(JSON.stringify(s))`],
+    { cwd: repo, maxBuffer: 512 << 20, timeout: 120_000, encoding: "buffer" },
+    (error, stdout, stderr) => resolve({ error, stdout, stderr }))
+})
+const files = readdirSync(exDir).filter((f) => f.endsWith(".ts")).sort()
+const examples = await mapLimit(files, jobsArg(argv), async (file) => {
   const id = file.replace(/\.ts$/, "")
   const source = readFileSync(path.join(exDir, file), "utf8")
   const demo = demoById.get(id)
   let json = null
   let jsonBytes = 0
-  try {
-    const out = execFileSync(process.execPath, ["--no-warnings", "--input-type=module", "-e",
-      `const m = await import(${JSON.stringify(pathToFileURL(path.join(exDir, file)).href)}); const s = m.default ?? m.scene; if (!s || typeof s !== "object") process.exit(3); process.stdout.write(JSON.stringify(s))`],
-      { cwd: repo, maxBuffer: 512 << 20, stdio: ["ignore", "pipe", "pipe"], timeout: 120_000 })
-    jsonBytes = out.length
-    if (out.length <= MAX_EXAMPLE_JSON) json = out.toString("utf8")
-  } catch (e) {
+  const { error, stdout, stderr } = await buildExample(file)
+  if (!error) {
+    jsonBytes = stdout.length
+    if (stdout.length <= MAX_EXAMPLE_JSON) json = stdout.toString("utf8")
+  } else if (error.code !== 3) {
     // Exit 3: a helper module (characters, casts) other examples import, with no scene export.
-    if (e.status !== 3) console.warn(`examples/ts/${file}: not built (${String(e.stderr ?? e.message).trim().split("\n").pop()})`)
+    console.warn(`examples/ts/${file}: not built (${String(stderr || error.message).trim().split("\n").pop()})`)
   }
-  examples.push({
+  return {
     id,
     title: demo?.title ?? titleOf(id),
     category: demo?.category ?? "Example",
@@ -104,8 +112,8 @@ for (const file of readdirSync(exDir).filter((f) => f.endsWith(".ts")).sort()) {
     source,
     json,
     jsonBytes,
-  })
-}
+  }
+})
 
 // The scene schema.
 const schema = JSON.parse(readFileSync(path.join(repo, "schema/scene.schema.json"), "utf8"))

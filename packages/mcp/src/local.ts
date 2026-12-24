@@ -164,6 +164,37 @@ export async function renderStill(o: LocalOptions, scene: string, a: { t?: numbe
   return { path: out, bytes: (await stat(out)).size, log: (r.stdout + r.stderr).trim() };
 }
 
+/** The 2x2 inspection sheet (front, right, top, three-quarter) from `motion-sdk studio`. */
+export async function studioPreview(o: LocalOptions, scene: string, a: { t?: number; size?: number; labels?: boolean; out?: string }): Promise<{ path: string; bytes: number; summary: unknown }> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("studio_preview needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const out = await outPath(o, a.out, "studio", "png");
+  const size = String(a.size ?? 768);
+  const args = ["studio", scene, "--t", String(a.t ?? 0), "-o", out, "--width", size, "--height", size, "--json"];
+  if (a.labels === false) args.push("--no-labels");
+  const r = await run(bin, args, { timeout: 180_000 });
+  if (r.code !== 0 || !existsSync(out)) throw new Error(`motion-sdk studio failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  return { path: out, bytes: (await stat(out)).size, summary: parseSummary(r.stdout) };
+}
+
+/** The scene evaluated at `t` as a binary glTF file, from `motion-sdk glb`. */
+export async function exportGlb(o: LocalOptions, scene: string, a: { t?: number; out?: string }): Promise<{ path: string; bytes: number; summary: unknown }> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("export_glb needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const out = await outPath(o, a.out, "scene", "glb");
+  const r = await run(bin, ["glb", scene, "--t", String(a.t ?? 0), "-o", out, "--json"], { timeout: 180_000 });
+  if (r.code !== 0 || !existsSync(out)) throw new Error(`motion-sdk glb failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  return { path: out, bytes: (await stat(out)).size, summary: parseSummary(r.stdout) };
+}
+
+function parseSummary(stdout: string): unknown {
+  try {
+    return JSON.parse(stdout);
+  } catch {
+    return stdout.trim();
+  }
+}
+
 export async function renderVideo(o: LocalOptions, scene: string, a: { format?: "mp4" | "gif"; preset?: string; export?: string; width?: number; height?: number; fps?: number; start?: number; duration?: number; out?: string }): Promise<{ path: string; bytes: number; log: string }> {
   const bin = motionBin(o);
   if (!bin) throw new Error("render needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
@@ -178,6 +209,64 @@ export async function renderVideo(o: LocalOptions, scene: string, a: { format?: 
   const r = await run(bin, args, { timeout: 15 * 60_000 });
   if (r.code !== 0 || !existsSync(out)) throw new Error(`motion-sdk render failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
   return { path: out, bytes: (await stat(out)).size, log: (r.stdout + r.stderr).trim() };
+}
+
+/** `motion-sdk verify scene checks --json`: the report, whether it passed or not. */
+export async function verifyCold(o: LocalOptions, scene: string, checks: string, a: { fps?: number } = {}): Promise<{ report: unknown; ms: number }> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("verify needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const file = join(await outDir(o), `${stamp("checks")}.json`);
+  await writeFile(file, checks);
+  const t0 = Date.now();
+  try {
+    const args = ["verify", scene, file, "--json"];
+    if (a.fps) args.push("--fps", String(a.fps));
+    const r = await run(bin, args, { timeout: 180_000 });
+    try {
+      return { report: JSON.parse(r.stdout), ms: Date.now() - t0 };
+    } catch {
+      throw new Error(`motion-sdk verify failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+    }
+  } finally {
+    await rm(file, { force: true });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Self-check through the native CLI (CPU only, no GPU).
+
+/** A trimmed view of the CLI's `SelfCheckReport` (schema/self-check.schema.json). */
+export interface SelfCheck {
+  ok: boolean;
+  summary: { parts: number; triangles: number; watertight: number; open: number; in_frame: number; errors: number; warnings: number };
+  diagnostics: { severity: string; code: string; path: string; node?: string; other?: string; message: string; suggested_fix: string; patch?: unknown[] }[];
+  parts: unknown[];
+  [key: string]: unknown;
+}
+
+export async function selfCheck(o: LocalOptions, scene: string, a: { t?: number; focus?: string[] } = {}): Promise<SelfCheck> {
+  const bin = motionBin(o);
+  if (!bin) throw new Error("check needs the motion-sdk CLI: build it with `cargo build --release -p motion-sdk-cli` and set MOTION_SDK_BIN (or put it on PATH)");
+  const args = ["check", scene, "--json", "--t", String(a.t ?? 0)];
+  if (a.focus?.length) args.push("--focus", a.focus.join(","));
+  const r = await run(bin, args, { timeout: 120_000 });
+  try {
+    return JSON.parse(r.stdout) as SelfCheck;
+  } catch {
+    throw new Error(`motion-sdk check failed: ${(r.stderr || r.stdout).trim().slice(-2000)}`);
+  }
+}
+
+/** Diagnostics one per line with their fix and patch, then the totals. */
+export function formatSelfCheck(r: SelfCheck): string {
+  const lines = r.diagnostics.map((d) => {
+    const who = d.node ? ` ${d.node}${d.other ? ` / ${d.other}` : ""}` : "";
+    const patch = d.patch?.length ? `\n  patch: ${JSON.stringify(d.patch)}` : "";
+    return `${d.severity} ${d.code}${who} at ${d.path || "/"}: ${d.message}\n  fix: ${d.suggested_fix}${patch}`;
+  });
+  const s = r.summary;
+  lines.push(`Self-check ${r.ok ? "ok" : "failed"}: ${s.parts} parts, ${s.triangles} triangles, ${s.watertight} watertight, ${s.open} open, ${s.in_frame} in frame; ${s.errors} errors, ${s.warnings} warnings.`);
+  return lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------

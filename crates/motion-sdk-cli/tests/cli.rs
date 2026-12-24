@@ -176,8 +176,11 @@ fn no_arguments_prints_usage_and_exits_2() {
     let o = cli(&scratch("noargs"), &[]);
     assert_eq!(code(&o), 2);
     let err = stderr(&o);
-    assert!(err.contains("Usage: motion-sdk <COMMAND>"), "{err}");
-    for sub in ["validate", "expand", "render"] {
+    assert!(
+        err.contains("Usage: motion-sdk [OPTIONS] <COMMAND>"),
+        "{err}"
+    );
+    for sub in ["validate", "expand", "render", "check", "--jobs"] {
         assert!(err.contains(sub), "{sub} missing from usage");
     }
 }
@@ -1120,4 +1123,103 @@ fn wet_asphalt_does_not_sparkle() {
             "{surfaces}: {specks} bright specks per frame on wet asphalt"
         );
     }
+}
+
+// ---- studio and glb ---------------------------------------------------------
+
+#[test]
+fn studio_writes_a_sheet_on_any_machine() {
+    let dir = scratch("studio");
+    write(&dir, "tiny.json", TINY);
+    // No GPU needed: --cpu, and the default falls back without one.
+    let o = cli(
+        &dir,
+        &[
+            "studio",
+            "tiny.json",
+            "--cpu",
+            "--width",
+            "96",
+            "--height",
+            "64",
+            "--json",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let s: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(s["strategy"], "cpu");
+    assert_eq!(s["triangles"], 12);
+    assert_eq!(png_size(&dir.join("tiny-studio.png")), (96, 64));
+
+    if gpu() {
+        let o = cli(
+            &dir,
+            &[
+                "studio",
+                "tiny.json",
+                "-o",
+                "sheet.png",
+                "--width",
+                "128",
+                "--height",
+                "128",
+                "--bench",
+                "2",
+                "--compare",
+                "--json",
+            ],
+        );
+        assert_eq!(code(&o), 0, "{}", stderr(&o));
+        let s: Value = serde_json::from_str(&stdout(&o)).unwrap();
+        assert_eq!(s["strategy"], "single");
+        for k in ["gpu_single_pass", "gpu_four_passes", "cpu_fallback"] {
+            assert!(
+                s["bench"]["sheet"][k]["median_ms"].as_f64().unwrap() > 0.0,
+                "{k}"
+            );
+        }
+        assert_eq!(png_size(&dir.join("sheet.png")), (128, 128));
+    }
+}
+
+#[test]
+fn studio_flags_are_checked() {
+    let dir = scratch("studio-flags");
+    write(&dir, "tiny.json", TINY);
+    assert_eq!(
+        code(&cli(&dir, &["studio", "tiny.json", "--compare"])),
+        2,
+        "--compare needs --bench"
+    );
+    assert_eq!(
+        code(&cli(&dir, &["studio", "tiny.json", "--strategy", "many"])),
+        2
+    );
+    let o = cli(&dir, &["studio", "tiny.json", "--cpu", "--width", "4"]);
+    assert_eq!(code(&o), 1);
+    assert!(stderr(&o).contains("16 to 8192"), "{}", stderr(&o));
+}
+
+#[test]
+fn glb_writes_the_scene_at_a_time() {
+    let dir = scratch("glb");
+    write(&dir, "tiny.json", TINY);
+    let o = cli(
+        &dir,
+        &["glb", "tiny.json", "-t", "0.25", "--bench", "3", "--json"],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let s: Value = serde_json::from_str(&stdout(&o)).unwrap();
+    assert_eq!(s["nodes"], 1);
+    assert_eq!(s["triangles_written"], 12);
+    assert!(s["bench"]["mb_per_s"].as_f64().unwrap() > 0.0);
+    let b = std::fs::read(dir.join("tiny.glb")).unwrap();
+    assert_eq!(&b[..4], b"glTF");
+    assert_eq!(
+        u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize,
+        b.len()
+    );
+
+    let o = cli(&dir, &["glb", "missing.json"]);
+    assert_eq!(code(&o), 1);
 }

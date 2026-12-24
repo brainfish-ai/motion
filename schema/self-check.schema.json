@@ -1,0 +1,720 @@
+{
+  "$defs": {
+    "CameraCheck": {
+      "additionalProperties": false,
+      "description": "The camera at `t`.",
+      "properties": {
+        "center_distance": {
+          "description": "Distance to that hit, in metres.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "center_hit": {
+          "description": "The part the ray through the centre of the frame hits first.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "far": {
+          "format": "double",
+          "type": "number"
+        },
+        "fov": {
+          "description": "Vertical field of view in degrees (perspective).",
+          "format": "double",
+          "type": "number"
+        },
+        "inside": {
+          "description": "A closed part the camera sits inside.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "near": {
+          "format": "double",
+          "type": "number"
+        },
+        "parts_in_frame": {
+          "description": "Visible parts at least partly in frame.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "position": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "target": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "position",
+        "target",
+        "fov",
+        "near",
+        "far",
+        "parts_in_frame"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "additionalProperties": false,
+      "description": "One problem, written for an agent to act on.",
+      "properties": {
+        "at": {
+          "description": "World point where it happens (a hole's rim, a crossing, a gap).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "code": {
+          "$ref": "#/$defs/SelfCheckCode"
+        },
+        "message": {
+          "type": "string"
+        },
+        "node": {
+          "description": "The node it is about.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "other": {
+          "description": "The other node involved (clipping, gaps, occlusion, support).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "patch": {
+          "description": "The fix as RFC 6902 operations, when it is a plain edit.",
+          "items": true,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "JSON Pointer to what to change (`/nodes/<id>`, `/camera`,\n`/lighting`).",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "suggested_fix": {
+          "description": "A concrete correction.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "code",
+        "path",
+        "message",
+        "suggested_fix"
+      ],
+      "type": "object"
+    },
+    "FrameEdge": {
+      "enum": [
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "near",
+        "far"
+      ],
+      "type": "string"
+    },
+    "FramingCheck": {
+      "additionalProperties": false,
+      "description": "Where a part lands in the frame.",
+      "properties": {
+        "behind_camera": {
+          "description": "Entirely behind the camera.",
+          "type": "boolean"
+        },
+        "clipped_edges": {
+          "description": "Frame edges the part crosses: `left`, `right`, `top`, `bottom`, and\n`near` / `far` when the camera's clipping planes cut it.",
+          "items": {
+            "$ref": "#/$defs/FrameEdge"
+          },
+          "type": "array"
+        },
+        "coverage": {
+          "description": "Share of the frame the part's screen bounds cover, 0..1 (rough: the\nprojected box, not the silhouette).",
+          "format": "double",
+          "type": "number"
+        },
+        "in_frame_pct": {
+          "description": "Share of the part's screen bounds inside the frame, 0..1.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "in_frame_pct",
+        "coverage",
+        "clipped_edges",
+        "behind_camera"
+      ],
+      "type": "object"
+    },
+    "Issue": {
+      "description": "A single validation finding.",
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable code, e.g. `unknown_field`, `dangling_ref`.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "description": "JSON Pointer (RFC 6901) to the offending value; `\"\"` is the root.",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "suggested_fix": {
+          "description": "A concrete correction the agent can apply.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "code",
+        "path",
+        "message",
+        "suggested_fix"
+      ],
+      "type": "object"
+    },
+    "MeshCheck": {
+      "additionalProperties": false,
+      "description": "Tier 1: topology from a welded edge map.",
+      "properties": {
+        "boundary_edges": {
+          "description": "Edges used by one triangle: the rims of holes.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "components": {
+          "description": "Separate connected pieces.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "degenerate_triangles": {
+          "description": "Triangles dropped for repeated vertices, no area or bad indices.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "genus": {
+          "description": "Handles of a closed mesh (0 for a sphere or box, 1 for a torus).",
+          "format": "int64",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "inconsistent_edges": {
+          "description": "Edges whose two faces wind the same way along them (one is flipped).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "non_finite_vertices": {
+          "description": "Vertices with NaN or infinite coordinates.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "non_manifold_edges": {
+          "description": "Edges used by three or more triangles.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "surface": {
+          "description": "Open by design (plane, terrain, blade, 2D shape, hair): holes and\nvolume are not reported as problems.",
+          "type": "boolean"
+        },
+        "surface_area": {
+          "description": "Surface area in the geometry's own units.",
+          "format": "double",
+          "type": "number"
+        },
+        "triangles": {
+          "description": "Triangles kept (finite and with area).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vertices": {
+          "description": "Vertices after welding equal positions.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "volume": {
+          "description": "Signed volume in the geometry's own units (closed meshes only;\nnegative when the faces point inward).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "watertight": {
+          "description": "Closed: no boundary, non-manifold or inconsistently wound edges.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "vertices",
+        "triangles",
+        "watertight",
+        "surface",
+        "boundary_edges",
+        "non_manifold_edges",
+        "inconsistent_edges",
+        "degenerate_triangles",
+        "non_finite_vertices",
+        "components",
+        "surface_area"
+      ],
+      "type": "object"
+    },
+    "PartCheck": {
+      "additionalProperties": false,
+      "description": "One mesh node.",
+      "properties": {
+        "framing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FramingCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where it lands in the frame at `t`."
+        },
+        "geometry": {
+          "description": "Geometry kind, e.g. `box` or `model`.",
+          "type": "string"
+        },
+        "instances": {
+          "description": "Copies drawn by `mesh.instances` (spatial checks skip instanced\nnodes).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeshCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Topology of the mesh in its own space (absent when the geometry\ncould not be built, e.g. a missing model file)."
+        },
+        "moving": {
+          "description": "Animated around `t` (position, rotation or scale change), so\nresting checks and position fixes are skipped.",
+          "type": "boolean"
+        },
+        "node": {
+          "type": "string"
+        },
+        "path": {
+          "description": "JSON Pointer to the node, e.g. `/nodes/table_top`. Nodes generated\nby prefabs and repeats point at the node that made them.",
+          "type": "string"
+        },
+        "visible": {
+          "description": "Drawn at `t` (visible, not fully transparent).",
+          "type": "boolean"
+        },
+        "world": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorldCheck"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Placement in the world at `t`."
+        }
+      },
+      "required": [
+        "node",
+        "path",
+        "geometry",
+        "visible",
+        "moving"
+      ],
+      "type": "object"
+    },
+    "SelfCheckCode": {
+      "description": "Stable diagnostic codes.",
+      "oneOf": [
+        {
+          "const": "invalid_scene",
+          "description": "The scene does not validate, so nothing else was checked.",
+          "type": "string"
+        },
+        {
+          "const": "unknown_focus",
+          "description": "A `focus` id is not a node of the scene.",
+          "type": "string"
+        },
+        {
+          "const": "non_finite_transform",
+          "description": "A transform evaluates to NaN or infinity.",
+          "type": "string"
+        },
+        {
+          "const": "degenerate_transform",
+          "description": "A scale of zero (or a flattening rotation) collapses the mesh.",
+          "type": "string"
+        },
+        {
+          "const": "missing_mesh",
+          "description": "The geometry could not be built (e.g. a model file is missing).",
+          "type": "string"
+        },
+        {
+          "const": "open_mesh",
+          "description": "A model has holes: boundary edges where it should be closed.",
+          "type": "string"
+        },
+        {
+          "const": "non_manifold_mesh",
+          "description": "Edges shared by three or more faces.",
+          "type": "string"
+        },
+        {
+          "const": "inconsistent_winding",
+          "description": "Neighbouring faces wind in opposite directions.",
+          "type": "string"
+        },
+        {
+          "const": "inside_out",
+          "description": "A closed mesh's faces point inward (negative volume).",
+          "type": "string"
+        },
+        {
+          "const": "degenerate_triangles",
+          "description": "Triangles with no area, repeated vertices or non-finite positions.",
+          "type": "string"
+        },
+        {
+          "const": "floating",
+          "description": "An object hovers just above the surface below it.",
+          "type": "string"
+        },
+        {
+          "const": "below_ground",
+          "description": "An object sinks into the ground.",
+          "type": "string"
+        },
+        {
+          "const": "clipping",
+          "description": "Two separate objects pass through each other, or one is hidden\ninside the other.",
+          "type": "string"
+        },
+        {
+          "const": "near_gap",
+          "description": "Two separate objects almost touch: a sliver of light shows between\nthem.",
+          "type": "string"
+        },
+        {
+          "const": "nothing_in_frame",
+          "description": "No visible part is in frame.",
+          "type": "string"
+        },
+        {
+          "const": "out_of_frame",
+          "description": "A focus node is entirely out of frame.",
+          "type": "string"
+        },
+        {
+          "const": "cropped",
+          "description": "A focus node is cut by a frame edge.",
+          "type": "string"
+        },
+        {
+          "const": "subject_too_small",
+          "description": "A focus node covers a tiny share of the frame.",
+          "type": "string"
+        },
+        {
+          "const": "subject_occluded",
+          "description": "Another part blocks the camera's view of a focus node.",
+          "type": "string"
+        },
+        {
+          "const": "near_clipped",
+          "description": "The camera's near plane cuts into a part.",
+          "type": "string"
+        },
+        {
+          "const": "camera_inside_mesh",
+          "description": "The camera sits inside a closed part.",
+          "type": "string"
+        },
+        {
+          "const": "unlit",
+          "description": "Nothing lights the scene: no lights or rig, no sky, no emissive\nmaterial.",
+          "type": "string"
+        }
+      ]
+    },
+    "SelfCheckSummary": {
+      "additionalProperties": false,
+      "description": "Counts over the whole scene.",
+      "properties": {
+        "errors": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "in_frame": {
+          "description": "Visible parts at least partly inside the frame.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "meshes": {
+          "description": "Distinct geometries analysed (parts sharing a geometry share one).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "open": {
+          "description": "Parts whose mesh has holes or bad edges and is not a surface by\ndesign.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "parts": {
+          "description": "Mesh nodes checked.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "triangles": {
+          "description": "Triangles over all distinct geometries.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warnings": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "watertight": {
+          "description": "Parts whose mesh is closed (every edge shared by exactly two\nconsistently wound faces).",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "parts",
+        "meshes",
+        "triangles",
+        "watertight",
+        "open",
+        "in_frame",
+        "errors",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "Severity": {
+      "oneOf": [
+        {
+          "const": "error",
+          "description": "The scene cannot be rendered as written.",
+          "type": "string"
+        },
+        {
+          "const": "warning",
+          "description": "Renders, but probably not what was intended.",
+          "type": "string"
+        }
+      ]
+    },
+    "WorldCheck": {
+      "additionalProperties": false,
+      "description": "Placement in world space.",
+      "properties": {
+        "bbox_max": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "bbox_min": {
+          "description": "World axis-aligned bounds of the mesh.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "floating_gap": {
+          "description": "Distance from the bottom of the part's object down to what holds it\nup, when it rests on something within reach.",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "open_at": {
+          "description": "A point on the first hole's rim, for open meshes that should be\nclosed.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "size": {
+          "description": "`bbox_max - bbox_min`: width, height and depth in metres.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "surface_area": {
+          "description": "Surface area in square metres.",
+          "format": "double",
+          "type": "number"
+        },
+        "volume": {
+          "description": "Signed volume in cubic metres, for closed meshes (negative means\nthe faces point inward).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "bbox_min",
+        "bbox_max",
+        "size",
+        "surface_area"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/brainfish-ai/motion/blob/main/schema/self-check.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Mesh topology, placement and camera diagnostics with fixes, from `motion-sdk check --json`",
+  "properties": {
+    "camera": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CameraCheck"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The camera at `t` and what it sees (absent when the scene does not\nvalidate)."
+    },
+    "diagnostics": {
+      "description": "Geometry, placement, framing and lighting problems: errors first,\nthen warnings, each in node order.",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      },
+      "type": "array"
+    },
+    "ok": {
+      "description": "No errors: the scene validates and nothing blocks the shot.\nWarnings may remain.",
+      "type": "boolean"
+    },
+    "parts": {
+      "description": "One entry per mesh node, in node order.",
+      "items": {
+        "$ref": "#/$defs/PartCheck"
+      },
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/SelfCheckSummary"
+    },
+    "t": {
+      "description": "Scene time the spatial and camera checks ran at, in seconds.",
+      "format": "double",
+      "type": "number"
+    },
+    "validation": {
+      "description": "Final-mode validation issues of the scene document.",
+      "items": {
+        "$ref": "#/$defs/Issue"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "ok",
+    "t",
+    "summary",
+    "parts",
+    "diagnostics",
+    "validation"
+  ],
+  "title": "Motion SDK Self-Check Report",
+  "type": "object"
+}

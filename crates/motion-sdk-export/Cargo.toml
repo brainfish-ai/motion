@@ -11,11 +11,14 @@ publish = false
 
 [dependencies]
 motion-sdk-spec = { workspace = true, features = ["authoring", "svg", "html", "print", "shader-graph", "face", "film"] }
-motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "meshopt", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "splat", "contact", "outdoor", "model-materials", "gpu-skin", "humanoid", "shader-graph", "face", "film", "motion-blur", "lit-particles", "controlnet"] }
+motion-sdk-render = { workspace = true, features = ["embedded-fonts", "models", "meshopt", "fog-scatter", "physics", "motion-graphics", "cascades", "text3d", "stylise", "print", "rig", "splat", "contact", "outdoor", "model-materials", "gpu-skin", "humanoid", "shader-graph", "face", "film", "motion-blur", "lit-particles", "controlnet", "studio"] }
 ab_glyph.workspace = true
 gif.workspace = true
 color_quant.workspace = true
+rayon.workspace = true
 serde_json.workspace = true
+bytemuck.workspace = true
+zmij.workspace = true
 # Cisco's OpenH264 (BSD-2-Clause), compiled from source. See README "Licensing".
 openh264 = { workspace = true, optional = true, features = ["source"] }
 
@@ -28,6 +31,12 @@ path-trace = ["motion-sdk-render/path-trace"]
 
 [dev-dependencies]
 gif.workspace = true
+criterion.workspace = true
+motion-sdk-assets.workspace = true
+
+[[bench]]
+name = "glb"
+harness = false
 
 [lints]
 workspace = true
