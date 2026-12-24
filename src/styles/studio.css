@@ -727,8 +727,8 @@
 .scope-studio .mod-block.disabled .mod-item { opacity: 0.5; }
 .scope-studio .mod-params { display: flex; flex-direction: column; gap: 7px; padding: 4px 8px 8px; }
 .scope-studio .mod-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.scope-studio .pt-state { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sage); }
-.scope-studio .pt-state[aria-pressed="false"] { color: var(--ink-3); }
+.scope-studio .mode-state { font-family: var(--font-mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sage); }
+.scope-studio .mode-state[aria-pressed="false"] { color: var(--ink-3); }
 .scope-studio .slider-row.disabled { opacity: 0.45; }
 .scope-studio .slider-row.disabled .sl-track { cursor: not-allowed; }
 .scope-studio .hex-chip.disabled { opacity: 0.45; }

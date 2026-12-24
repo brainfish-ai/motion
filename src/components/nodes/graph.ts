@@ -97,6 +97,9 @@ export function deriveGraph(doc: SceneDocument): Graph {
   return { nodes, edges };
 }
 
+/** The `spp` rows of saved graphs name the viewport mode; no samples are counted. */
+export const rowLabel = (row: GraphRow) => (row.fmt === "spp" ? "mode" : row.k);
+
 /** The value shown on a node row, read live from the document. */
 export function rowValue(doc: SceneDocument, row: GraphRow): { text: string; hot: boolean } {
   if (!row.fmt) return { text: row.v ?? "", hot: !!row.hot };
@@ -123,7 +126,7 @@ export function rowValue(doc: SceneDocument, row: GraphRow): { text: string; hot
         return camera ? `${camera.focal_mm}mm f/${camera.aperture}` : "";
       }
       case "spp":
-        return `${doc.render.max_spp} max`;
+        return fmt.SHADING_LABELS[doc.render.shading];
       case "ev":
         return `${n >= 0 ? "+" : ""}${n.toFixed(1)} EV`;
       default:

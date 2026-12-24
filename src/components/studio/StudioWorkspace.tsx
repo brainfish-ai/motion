@@ -1,3 +1,4 @@
+import { SHADING_LABELS } from "../../engine/format";
 import type { Shading } from "../../engine/types";
 import { selectedObject, useSnapshot, useStudio } from "../../store/studio";
 import { BotBar } from "../BotBar";
@@ -8,11 +9,7 @@ import { Dopesheet } from "./Dopesheet";
 import { Inspector } from "./Inspector";
 import { Outliner } from "./Outliner";
 
-const SHADING: { id: Shading; label: string }[] = [
-  { id: "solid", label: "Solid" },
-  { id: "lit", label: "Lit" },
-  { id: "path_trace", label: "Path Trace" },
-];
+const SHADING: Shading[] = ["solid", "lit", "path_trace"];
 
 function Viewport() {
   const snapshot = useSnapshot();
@@ -26,18 +23,21 @@ function Viewport() {
       <Scene framing="studio" />
       <div className="vp-vignette" />
       <div className="shading-pills" role="radiogroup" aria-label="Viewport shading">
-        {SHADING.map((s) => (
+        {SHADING.map((id) => (
           <button
-            key={s.id}
+            key={id}
             role="radio"
-            aria-checked={render.shading === s.id}
-            className={`sh-btn${render.shading === s.id ? " active" : ""}`}
-            onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: s.id })}
+            aria-checked={render.shading === id}
+            className={`sh-btn${render.shading === id ? " active" : ""}`}
+            title={
+              id === "path_trace"
+                ? "Exports get every effect. On a software GPU the viewport skips them. Rasterised with WebGL 2, not path traced."
+                : undefined
+            }
+            onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: id })}
           >
-            {s.id === "path_trace" && render.shading === s.id && (
-              <span className="dot-brass" style={{ width: 4.5, height: 4.5 }} />
-            )}
-            {s.label}
+            {id === "path_trace" && render.shading === id && <span className="dot-brass" style={{ width: 4.5, height: 4.5 }} />}
+            {SHADING_LABELS[id]}
           </button>
         ))}
       </div>

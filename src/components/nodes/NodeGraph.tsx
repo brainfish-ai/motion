@@ -3,7 +3,7 @@ import type { GraphEdge, GraphNode, PortKind } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { Scene } from "../viewport/Scene";
-import { deriveGraph, edgePath, nodeObject, rowValue, type Point } from "./graph";
+import { deriveGraph, edgePath, nodeObject, rowLabel, rowValue, type Point } from "./graph";
 import { lineCount } from "../../engine/script";
 
 const COLORS: Record<PortKind, string> = {
@@ -109,7 +109,7 @@ function Node({ node, at, selected, scale, onSelect, onMove }: NodeProps) {
           const brass = value.hot || (node.highlight && node.id !== "merge" && !!row.target && row.k !== "depth" && row.k !== "anisotropy");
           return (
             <div className="n-row" key={row.k}>
-              <span>{row.k}</span>
+              <span>{rowLabel(row)}</span>
               <span className={brass ? "brass" : "val"}>{value.text}</span>
             </div>
           );

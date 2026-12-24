@@ -512,8 +512,12 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
                     old
                 }
             };
+            let shown = match param {
+                RenderParam::Shading => format::shading(render.shading).to_string(),
+                _ => format::value(value),
+            };
             Applied {
-                label: format!("Set render {name} → {}", format::value(value)),
+                label: format!("Set render {name} → {shown}"),
                 inverse: Command::SetRenderParam {
                     param: *param,
                     value: old,

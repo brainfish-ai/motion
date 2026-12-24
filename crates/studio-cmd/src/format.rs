@@ -1,6 +1,7 @@
 //! Number and value formatting shared by labels, diffs and script patching.
 
 use serde_json::Value;
+use studio_db::Shading;
 
 /// Up to three decimals, trailing zeros trimmed down to `min_decimals`.
 pub fn num(value: f64, min_decimals: usize) -> String {
@@ -32,6 +33,15 @@ pub fn value(v: &Value) -> String {
         Value::Number(n) => num(n.as_f64().unwrap_or_default(), 0),
         Value::String(s) => s.clone(),
         other => other.to_string(),
+    }
+}
+
+/// What each viewport mode is called. Every mode is a WebGL 2 raster pass.
+pub fn shading(mode: Shading) -> &'static str {
+    match mode {
+        Shading::Solid => "Solid",
+        Shading::Lit => "Lit",
+        Shading::PathTrace => "Final (raster)",
     }
 }
 

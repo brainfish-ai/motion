@@ -1,3 +1,4 @@
+import { SHADING_LABELS } from "../../engine/format";
 import type { Shading } from "../../engine/types";
 import { useSnapshot, useStudio, type Tool } from "../../store/studio";
 import { Icon, type IconName } from "../Icon";
@@ -56,7 +57,7 @@ function Toolbar() {
         title="Cycle viewport shading"
         onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: NEXT_SHADING[render.shading] })}
       >
-        {render.shading === "path_trace" ? "Path Trace" : render.shading === "solid" ? "Solid" : "Lit"}
+        {SHADING_LABELS[render.shading]}
       </button>
     </div>
   );
