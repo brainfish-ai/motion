@@ -366,7 +366,7 @@ impl Mesh {
             let (r1, y1) = profile[i + 1];
             let (dr, dy) = (r1 - r0, y1 - y0);
             let l = (dr * dr + dy * dy).sqrt();
-            (l > 1e-9).then(|| (dr / l, dy / l))
+            (l > 1e-9).then_some((dr / l, dy / l))
         };
         // Each profile point becomes one ring per adjacent segment, so
         // creases (repeated points) get their own normals.

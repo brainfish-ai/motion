@@ -47,7 +47,7 @@ impl Topology {
     /// Genus of a closed, orientable surface: `(2 * components - euler) / 2`.
     pub fn genus(&self) -> Option<i64> {
         self.watertight()
-            .then(|| (2 * self.components as i64 - self.euler) / 2)
+            .then_some((2 * self.components as i64 - self.euler) / 2)
     }
 
     pub fn triangle(&self, i: u32) -> [Vec3; 3] {
