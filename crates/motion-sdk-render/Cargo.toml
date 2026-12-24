@@ -149,7 +149,7 @@ studio = ["models"]
 workspace = true
 
 [dev-dependencies]
-motion-sdk-spec = { workspace = true, features = ["authoring", "shader-graph"] }
+motion-sdk-spec = { workspace = true, features = ["authoring", "shader-graph", "svg"] }
 allocation-counter.workspace = true
 criterion.workspace = true
 serde_json.workspace = true
