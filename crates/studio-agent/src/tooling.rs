@@ -1,12 +1,16 @@
-//! How a model expresses scene edits in each tool mode.
+//! How a model expresses scene edits and image requests in each tool mode.
 
+use crate::assets::AssetRequest;
 use crate::provider::{ChatResponse, ToolSpec};
 use crate::routing::ToolMode;
 use serde_json::{Value, json};
-use studio_cmd::Command;
+use studio_cmd::{AssetKind, Command};
 
 pub const TOOL_NAME: &str = "apply_scene_ops";
+pub const ASSET_TOOL_NAME: &str = "generate_asset";
 pub const MAX_OPS: usize = 24;
+const ASSET_OPEN: &str = "<motion_asset>";
+const ASSET_CLOSE: &str = "</motion_asset>";
 
 const OP_TYPES: [&str; 11] = [
     "SetMaterialParam",
@@ -44,6 +48,86 @@ pub fn tool_spec() -> ToolSpec {
                 }}},
             }
         }),
+    }
+}
+
+pub fn asset_tool_spec() -> ToolSpec {
+    let text = json!({"type": "string"});
+    let size = json!({"type": "integer", "minimum": 64, "maximum": 4096});
+    ToolSpec {
+        name: ASSET_TOOL_NAME.into(),
+        description: "Create an image asset such as a tileable texture, PBR map, 360 degree sky, \
+                      decal or concept sheet. Returns the project path of the saved file."
+            .into(),
+        schema: json!({
+            "type": "object",
+            "required": ["kind", "prompt"],
+            "properties": {
+                "kind": {"type": "string", "enum": AssetKind::ALL.map(AssetKind::id)},
+                "prompt": {"type": "string", "description": "What the image should show"},
+                "name": {"type": "string", "description": "Short file name"},
+                "width": size, "height": size,
+                "seed": {"type": "integer", "minimum": 0},
+                "refs": {"type": "array", "items": text, "description": "Existing assets/ paths to use as references"},
+            }
+        }),
+    }
+}
+
+/// Added to the system prompt when a model is assigned to asset generation.
+pub fn asset_instructions(mode: ToolMode) -> String {
+    let kinds = AssetKind::ALL.map(AssetKind::id).join(", ");
+    let how = match mode {
+        ToolMode::NativeJson => format!("call `{ASSET_TOOL_NAME}`"),
+        ToolMode::XmlFallback | ToolMode::CodePatchOnly => format!(
+            "emit {ASSET_OPEN}{{\"kind\": ..., \"prompt\": ...}}{ASSET_CLOSE} with optional name, \
+             width, height, seed and refs"
+        ),
+    };
+    format!(
+        "When the request needs a new texture, map, sky, decal or reference image, {how}. Never \
+         draw or invent image data yourself. Asset kinds: {kinds}. You are told the saved \
+         `assets/` path, which scene scripts may reference."
+    )
+}
+
+/// The image requests in a response, in either tool form.
+pub fn asset_calls(mode: ToolMode, response: &ChatResponse) -> Result<Vec<AssetRequest>, String> {
+    let values: Vec<Value> = match mode {
+        ToolMode::NativeJson => response
+            .tool_calls
+            .iter()
+            .filter(|c| c.name == ASSET_TOOL_NAME)
+            .map(|c| c.arguments.clone())
+            .collect(),
+        ToolMode::XmlFallback | ToolMode::CodePatchOnly => {
+            tagged(&response.text, ASSET_OPEN, ASSET_CLOSE)
+                .0
+                .into_iter()
+                .map(|raw| {
+                    serde_json::from_str(raw)
+                        .map_err(|e| format!("invalid JSON in {ASSET_OPEN}: {e}"))
+                })
+                .collect::<Result<_, _>>()?
+        }
+    };
+    values
+        .into_iter()
+        .map(|value| serde_json::from_value(value).map_err(|e| format!("{ASSET_TOOL_NAME}: {e}")))
+        .collect()
+}
+
+/// The reply text without any asset tags.
+pub fn prose(response: &ChatResponse) -> String {
+    tagged(&response.text, ASSET_OPEN, ASSET_CLOSE).1
+}
+
+/// Whether the response tried to edit the scene.
+pub fn has_edits(mode: ToolMode, response: &ChatResponse) -> bool {
+    match mode {
+        ToolMode::NativeJson => response.tool_calls.iter().any(|c| c.name == TOOL_NAME),
+        ToolMode::XmlFallback => response.text.contains("<motion_op>"),
+        ToolMode::CodePatchOnly => response.text.contains("```"),
     }
 }
 
@@ -96,21 +180,19 @@ fn command(op: Value) -> Result<Command, String> {
     serde_json::from_value(coerce(op)).map_err(|e| format!("{kind}: {e}"))
 }
 
-fn tagged(text: &str) -> (Vec<&str>, String) {
-    const OPEN: &str = "<motion_op>";
-    const CLOSE: &str = "</motion_op>";
+fn tagged<'a>(text: &'a str, open: &str, close: &str) -> (Vec<&'a str>, String) {
     let mut ops = Vec::new();
     let mut rest = String::new();
     let mut remaining = text;
-    while let Some(start) = remaining.find(OPEN) {
+    while let Some(start) = remaining.find(open) {
         rest.push_str(&remaining[..start]);
-        let after = &remaining[start + OPEN.len()..];
-        let Some(end) = after.find(CLOSE) else {
+        let after = &remaining[start + open.len()..];
+        let Some(end) = after.find(close) else {
             remaining = "";
             break;
         };
         ops.push(after[..end].trim());
-        remaining = &after[end + CLOSE.len()..];
+        remaining = &after[end + close.len()..];
     }
     rest.push_str(remaining);
     (ops, rest.trim().to_string())
@@ -148,7 +230,8 @@ pub fn parse(mode: ToolMode, response: &ChatResponse, main_script: &str) -> Resu
             }
         }
         ToolMode::XmlFallback => {
-            let (ops, reply) = tagged(&response.text);
+            let text = prose(response);
+            let (ops, reply) = tagged(&text, "<motion_op>", "</motion_op>");
             Parsed {
                 commands: ops
                     .into_iter()
@@ -163,7 +246,7 @@ pub fn parse(mode: ToolMode, response: &ChatResponse, main_script: &str) -> Resu
             }
         }
         ToolMode::CodePatchOnly => {
-            let (source, reply) = fenced(&response.text).ok_or("no code block in the reply")?;
+            let (source, reply) = fenced(&prose(response)).ok_or("no code block in the reply")?;
             Parsed {
                 commands: vec![Command::UpdateSceneScript {
                     file: main_script.to_string(),

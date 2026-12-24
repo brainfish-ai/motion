@@ -1,11 +1,14 @@
 //! Model access for Motion Studio.
 
+pub mod assets;
+pub mod images;
 pub mod provider;
 pub mod routing;
 pub mod runner;
 pub mod secrets;
 pub mod tooling;
 
+pub use assets::{AssetDirs, AssetPipeline, AssetRequest};
 pub use routing::{ModelRef, ProviderConfig, Role, RoleConfig, Routing, ToolMode};
 pub use runner::{AgentError, Proposal, SceneHost, TurnHost, propose};
 pub use secrets::{KeyringStore, MemoryStore, Secret, SecretStore};

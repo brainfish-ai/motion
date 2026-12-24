@@ -1,0 +1,522 @@
+//! Image assets for scenes: the `asset_gen` chain, a content-addressed cache and
+//! the project's `assets/` folder. Models, providers and endpoints all come from
+//! the routing configuration.
+
+use crate::images::{self, Image, ImageJob};
+use crate::provider::HttpProvider;
+use crate::routing::{ModelRef, ProviderConfig, ProviderKind, Role, RoleConfig, Routing};
+use crate::secrets::{self, Secret, SecretStore};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+use std::time::Instant;
+use studio_cmd::{AssetKind, AssetStatus, AssetStep};
+
+pub const MAX_ASSETS_PER_TURN: usize = 4;
+pub const MAX_REFS: usize = 14;
+const MAX_PROMPT_CHARS: usize = 4000;
+const MAX_REF_BYTES: u64 = 10 * 1024 * 1024;
+const OUTPUT_FORMAT: &str = "png";
+const PREFIX: &str = "assets";
+
+fn default_size() -> u32 {
+    1024
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AssetRequest {
+    pub kind: AssetKind,
+    pub prompt: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default = "default_size")]
+    pub width: u32,
+    #[serde(default = "default_size")]
+    pub height: u32,
+    #[serde(default)]
+    pub seed: Option<u64>,
+    /// Project-relative paths of earlier assets to use as references.
+    #[serde(default)]
+    pub refs: Vec<String>,
+}
+
+/// Where a project's generated images live.
+#[derive(Debug, Clone)]
+pub struct AssetDirs {
+    pub cache: PathBuf,
+    /// Served to scripts as `assets/<file>`.
+    pub assets: PathBuf,
+}
+
+pub struct AssetPipeline<'a> {
+    pub routing: &'a Routing,
+    pub secrets: &'a dyn SecretStore,
+    pub dirs: AssetDirs,
+}
+
+#[derive(Serialize)]
+struct CacheKey<'a> {
+    provider: &'a str,
+    model: &'a str,
+    prompt: &'a str,
+    kind: AssetKind,
+    width: u32,
+    height: u32,
+    seed: Option<u64>,
+    refs: &'a [String],
+    format: &'a str,
+}
+
+struct Candidate<'a> {
+    target: ModelRef,
+    provider: &'a ProviderConfig,
+    key: String,
+}
+
+fn hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn extension(mime: &str) -> &'static str {
+    match mime {
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        _ => "png",
+    }
+}
+
+fn normalise(prompt: &str) -> String {
+    prompt.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn guidance(kind: AssetKind) -> &'static str {
+    match kind {
+        AssetKind::Albedo => {
+            "Seamless tileable albedo map, flat even lighting, no shadows or highlights."
+        }
+        AssetKind::Normal => "Seamless tileable tangent-space normal map in OpenGL convention.",
+        AssetKind::Roughness => {
+            "Seamless tileable grayscale roughness map, black is smooth and white is rough."
+        }
+        AssetKind::Metallic => {
+            "Seamless tileable grayscale metalness map, white is metal and black is not."
+        }
+        AssetKind::Detail => "Seamless tileable grayscale detail map centred on mid gray.",
+        AssetKind::Texture => "Seamless tileable material texture, flat even lighting.",
+        AssetKind::Sky => {
+            "Equirectangular 360 degree sky panorama with a continuous horizon and matching edges."
+        }
+        AssetKind::Decal => "Single centred decal on a plain background with clean edges.",
+        AssetKind::Concept => "Reference sheet for a 3D artist with clear, well separated views.",
+    }
+}
+
+/// Writes through a temporary file so a reader never sees half an image.
+fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
+    fs::write(&temporary, bytes)?;
+    fs::rename(&temporary, path)
+}
+
+/// Resolves `assets/<file>` inside the asset folder and nowhere else.
+fn resolve(dirs: &AssetDirs, path: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(path)
+        .strip_prefix(PREFIX)
+        .ok()
+        .filter(|p| {
+            p.components().count() > 0 && p.components().all(|c| matches!(c, Component::Normal(_)))
+        })
+        .ok_or_else(|| format!("`{path}` is not a project asset"))?;
+    Ok(dirs.assets.join(relative))
+}
+
+fn read_image(dirs: &AssetDirs, path: &str) -> Result<Image, String> {
+    let file = resolve(dirs, path)?;
+    let size = fs::metadata(&file)
+        .map_err(|_| format!("`{path}` does not exist"))?
+        .len();
+    if size > MAX_REF_BYTES {
+        return Err(format!("`{path}` is too large"));
+    }
+    let bytes = fs::read(&file).map_err(|e| format!("`{path}`: {e}"))?;
+    let mime = images::sniff(&bytes).ok_or_else(|| format!("`{path}` is not an image"))?;
+    Ok(Image { bytes, mime })
+}
+
+fn data_url(image: &Image) -> String {
+    format!(
+        "data:{};base64,{}",
+        image.mime,
+        STANDARD.encode(&image.bytes)
+    )
+}
+
+/// A saved asset as a data URL, for showing it in the app.
+pub fn preview_data_url(dirs: &AssetDirs, path: &str) -> Result<String, String> {
+    let file = resolve(dirs, path)?;
+    let bytes = fs::read(file).map_err(|_| format!("`{path}` does not exist"))?;
+    let mime = images::sniff(&bytes).ok_or_else(|| format!("`{path}` is not an image"))?;
+    Ok(data_url(&Image { bytes, mime }))
+}
+
+impl AssetPipeline<'_> {
+    /// Whether a model is assigned to asset generation, with or without a key.
+    pub fn assigned(&self) -> bool {
+        !self.routing.chain(Role::AssetGen).is_empty()
+    }
+
+    fn cached(&self, key: &str) -> Option<Image> {
+        let bytes = fs::read(self.dirs.cache.join(key)).ok()?;
+        let mime = images::sniff(&bytes)?;
+        Some(Image { bytes, mime })
+    }
+
+    fn publish(&self, request: &AssetRequest, key: &str, image: &Image) -> std::io::Result<String> {
+        let label = request.name.as_deref().unwrap_or(&request.prompt);
+        let label = if label.chars().any(|c| c.is_ascii_alphanumeric()) {
+            label
+        } else {
+            "image"
+        };
+        let slug: String = studio_cmd::templates::slug(label)
+            .chars()
+            .take(32)
+            .collect();
+        let file = format!(
+            "{}-{}-{}.{}",
+            request.kind.id(),
+            slug.trim_end_matches('-'),
+            &key[..10],
+            extension(image.mime)
+        );
+        let path = self.dirs.assets.join(&file);
+        if fs::read(&path).ok().as_deref() != Some(image.bytes.as_slice()) {
+            write_atomic(&path, &image.bytes)?;
+        }
+        Ok(format!("{PREFIX}/{file}"))
+    }
+
+    fn key_for(&self, provider: &ProviderConfig) -> Result<Option<Secret>, String> {
+        if !provider.needs_key {
+            return Ok(None);
+        }
+        match self.secrets.get(&secrets::account(provider)) {
+            Ok(Some(key)) => Ok(Some(key)),
+            Ok(None) => Err("no API key".into()),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    /// Returns the cached image for an identical request, or generates one with the
+    /// first provider in the chain that works. `budget_usd` is what this turn may
+    /// still spend. Failures are reported in the step, never as a made-up image.
+    pub async fn generate(&self, request: &AssetRequest, budget_usd: f64) -> AssetStep {
+        let started = Instant::now();
+        let chain = self.routing.chain(Role::AssetGen);
+        let primary = chain.first().cloned().unwrap_or(ModelRef {
+            provider: String::new(),
+            model: String::new(),
+        });
+        let mut step = AssetStep {
+            kind: request.kind,
+            prompt: request.prompt.clone(),
+            status: AssetStatus::Failed,
+            provider: primary.provider,
+            model: primary.model,
+            path: None,
+            width: request.width,
+            height: request.height,
+            cost_usd: None,
+            latency_ms: 0,
+            message: None,
+        };
+        self.run(request, budget_usd, chain, &mut step).await;
+        step.latency_ms = started.elapsed().as_millis() as u64;
+        step
+    }
+
+    async fn run(
+        &self,
+        request: &AssetRequest,
+        budget_usd: f64,
+        chain: Vec<ModelRef>,
+        step: &mut AssetStep,
+    ) {
+        let prompt = normalise(&request.prompt);
+        if prompt.is_empty() || prompt.chars().count() > MAX_PROMPT_CHARS {
+            step.message = Some(format!(
+                "The prompt must be 1 to {MAX_PROMPT_CHARS} characters"
+            ));
+            return;
+        }
+        let sizes = 64..=4096;
+        if !sizes.contains(&request.width) || !sizes.contains(&request.height) {
+            step.message = Some("Width and height must be between 64 and 4096".into());
+            return;
+        }
+        if request.refs.len() > MAX_REFS {
+            step.message = Some(format!("At most {MAX_REFS} reference images"));
+            return;
+        }
+        let references = match request
+            .refs
+            .iter()
+            .map(|path| read_image(&self.dirs, path))
+            .collect::<Result<Vec<_>, _>>()
+        {
+            Ok(references) => references,
+            Err(error) => {
+                step.message = Some(error);
+                return;
+            }
+        };
+        let (Some(config), false) = (self.routing.roles.get(&Role::AssetGen), chain.is_empty())
+        else {
+            step.status = AssetStatus::NeedsKey;
+            step.message = Some("No model is assigned to Asset Generation".into());
+            return;
+        };
+
+        let reference_hashes: Vec<String> = references.iter().map(|r| hex(&r.bytes)).collect();
+        let candidates: Vec<Candidate> = chain
+            .into_iter()
+            .filter_map(|target| {
+                let provider = self.routing.provider(&target.provider)?;
+                let key = CacheKey {
+                    provider: &target.provider,
+                    model: &target.model,
+                    prompt: &prompt,
+                    kind: request.kind,
+                    width: request.width,
+                    height: request.height,
+                    seed: request.seed,
+                    refs: &reference_hashes,
+                    format: OUTPUT_FORMAT,
+                };
+                let key = hex(&serde_json::to_vec(&key).ok()?);
+                Some(Candidate {
+                    target,
+                    provider,
+                    key,
+                })
+            })
+            .collect();
+        if candidates.is_empty() {
+            step.message = Some("Asset Generation names a provider that does not exist".into());
+            return;
+        }
+
+        // Every candidate is checked first, so an asset a fallback served earlier
+        // is not paid for twice.
+        for candidate in &candidates {
+            if let Some(image) = self.cached(&candidate.key) {
+                self.finish(request, candidate, &image, AssetStatus::Cached, step);
+                step.cost_usd = Some(0.0);
+                return;
+            }
+        }
+
+        let job = |model: &str, config: &RoleConfig| ImageJob {
+            model: model.to_string(),
+            prompt: format!(
+                "{prompt}\n\n{} Target size {}x{}.",
+                guidance(request.kind),
+                request.width,
+                request.height
+            ),
+            width: request.width,
+            height: request.height,
+            seed: request.seed,
+            refs: references.iter().map(data_url).collect(),
+            temperature: config.temperature,
+            max_tokens: config.max_tokens,
+        };
+        let mut notes = Vec::new();
+        let mut missing_key = Vec::new();
+        let mut spent = 0.0;
+        let mut billed = false;
+        for candidate in &candidates {
+            let label = &candidate.provider.label;
+            if candidate.provider.kind != ProviderKind::OpenaiCompatible {
+                notes.push(format!("{label}: image generation is not supported"));
+                continue;
+            }
+            let key = match self.key_for(candidate.provider) {
+                Ok(key) => key,
+                Err(reason) => {
+                    if reason == "no API key" {
+                        missing_key.push(label.clone());
+                    }
+                    notes.push(format!("{label}: {reason}"));
+                    continue;
+                }
+            };
+            if spent >= budget_usd {
+                notes.push("the turn or session budget is used up".into());
+                break;
+            }
+            let client = match HttpProvider::new(candidate.provider, key) {
+                Ok(client) => client,
+                Err(error) => {
+                    notes.push(format!("{label}: {error}"));
+                    continue;
+                }
+            };
+            let api = candidate.provider.image_api.unwrap_or_default();
+            let reply = client
+                .generate_image(api, &job(&candidate.target.model, config))
+                .await;
+            if let Some(cost) = reply.cost_usd {
+                spent += cost;
+                billed = true;
+                step.cost_usd = Some(spent);
+            }
+            match reply.image {
+                Ok(image) => {
+                    if let Err(error) =
+                        write_atomic(&self.dirs.cache.join(&candidate.key), &image.bytes)
+                    {
+                        notes.push(format!("could not cache the image: {error}"));
+                    }
+                    self.finish(request, candidate, &image, AssetStatus::Generated, step);
+                    step.cost_usd = (billed && reply.cost_usd.is_some()).then_some(spent);
+                    return;
+                }
+                Err(error) => notes.push(format!("{label}: {error}")),
+            }
+        }
+        if !missing_key.is_empty() && missing_key.len() == notes.len() {
+            step.status = AssetStatus::NeedsKey;
+            step.message = Some(format!(
+                "No API key is stored for {}",
+                missing_key.join(" or ")
+            ));
+        } else {
+            step.message = Some(notes.join("; "));
+        }
+    }
+
+    fn finish(
+        &self,
+        request: &AssetRequest,
+        candidate: &Candidate,
+        image: &Image,
+        status: AssetStatus,
+        step: &mut AssetStep,
+    ) {
+        step.provider.clone_from(&candidate.target.provider);
+        step.model.clone_from(&candidate.target.model);
+        match self.publish(request, &candidate.key, image) {
+            Ok(path) => {
+                step.status = status;
+                step.path = Some(path);
+            }
+            Err(error) => {
+                step.status = AssetStatus::Failed;
+                step.message = Some(format!("Could not save the image: {error}"));
+            }
+        }
+    }
+}
+
+/// One or two sentences describing what happened to a turn's assets.
+pub fn describe(steps: &[AssetStep]) -> String {
+    steps
+        .iter()
+        .map(|step| {
+            let kind = step.kind.id();
+            let why = step.message.as_deref().unwrap_or("unknown error");
+            match (step.status, step.path.as_deref()) {
+                (AssetStatus::Generated, Some(path)) => {
+                    format!("Saved the {kind} image to `{path}`.")
+                }
+                (AssetStatus::Cached, Some(path)) => {
+                    format!("Reused the cached {kind} image at `{path}`.")
+                }
+                (AssetStatus::NeedsKey, _) => {
+                    format!("No {kind} image was generated. {why}. Add one in Models & Providers.")
+                }
+                _ => format!("No {kind} image was generated: {why}."),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A short history label for a turn that only produced assets.
+pub fn title(steps: &[AssetStep]) -> Option<String> {
+    let first = steps.first()?;
+    let verb = match first.status {
+        AssetStatus::Generated => "Generate",
+        AssetStatus::Cached => "Reuse",
+        AssetStatus::NeedsKey | AssetStatus::Failed => "Request",
+    };
+    Some(format!("{verb} {} image", first.kind.id()))
+}
+
+/// Recognises a direct request for an image, so it works without a chat model.
+/// `fixtures/asset-intents.json` keeps this in step with the TypeScript version.
+pub fn intent(prompt: &str) -> Option<AssetRequest> {
+    let lower = prompt.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let spaced = format!(" {} ", words.join(" "));
+    let has = |phrase: &str| spaced.contains(&format!(" {phrase} "));
+    let asks = ["generate", "create", "paint", "draw", "design"]
+        .iter()
+        .any(|verb| has(verb))
+        || has("make a")
+        || has("make an")
+        || has("make me");
+    if !asks {
+        return None;
+    }
+    let kind = [
+        (AssetKind::Albedo, &["albedo", "base color map"][..]),
+        (AssetKind::Normal, &["normal map"]),
+        (AssetKind::Roughness, &["roughness map"]),
+        (AssetKind::Metallic, &["metallic map", "metalness map"]),
+        (AssetKind::Detail, &["detail map"]),
+        (AssetKind::Decal, &["decal"]),
+        (
+            AssetKind::Concept,
+            &["concept sheet", "concept art", "reference sheet"],
+        ),
+        (AssetKind::Sky, &["hdri", "skybox", "sky"]),
+        (AssetKind::Texture, &["texture"]),
+    ]
+    .into_iter()
+    .find(|(_, phrases)| phrases.iter().any(|p| has(p)))?
+    .0;
+    let edge = if has("4k") {
+        4096
+    } else if has("2k") || kind == AssetKind::Sky {
+        2048
+    } else {
+        default_size()
+    };
+    Some(AssetRequest {
+        kind,
+        prompt: prompt.trim().to_string(),
+        name: None,
+        width: edge,
+        height: if kind == AssetKind::Sky {
+            edge / 2
+        } else {
+            edge
+        },
+        seed: None,
+        refs: Vec::new(),
+    })
+}

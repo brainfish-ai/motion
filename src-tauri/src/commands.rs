@@ -6,10 +6,12 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use studio_agent::assets;
 use studio_agent::routing::role_for;
 use studio_agent::secrets::account;
 use studio_agent::{
-    AgentError, ConnectionReport, KeyringStore, Routing, SceneHost, Secret, SecretStore, propose,
+    AgentError, AssetDirs, AssetPipeline, ConnectionReport, KeyringStore, Role, Routing, SceneHost,
+    Secret, SecretStore, propose,
 };
 use studio_cmd::{Command, Snapshot, TurnRequest};
 use tauri::{AppHandle, Manager, State};
@@ -127,6 +129,18 @@ pub enum TurnOutcome {
     },
 }
 
+fn asset_dirs(app: &AppHandle) -> Result<AssetDirs> {
+    let cache = app.path().app_cache_dir().map_err(|e| e.to_string())?;
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    app.state::<Session>().asset_dirs(&cache, &data)
+}
+
+/// A project asset as a data URL, which the WebView's content policy allows.
+#[tauri::command]
+pub fn asset_preview(app: AppHandle, path: String) -> Result<String> {
+    assets::preview_data_url(&asset_dirs(&app)?, &path)
+}
+
 #[tauri::command]
 pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Result<TurnOutcome> {
     let session = app.state::<Session>();
@@ -135,42 +149,92 @@ pub async fn propose_turn(app: AppHandle, thread: String, prompt: String) -> Res
     let generation = session.generation()?;
     let host = SceneHost::new(&*lock(&session.studio)?);
 
-    let needs_local = |reason: String| {
-        Ok(TurnOutcome::NeedsLocal {
-            snapshot: Box::new(session.snapshot()?),
-            reason,
-        })
-    };
-    let remaining = routing.budgets.session_cap_usd - *lock(&spend.0)?;
-    if remaining <= 0.0 {
-        return needs_local("Session budget reached, so no model was called".into());
-    }
+    let remaining = (routing.budgets.session_cap_usd - *lock(&spend.0)?).max(0.0);
     // A single turn may not take the session past its cap either.
     routing.budgets.turn_cap_usd = routing.budgets.turn_cap_usd.min(remaining);
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &KeyringStore,
+        dirs: asset_dirs(&app)?,
+    };
 
-    let role = role_for(&prompt);
-    let result = propose(&routing, role, &KeyringStore, &host, &prompt, &|_| {}).await;
+    let image = assets::intent(&prompt);
+    // Image requests are open-ended, so they go to the planner.
+    let role = match image {
+        Some(_) => Role::Planner,
+        None => role_for(&prompt),
+    };
+    let result = if remaining <= 0.0 {
+        Err(AgentError::Unavailable(
+            "Session budget reached, so no model was called".into(),
+        ))
+    } else {
+        propose(
+            &routing,
+            role,
+            &KeyringStore,
+            &host,
+            Some(&pipeline),
+            &prompt,
+            &|_| {},
+        )
+        .await
+        .map_err(|error| match error {
+            AgentError::Unavailable(reason) => {
+                AgentError::Unavailable(format!("No model was available: {reason}"))
+            }
+            other => other,
+        })
+    };
     *lock(&spend.0)? += host.spent();
-    let proposal = match result {
-        Ok(proposal) => proposal,
-        Err(AgentError::Unavailable(reason)) => {
-            return needs_local(format!("No model was available: {reason}"));
+
+    let request = match (result, image) {
+        (Ok(proposal), _) => TurnRequest {
+            thread,
+            prompt,
+            reply: proposal.reply,
+            commands: proposal.commands,
+            title: proposal.title,
+            provider: format!("{}/{}", proposal.target.provider, proposal.target.model),
+            verify_source: "scene rule check · local".into(),
+            cost_usd: proposal.cost_usd,
+            assets: proposal.assets,
+        },
+        // A direct image request does not need a chat model.
+        (Err(_), Some(image)) => {
+            let budget = routing
+                .roles
+                .get(&Role::AssetGen)
+                .map_or(0.0, |c| c.turn_budget_usd)
+                .min(routing.budgets.turn_cap_usd);
+            let step = pipeline.generate(&image, budget).await;
+            let cost = step.cost_usd.unwrap_or(0.0);
+            *lock(&spend.0)? += cost;
+            let steps = vec![step];
+            TurnRequest {
+                thread,
+                prompt,
+                reply: assets::describe(&steps),
+                commands: Vec::new(),
+                title: assets::title(&steps),
+                provider: "local rules".into(),
+                verify_source: "scene rule check · local".into(),
+                cost_usd: cost,
+                assets: steps,
+            }
         }
-        Err(error) => return Err(error.to_string()),
+        (Err(AgentError::Unavailable(reason)), None) => {
+            return Ok(TurnOutcome::NeedsLocal {
+                snapshot: Box::new(session.snapshot()?),
+                reason,
+            });
+        }
+        (Err(error), None) => return Err(error.to_string()),
     };
     if session.generation()? != generation {
         return Err("Another project was opened while the model was working".into());
     }
-    lock(&session.studio)?.run_turn(TurnRequest {
-        thread,
-        prompt,
-        reply: proposal.reply,
-        commands: proposal.commands,
-        title: proposal.title,
-        provider: format!("{}/{}", proposal.target.provider, proposal.target.model),
-        verify_source: "scene rule check · local".into(),
-        cost_usd: proposal.cost_usd,
-    });
+    lock(&session.studio)?.run_turn(request);
     Ok(TurnOutcome::Applied {
         snapshot: Box::new(changed(&session)?),
     })

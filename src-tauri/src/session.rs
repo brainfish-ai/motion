@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use studio_agent::Routing;
+use studio_agent::{AssetDirs, Routing};
 use studio_cmd::{Snapshot, Studio, templates};
 use studio_db::seeds::{self, Seed};
 
@@ -33,6 +33,7 @@ fn load_routing(file: &Path) -> Routing {
     std::fs::read_to_string(file)
         .ok()
         .and_then(|json| serde_json::from_str::<Routing>(&json).ok())
+        .map(Routing::migrate)
         .filter(|routing| routing.validate().is_ok())
         .unwrap_or_default()
 }
@@ -120,6 +121,22 @@ impl Session {
         Ok(snapshot)
     }
 
+    /// Projects keep their images in the folder. Samples have none, so theirs go
+    /// under the app's own directories.
+    pub fn asset_dirs(&self, cache_root: &Path, data_root: &Path) -> Result<AssetDirs> {
+        if let Some(dir) = lock(&self.folder)?.clone() {
+            return Ok(AssetDirs {
+                cache: dir.join(".motion/cache/assets"),
+                assets: dir.join("assets"),
+            });
+        }
+        let sample = templates::slug(&self.snapshot()?.document.id);
+        Ok(AssetDirs {
+            cache: cache_root.join("assets"),
+            assets: data_root.join("sample-assets").join(sample),
+        })
+    }
+
     /// Writes the project to its folder, if it has one.
     pub fn persist(&self) -> Result<()> {
         let Some(dir) = lock(&self.folder)?.clone() else {
@@ -189,6 +206,28 @@ mod tests {
         session.persist().unwrap();
         let reopened = session.open_folder(projects.join("desk-study-2")).unwrap();
         assert_eq!(reopened.document.post.exposure_ev, 0.5);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn saved_routing_from_an_older_release_gains_asset_generation() {
+        let root = scratch("migrate");
+        std::fs::create_dir_all(&root).unwrap();
+        let mut old = serde_json::to_value(Routing::default()).unwrap();
+        old.as_object_mut().unwrap().remove("version");
+        old["providers"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|p| p["id"] != "vercel_gateway");
+        old["roles"]["asset_gen"]["provider"] = "".into();
+        old["roles"]["asset_gen"]["model"] = "".into();
+        old["roles"]["asset_gen"]["fallback"] = serde_json::json!([]);
+        std::fs::write(root.join("routing.json"), old.to_string()).unwrap();
+
+        let session = Session::new(&root).unwrap();
+        let routing = lock(&session.routing).unwrap().clone();
+        assert_eq!(routing.roles, Routing::default().roles);
+        assert!(routing.provider("vercel_gateway").is_some());
         std::fs::remove_dir_all(root).unwrap();
     }
 

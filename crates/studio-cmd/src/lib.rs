@@ -1,6 +1,7 @@
 //! Command bus for Motion Studio.
 
 mod apply;
+pub mod asset;
 pub mod command;
 pub mod diff;
 pub mod engine;
@@ -10,6 +11,7 @@ pub mod script;
 pub mod templates;
 pub mod verify;
 
+pub use asset::{AssetKind, AssetStatus, AssetStep};
 pub use command::{
     CameraParam, Command, CommandError, LightParam, MaterialParam, PostParam, RenderParam,
 };

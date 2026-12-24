@@ -14,6 +14,33 @@ pub enum ProviderKind {
     Gemini,
 }
 
+/// Which route an OpenAI-compatible endpoint generates images on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageEndpoint {
+    #[default]
+    ChatCompletions,
+    ImagesGenerations,
+}
+
+/// How an endpoint accepts the output aspect ratio and resolution.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImageSizing {
+    #[default]
+    None,
+    ImageConfig,
+    GoogleProviderOptions,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageApi {
+    #[serde(default)]
+    pub endpoint: ImageEndpoint,
+    #[serde(default)]
+    pub sizing: ImageSizing,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProviderConfig {
     pub id: String,
@@ -24,6 +51,11 @@ pub struct ProviderConfig {
     pub needs_key: bool,
     pub icon: String,
     pub models: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_api: Option<ImageApi>,
+    /// Route the connection test calls. Some gateways list models without checking the key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_check_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -79,10 +111,16 @@ pub struct Permissions {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Routing {
+    /// Schema revision of a saved file, used to migrate older ones.
+    #[serde(default)]
+    pub version: u32,
     pub active_preset: String,
     pub providers: Vec<ProviderConfig>,
     /// USD per million input and output tokens.
     pub pricing: BTreeMap<String, [f64; 2]>,
+    /// Display names for model IDs.
+    #[serde(default)]
+    pub model_labels: BTreeMap<String, String>,
     pub roles: BTreeMap<Role, RoleConfig>,
     pub budgets: Budgets,
     pub permissions: Permissions,
@@ -110,6 +148,70 @@ pub fn role_for(prompt: &str) -> Role {
 impl Routing {
     pub fn provider(&self, id: &str) -> Option<&ProviderConfig> {
         self.providers.iter().find(|p| p.id == id)
+    }
+
+    /// The role's primary model followed by its fallbacks. Empty when unassigned.
+    pub fn chain(&self, role: Role) -> Vec<ModelRef> {
+        let Some(config) = self.roles.get(&role) else {
+            return Vec::new();
+        };
+        std::iter::once(ModelRef {
+            provider: config.provider.clone(),
+            model: config.model.clone(),
+        })
+        .chain(config.fallback.iter().cloned())
+        .filter(|r| !r.provider.is_empty() && !r.model.is_empty())
+        .collect()
+    }
+
+    /// Brings a routing saved by an older release up to date. Choices the user
+    /// already made are kept.
+    pub fn migrate(mut self) -> Self {
+        let defaults = Self::default();
+        if self.version >= defaults.version {
+            return self;
+        }
+        for provider in &defaults.providers {
+            match self.providers.iter_mut().find(|p| p.id == provider.id) {
+                None => self.providers.push(provider.clone()),
+                Some(saved) if saved.base_url == provider.base_url => {
+                    saved.image_api = saved.image_api.or(provider.image_api);
+                    if saved.key_check_path.is_none() {
+                        saved.key_check_path.clone_from(&provider.key_check_path);
+                    }
+                }
+                Some(_) => {}
+            }
+        }
+        for (model, price) in &defaults.pricing {
+            self.pricing.entry(model.clone()).or_insert(*price);
+        }
+        for (model, label) in &defaults.model_labels {
+            self.model_labels
+                .entry(model.clone())
+                .or_insert_with(|| label.clone());
+        }
+        for target in defaults.chain(Role::AssetGen) {
+            if let Some(provider) = self.providers.iter_mut().find(|p| p.id == target.provider)
+                && !provider.models.contains(&target.model)
+            {
+                provider.models.push(target.model);
+            }
+        }
+        if let Some(default) = defaults.roles.get(&Role::AssetGen) {
+            let saved = self.roles.get(&Role::AssetGen);
+            if saved.is_none_or(|c| c.provider.is_empty() && c.model.is_empty()) {
+                let mut config = default.clone();
+                if let Some(saved) = saved {
+                    config.temperature = saved.temperature;
+                    config.turn_budget_usd = saved.turn_budget_usd;
+                    config.effort.clone_from(&saved.effort);
+                }
+                self.roles.insert(Role::AssetGen, config);
+            }
+        }
+        self.version = defaults.version;
+        self
     }
 
     pub fn price(&self, target: &ModelRef) -> [f64; 2] {
@@ -143,6 +245,16 @@ impl Routing {
                         provider.label
                     ));
                 }
+            }
+            if provider
+                .key_check_path
+                .as_ref()
+                .is_some_and(|path| !path.starts_with('/'))
+            {
+                return Err(format!(
+                    "{}: the key check path must start with /",
+                    provider.label
+                ));
             }
             if !url.username().is_empty() || url.password().is_some() {
                 return Err(format!(

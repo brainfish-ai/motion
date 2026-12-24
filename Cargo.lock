@@ -3975,11 +3975,13 @@ name = "studio-agent"
 version = "0.8.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "keyring",
  "reqwest",
  "rustls",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "studio-cmd",
  "studio-db",
  "thiserror 2.0.24",
