@@ -4,7 +4,7 @@
 import defaults from "../../crates/studio-agent/defaults/routing.json";
 
 export type ProviderKind = "openai_compatible" | "anthropic" | "gemini";
-export type Role = "planner" | "fast_coder" | "vision_reviewer" | "asset_gen";
+export type Role = "planner" | "fast_coder" | "vision_reviewer" | "asset_gen" | "svg_gen";
 export type ToolMode = "native_json" | "xml_fallback" | "code_patch_only";
 
 export interface ImageApi {
@@ -80,8 +80,43 @@ export interface RoleConfig extends ModelRef {
   effort: string;
 }
 
+/** Vectorization limits and defaults for converting PNG plates into SVG. */
+export interface VectorizeConfig {
+  max_colors_limit: number;
+  default_colors: number;
+  default_filter_speckle: number;
+  default_curve_precision: number;
+  max_source_bytes: number;
+  max_dimension: number;
+  default_stroke_color: string;
+  default_stroke_width: number;
+}
+
+/** Asset generation and batching limits. All caps live in `routing.json`. */
+export interface SvgGenConfig {
+  max_output_bytes: number;
+  max_prompt_chars: number;
+  max_edit_svg_bytes: number;
+}
+
+export interface AssetsConfig {
+  max_per_turn: number;
+  max_batch_size: number;
+  max_refs: number;
+  max_prompt_chars: number;
+  max_ref_bytes: number;
+  default_size: number;
+  min_edge: number;
+  max_edge: number;
+  output_format: string;
+  vectorize: VectorizeConfig;
+  svg_gen: SvgGenConfig;
+}
+
 /** Limits of the agent loop and of what it sends. */
 export interface Harness {
+  max_steps: number;
+  max_turn_commands: number;
   history_turns: number;
   compaction_ratio: number;
   /** How far reported prompt usage may move the token estimate, down and up. */
@@ -135,6 +170,7 @@ export interface Routing {
   image_aspect_ratios: string[];
   roles: Record<Role, RoleConfig>;
   budgets: { turn_cap_usd: number; session_cap_usd: number };
+  assets: AssetsConfig;
   render_preview: RenderPreview;
   harness: Harness;
   permissions: { network_tools: boolean; shell_tools: boolean; mcp_http: boolean };
@@ -146,7 +182,7 @@ export interface ConnectionReport {
   latency_ms: number;
 }
 
-export const ROLES: Role[] = ["planner", "fast_coder", "vision_reviewer", "asset_gen"];
+export const ROLES: Role[] = ["planner", "fast_coder", "vision_reviewer", "asset_gen", "svg_gen"];
 
 export function defaultRouting(): Routing {
   // Presets, short labels and superseded roles are read from the shipped file, never saved.
@@ -176,7 +212,8 @@ export function roleConfig(routing: Routing, role: Role): RoleConfig {
   const provider = activeProvider(routing);
   if (!provider) return saved;
   const mapped = provider.role_models?.[role];
-  const models = mapped?.models ?? (role === "asset_gen" ? [] : provider.models.slice(0, 1));
+  const models =
+    mapped?.models ?? (role === "asset_gen" || role === "svg_gen" ? [] : provider.models.slice(0, 1));
   return {
     ...saved,
     provider: provider.id,
@@ -287,7 +324,49 @@ export function validate(routing: Routing): string | null {
       return `${role}: the context budget and history turns must be above zero`;
     }
   }
-  return validatePreview(routing.render_preview) ?? validateHarness(routing.harness);
+  return validateAssets(routing.assets) ?? validatePreview(routing.render_preview) ?? validateHarness(routing.harness);
+}
+
+function validateAssets(a: AssetsConfig): string | null {
+  const v = a.vectorize;
+  const checks: [boolean, string][] = [
+    [a.max_per_turn >= 1 && a.max_per_turn <= 100, "assets.max_per_turn must be between 1 and 100"],
+    [a.max_batch_size >= 1 && a.max_batch_size <= 64, "assets.max_batch_size must be between 1 and 64"],
+    [a.max_refs >= 0 && a.max_refs <= 32, "assets.max_refs must be between 0 and 32"],
+    [a.max_prompt_chars >= 100 && a.max_prompt_chars <= 16_000, "assets.max_prompt_chars must be between 100 and 16000"],
+    [a.max_ref_bytes >= 65_536 && a.max_ref_bytes <= 52_428_800, "assets.max_ref_bytes must be between 64 KB and 50 MB"],
+    [a.min_edge >= 16 && a.max_edge >= a.min_edge && a.max_edge <= 8192, "assets edge limits must run from at least 16 up to 8192"],
+    [a.default_size >= a.min_edge && a.default_size <= a.max_edge, "assets.default_size must be within its edge limits"],
+    [["png", "jpeg", "webp"].includes(a.output_format), "assets.output_format must be png, jpeg, or webp"],
+    [
+      v.max_colors_limit >= 2 && v.max_colors_limit <= 256 && v.default_colors >= 2 && v.default_colors <= v.max_colors_limit,
+      "assets.vectorize color limits must be between 2 and 256",
+    ],
+    [v.default_filter_speckle >= 0 && v.default_filter_speckle <= 64, "assets.vectorize.default_filter_speckle must be 0 to 64"],
+    [
+      Number.isFinite(v.default_curve_precision) && v.default_curve_precision >= 0.05 && v.default_curve_precision <= 1.0,
+      "assets.vectorize.default_curve_precision must be between 0.05 and 1.0",
+    ],
+    [v.max_source_bytes >= 65_536 && v.max_source_bytes <= 104_857_600, "assets.vectorize.max_source_bytes must be between 64 KB and 100 MB"],
+    [v.max_dimension >= 64 && v.max_dimension <= 8192, "assets.vectorize.max_dimension must be between 64 and 8192"],
+    [
+      Number.isFinite(v.default_stroke_width) && v.default_stroke_width >= 0.25 && v.default_stroke_width <= 32,
+      "assets.vectorize.default_stroke_width must be between 0.25 and 32",
+    ],
+    [
+      a.svg_gen.max_output_bytes >= 1_024 && a.svg_gen.max_output_bytes <= 10_485_760,
+      "assets.svg_gen.max_output_bytes must be between 1 KB and 10 MB",
+    ],
+    [
+      a.svg_gen.max_prompt_chars >= 100 && a.svg_gen.max_prompt_chars <= 32_000,
+      "assets.svg_gen.max_prompt_chars must be between 100 and 32000",
+    ],
+    [
+      a.svg_gen.max_edit_svg_bytes >= 1_024 && a.svg_gen.max_edit_svg_bytes <= 5_242_880,
+      "assets.svg_gen.max_edit_svg_bytes must be between 1 KB and 5 MB",
+    ],
+  ];
+  return checks.find(([ok]) => !ok)?.[1] ?? null;
 }
 
 function validatePreview(p: RenderPreview): string | null {
@@ -320,6 +399,8 @@ const isInside = (path: string) =>
 function validateHarness(h: Harness): string | null {
   const { retry, loop_guard: guard, notes } = h;
   const checks: [boolean, string][] = [
+    [h.max_steps >= 1 && h.max_steps <= 40, "max_steps must be between 1 and 40"],
+    [h.max_turn_commands >= 1 && h.max_turn_commands <= 2000, "max_turn_commands must be between 1 and 2000"],
     [h.history_turns >= 1, "history_turns must be at least 1"],
     [h.compaction_ratio > 0 && h.compaction_ratio <= 1, "compaction_ratio must be above 0 and at most 1"],
     [
@@ -359,8 +440,26 @@ export function migrate(saved: Routing): Routing {
   if (saved.version < 6) raiseTurnBudget(next, current);
   if (saved.version < 7) addHarnessOptions(next, current);
   if (saved.version < 8) addProviderModes(next, current);
+  if (saved.version < 9) addSvgGeneration(next, current);
   next.version = current.version;
   return next;
+}
+
+/** Version 9: native SVG generation role and catalog models on shipped endpoints. */
+function addSvgGeneration(next: Routing, current: Routing) {
+  next.pricing = { ...current.pricing, ...next.pricing };
+  next.model_labels = { ...current.model_labels, ...next.model_labels };
+  for (const provider of current.providers) {
+    const mine = providerOf(next, provider.id);
+    const mapping = provider.role_models?.svg_gen;
+    if (!mine || mine.base_url !== provider.base_url || !mapping) continue;
+    for (const model of mapping.models) {
+      if (!mine.models.includes(model)) mine.models.push(model);
+    }
+    mine.role_models ??= {};
+    mine.role_models.svg_gen ??= structuredClone(mapping);
+  }
+  next.roles.svg_gen ??= structuredClone(current.roles.svg_gen);
 }
 
 function addAssetGeneration(next: Routing, current: Routing) {
@@ -528,6 +627,7 @@ export function restore(saved: unknown): Routing {
     models_without_effort: Array.isArray(s.models_without_effort) ? s.models_without_effort : [],
     models_without_vision: Array.isArray(s.models_without_vision) ? s.models_without_vision : [],
     active_provider: typeof s.active_provider === "string" && s.active_provider ? s.active_provider : null,
+    assets: overlay(routing.assets, s.assets),
     render_preview: overlay(routing.render_preview, s.render_preview),
     harness: overlay(routing.harness, s.harness),
     image_aspect_ratios: Array.isArray(s.image_aspect_ratios) ? s.image_aspect_ratios : [],

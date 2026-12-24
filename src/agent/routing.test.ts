@@ -126,7 +126,7 @@ describe("routing", () => {
     delete providerOf(old, "vercel_gateway")!.effort_style;
     providerOf(old, "openrouter")!.prompt_cache = "message";
     const next = restore(old);
-    expect(next.version).toBe(8);
+    expect(next.version).toBe(defaultRouting().version);
     expect(next.harness).toEqual(defaultRouting().harness);
     expect(next.roles.planner.max_tokens_on_length).toBe(64000);
     expect(next.roles.fast_coder.max_tokens_on_length).toBeUndefined();
@@ -159,5 +159,50 @@ describe("routing", () => {
     expect(Object.keys(defaultRouting())).not.toEqual(expect.arrayContaining(["presets"]));
     expect(Object.keys(defaultRouting())).not.toContain("superseded_turn_cap_usd");
     expect(PRESETS.map((p) => p.id)).toEqual(["balanced_hybrid", "local_first", "frontier"]);
+  });
+
+  it("overlays partial asset limits and validates them", () => {
+    const saved = { ...defaultRouting(), assets: { max_per_turn: 24, vectorize: { default_colors: 12 } } };
+    const { assets } = restore(saved);
+    expect(assets.max_per_turn).toBe(24);
+    expect(assets.max_batch_size).toBe(defaultRouting().assets.max_batch_size);
+    expect(assets.vectorize.default_colors).toBe(12);
+    expect(assets.vectorize.max_colors_limit).toBe(defaultRouting().assets.vectorize.max_colors_limit);
+
+    const bad = defaultRouting();
+    bad.assets.max_per_turn = 0;
+    expect(validate(bad)).toContain("assets.max_per_turn");
+
+    const badVec = defaultRouting();
+    badVec.assets.vectorize.default_curve_precision = 2.0;
+    expect(validate(badVec)).toContain("default_curve_precision");
+
+    const badSvg = defaultRouting();
+    badSvg.assets.svg_gen.max_output_bytes = 100;
+    expect(validate(badSvg)).toContain("assets.svg_gen.max_output_bytes");
+  });
+
+  it("ships svg_gen on vercel_gateway and migrates v8 configs", () => {
+    const routing = defaultRouting();
+    expect(routing.roles.svg_gen.provider).toBe("vercel_gateway");
+    expect(routing.roles.svg_gen.model).toBe("quiverai/arrow-2.5");
+    expect(routing.roles.svg_gen.fallback).toEqual([
+      { provider: "vercel_gateway", model: "quiverai/arrow-2.5-telos" },
+    ]);
+    expect(routing.pricing["quiverai/arrow-2.5"]).toEqual([4, 20]);
+    expect(routing.pricing["quiverai/arrow-2.5-telos"]).toEqual([6, 30]);
+    expect(routing.model_labels["quiverai/arrow-2.5"]).toBe("Arrow 2.5");
+    expect(routing.model_labels["quiverai/arrow-2.5-telos"]).toBe("Arrow 2.5 Telos");
+
+    const old = structuredClone(routing);
+    old.version = 8;
+    delete (old.roles as Partial<typeof old.roles>).svg_gen;
+    const vercel = old.providers.find((p) => p.id === "vercel_gateway")!;
+    vercel.models = vercel.models.filter((m) => !m.startsWith("quiverai/"));
+    delete vercel.role_models?.svg_gen;
+    const migrated = restore(old);
+    expect(migrated.version).toBe(routing.version);
+    expect(migrated.roles.svg_gen.model).toBe("quiverai/arrow-2.5");
+    expect(migrated.roles.svg_gen.fallback[0].model).toBe("quiverai/arrow-2.5-telos");
   });
 });

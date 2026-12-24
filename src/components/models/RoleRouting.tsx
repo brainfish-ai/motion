@@ -30,6 +30,7 @@ const ROLE_NAMES: Record<Role, string> = {
   fast_coder: "Fast Coder / Patcher",
   vision_reviewer: "Vision Reviewer",
   asset_gen: "Asset Generation",
+  svg_gen: "SVG Generation",
 };
 
 const TOOL_MODES: [ToolMode, string][] = [
@@ -106,7 +107,13 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
       </span>
       <span className="rc-model" style={empty ? { color: "var(--ink-3)" } : undefined}>
         {!empty && provider && <ProviderLogo provider={provider} />}
-        {empty ? (role === "asset_gen" ? "Unassigned · Image assets" : "Unassigned") : cardModel(routing, config)}
+        {empty
+          ? role === "asset_gen"
+            ? "Unassigned · Image assets"
+            : role === "svg_gen"
+              ? "Unassigned · SVG assets"
+              : "Unassigned"
+          : cardModel(routing, config)}
       </span>
       <span className="rc-tags">
         {empty ? (
@@ -127,10 +134,12 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
  * Only OpenAI-compatible endpoints can serve image generation. With an active provider,
  * a role's models and fallbacks stay on it.
  */
+const isMediaRole = (role: Role) => role === "asset_gen" || role === "svg_gen";
+
 const providersFor = (routing: Routing, role: Role) =>
   routing.providers.filter(
     (p) =>
-      (role !== "asset_gen" || p.kind === "openai_compatible") &&
+      (!isMediaRole(role) || p.kind === "openai_compatible") &&
       (!activeProvider(routing) || p.id === routing.active_provider),
   );
 
@@ -296,7 +305,7 @@ function RoleDetail({
   onUseModel(model: string): void;
   onOpenProvider(id: string): void;
 }) {
-  const images = role === "asset_gen";
+  const images = isMediaRole(role);
   const config = roleConfig(routing, role);
   const routed = activeProvider(routing);
   const provider = providerOf(routing, config.provider);
@@ -505,8 +514,8 @@ export function RoleRouting({
       remap(next, changes);
     } else {
       Object.assign(next.roles[active], changes);
-      // Presets do not cover asset generation, so changing it keeps the active profile.
-      if (active !== "asset_gen" && ("provider" in changes || "model" in changes)) next.active_preset = "custom";
+      // Presets do not cover image or SVG generation, so changing them keeps the active profile.
+      if (!isMediaRole(active) && ("provider" in changes || "model" in changes)) next.active_preset = "custom";
     }
     onChange(next);
   };
