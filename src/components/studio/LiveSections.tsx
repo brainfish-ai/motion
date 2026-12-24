@@ -254,12 +254,6 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
         disabled={locked}
         onChange={(v, c) => update({ ior: v }, c)}
       />
-      {!!material.transmission && (
-        <div className="insp-note">
-          See-through by blending, not refraction. Transmission and Opacity set how clear it is; Roughness mostly shapes
-          highlights.
-        </div>
-      )}
       {material.textures?.normal && (
         <Slider
           label="Normals"
@@ -271,6 +265,12 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
           disabled={locked}
           onChange={(v, c) => update({ normal_scale: v }, c)}
         />
+      )}
+      {!!material.transmission && (
+        <div className="insp-note">
+          See-through by blending, not refraction. Transmission and Opacity set how clear it is; Roughness mostly shapes
+          highlights.
+        </div>
       )}
       <div className="insp-sec-head">
         <span>Textures</span>
