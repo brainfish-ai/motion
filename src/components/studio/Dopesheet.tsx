@@ -221,6 +221,11 @@ export function Dopesheet() {
             const object = objects.find((o) => o.id === track.object);
             const icon = object?.light ? "sun" : object?.camera ? "camera" : "cube";
             const selected = track.object === active;
+            // Long object names truncate; the channel stays readable.
+            const [name, channel] =
+              object && track.label.startsWith(`${object.name}.`)
+                ? [object.name, track.label.slice(object.name.length).replace(/^\.cam\./, ".")]
+                : [track.label, ""];
             return (
               <button
                 key={track.id}
@@ -232,7 +237,10 @@ export function Dopesheet() {
                 }}
               >
                 <Icon name={icon} style={{ color: selected ? "var(--brass)" : "var(--ink-3)" }} />
-                {track.label}
+                <span className="tl-name">
+                  <span>{name}</span>
+                  {channel && <b>{channel}</b>}
+                </span>
               </button>
             );
           })}
@@ -253,6 +261,7 @@ export function Dopesheet() {
                 <i className="tick" />
               </span>
             ))}
+            <span className="tl-playhead-cap" style={{ left: at(frame) }} />
           </div>
           {timeline.tracks.map((track) => (
             <div key={track.id} className={`tl-lane${track.object === active ? " sel" : ""}`}>
@@ -282,7 +291,6 @@ export function Dopesheet() {
             <div className="tl-empty">No keys yet. Select an object, move the playhead and press + Key.</div>
           )}
           <span className="tl-playhead-line" style={{ left: at(frame) }} />
-          <span className="tl-playhead-cap" style={{ left: at(frame) }} />
         </div>
       </div>
     </div>

@@ -781,6 +781,14 @@ async function threeD() {
   };
   await addKey("Rotation");
   check("keys three rotation channels", (await page.locator(".tl-track-lbl").count()) === 3);
+  const capShows = await page.locator(".tl-playhead-cap").evaluate((cap) => {
+    cap.style.pointerEvents = "auto";
+    const box = cap.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.x + 2, box.y + 3);
+    cap.style.pointerEvents = "";
+    return hit === cap;
+  });
+  check("the playhead cap shows on the ruler", capShows);
   const playhead = page.getByRole("slider", { name: "Playhead" });
   const lanes = await playhead.boundingBox();
   await page.mouse.click(lanes.x + lanes.width / 2, lanes.y + 10);

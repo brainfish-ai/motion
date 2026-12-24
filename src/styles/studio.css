@@ -699,6 +699,11 @@
 .scope-studio .tl-ruler:focus-visible { outline-offset: -2px; }
 .scope-studio button.kf { padding: 0; }
 .scope-studio .tl-playhead-line, .scope-studio .tl-playhead-cap { pointer-events: none; }
+.scope-studio .tl-name { display: flex; min-width: 0; white-space: nowrap; }
+.scope-studio .tl-name span { overflow: hidden; text-overflow: ellipsis; }
+.scope-studio .tl-name b { flex-shrink: 0; font-weight: inherit; }
+/* Above the sticky ruler. */
+.scope-studio .tl-playhead-line { z-index: 11; }
 
 .scope-studio .insp-scroll { overflow-y: auto; }
 .scope-studio .insp-sec { flex-shrink: 0; }
