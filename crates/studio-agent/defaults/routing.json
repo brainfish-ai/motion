@@ -114,6 +114,7 @@
   "harness": {
     "history_turns": 8,
     "compaction_ratio": 0.55,
+    "token_ratio_range": [0.5, 3.0],
     "cache_write_premium": 1.25,
     "inspect_max_chars": 12000,
     "retry": { "max_retries": 3, "base_delay_ms": 500, "max_delay_ms": 8000 },

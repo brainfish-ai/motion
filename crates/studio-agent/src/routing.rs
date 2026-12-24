@@ -200,6 +200,8 @@ pub struct Harness {
     pub history_turns: u32,
     /// Share of a model's context window the prompt may fill.
     pub compaction_ratio: f64,
+    /// How far reported prompt usage may move the token estimate, down and up.
+    pub token_ratio_range: [f64; 2],
     /// Extra weight a prompt cache write carries against the budget.
     pub cache_write_premium: f64,
     pub inspect_max_chars: u32,
@@ -246,6 +248,12 @@ impl Harness {
             (
                 self.compaction_ratio > 0.0 && self.compaction_ratio <= 1.0,
                 "compaction_ratio must be above 0 and at most 1",
+            ),
+            (
+                self.token_ratio_range[0] > 0.0
+                    && self.token_ratio_range[0] <= 1.0
+                    && self.token_ratio_range[1] >= 1.0,
+                "token_ratio_range must run from above 0 and at most 1, to at least 1",
             ),
             (
                 self.cache_write_premium.is_finite() && self.cache_write_premium >= 1.0,

@@ -535,9 +535,8 @@ impl Work {
     }
 
     fn finding(&mut self, text: &str) {
-        let text = truncated(text, 600);
-        if !self.findings.contains(&text) {
-            self.findings.push(text);
+        if !self.findings.iter().any(|f| f == text) {
+            self.findings.push(text.to_string());
         }
     }
 
@@ -907,7 +906,8 @@ pub async fn propose(
     };
     let context_budget = routing.context_budget(config);
     let control = host.control();
-    let mut ratio = host.token_ratio().unwrap_or(1.0).clamp(0.5, 3.0);
+    let [lowest, highest] = routing.harness.token_ratio_range;
+    let mut ratio = host.token_ratio().unwrap_or(1.0).clamp(lowest, highest);
     let mut work = Work::default();
     // Steers no model has answered yet, so the user is told if none ever does.
     let mut unread: Vec<String> = Vec::new();
@@ -1065,7 +1065,7 @@ pub async fn propose(
                 }
             };
             if response.input_tokens > 0 && estimate > 0 {
-                ratio = (response.input_tokens as f64 / estimate as f64).clamp(0.5, 3.0);
+                ratio = (response.input_tokens as f64 / estimate as f64).clamp(lowest, highest);
                 work.token_ratio = Some(ratio);
             }
 

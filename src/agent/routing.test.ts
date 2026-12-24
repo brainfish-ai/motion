@@ -149,6 +149,7 @@ describe("routing", () => {
       return validate(routing);
     };
     expect(broken((r) => (r.harness.compaction_ratio = 1.5))).toContain("compaction_ratio");
+    expect(broken((r) => (r.harness.token_ratio_range = [2, 3]))).toContain("token_ratio_range");
     expect(broken((r) => (r.harness.notes.path = "../notes.md"))).toContain("project folder");
     expect(broken((r) => (r.harness.loop_guard.window = 2))).toContain("loop guard");
     expect(broken((r) => (r.roles.planner.history_turns = 0))).toContain("history turns");

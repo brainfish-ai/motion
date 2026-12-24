@@ -68,6 +68,8 @@ export interface RoleConfig extends ModelRef {
 export interface Harness {
   history_turns: number;
   compaction_ratio: number;
+  /** How far reported prompt usage may move the token estimate, down and up. */
+  token_ratio_range: number[];
   cache_write_premium: number;
   inspect_max_chars: number;
   retry: { max_retries: number; base_delay_ms: number; max_delay_ms: number };
@@ -219,6 +221,10 @@ function validateHarness(h: Harness): string | null {
   const checks: [boolean, string][] = [
     [h.history_turns >= 1, "history_turns must be at least 1"],
     [h.compaction_ratio > 0 && h.compaction_ratio <= 1, "compaction_ratio must be above 0 and at most 1"],
+    [
+      h.token_ratio_range[0] > 0 && h.token_ratio_range[0] <= 1 && h.token_ratio_range[1] >= 1,
+      "token_ratio_range must run from above 0 and at most 1, to at least 1",
+    ],
     [h.cache_write_premium >= 1, "cache_write_premium must be 1 or more"],
     [retry.max_retries <= 10, "at most 10 same-model retries"],
     [
