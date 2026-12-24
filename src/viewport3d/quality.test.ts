@@ -156,7 +156,7 @@ describe("grounding see-through objects", () => {
     expect(discs.map((d) => d.id)).toEqual(["ice_on_plinth", "ice_on_floor"]);
     expect(discs[0].position[1]).toBeCloseTo(0.142);
     expect(discs[1].position[1]).toBeCloseTo(0.002);
-    expect(discs[0].diameter).toBeCloseTo(0.12 * 1.9);
+    expect(discs[0].diameter).toBeCloseTo(0.12 * 2.4);
   });
 
   it("is part of the ambient occlusion setting and of the final mode only", () => {

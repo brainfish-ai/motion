@@ -53,7 +53,7 @@ export function contactDiscs(doc: SceneDocument): ContactDisc[] {
     if (floor) tops.push(xformPoint(worldMatrix(doc, floor), [0, 0, 0])[1]);
     const under = Math.max(...tops.filter((top) => top <= min[1] + REST_GAP));
     if (!Number.isFinite(under) || min[1] - under > REST_GAP) continue;
-    discs.push({ id: object.id, position: [x, under + 0.002, z], diameter: footprint * 1.9 });
+    discs.push({ id: object.id, position: [x, under + 0.002, z], diameter: footprint * 2.4 });
   }
   return discs;
 }
