@@ -410,6 +410,9 @@ export class Studio {
       cost_usd: request.cost_usd ?? 0,
       ...(request.assets?.length && { assets: request.assets }),
       ...(request.memory && Object.keys(request.memory).length > 0 && { memory: request.memory }),
+      ...(request.no_model && { no_model: request.no_model }),
+      ...(request.thinking && { thinking: request.thinking }),
+      ...(request.previews?.length && { previews: request.previews }),
     };
     if (status === "applied" && changed) {
       this.history.record(turn.label, this.doc, { id: turn.id, before: "undone", after: "applied" });

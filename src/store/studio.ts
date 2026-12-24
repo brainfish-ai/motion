@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { connectionKey, defaultRouting, type Role, type Routing } from "../agent/routing";
+import { chain, connectionKey, defaultRouting, type Role, type Routing } from "../agent/routing";
+import { applyEvents, frameBatcher, liveTurn, type LiveTurn, type TimedEvent } from "../agent/stream";
 import type { Template } from "../engine/templates";
 import type { Command, SceneObject, Snapshot } from "../engine/types";
 import { transport } from "../transport";
@@ -33,8 +34,10 @@ interface State {
   busy: boolean;
   /** The thread of the running turn, which may not be the one on screen. */
   busyThread: string;
+  /** What the running turn has shown so far. */
+  live: LiveTurn | null;
   modal: Modal;
-  modelsSection: "roles" | "permissions";
+  modelsSection: "roles" | "permissions" | `provider:${string}`;
   /** The role to show when Models opens, when a turn points at one. */
   modelsRole: Role | null;
   popover: Popover;
@@ -70,6 +73,9 @@ interface State {
 }
 
 let toastId = 0;
+/** The turn whose updates and result are still wanted. */
+let activeRun = 0;
+let runs = 0;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -95,6 +101,20 @@ function opened(snapshot: Snapshot) {
   };
 }
 
+/** Which providers the finished turn showed to be reachable, or not. */
+function connections(state: State, snapshot: Snapshot, thread: string): Pick<State, "connected"> {
+  const { routing, connected } = state;
+  const turn = snapshot.turns.filter((t) => t.thread === thread).at(-1);
+  if (turn?.no_model) {
+    const tried = new Set([...chain(routing, "planner"), ...chain(routing, "fast_coder")].map((t) => connectionKey(routing, t.provider)));
+    return { connected: Object.fromEntries(Object.entries(connected).filter(([key]) => !tried.has(key))) };
+  }
+  const answered = turn?.provider?.split("/")[0];
+  return routing.providers.some((p) => p.id === answered)
+    ? { connected: { ...connected, [connectionKey(routing, answered!)]: true } }
+    : { connected };
+}
+
 export const useStudio = create<State>((set, get) => {
   /** Runs a transport call and shows its error instead of throwing. */
   const guard = async (action: () => Promise<Snapshot | null>) => {
@@ -113,9 +133,12 @@ export const useStudio = create<State>((set, get) => {
   const open = async (action: () => Promise<Snapshot | null>, mode: Mode) => {
     try {
       const snapshot = await action();
-      // A turn still running belongs to the project being left, so its result would be dropped.
-      if (snapshot) await get().stop();
-      if (snapshot) set({ ...opened(snapshot), mode });
+      // A turn still running belongs to the project being left, so its result is dropped.
+      if (snapshot) {
+        await get().stop();
+        activeRun = 0;
+        set({ ...opened(snapshot), mode, busy: false, live: null });
+      }
     } catch (error) {
       get().notify(message(error), "error");
     }
@@ -135,6 +158,7 @@ export const useStudio = create<State>((set, get) => {
     loop: true,
     busy: false,
     busyThread: "",
+    live: null,
     modal: null,
     modelsSection: "roles",
     modelsRole: null,
@@ -176,15 +200,32 @@ export const useStudio = create<State>((set, get) => {
           return false;
         }
       }
-      const thread = get().thread;
-      set({ busy: true, busyThread: thread, popover: null });
-      await guard(() => transport.botTurn(thread, text));
-      const { routing, connected, snapshot } = get();
-      const answered = snapshot?.turns.at(-1)?.provider.split("/")[0];
-      if (answered && routing.providers.some((p) => p.id === answered)) {
-        set({ connected: { ...connected, [connectionKey(routing, answered)]: true } });
+      const { thread, snapshot } = get();
+      const run = (activeRun = ++runs);
+      const live = liveTurn(run, thread, snapshot?.document.id ?? "", text);
+      set({ busy: true, busyThread: thread, popover: null, live });
+      const batch = frameBatcher<TimedEvent>((events) => {
+        const now = get().live;
+        if (now?.run === run) set({ live: applyEvents(now, events) });
+      });
+      try {
+        const next = await transport.botTurn(thread, text, (event) => batch.push({ event, at: performance.now() }));
+        if (activeRun === run) {
+          // The finished turn and the cleared row are one update, so they never show together.
+          set({ snapshot: next, busy: false, live: null, ...connections(get(), next, thread) });
+          if (get().toast?.tone === "error") set({ toast: null });
+        }
+      } catch (error) {
+        if (activeRun === run) get().notify(message(error), "error");
+      } finally {
+        batch.stop();
+        if (activeRun === run) set({ busy: false, live: null });
       }
-      set({ busy: false });
+      try {
+        set({ keys: await transport.keyStatus() });
+      } catch {
+        // The pill keeps what it last knew; the next turn reports a missing key anyway.
+      }
       return true;
     },
     async stop() {

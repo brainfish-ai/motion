@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ConnectionReport, Routing } from "../agent/routing";
+import type { TurnEvent, TurnUpdate } from "../agent/stream";
 import { sceneBundle } from "../engine/bundle";
 import { plan } from "../engine/planner";
 import type { Template } from "../engine/templates";
@@ -14,17 +15,22 @@ import type { ExportFormat, McpInfo, Transport } from "./types";
 interface RenderRequest {
   id: number;
   document: Snapshot["document"];
+  frame: number;
+  width: number;
+  height: number;
 }
 
-const REVIEW_SIZE = { width: 960, height: 540 };
-
-/** Draws the agent's work in progress so the vision reviewer can look at it. */
-async function answerRender({ id, document }: RenderRequest, preview: (path: string) => Promise<string | null>) {
+/** Draws the agent's work in progress so it, or the vision reviewer, can look at it. */
+async function answerRender(request: RenderRequest, preview: (path: string) => Promise<string | null>) {
+  const { id, document, frame, width, height } = request;
   let image: string | null = null;
   try {
-    const source = await createFrameSource(document, async (path) => (await preview(path)) ?? bundledAsset(path), REVIEW_SIZE);
+    const source = await createFrameSource(document, async (path) => (await preview(path)) ?? bundledAsset(path), {
+      width,
+      height,
+    });
     try {
-      image = await source.render(Math.round(document.timeline.frames / 2));
+      image = await source.render(frame);
     } finally {
       source.dispose();
     }
@@ -43,7 +49,9 @@ async function blobUrl(blob: Blob): Promise<string> {
   });
 }
 
-type TurnOutcome = { status: "applied"; snapshot: Snapshot } | { status: "needs_local"; snapshot: Snapshot; reason: string };
+type TurnOutcome =
+  | { status: "applied"; snapshot: Snapshot }
+  | { status: "needs_local"; snapshot: Snapshot; reason: string; blocked: "no_model" | "budget" };
 
 export class TauriTransport implements Transport {
   readonly kind = "tauri" as const;
@@ -58,9 +66,20 @@ export class TauriTransport implements Transport {
   undo = () => invoke<Snapshot>("undo");
   redo = () => invoke<Snapshot>("redo");
 
-  async botTurn(thread: string, prompt: string): Promise<Snapshot> {
-    const stop = await listen<RenderRequest>("render-request", (event) => void answerRender(event.payload, this.assetPreview));
-    const outcome = await invoke<TurnOutcome>("propose_turn", { thread, prompt }).finally(stop);
+  async botTurn(thread: string, prompt: string, onEvent?: (event: TurnEvent) => void): Promise<Snapshot> {
+    const turnId = crypto.randomUUID();
+    const stops = await Promise.all([
+      listen<RenderRequest>("render-request", (event) => void answerRender(event.payload, this.assetPreview)),
+      listen<TurnUpdate>("turn-event", ({ payload }) => {
+        const { thread: from, turn_id, ...event } = payload;
+        // Another thread's turn, or an earlier one, must never write into this one.
+        if (from === thread && turn_id === turnId) onEvent?.(event as TurnEvent);
+      }),
+    ]);
+    const outcome = await invoke<TurnOutcome>("propose_turn", { thread, prompt, turnId }).finally(() => {
+      // Not awaited: a stuck unlisten must not keep the turn looking busy.
+      for (const stop of stops) void Promise.resolve(stop()).catch(() => {});
+    });
     if (outcome.status === "applied") return outcome.snapshot;
     // No model is usable: fall back to the built-in rules and say why.
     const proposal = plan(prompt, outcome.snapshot.document, outcome.snapshot.selection);
@@ -74,6 +93,7 @@ export class TauriTransport implements Transport {
         provider: "local rules",
         verify_source: "scene rule check · local",
         cost_usd: 0,
+        no_model: outcome.blocked === "no_model" ? outcome.reason : null,
       },
     });
   }

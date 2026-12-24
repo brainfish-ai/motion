@@ -12,6 +12,7 @@ export function Select({
   onChange,
   display,
   sans,
+  disabled,
 }: {
   label: string;
   value: string;
@@ -19,12 +20,13 @@ export function Select({
   onChange(value: string): void;
   display: ReactNode;
   sans?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <div className={`f-input select${sans ? " sans" : ""}`}>
       <span className="f-value">{display}</span>
       <Icon name="chevronDown" style={{ color: "var(--ink-3)" }} />
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}

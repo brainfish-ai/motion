@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { connectionKey, ROLES, type Role, type Routing } from "../../agent/routing";
+import { chain, connectionKey, ROLES, type Role, type Routing } from "../../agent/routing";
 import { useStudio } from "../../store/studio";
 import { isDesktop, transport } from "../../transport";
 import { Icon, Logo, type IconName } from "../Icon";
@@ -35,9 +35,7 @@ export function ModelsModal() {
     if (!confirming && !sheet.current?.contains(document.activeElement)) sheet.current?.focus();
   }, [confirming]);
 
-  const used = new Set(
-    ROLES.flatMap((r) => [draft.roles[r].provider, ...draft.roles[r].fallback.map((f) => f.provider)]),
-  );
+  const used = new Set(ROLES.flatMap((r) => chain(draft, r).map((t) => t.provider)));
 
   const item = (id: Section, icon: IconName, label: string, dot?: { tone: "sage" | "brass" | "muted"; title: string }) => (
     <button key={id} className={`nav-item${section === id ? " active" : ""}`} aria-current={section === id} onClick={() => setSection(id)}>

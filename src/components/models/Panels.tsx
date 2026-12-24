@@ -26,7 +26,10 @@ export function PresetsPanel({ routing, onChange }: Props) {
     <>
       <div className="sec-header">
         <span className="sec-title">Presets &amp; Budgets</span>
-        <span className="sec-sub">Applying a preset replaces the model for each role</span>
+        <span className="sec-sub">
+          Applying a preset replaces the model for each role
+          {routing.active_provider ? " and returns to per-role providers" : ""}
+        </span>
       </div>
       <div className="roles-grid three">
         {PRESETS.map((preset) => {
