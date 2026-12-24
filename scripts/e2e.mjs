@@ -996,12 +996,15 @@ async function desktopTurns() {
 }
 
 try {
-  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, routingUpgrade, activeProvider, desktopTurns]) {
+  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, routingUpgrade]) {
     try {
       await step();
     } catch (error) {
       check(`${step.name} completed`, false, error.message.split("\n").slice(0, 4).join(" | "));
     }
+  }
+  for (const step of [activeProvider, desktopTurns]) {
+    await step().catch((error) => check(`${step.name} completed`, false, error.message.split("\n").slice(0, 4).join(" | ")));
   }
   check("no console errors", errors.length === 0, errors.join(" | "));
 } finally {
