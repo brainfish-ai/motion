@@ -66,7 +66,7 @@ and no picture behind it.
   cameras.
   Delete with the Delete key or the inspector.
 - **Inspector** edits geometry (a box can be bevelled, or made an uneven faceted block), material
-  values (clearcoat, transmission, IOR, opacity, normal strength) and
+  values (clearcoat, transmission, IOR, opacity, how strong the normal map is) and
   texture slots (albedo, normal, roughness, metallic, decal) from the project's `assets/` folder,
   light kind and target, camera target and focal length, and the sky and backdrop.
 - **Viewport**: drag to orbit, right- or Shift-drag to pan, wheel to zoom, double-click to return

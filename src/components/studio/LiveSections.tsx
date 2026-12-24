@@ -255,7 +255,7 @@ export function SurfaceSection({ material, locked }: { material: Material; locke
       />
       {material.textures?.normal && (
         <Slider
-          label="Normal strength"
+          label="Normals"
           neutral
           min={0}
           max={2}
