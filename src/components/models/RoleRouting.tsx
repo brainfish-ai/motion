@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   PRESETS,
   ROLES,
+  modelName,
   price,
   providerOf,
   type ModelRef,
@@ -10,6 +11,9 @@ import {
   type Routing,
   type ToolMode,
 } from "../../agent/routing";
+import { assetChain } from "../../agent/assets";
+import { useStudio } from "../../store/studio";
+import { isDesktop } from "../../transport";
 import { Icon } from "../Icon";
 import { Popover } from "../Popover";
 import { Toggle } from "../controls";
@@ -41,10 +45,13 @@ const compact = (tokens: number) =>
 
 function cardModel(routing: Routing, config: RoleConfig) {
   const short = providerOf(routing, config.provider)?.short ?? config.provider;
-  return `${short} · ${config.model.replace(/^brainfish\//, "")}`;
+  const model = routing.model_labels[config.model] ?? config.model.replace(/^brainfish\//, "");
+  return `${short} · ${model}`;
 }
 
-function cardCost(routing: Routing, config: RoleConfig) {
+function cardCost(routing: Routing, role: Role, config: RoleConfig) {
+  // Image output is priced per image by the provider, so a token rate would mislead.
+  if (role === "asset_gen") return <span className="rc-cost">Billed per image</span>;
   if (config.provider === "ollama") return <span className="rc-cost free">Local · $0.00</span>;
   const [input, output] = price(routing, config);
   return (
@@ -62,9 +69,21 @@ function cardTags(role: Role, config: RoleConfig, active: boolean): string[] {
   return [mode, effort];
 }
 
+function assetTags(routing: Routing, keys: Record<string, boolean>, active: boolean): string[] {
+  const entries = assetChain(routing, keys);
+  const fallbacks = entries.length - 1;
+  const state = !isDesktop
+    ? "Keys: desktop app"
+    : entries.some((e) => e.ready)
+      ? "Key configured"
+      : "Key missing";
+  return [active ? "Editing below" : state, `${fallbacks} ${fallbacks === 1 ? "fallback" : "fallbacks"}`];
+}
+
 function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role: Role; active: boolean; onSelect(): void }) {
   const config = routing.roles[role];
   const empty = !config.model;
+  const keys = useStudio((s) => s.keys);
   return (
     <button
       className={`role-card${active ? " active" : ""}${empty ? " empty" : ""}`}
@@ -76,16 +95,16 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
           {active && <span className="dot-brass" style={{ width: 5.5, height: 5.5 }} />}
           {ROLE_NAMES[role]}
         </span>
-        {empty ? <span className="rc-cost">Optional</span> : cardCost(routing, config)}
+        {empty ? <span className="rc-cost">Optional</span> : cardCost(routing, role, config)}
       </span>
       <span className="rc-model" style={empty ? { color: "var(--ink-3)" } : undefined}>
-        {empty ? "Unassigned · Image-to-3D slot" : cardModel(routing, config)}
+        {empty ? (role === "asset_gen" ? "Unassigned · Image assets" : "Unassigned") : cardModel(routing, config)}
       </span>
       <span className="rc-tags">
         {empty ? (
           <span className="tag">Bring your own endpoint</span>
         ) : (
-          cardTags(role, config, active).map((tag, i) => (
+          (role === "asset_gen" ? assetTags(routing, keys, active) : cardTags(role, config, active)).map((tag, i) => (
             <span key={tag} className={`tag${active && i === 0 ? " brass" : ""}`}>
               {tag}
             </span>
@@ -96,12 +115,25 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
   );
 }
 
-function FallbackChain({ routing, config, onChange }: { routing: Routing; config: RoleConfig; onChange(next: ModelRef[]): void }) {
+/** Only OpenAI-compatible endpoints can serve image generation. */
+const providersFor = (routing: Routing, role: Role) =>
+  routing.providers.filter((p) => role !== "asset_gen" || p.kind === "openai_compatible");
+
+function FallbackChain({
+  routing,
+  role,
+  onChange,
+}: {
+  routing: Routing;
+  role: Role;
+  onChange(next: ModelRef[]): void;
+}) {
+  const config = routing.roles[role];
   const [open, setOpen] = useState(false);
   const chain = config.fallback;
   const name = (ref: ModelRef) =>
     ref.model === config.model ? (providerOf(routing, ref.provider)?.short ?? ref.provider) : ref.model;
-  const all = routing.providers.flatMap((p) => p.models.map((model) => ({ provider: p.id, model })));
+  const all = providersFor(routing, role).flatMap((p) => p.models.map((model) => ({ provider: p.id, model })));
   const unused = all.filter((m) => !chain.some((c) => c.provider === m.provider && c.model === m.model));
 
   return (
@@ -157,7 +189,75 @@ function FallbackChain({ routing, config, onChange }: { routing: Routing; config
   );
 }
 
-function RoleDetail({ routing, role, onChange }: { routing: Routing; role: Role; onChange(patch: Partial<RoleConfig>): void }) {
+/** Which entries of the asset chain have a key. Only yes or no reaches the page. */
+function AssetKeys({ routing, onOpenProvider }: { routing: Routing; onOpenProvider(id: string): void }) {
+  const keys = useStudio((s) => s.keys);
+  const entries = assetChain(routing, keys);
+  return (
+    <div className="field full">
+      <span className="f-lbl">API Keys</span>
+      {entries.map((entry, i) => (
+        <div className="asset-key" key={`${entry.provider}/${entry.model}`}>
+          <span>
+            {i === 0 ? "Primary" : `Fallback ${i}`} · {entry.label} ·{" "}
+            <span title={entry.model}>{modelName(entry.model, routing.model_labels)}</span>
+          </span>
+          <span className={`asset-key-state${entry.ready ? " ready" : ""}`}>
+            {!entry.needsKey ? "No key needed" : !isDesktop ? "Desktop app only" : entry.ready ? "Key configured" : "Key missing"}
+          </span>
+          <button className="btn" aria-label={`Manage ${entry.label} key`} onClick={() => onOpenProvider(entry.provider)}>
+            {entry.ready ? "Manage" : "Add key"}
+          </button>
+        </div>
+      ))}
+      {entries.length === 0 && <span className="verify-sub">Assign a provider and model to generate images.</span>}
+    </div>
+  );
+}
+
+function CustomModel({ onUse }: { onUse(model: string): void }) {
+  const [model, setModel] = useState("");
+  return (
+    <form
+      className="field full"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (model.trim()) onUse(model.trim());
+        setModel("");
+      }}
+    >
+      <span className="f-lbl">Another Model ID</span>
+      <span className="key-row">
+        <input
+          className="f-input"
+          aria-label="Another Model ID"
+          spellCheck={false}
+          placeholder="Any model this provider serves"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+        />
+        <button className="btn" type="submit">
+          Use model
+        </button>
+      </span>
+    </form>
+  );
+}
+
+function RoleDetail({
+  routing,
+  role,
+  onChange,
+  onUseModel,
+  onOpenProvider,
+}: {
+  routing: Routing;
+  role: Role;
+  onChange(patch: Partial<RoleConfig>): void;
+  onUseModel(model: string): void;
+  onOpenProvider(id: string): void;
+}) {
+  const images = role === "asset_gen";
   const config = routing.roles[role];
   const provider = providerOf(routing, config.provider);
   const test = useConnectionTest(routing, config.provider);
@@ -182,10 +282,15 @@ function RoleDetail({ routing, role, onChange }: { routing: Routing; role: Role;
             label="Provider Endpoint"
             value={config.provider}
             options={[
-              ...(role === "asset_gen" ? [{ value: "", label: "Unassigned" }] : []),
-              ...routing.providers.map((p) => ({ value: p.id, label: `${p.label} — ${host(p.base_url)}` })),
+              ...(images ? [{ value: "", label: "Unassigned" }] : []),
+              ...providersFor(routing, role).map((p) => ({ value: p.id, label: `${p.label} — ${host(p.base_url)}` })),
             ]}
-            onChange={(id) => onChange({ provider: id, model: providerOf(routing, id)?.models[0] ?? "" })}
+            onChange={(id) => {
+              const listed = providerOf(routing, id)?.models ?? [];
+              // Moving an image model between gateways keeps the model when both serve it.
+              const model = images && listed.includes(config.model) ? config.model : (listed[0] ?? "");
+              onChange({ provider: id, model });
+            }}
             display={
               provider ? (
                 <>
@@ -212,6 +317,9 @@ function RoleDetail({ routing, role, onChange }: { routing: Routing; role: Role;
           />
         </div>
 
+        {images && provider && <CustomModel onUse={onUseModel} />}
+
+        {!images && (
         <div className="field">
           <span className="f-lbl">Tool Calling Mode</span>
           <div className="seg" role="radiogroup" aria-label="Tool Calling Mode">
@@ -228,11 +336,14 @@ function RoleDetail({ routing, role, onChange }: { routing: Routing; role: Role;
             ))}
           </div>
         </div>
+        )}
 
-        <div className="field">
+        <div className={`field${images ? " full" : ""}`}>
           <span className="f-lbl">Fallback Chain</span>
-          <FallbackChain routing={routing} config={config} onChange={(fallback) => onChange({ fallback })} />
+          <FallbackChain routing={routing} role={role} onChange={(fallback) => onChange({ fallback })} />
         </div>
+
+        {images && <AssetKeys routing={routing} onOpenProvider={onOpenProvider} />}
 
         <div className="inline-toggles">
           <div className="mini-card">
@@ -258,6 +369,7 @@ function RoleDetail({ routing, role, onChange }: { routing: Routing; role: Role;
           </div>
         </div>
 
+        {!images && (
         <div className="field full verify-row">
           <div>
             <div className="verify-title">Verify &amp; Retry Loop</div>
@@ -268,6 +380,7 @@ function RoleDetail({ routing, role, onChange }: { routing: Routing; role: Role;
           </div>
           <Toggle label="Verify and retry" on={config.verify_retry} onChange={(verify_retry) => onChange({ verify_retry })} />
         </div>
+        )}
       </div>
     </div>
   );
@@ -278,17 +391,27 @@ export function RoleRouting({
   active,
   onActive,
   onChange,
+  onOpenProvider,
 }: {
   routing: Routing;
   active: Role;
   onActive(role: Role): void;
   onChange(next: Routing): void;
+  onOpenProvider(id: string): void;
 }) {
   const profile = PRESETS.find((p) => p.id === routing.active_preset)?.label ?? "Custom";
   const patch = (changes: Partial<RoleConfig>) => {
     const next = structuredClone(routing);
     Object.assign(next.roles[active], changes);
-    if ("provider" in changes || "model" in changes) next.active_preset = "custom";
+    // Presets do not cover asset generation, so changing it keeps the active profile.
+    if (active !== "asset_gen" && ("provider" in changes || "model" in changes)) next.active_preset = "custom";
+    onChange(next);
+  };
+  const useModel = (model: string) => {
+    const next = structuredClone(routing);
+    next.roles[active].model = model;
+    const provider = providerOf(next, next.roles[active].provider);
+    if (provider && !provider.models.includes(model)) provider.models.push(model);
     onChange(next);
   };
   return (
@@ -306,7 +429,14 @@ export function RoleRouting({
           ))}
         </div>
       </div>
-      <RoleDetail key={active} routing={routing} role={active} onChange={patch} />
+      <RoleDetail
+        key={active}
+        routing={routing}
+        role={active}
+        onChange={patch}
+        onUseModel={useModel}
+        onOpenProvider={onOpenProvider}
+      />
     </>
   );
 }

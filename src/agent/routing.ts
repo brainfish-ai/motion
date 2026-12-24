@@ -7,6 +7,13 @@ export type ProviderKind = "openai_compatible" | "anthropic" | "gemini";
 export type Role = "planner" | "fast_coder" | "vision_reviewer" | "asset_gen";
 export type ToolMode = "native_json" | "xml_fallback" | "code_patch_only";
 
+export interface ImageApi {
+  endpoint: "chat_completions" | "images_generations";
+  sizing: "none" | "image_config" | "google_provider_options";
+  /** Leaves `temperature` out of chat requests. Unset means `false`. */
+  omit_temperature?: boolean;
+}
+
 export interface ProviderConfig {
   id: string;
   label: string;
@@ -16,6 +23,9 @@ export interface ProviderConfig {
   needs_key: boolean;
   icon: string;
   models: string[];
+  image_api?: ImageApi;
+  /** Route the connection test calls. Some gateways list models without checking the key. */
+  key_check_path?: string;
 }
 
 export interface ModelRef {
@@ -36,9 +46,12 @@ export interface RoleConfig extends ModelRef {
 }
 
 export interface Routing {
+  version: number;
   active_preset: string;
   providers: ProviderConfig[];
   pricing: Record<string, [number, number]>;
+  /** Display names for model IDs. */
+  model_labels: Record<string, string>;
   roles: Record<Role, RoleConfig>;
   budgets: { turn_cap_usd: number; session_cap_usd: number };
   permissions: { network_tools: boolean; shell_tools: boolean; mcp_http: boolean };
@@ -55,6 +68,12 @@ export const ROLES: Role[] = ["planner", "fast_coder", "vision_reviewer", "asset
 export const defaultRouting = (): Routing => structuredClone(defaults) as unknown as Routing;
 
 export const providerOf = (routing: Routing, id: string) => routing.providers.find((p) => p.id === id);
+
+/** The role's primary model followed by its fallbacks. Empty when unassigned. */
+export function chain(routing: Routing, role: Role): ModelRef[] {
+  const { provider, model, fallback } = routing.roles[role];
+  return [{ provider, model }, ...fallback].filter((r) => r.provider && r.model);
+}
 
 /** A tested connection counts only for the endpoint it was tested against. */
 export const connectionKey = (routing: Routing, id: string) => `${id}@${providerOf(routing, id)?.base_url}`;
@@ -75,9 +94,9 @@ const MODEL_NAMES: Record<string, string> = {
   "brainfish/motion-scene-coder-0.5b": "0.5B Coder",
 };
 
-export function modelName(model: string): string {
+export function modelName(model: string, labels: Record<string, string> = defaults.model_labels): string {
   if (!model) return "Not set";
-  return MODEL_NAMES[model] ?? model.split("/").at(-1)!;
+  return labels[model] ?? MODEL_NAMES[model] ?? model.split("/").at(-1)!;
 }
 
 export function shortName(model: string): string {
@@ -125,6 +144,9 @@ export function validate(routing: Routing): string | null {
     if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
       return `${provider.label}: endpoints must use https, or http on localhost`;
     }
+    if (provider.key_check_path && !provider.key_check_path.startsWith("/")) {
+      return `${provider.label}: the key check path must start with /`;
+    }
     if (url.username || url.password) return `${provider.label}: do not put credentials in URLs`;
   }
   for (const role of ROLES) {
@@ -137,6 +159,52 @@ export function validate(routing: Routing): string | null {
   return null;
 }
 
+/** Mirrors `Routing::migrate`: updates an older saved routing without replacing the user's choices. */
+export function migrate(saved: Routing): Routing {
+  const current = defaultRouting();
+  if (saved.version >= current.version) return saved;
+  const next = structuredClone(saved);
+  if (saved.version < 2) addAssetGeneration(next, current);
+  addRequestOptions(next, current);
+  next.version = current.version;
+  return next;
+}
+
+function addAssetGeneration(next: Routing, current: Routing) {
+  for (const provider of current.providers) {
+    const mine = providerOf(next, provider.id);
+    if (!mine) next.providers.push(provider);
+    else if (mine.base_url === provider.base_url) {
+      mine.image_api ??= provider.image_api;
+      mine.key_check_path ??= provider.key_check_path;
+    }
+  }
+  next.pricing = { ...current.pricing, ...next.pricing };
+  next.model_labels = { ...current.model_labels, ...next.model_labels };
+  for (const target of chain(current, "asset_gen")) {
+    const provider = providerOf(next, target.provider);
+    if (provider && !provider.models.includes(target.model)) provider.models.push(target.model);
+  }
+  const asset = next.roles.asset_gen;
+  if (!asset || (!asset.provider && !asset.model)) {
+    next.roles.asset_gen = {
+      ...current.roles.asset_gen,
+      ...(asset && { temperature: asset.temperature, turn_budget_usd: asset.turn_budget_usd, effort: asset.effort }),
+    };
+  }
+}
+
+/** Version 3: request quirks of a shipped endpoint, filled where unset. */
+function addRequestOptions(next: Routing, current: Routing) {
+  for (const provider of current.providers) {
+    const mine = providerOf(next, provider.id);
+    const omit = provider.image_api?.omit_temperature;
+    if (omit !== undefined && mine?.base_url === provider.base_url && mine.image_api) {
+      mine.image_api.omit_temperature ??= omit;
+    }
+  }
+}
+
 /** Restores saved routing over the current defaults, dropping anything malformed. */
 export function restore(saved: unknown): Routing {
   const routing = defaultRouting();
@@ -144,6 +212,9 @@ export function restore(saved: unknown): Routing {
   const s = saved as Partial<Routing>;
   const merged: Routing = {
     ...routing,
+    version: typeof s.version === "number" ? s.version : 0,
+    pricing: { ...routing.pricing, ...(s.pricing ?? {}) },
+    model_labels: { ...routing.model_labels, ...(s.model_labels ?? {}) },
     active_preset: typeof s.active_preset === "string" ? s.active_preset : routing.active_preset,
     providers: Array.isArray(s.providers) ? s.providers : routing.providers,
     roles: { ...routing.roles, ...(s.roles ?? {}) },
@@ -151,7 +222,8 @@ export function restore(saved: unknown): Routing {
     permissions: { ...routing.permissions, ...(s.permissions ?? {}) },
   };
   try {
-    return validate(merged) === null ? merged : routing;
+    const migrated = migrate(merged);
+    return validate(migrated) === null ? migrated : routing;
   } catch {
     return routing;
   }

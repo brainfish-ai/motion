@@ -108,6 +108,7 @@ async fn local_model_with_tagged_edits() {
         Role::FastCoder,
         &MemoryStore::default(),
         &host(),
+        None,
         "soften the brass",
         &|_| {},
     )
@@ -129,6 +130,7 @@ async fn retries_until_the_checks_pass() {
         Role::FastCoder,
         &MemoryStore::default(),
         &host(),
+        None,
         "coarser",
         &|_| {},
     )
@@ -155,6 +157,7 @@ async fn anthropic_tool_call() {
         Role::FastCoder,
         &secrets,
         &host(),
+        None,
         "more AO",
         &|_| {},
     )
@@ -181,6 +184,7 @@ async fn gemini_function_call() {
         Role::FastCoder,
         &secrets,
         &host(),
+        None,
         "warmer",
         &|_| {},
     )
@@ -209,6 +213,7 @@ async fn falls_back_when_the_primary_is_down() {
         Role::FastCoder,
         &secrets,
         &host(),
+        None,
         "soften",
         &|_| {},
     )
@@ -232,6 +237,7 @@ async fn budget_cap_blocks_the_request() {
         Role::FastCoder,
         &secrets,
         &host(),
+        None,
         "soften",
         &|_| {},
     )
@@ -249,6 +255,7 @@ async fn missing_key_is_reported_as_unavailable() {
         Role::FastCoder,
         &MemoryStore::default(),
         &host(),
+        None,
         "x",
         &|_| {},
     )

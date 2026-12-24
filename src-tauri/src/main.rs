@@ -60,6 +60,7 @@ fn main() {
             commands::redo,
             commands::create_thread,
             commands::propose_turn,
+            commands::asset_preview,
             commands::apply_turn,
             commands::get_routing,
             commands::save_routing,

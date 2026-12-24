@@ -46,6 +46,7 @@ cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS key
 | Project folders (`project.motion.json` plus `scene/`) | Real in the desktop app |
 | API keys in the OS keychain | Real in the desktop app; the browser preview never accepts a key |
 | Model providers (OpenAI-compatible, Anthropic, Gemini), routing, budgets, retry | Implemented and tested against fake servers; **not yet run against a live provider** |
+| Image assets (textures, material maps, skies, decals, reference sheets) | Implemented and tested against fake servers; **not yet run against a live gateway**. Desktop app only. Saved to the project, not yet drawn in the sample viewport |
 | MCP over stdio and `127.0.0.1:7420` | Real |
 | Viewport | **Pre-rendered sample images** with live adjustments. There is no 3D renderer yet |
 | Four-view sheet | A reference image that is not re-rendered after edits. The checklist beside it is computed from the scene data |
@@ -54,6 +55,20 @@ cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS key
 When no model can be used, prompts are handled by a small set of built-in rules, and the reply
 says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 mm",
 "move the softbox left" and "AO 0.6".
+
+## Image assets
+
+Ask for an image ("generate a walnut albedo texture") and the desktop app sends it to the
+**Asset Generation** role. Its provider, model and fallback chain come from
+`crates/studio-agent/defaults/routing.json` plus your saved settings, and can be changed under
+Models & Providers. Keys for the gateways are added there too.
+
+- Results are written to the project's `assets/` folder, and the turn shows the path, the provider
+  and model that served it, and the cost the provider reported.
+- An identical request is served from a content-addressed cache under `.motion/cache/assets`
+  without a second call. Sample projects keep both in the app's data folders.
+- With no key stored, the turn says so and offers to open the settings. Nothing is generated.
+- The browser preview never generates images, and the MCP server does not offer the tool.
 
 ## Scripts and export
 
@@ -115,8 +130,13 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
 - Keys are written to and read from the OS keychain by the Rust side only. They are bound to the
   endpoint host, never logged, and never stored in a project.
 - Endpoints must use HTTPS, or HTTP on localhost.
-- Models can only send typed scene commands. They have no file, shell or network tools.
-- Per-turn and per-session spend caps are enforced in Rust, using the listed token prices.
+- Models can send typed scene commands and request images. They have no file, shell or general
+  network tools, and do not choose where an image is sent or saved. Image requests go only to the
+  configured Asset Generation endpoints. An image a provider returns by link is fetched over
+  HTTPS (or from localhost) without your key.
+- Per-turn and per-session spend caps are enforced in Rust, using the listed token prices and, for
+  images, the cost the provider reports (the market price when a gateway bills your own upstream
+  key and reports no charge). An image whose cost is not reported is not counted.
 
 ## Licensing
 

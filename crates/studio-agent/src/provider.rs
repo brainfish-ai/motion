@@ -27,7 +27,7 @@ pub struct ChatRequest {
     pub model: String,
     pub temperature: f64,
     pub max_tokens: u32,
-    pub tool: Option<ToolSpec>,
+    pub tools: Vec<ToolSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -71,9 +71,10 @@ pub trait ModelProvider: Send + Sync {
 
 pub struct HttpProvider {
     kind: ProviderKind,
-    base_url: String,
-    key: Option<Secret>,
-    client: reqwest::Client,
+    pub(crate) base_url: String,
+    pub(crate) key: Option<Secret>,
+    pub(crate) client: reqwest::Client,
+    key_check_path: Option<String>,
 }
 
 fn install_crypto() {
@@ -99,10 +100,11 @@ impl HttpProvider {
             base_url: config.base_url.trim_end_matches('/').to_string(),
             key,
             client,
+            key_check_path: config.key_check_path.clone(),
         })
     }
 
-    fn authorise(&self, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    pub(crate) fn authorise(&self, builder: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
         let builder = match self.kind {
             ProviderKind::Anthropic => builder.header("anthropic-version", "2023-06-01"),
             _ => builder,
@@ -117,7 +119,10 @@ impl HttpProvider {
         }
     }
 
-    async fn check(&self, response: reqwest::Response) -> Result<reqwest::Response, ProviderError> {
+    pub(crate) async fn check(
+        &self,
+        response: reqwest::Response,
+    ) -> Result<reqwest::Response, ProviderError> {
         let status = response.status();
         if status.is_success() {
             return Ok(response);
@@ -166,10 +171,16 @@ impl HttpProvider {
                     body["max_tokens"] = request.max_tokens.into();
                     body["temperature"] = request.temperature.into();
                 }
-                if let Some(tool) = &request.tool {
-                    body["tools"] = json!([{"type": "function", "function": {
-                        "name": tool.name, "description": tool.description, "parameters": tool.schema,
-                    }}]);
+                if !request.tools.is_empty() {
+                    body["tools"] = request
+                        .tools
+                        .iter()
+                        .map(|tool| {
+                            json!({"type": "function", "function": {
+                                "name": tool.name, "description": tool.description, "parameters": tool.schema,
+                            }})
+                        })
+                        .collect();
                 }
                 (format!("{}/chat/completions", self.base_url), body)
             }
@@ -186,10 +197,16 @@ impl HttpProvider {
                     "temperature": request.temperature.clamp(0.0, 1.0),
                     "stream": true,
                 });
-                if let Some(tool) = &request.tool {
-                    body["tools"] = json!([{
-                        "name": tool.name, "description": tool.description, "input_schema": tool.schema,
-                    }]);
+                if !request.tools.is_empty() {
+                    body["tools"] = request
+                        .tools
+                        .iter()
+                        .map(|tool| {
+                            json!({
+                                "name": tool.name, "description": tool.description, "input_schema": tool.schema,
+                            })
+                        })
+                        .collect();
                 }
                 (format!("{}/messages", self.base_url), body)
             }
@@ -206,10 +223,17 @@ impl HttpProvider {
                         "maxOutputTokens": request.max_tokens,
                     },
                 });
-                if let Some(tool) = &request.tool {
-                    body["tools"] = json!([{"functionDeclarations": [{
-                        "name": tool.name, "description": tool.description, "parameters": tool.schema,
-                    }]}]);
+                if !request.tools.is_empty() {
+                    let declarations: Vec<Value> = request
+                        .tools
+                        .iter()
+                        .map(|tool| {
+                            json!({
+                                "name": tool.name, "description": tool.description, "parameters": tool.schema,
+                            })
+                        })
+                        .collect();
+                    body["tools"] = json!([{"functionDeclarations": declarations}]);
                 }
                 let url = format!(
                     "{}/models/{}:streamGenerateContent?alt=sse",
@@ -396,13 +420,17 @@ impl ModelProvider for HttpProvider {
     }
 
     async fn ping(&self) -> Result<String, ProviderError> {
+        let path = self.key_check_path.as_deref().unwrap_or("/models");
         let response = self
-            .authorise(self.client.get(format!("{}/models", self.base_url)))
+            .authorise(self.client.get(format!("{}{path}", self.base_url)))
             .timeout(Duration::from_secs(10))
             .send()
             .await
             .map_err(|e| ProviderError::Network(e.without_url().to_string()))?;
         let response = self.check(response).await?;
+        if self.key_check_path.is_some() {
+            return Ok("Endpoint reachable, API key accepted".to_string());
+        }
         let body: Value = response
             .json()
             .await

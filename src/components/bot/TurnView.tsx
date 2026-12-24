@@ -3,6 +3,7 @@ import type { DiffLine, Turn } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { assetUrl } from "../viewport/appearance";
+import { AssetCard } from "./AssetCard";
 
 /** Renders `code` spans in a reply. */
 export function Prose({ text }: { text: string }) {
@@ -153,6 +154,10 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
   const set = useStudio((s) => s.set);
   const rejected = turn.status === "rejected";
   const ops = turn.ops.length;
+  const assets = turn.assets ?? [];
+  const delivered = assets.filter((a) => a.path).length;
+  // A turn that only asked for images is summarised by those, not by scene edits.
+  const imagesOnly = assets.length > 0 && ops === 0 && !rejected;
   return (
     <>
       <div className="msg-user">{turn.prompt}</div>
@@ -165,7 +170,9 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
           <span className="trace-left">
             <Icon name={expanded ? "chevronDown" : "chevronRight"} style={{ color: "var(--ink-3)" }} />
             <span>
-              {ops} {ops === 1 ? "op" : "ops"} {rejected ? "discarded" : "applied"}
+              {imagesOnly
+                ? `${delivered} of ${assets.length} ${assets.length === 1 ? "image" : "images"}`
+                : `${ops} ${ops === 1 ? "op" : "ops"} ${rejected ? "discarded" : "applied"}`}
             </span>
             <span style={{ color: "var(--ink-4)" }}>·</span>
             <span className="num">{turn.duration_ms} ms</span>
@@ -175,6 +182,8 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
               <Icon name="close" />
               Rejected
             </span>
+          ) : imagesOnly ? (
+            <span style={{ color: "var(--ink-3)" }}>{delivered ? "Scene unchanged" : "Nothing generated"}</span>
           ) : ops === 0 ? (
             <span style={{ color: "var(--ink-3)" }}>No changes</span>
           ) : (
@@ -195,6 +204,9 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
           </ol>
         )}
         <Prose text={turn.reply} />
+        {assets.map((step, i) => (
+          <AssetCard key={i} step={step} />
+        ))}
         {latest && ops > 0 && !(rejected && turn.verify.passed) && <VerifyCard turn={turn} />}
         {turn.diff.length > 0 && !rejected && <DiffCard turn={turn} />}
       </div>

@@ -132,6 +132,7 @@ impl MotionServer {
                     provider: "mcp client".into(),
                     verify_source: "local rules".into(),
                     cost_usd: 0.0,
+                    assets: Vec::new(),
                 });
                 if turn.status == TurnStatus::Rejected {
                     return Err(turn.reply);

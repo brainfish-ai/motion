@@ -11,11 +11,13 @@ publish.workspace = true
 studio-cmd.workspace = true
 studio-db.workspace = true
 async-trait.workspace = true
+base64.workspace = true
 keyring.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 

@@ -1,4 +1,5 @@
 {
+  "version": 3,
   "active_preset": "balanced_hybrid",
   "providers": [
     { "id": "ollama", "label": "Ollama (Local)", "short": "Ollama", "kind": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1", "needs_key": false, "icon": "cpu",
@@ -14,7 +15,11 @@
     { "id": "xai", "label": "xAI", "short": "xAI", "kind": "openai_compatible", "base_url": "https://api.x.ai/v1", "needs_key": true, "icon": "cloud",
       "models": ["grok-4.7", "grok-4.6"] },
     { "id": "openrouter", "label": "OpenRouter", "short": "OpenRouter", "kind": "openai_compatible", "base_url": "https://openrouter.ai/api/v1", "needs_key": true, "icon": "cloud",
-      "models": ["anthropic/claude-sonnet-5-6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash"] }
+      "models": ["anthropic/claude-sonnet-5-6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash", "google/gemini-nano-banana-3"],
+      "image_api": { "endpoint": "chat_completions", "sizing": "image_config" }, "key_check_path": "/key" },
+    { "id": "vercel_gateway", "label": "Vercel AI Gateway", "short": "Vercel", "kind": "openai_compatible", "base_url": "https://ai-gateway.vercel.sh/v1", "needs_key": true, "icon": "cloud",
+      "models": ["google/gemini-nano-banana-3"],
+      "image_api": { "endpoint": "chat_completions", "sizing": "google_provider_options", "omit_temperature": true }, "key_check_path": "/credits" }
   ],
   "pricing": {
     "claude-opus-5-6": [4, 20],
@@ -27,9 +32,13 @@
     "gemini-3.8-flash": [0.75, 3.75],
     "gemini-4-carbon": [4, 20],
     "grok-4.7": [2, 6],
+    "google/gemini-nano-banana-3": [1.5, 7.5],
     "brainfish/motion-scene-coder-0.5b@ollama": [0, 0],
     "qwen3.8:27b@ollama": [0, 0],
     "gemma4:12b@ollama": [0, 0]
+  },
+  "model_labels": {
+    "google/gemini-nano-banana-3": "Nano Banana 3"
   },
   "roles": {
     "planner": {
@@ -46,8 +55,9 @@
       "temperature": 0.2, "max_tokens": 1024, "context_window": 1000000, "turn_budget_usd": 0.05, "verify_retry": true, "max_retries": 1, "effort": "low"
     },
     "asset_gen": {
-      "provider": "", "model": "", "tool_mode": "native_json", "fallback": [],
-      "temperature": 0.5, "max_tokens": 1024, "context_window": 8192, "turn_budget_usd": 0.5, "verify_retry": false, "max_retries": 0, "effort": "low"
+      "provider": "vercel_gateway", "model": "google/gemini-nano-banana-3", "tool_mode": "native_json",
+      "fallback": [{ "provider": "openrouter", "model": "google/gemini-nano-banana-3" }],
+      "temperature": 0.5, "max_tokens": 8192, "context_window": 131072, "turn_budget_usd": 0.5, "verify_retry": false, "max_retries": 0, "effort": "low"
     }
   },
   "budgets": { "turn_cap_usd": 0.5, "session_cap_usd": 5 },

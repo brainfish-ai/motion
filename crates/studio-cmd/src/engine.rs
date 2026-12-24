@@ -1,6 +1,7 @@
 //! The project session: branches, history, selection and transactional bot turns.
 
 use crate::apply::{NOT_DRAGGABLE, apply, fixed_on_sample, range};
+use crate::asset::AssetStep;
 use crate::command::{Command, CommandError};
 use crate::diff::{DiffLine, diff};
 use crate::modifiers;
@@ -49,6 +50,8 @@ pub struct Turn {
     pub inverse: Vec<Command>,
     #[serde(default)]
     pub cost_usd: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub assets: Vec<AssetStep>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -64,6 +67,8 @@ pub struct TurnRequest {
     pub verify_source: String,
     #[serde(default)]
     pub cost_usd: f64,
+    #[serde(default)]
+    pub assets: Vec<AssetStep>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -574,6 +579,7 @@ impl Studio {
             diff: changes.lines,
             inverse,
             cost_usd: request.cost_usd,
+            assets: request.assets,
         };
         if status == TurnStatus::Applied && changed {
             let previous = std::mem::replace(&mut self.store, Arc::new(fork));
