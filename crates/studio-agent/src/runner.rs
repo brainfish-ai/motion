@@ -25,6 +25,31 @@ const REVIEW_SYSTEM: &str = "You review one rendered frame of a 3D studio scene 
                              request. Reply exactly PASS if it matches and reads as a clean \
                              product render. Otherwise list at most three concrete fixes.";
 
+const CUT_OFF_RETRY: &str = "Your reply was cut off at the output token limit before any edit. \
+                             Keep your reasoning short and send a smaller first batch of edits now; \
+                             you can continue in later steps.";
+
+/// Why a reply that reached the output limit produced nothing, and what would fix it.
+fn cut_off_message(mode: ToolMode, sent: u32, configured: u32) -> String {
+    let missing = match mode {
+        ToolMode::NativeJson => "calling a tool",
+        ToolMode::XmlFallback | ToolMode::CodePatchOnly => "proposing an edit",
+    };
+    let fix = if sent < configured {
+        format!(
+            "The turn budget lowered the limit from {configured}; raise the turn budget, or ask \
+             for a smaller change."
+        )
+    } else {
+        "Raise `max_tokens` for this role in the model routing, or ask for a smaller change."
+            .to_string()
+    };
+    format!(
+        "the model reached its {sent} output token limit before {missing} (reasoning counts \
+         toward that limit). {fix}"
+    )
+}
+
 /// Draws the scene a turn has built so far, for the vision review.
 #[async_trait]
 pub trait FrameRenderer: Send + Sync {
@@ -228,6 +253,13 @@ impl Budget {
         self.chat + self.assets
     }
 
+    /// What a chat request may still cost.
+    fn remaining(&self) -> f64 {
+        (self.role_cap - self.chat)
+            .min(self.turn_cap - self.total())
+            .min(self.session_left - self.total())
+    }
+
     fn allows(&self, projected: f64) -> bool {
         self.chat + projected <= self.role_cap
             && self.total() + projected <= self.turn_cap
@@ -422,6 +454,10 @@ pub async fn propose(
         host.scene_summary(),
     );
 
+    let max_tokens_floor = config
+        .max_tokens_floor
+        .unwrap_or(config.max_tokens)
+        .min(config.max_tokens);
     let retries = if config.verify_retry {
         config.max_retries
     } else {
@@ -444,6 +480,7 @@ pub async fn propose(
         let mut last_done: Option<String> = None;
         let mut reviewed = false;
         let mut note: Option<String> = None;
+        let mut last_problem: Option<String> = None;
         for step in 0..MAX_STEPS + retries {
             let mut tools = Vec::new();
             if config.tool_mode == ToolMode::NativeJson {
@@ -452,7 +489,7 @@ pub async fn propose(
                     tools.push(tooling::asset_tool_spec());
                 }
             }
-            let request = ChatRequest {
+            let mut request = ChatRequest {
                 system: system.clone(),
                 messages: messages.clone(),
                 model: target.model.clone(),
@@ -460,14 +497,22 @@ pub async fn propose(
                 max_tokens: config.max_tokens,
                 tools,
             };
-            let projected = routing.cost(
-                &target,
-                estimate_tokens(&request),
-                u64::from(config.max_tokens),
-            );
+            let input = estimate_tokens(&request);
+            if let Some(affordable) = routing.affordable_output(&target, input, budget.remaining())
+            {
+                // One token under, so rounding cannot push the estimate past a cap.
+                let affordable = u32::try_from(affordable.saturating_sub(1)).unwrap_or(u32::MAX);
+                request.max_tokens = affordable.clamp(max_tokens_floor, config.max_tokens);
+            }
+            let projected = routing.cost(&target, input, u64::from(request.max_tokens));
             if !budget.allows(projected) {
                 if !work.anything() {
-                    return Err(AgentError::Budget(cap));
+                    return Err(match last_problem {
+                        Some(problem) => AgentError::Failed(format!(
+                            "{label}: {problem} The ${cap:.2} turn budget left no room to retry."
+                        )),
+                        None => AgentError::Budget(cap),
+                    });
                 }
                 note = Some(format!("the turn budget of ${cap:.2} was reached"));
                 break;
@@ -586,6 +631,18 @@ pub async fn propose(
                 break;
             }
 
+            let cut_off = response.truncated
+                && response.tool_calls.is_empty()
+                && applied == 0
+                && created.is_empty();
+            if cut_off {
+                problem = Some(cut_off_message(
+                    config.tool_mode,
+                    request.max_tokens,
+                    config.max_tokens,
+                ));
+            }
+
             if let Some(problem) = problem {
                 if failed >= retries {
                     let message = format!("{label}: {problem}");
@@ -597,10 +654,16 @@ pub async fn propose(
                     break;
                 }
                 failed += 1;
-                messages.push(Message::model(replay(&response)));
-                messages.push(Message::user(format!(
-                    "That did not work: {problem}. Send corrected edits."
-                )));
+                if cut_off {
+                    messages.push(Message::model("(cut off at the output limit)"));
+                    messages.push(Message::user(CUT_OFF_RETRY));
+                } else {
+                    messages.push(Message::model(replay(&response)));
+                    messages.push(Message::user(format!(
+                        "That did not work: {problem}. Send corrected edits."
+                    )));
+                }
+                last_problem = Some(problem);
                 continue;
             }
             last_done = Some(repeat);

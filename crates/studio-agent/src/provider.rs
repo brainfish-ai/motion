@@ -62,6 +62,8 @@ pub struct ChatResponse {
     pub tool_calls: Vec<ToolCall>,
     pub input_tokens: u64,
     pub output_tokens: u64,
+    /// The reply stopped because it reached the output token limit.
+    pub truncated: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -94,6 +96,11 @@ fn data_parts(url: &str) -> Option<(&str, &str)> {
     url.strip_prefix("data:")?.split_once(";base64,")
 }
 
+/// Longest silence allowed while a reply streams in.
+const READ_TIMEOUT: Duration = Duration::from_secs(120);
+/// Longest a whole reply may take. Long reasoning replies run for several minutes.
+const TOTAL_TIMEOUT: Duration = Duration::from_secs(900);
+
 pub struct HttpProvider {
     kind: ProviderKind,
     max_completion_tokens: bool,
@@ -116,7 +123,8 @@ impl HttpProvider {
         install_crypto();
         let client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
-            .timeout(Duration::from_secs(120))
+            .read_timeout(READ_TIMEOUT)
+            .timeout(TOTAL_TIMEOUT)
             // A redirect must never carry the key to another host.
             .redirect(reqwest::redirect::Policy::none())
             .build()
@@ -341,6 +349,9 @@ impl Assembler {
                     slot.1
                         .push_str(call["function"]["arguments"].as_str().unwrap_or_default());
                 }
+                if data["choices"][0]["finish_reason"] == "length" {
+                    self.out.truncated = true;
+                }
                 if let Some(n) = data["usage"]["prompt_tokens"].as_u64() {
                     self.out.input_tokens = n;
                 }
@@ -371,6 +382,9 @@ impl Assembler {
                         }
                     }
                     "message_delta" => {
+                        if data["delta"]["stop_reason"] == "max_tokens" {
+                            self.out.truncated = true;
+                        }
                         if let Some(n) = data["usage"]["output_tokens"].as_u64() {
                             self.out.output_tokens = n;
                         }
@@ -394,6 +408,9 @@ impl Assembler {
                         });
                     }
                 }
+                if data["candidates"][0]["finishReason"] == "MAX_TOKENS" {
+                    self.out.truncated = true;
+                }
                 if let Some(n) = data["usageMetadata"]["promptTokenCount"].as_u64() {
                     self.out.input_tokens = n;
                 }
@@ -410,8 +427,14 @@ impl Assembler {
             let arguments = if arguments.trim().is_empty() {
                 json!({})
             } else {
-                serde_json::from_str(&arguments)
-                    .map_err(|e| ProviderError::Protocol(format!("tool arguments: {e}")))?
+                match serde_json::from_str(&arguments) {
+                    Ok(arguments) => arguments,
+                    // The limit cut this call off part way through.
+                    Err(_) if self.out.truncated => continue,
+                    Err(e) => {
+                        return Err(ProviderError::Protocol(format!("tool arguments: {e}")));
+                    }
+                }
             };
             self.out.tool_calls.push(ToolCall { name, arguments });
         }
@@ -419,7 +442,9 @@ impl Assembler {
     }
 }
 
-const MAX_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+const MIN_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+/// Streamed events cost a few hundred bytes of framing for each output token.
+const BYTES_PER_OUTPUT_TOKEN: usize = 512;
 
 #[async_trait]
 impl ModelProvider for HttpProvider {
@@ -439,6 +464,8 @@ impl ModelProvider for HttpProvider {
         let mut assembler = Assembler::default();
         let mut buffer: Vec<u8> = Vec::new();
         let mut received = 0;
+        let limit = MIN_RESPONSE_BYTES
+            .max((request.max_tokens as usize).saturating_mul(BYTES_PER_OUTPUT_TOKEN));
         loop {
             let chunk = response
                 .chunk()
@@ -447,7 +474,7 @@ impl ModelProvider for HttpProvider {
             let done = chunk.is_none();
             if let Some(chunk) = chunk {
                 received += chunk.len();
-                if received > MAX_RESPONSE_BYTES {
+                if received > limit {
                     return Err(ProviderError::Protocol("response is too large".into()));
                 }
                 buffer.extend_from_slice(&chunk);

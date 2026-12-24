@@ -2,6 +2,7 @@
 
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
+use studio_agent::provider::{ChatRequest, ChatResponse, HttpProvider, Message, ModelProvider};
 use studio_agent::{
     AgentError, MemoryStore, ModelRef, Role, Routing, SceneHost, Secret, SecretStore, ToolMode,
     propose, secrets,
@@ -288,4 +289,70 @@ fn plain_http_is_limited_to_localhost() {
     assert_eq!(routing.validate(), Ok(()));
     routing.providers[1].base_url = "http://example.test/v1".into();
     assert!(routing.validate().is_err());
+}
+
+fn ask(max_tokens: u32) -> ChatRequest {
+    ChatRequest {
+        system: "s".into(),
+        messages: vec![Message::user("u")],
+        model: "any/model".into(),
+        temperature: None,
+        max_tokens,
+        tools: Vec::new(),
+    }
+}
+
+async fn complete(provider: &str, body: String, max_tokens: u32) -> Result<ChatResponse, String> {
+    let server = mock(vec![body]).await;
+    let mut routing = Routing::default();
+    let config = routing
+        .providers
+        .iter_mut()
+        .find(|p| p.id == provider)
+        .unwrap();
+    config.base_url = server.url.clone();
+    HttpProvider::new(config, None)
+        .unwrap()
+        .complete(&ask(max_tokens), &|_| {})
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tokio::test]
+async fn every_wire_format_reports_a_reply_cut_off_at_the_limit() {
+    let cut_openai = sse(&[json!({"choices": [{"delta": {"tool_calls": [{"index": 0,
+        "function": {"name": "apply_scene_ops", "arguments": "{\"ops\": [{\"ty"}}]},
+        "finish_reason": "length"}]})]);
+    let cut_anthropic = sse(&[
+        json!({"type": "content_block_start", "index": 0, "content_block": {"type": "tool_use", "name": "apply_scene_ops"}}),
+        json!({"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": "{\"op"}}),
+        json!({"type": "message_delta", "delta": {"stop_reason": "max_tokens"}, "usage": {"output_tokens": 9}}),
+    ]);
+    let cut_gemini =
+        sse(&[json!({"candidates": [{"content": {"parts": []}, "finishReason": "MAX_TOKENS"}]})]);
+    for (provider, body) in [
+        ("vercel_gateway", cut_openai),
+        ("anthropic", cut_anthropic),
+        ("google", cut_gemini),
+    ] {
+        let response = complete(provider, body, 100).await.unwrap();
+        assert!(response.truncated, "{provider}");
+        assert!(response.tool_calls.is_empty(), "{provider}");
+    }
+
+    let done = complete("vercel_gateway", openai_text("ok"), 100)
+        .await
+        .unwrap();
+    assert!(!done.truncated);
+}
+
+#[tokio::test]
+async fn a_large_output_cap_leaves_room_for_a_long_reasoning_stream() {
+    let delta = sse(&[json!({"choices": [{"delta": {"reasoning": "x".repeat(200)}}]})]);
+    let body = delta.repeat(5 * 1024 * 1024 / delta.len()) + &openai_text("ok");
+
+    let response = complete("vercel_gateway", body.clone(), 32_000).await;
+    assert_eq!(response.unwrap().text, "ok");
+    let error = complete("vercel_gateway", body, 1_000).await.unwrap_err();
+    assert!(error.contains("too large"), "{error}");
 }

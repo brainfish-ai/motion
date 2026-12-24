@@ -274,7 +274,10 @@ async fn authors_an_ad_with(gateway: &str) {
     assert_eq!(chats.len(), 2, "done=true ends the loop");
     assert_eq!(chats[0]["model"], "anthropic/claude-opus-5.6");
     assert!(chats[0].get("temperature").is_none());
-    assert_eq!(chats[0]["max_tokens"], 8192);
+    // The shipped $0.50 turn budget cannot pay for all 32,000 at this price.
+    let sent = chats[0]["max_tokens"].as_u64().unwrap();
+    assert!((8192..32_000).contains(&sent), "{sent}");
+    assert!(sent as f64 * 20.0 / 1.0e6 <= 0.5, "{sent}");
     let tools: Vec<&str> = chats[0]["tools"]
         .as_array()
         .unwrap()
@@ -526,7 +529,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 4);
+    assert_eq!(shipped.version, 5);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -549,12 +552,17 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
             {"provider": "anthropic", "model": "claude-sonnet-5-6"}
         ]);
         old["roles"]["vision_reviewer"]["fallback"] = json!([]);
+        old["roles"]["planner"]["max_tokens"] = 8192.into();
+        old["roles"]["planner"]
+            .as_object_mut()
+            .unwrap()
+            .remove("max_tokens_floor");
         mutate(&mut old);
         serde_json::from_value::<Routing>(old).unwrap().migrate()
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 4);
+    assert_eq!(migrated.version, 5);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");
     }
@@ -581,4 +589,144 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     });
     assert!(chosen.roles[&Role::Planner].fallback.is_empty());
     assert!(chosen.roles[&Role::VisionReviewer].fallback.is_empty());
+}
+
+#[test]
+fn a_version_four_planner_gains_headroom_only_while_it_has_the_shipped_cap() {
+    let shipped = Routing::default();
+    let v4 = |max_tokens: u32| {
+        let mut old = serde_json::to_value(&shipped).unwrap();
+        old["version"] = 4.into();
+        let planner = old["roles"]["planner"].as_object_mut().unwrap();
+        planner.remove("max_tokens_floor");
+        planner.insert("max_tokens".into(), max_tokens.into());
+        serde_json::from_value::<Routing>(old).unwrap().migrate()
+    };
+
+    let raised = v4(8192);
+    assert_eq!(raised.roles[&Role::Planner], shipped.roles[&Role::Planner]);
+    assert_eq!(raised.roles[&Role::Planner].max_tokens, 32_000);
+
+    let chosen = v4(4000);
+    assert_eq!(chosen.roles[&Role::Planner].max_tokens, 4000);
+    assert_eq!(chosen.roles[&Role::Planner].max_tokens_floor, None);
+}
+
+fn with_budget(routing: &mut Routing, usd: f64) {
+    routing.budgets.turn_cap_usd = usd;
+    routing.budgets.session_cap_usd = usd * 10.0;
+    routing
+        .roles
+        .get_mut(&Role::Planner)
+        .unwrap()
+        .turn_budget_usd = usd;
+}
+
+fn add_can() -> (String, String) {
+    calls(&[(
+        "apply_scene_ops",
+        json!({"reply": "Added a can.", "done": true, "ops": [
+            {"type": "AddObject", "id": "can", "geometry": {"type": "cylinder", "radius": 0.1, "height": 0.4}}
+        ]}),
+    )])
+}
+
+/// A reply that spent every output token it was given without calling a tool.
+fn cut_off(body: &Value) -> (String, String) {
+    let used = body["max_tokens"].as_u64().unwrap();
+    let events = [
+        json!({"choices": [{"delta": {}, "finish_reason": "length"}]}),
+        json!({"choices": [], "usage": {"prompt_tokens": 2000, "completion_tokens": used}}),
+    ];
+    let body: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+    ("text/event-stream".into(), body)
+}
+
+async fn plan(
+    routing: &Routing,
+    store: &MemoryStore,
+) -> Result<studio_agent::Proposal, AgentError> {
+    let host = SceneHost::new(&empty_studio());
+    propose(
+        routing,
+        Role::Planner,
+        store,
+        &host,
+        None,
+        "create a can ad",
+        &|_| {},
+    )
+    .await
+}
+
+#[tokio::test]
+async fn both_gateways_are_sent_the_configured_output_cap() {
+    for gateway in ["vercel_gateway", "openrouter"] {
+        for configured in [32_000, 12_345] {
+            let server = mock(Box::new(|_: &Value| add_can())).await;
+            let (mut routing, store) = only(gateway, &server.url);
+            with_budget(&mut routing, 5.0);
+            routing.roles.get_mut(&Role::Planner).unwrap().max_tokens = configured;
+
+            plan(&routing, &store).await.unwrap();
+
+            assert_eq!(server.chats()[0]["max_tokens"], configured, "{gateway}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_cut_off_reply_is_retried_with_a_request_for_a_smaller_batch() {
+    let mut served = 0;
+    let server = mock(Box::new(move |body: &Value| {
+        served += 1;
+        if served == 1 {
+            cut_off(body)
+        } else {
+            add_can()
+        }
+    }))
+    .await;
+    let (mut routing, store) = only("vercel_gateway", &server.url);
+    with_budget(&mut routing, 5.0);
+
+    let proposal = plan(&routing, &store).await.unwrap();
+
+    assert_eq!(proposal.commands.len(), 1);
+    assert_eq!(proposal.attempts, 2);
+    let retry = server.chats()[1]["messages"].clone();
+    let asked = retry.as_array().unwrap().last().unwrap()["content"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        asked.contains("cut off at the output token limit"),
+        "{asked}"
+    );
+}
+
+#[tokio::test]
+async fn a_cut_off_reply_says_why_instead_of_blaming_the_tool_or_the_budget() {
+    let server = mock(Box::new(cut_off)).await;
+    let (routing, store) = only("vercel_gateway", &server.url);
+
+    let error = plan(&routing, &store).await.unwrap_err().to_string();
+
+    for part in [
+        "output token limit before calling a tool",
+        "The turn budget lowered the limit from 32000",
+        "left no room to retry",
+    ] {
+        assert!(error.contains(part), "{part}: {error}");
+    }
+    assert_eq!(server.chats().len(), 1);
+
+    let server = mock(Box::new(cut_off)).await;
+    let (mut routing, store) = only("vercel_gateway", &server.url);
+    with_budget(&mut routing, 50.0);
+
+    let error = plan(&routing, &store).await.unwrap_err().to_string();
+
+    assert!(error.contains("Raise `max_tokens`"), "{error}");
+    assert_eq!(server.chats().len(), 4, "the first try and three retries");
 }

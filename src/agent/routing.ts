@@ -40,6 +40,8 @@ export interface RoleConfig extends ModelRef {
   fallback: ModelRef[];
   temperature: number;
   max_tokens: number;
+  /** When set, a request may ask for fewer output tokens to fit the turn budget, but not fewer than this. */
+  max_tokens_floor?: number;
   context_window: number;
   turn_budget_usd: number;
   verify_retry: boolean;
@@ -166,6 +168,7 @@ export function migrate(saved: Routing): Routing {
   if (saved.version < 2) addAssetGeneration(next, current);
   addRequestOptions(next, current);
   if (saved.version < 4) addSceneAuthoring(next, current);
+  if (saved.version < 5) addReasoningHeadroom(next, current);
   next.version = current.version;
   return next;
 }
@@ -205,7 +208,7 @@ function addRequestOptions(next: Routing, current: Routing) {
   }
 }
 
-type SupersededRole = ModelRef & { fallback: ModelRef[] };
+type SupersededRole = ModelRef & { fallback: ModelRef[]; max_tokens?: number };
 
 const sameRefs = (a: ModelRef[], b: ModelRef[]) =>
   a.length === b.length && a.every((r, i) => r.provider === b[i].provider && r.model === b[i].model);
@@ -235,6 +238,20 @@ function addSceneAuthoring(next: Routing, current: Routing) {
     if (sameRefs(saved.fallback, old.fallback) && (primary || !isLocal(next, saved.provider))) {
       saved.fallback = structuredClone(current.roles[role].fallback);
     }
+  }
+}
+
+/**
+ * Version 5: room for reasoning planners. A role's output cap is only raised while it is
+ * the one the previous release shipped.
+ */
+function addReasoningHeadroom(next: Routing, current: Routing) {
+  for (const [role, old] of Object.entries(defaults.superseded_roles) as [Role, SupersededRole][]) {
+    const saved = next.roles[role];
+    if (!saved || old.max_tokens === undefined || saved.max_tokens !== old.max_tokens) continue;
+    const { max_tokens, max_tokens_floor } = current.roles[role];
+    saved.max_tokens = max_tokens;
+    saved.max_tokens_floor ??= max_tokens_floor;
   }
 }
 

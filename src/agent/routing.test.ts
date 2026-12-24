@@ -53,12 +53,14 @@ describe("routing", () => {
     providerOf(old, "vercel_gateway")!.models = ["google/gemini-nano-banana-3"];
     old.roles.planner.fallback = [{ provider: "anthropic", model: "claude-sonnet-5-6" }];
     old.roles.vision_reviewer.fallback = [];
+    old.roles.planner.max_tokens = 8192;
+    delete old.roles.planner.max_tokens_floor;
     return old;
   };
 
   it("adds gateway chat to a version 3 routing whose fallbacks were untouched", () => {
     const next = restore(versionThree());
-    expect(next.version).toBe(4);
+    expect(next.version).toBe(defaultRouting().version);
     expect(next.roles.planner.fallback).toEqual(defaultRouting().roles.planner.fallback);
     expect(chain(next, "planner").map((r) => r.provider)).toEqual(
       expect.arrayContaining(["vercel_gateway", "openrouter"]),
@@ -74,6 +76,22 @@ describe("routing", () => {
     const next = restore(old);
     expect(next.roles.planner.fallback).toEqual([]);
     expect(next.roles.vision_reviewer.fallback).toEqual([]);
+  });
+
+  it("raises a version 4 planner only while it has the shipped output cap", () => {
+    const old = defaultRouting();
+    old.version = 4;
+    old.roles.planner.max_tokens = 8192;
+    delete old.roles.planner.max_tokens_floor;
+
+    const raised = restore(JSON.parse(JSON.stringify(old)));
+    expect(raised.roles.planner).toEqual(defaultRouting().roles.planner);
+    expect(raised.roles.planner.max_tokens).toBe(32000);
+
+    old.roles.planner.max_tokens = 4000;
+    const chosen = restore(old);
+    expect(chosen.roles.planner.max_tokens).toBe(4000);
+    expect(chosen.roles.planner.max_tokens_floor).toBeUndefined();
   });
 
   it("keeps shipped-only sections out of the saved routing", () => {

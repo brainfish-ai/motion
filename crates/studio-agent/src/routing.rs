@@ -97,6 +97,10 @@ pub struct RoleConfig {
     pub fallback: Vec<ModelRef>,
     pub temperature: f64,
     pub max_tokens: u32,
+    /// When set, a request may ask for fewer than `max_tokens` output tokens so that it
+    /// fits the turn budget, but never fewer than this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens_floor: Option<u32>,
     pub context_window: u32,
     pub turn_budget_usd: f64,
     pub verify_retry: bool,
@@ -143,6 +147,8 @@ struct Superseded {
     provider: String,
     model: String,
     fallback: Vec<ModelRef>,
+    #[serde(default)]
+    max_tokens: Option<u32>,
 }
 
 fn superseded_roles() -> BTreeMap<Role, Superseded> {
@@ -226,6 +232,9 @@ impl Routing {
         self.add_request_options(&defaults);
         if self.version < 4 {
             self.add_scene_authoring(&defaults);
+        }
+        if self.version < 5 {
+            self.add_reasoning_headroom(&defaults);
         }
         self.version = defaults.version;
         self
@@ -324,6 +333,22 @@ impl Routing {
         }
     }
 
+    /// Version 5: room for reasoning planners. A role's output cap is only raised
+    /// while it is the one the previous release shipped.
+    fn add_reasoning_headroom(&mut self, defaults: &Self) {
+        for (role, old) in superseded_roles() {
+            let (Some(saved), Some(current)) =
+                (self.roles.get_mut(&role), defaults.roles.get(&role))
+            else {
+                continue;
+            };
+            if old.max_tokens == Some(saved.max_tokens) {
+                saved.max_tokens = current.max_tokens;
+                saved.max_tokens_floor = saved.max_tokens_floor.or(current.max_tokens_floor);
+            }
+        }
+    }
+
     /// Version 3: request quirks of a shipped endpoint, filled where unset.
     fn add_request_options(&mut self, defaults: &Self) {
         for provider in &defaults.providers {
@@ -352,6 +377,15 @@ impl Routing {
             .or_else(|| self.pricing.get(&target.model))
             .copied()
             .unwrap_or(UNKNOWN_PRICE)
+    }
+
+    /// The most output tokens `usd` pays for after the input, or `None` when output is free.
+    pub fn affordable_output(&self, target: &ModelRef, input_tokens: u64, usd: f64) -> Option<u64> {
+        let [_, output] = self.price(target);
+        (output > 0.0).then(|| {
+            let left = usd - self.cost(target, input_tokens, 0);
+            (left.max(0.0) * 1.0e6 / output) as u64
+        })
     }
 
     pub fn temperature(&self, model: &str, configured: f64) -> Option<f64> {
