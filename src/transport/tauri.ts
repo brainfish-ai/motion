@@ -78,6 +78,9 @@ export class TauriTransport implements Transport {
     });
   }
 
+  cancelTurn = (thread: string) => invoke<boolean>("cancel_turn", { thread });
+  steerTurn = (thread: string, text: string) => invoke<boolean>("steer_turn", { thread, text });
+
   assetPreview = (path: string) => invoke<string>("asset_preview", { path }).catch(() => null);
 
   createThread = (title: string) => invoke<{ id: string; snapshot: Snapshot }>("create_thread", { title });

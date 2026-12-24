@@ -409,6 +409,7 @@ export class Studio {
       inverse,
       cost_usd: request.cost_usd ?? 0,
       ...(request.assets?.length && { assets: request.assets }),
+      ...(request.memory && Object.keys(request.memory).length > 0 && { memory: request.memory }),
     };
     if (status === "applied" && changed) {
       this.history.record(turn.label, this.doc, { id: turn.id, before: "undone", after: "applied" });

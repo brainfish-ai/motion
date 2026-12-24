@@ -19,8 +19,12 @@ export function usePrompt() {
 
   const submit = () => {
     if (!text.trim()) return ref.current?.focus();
-    void send(text);
+    const sent = text;
     setText("");
+    // A note the running turn could not take is handed back.
+    void send(sent).then((taken) => {
+      if (!taken) setText((now) => now || sent);
+    });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -36,6 +40,7 @@ export function Composer() {
   const routing = useStudio((s) => s.routing);
   const busy = useStudio((s) => s.busy);
   const set = useStudio((s) => s.set);
+  const stop = useStudio((s) => s.stop);
   const prompt = usePrompt();
   const model = useModelStatus();
   return (
@@ -46,7 +51,7 @@ export function Composer() {
           className="composer-input"
           rows={2}
           aria-label="Message Motion Bot"
-          placeholder="Ask to modify geometry, lighting, materials, or timeline…"
+          placeholder={busy ? "Add a note for the next step…" : "Ask to modify geometry, lighting, materials, or timeline…"}
           value={prompt.text}
           onChange={(e) => prompt.setText(e.target.value)}
           onKeyDown={prompt.onKeyDown}
@@ -65,9 +70,15 @@ export function Composer() {
                 ${turnEstimate(routing).toFixed(2)} / turn
               </span>
             )}
-            <button className="send-btn" aria-label="Send" disabled={busy} onClick={prompt.submit}>
-              <Icon name="arrowUp" size="sm" />
-            </button>
+            {busy ? (
+              <button className="send-btn" aria-label="Stop" title="Stop the running turn" onClick={() => void stop()}>
+                <Icon name="stop" size="sm" />
+              </button>
+            ) : (
+              <button className="send-btn" aria-label="Send" onClick={prompt.submit}>
+                <Icon name="arrowUp" size="sm" />
+              </button>
+            )}
           </div>
         </div>
       </div>

@@ -322,6 +322,7 @@ impl HttpProvider {
             return Err(ProviderError::Status {
                 status: response.status().as_u16(),
                 message: "could not download the image".into(),
+                retry_after: None,
             });
         }
         verified(read_limited(response).await?)

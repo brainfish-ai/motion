@@ -121,6 +121,11 @@ impl Session {
         Ok(snapshot)
     }
 
+    /// The folder of the open project, which samples do not have.
+    pub fn project_dir(&self) -> Result<Option<PathBuf>> {
+        Ok(lock(&self.folder)?.clone())
+    }
+
     /// Projects keep their images in the folder. Samples have none, so theirs go
     /// under the app's own directories.
     pub fn asset_dirs(&self, cache_root: &Path, data_root: &Path) -> Result<AssetDirs> {

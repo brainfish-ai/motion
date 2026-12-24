@@ -1,26 +1,33 @@
 //! One streaming interface over the three wire formats.
 
-use crate::routing::{ProviderConfig, ProviderKind};
+use crate::routing::{EffortStyle, PromptCache, ProviderConfig, ProviderKind};
 use crate::secrets::Secret;
 use async_trait::async_trait;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Message {
     pub from_model: bool,
     pub content: String,
     /// Attached images as `data:` URLs.
     pub images: Vec<String>,
+    /// Calls the model made in this turn.
+    pub tool_calls: Vec<ToolCall>,
+    /// Answers to the calls of the model turn before this one.
+    pub tool_results: Vec<ToolResult>,
+    /// Reasoning blocks and signatures as the provider sent them, which must go
+    /// back unchanged to the same wire format.
+    pub native: Option<Value>,
 }
 
 impl Message {
     pub fn user(content: impl Into<String>) -> Self {
         Self {
-            from_model: false,
             content: content.into(),
-            images: Vec::new(),
+            ..Self::default()
         }
     }
 
@@ -28,6 +35,17 @@ impl Message {
         Self {
             from_model: true,
             ..Self::user(content)
+        }
+    }
+
+    /// The model's reply as it is replayed on the next step.
+    pub fn replay(response: &ChatResponse) -> Self {
+        Self {
+            from_model: true,
+            content: response.text.clone(),
+            tool_calls: response.tool_calls.clone(),
+            native: response.native.clone(),
+            ..Self::default()
         }
     }
 }
@@ -39,7 +57,7 @@ pub struct ToolSpec {
     pub schema: Value,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ChatRequest {
     pub system: String,
     pub messages: Vec<Message>,
@@ -48,22 +66,111 @@ pub struct ChatRequest {
     pub temperature: Option<f64>,
     pub max_tokens: u32,
     pub tools: Vec<ToolSpec>,
+    /// Reasoning effort, sent the way the endpoint takes it.
+    pub effort: Option<String>,
+    /// Marks cache breakpoints where the endpoint supports them.
+    pub cache: bool,
+    /// Index of the last message that stays the same across later requests.
+    pub stable_prefix: Option<usize>,
+}
+
+/// Ids the wire format never sent, made up so results can name their call.
+const LOCAL_ID: &str = "local_";
+
+fn local_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!("{LOCAL_ID}{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolCall {
+    pub id: String,
     pub name: String,
     pub arguments: Value,
+    /// Provider data carried with the call, such as a thought signature.
+    pub extra: Option<Value>,
+}
+
+impl ToolCall {
+    pub fn new(name: impl Into<String>, arguments: Value) -> Self {
+        Self {
+            id: local_id(),
+            name: name.into(),
+            arguments,
+            extra: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolResult {
+    pub call_id: String,
+    pub name: String,
+    pub content: String,
+    pub is_error: bool,
+}
+
+/// Why the model stopped writing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FinishReason {
+    Stop,
+    /// The output token limit or the context window was reached.
+    Length,
+    ToolCalls,
+    ContentFilter,
+    Other,
+}
+
+impl FinishReason {
+    pub fn parse(reason: &str) -> Self {
+        match reason.to_ascii_lowercase().as_str() {
+            "stop" | "end_turn" | "stop_sequence" => Self::Stop,
+            "length"
+            | "max_tokens"
+            | "max_output_tokens"
+            | "model_length"
+            | "model_context_window_exceeded" => Self::Length,
+            "tool_calls" | "tool_use" | "function_call" => Self::ToolCalls,
+            "content_filter" | "safety" | "recitation" | "refusal" | "blocklist"
+            | "prohibited_content" => Self::ContentFilter,
+            _ => Self::Other,
+        }
+    }
+
+    /// Endpoints and gateways spell the field three ways.
+    fn read(value: &Value) -> Option<Self> {
+        ["finish_reason", "stop_reason", "finishReason"]
+            .iter()
+            .find_map(|key| value[*key].as_str())
+            .filter(|reason| !reason.is_empty())
+            .map(Self::parse)
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ChatResponse {
     pub text: String,
     pub tool_calls: Vec<ToolCall>,
+    /// Every prompt token, cached or not.
     pub input_tokens: u64,
     pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub finish_reason: Option<FinishReason>,
+    /// See [`Message::native`].
+    pub native: Option<Value>,
+}
+
+impl ChatResponse {
     /// The reply stopped because it reached the output token limit.
-    pub truncated: bool,
+    pub fn truncated(&self) -> bool {
+        self.finish_reason == Some(FinishReason::Length)
+    }
+
+    /// Nothing usable came back, and not because of the output limit.
+    pub fn is_empty(&self) -> bool {
+        self.text.trim().is_empty() && self.tool_calls.is_empty() && !self.truncated()
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -71,9 +178,16 @@ pub enum ProviderError {
     #[error("could not reach the endpoint: {0}")]
     Network(String),
     #[error("HTTP {status}: {message}")]
-    Status { status: u16, message: String },
+    Status {
+        status: u16,
+        message: String,
+        /// Seconds the endpoint asked to wait.
+        retry_after: Option<u64>,
+    },
     #[error("unexpected response: {0}")]
     Protocol(String),
+    #[error("the model sent an empty reply")]
+    Empty,
 }
 
 /// Receives streamed text as it arrives.
@@ -104,6 +218,8 @@ const TOTAL_TIMEOUT: Duration = Duration::from_secs(900);
 pub struct HttpProvider {
     kind: ProviderKind,
     max_completion_tokens: bool,
+    effort_style: Option<EffortStyle>,
+    prompt_cache: Option<PromptCache>,
     pub(crate) base_url: String,
     pub(crate) key: Option<Secret>,
     pub(crate) client: reqwest::Client,
@@ -116,6 +232,173 @@ fn install_crypto() {
     let provider = rustls::crypto::ring::default_provider();
     // Fails only when a provider is already installed, which is fine.
     let _ = provider.install_default();
+}
+
+fn ephemeral() -> Value {
+    json!({"type": "ephemeral"})
+}
+
+/// Puts a breakpoint on the last block that can carry one, turning plain text
+/// content into a block first.
+fn mark_block(message: &mut Value) {
+    let content = &mut message["content"];
+    if let Some(text) = content.as_str() {
+        if text.is_empty() {
+            return;
+        }
+        *content = json!([{"type": "text", "text": text}]);
+    }
+    if let Some(block) = content.as_array_mut().and_then(|blocks| {
+        blocks
+            .iter_mut()
+            .rev()
+            .find(|b| !matches!(b["type"].as_str(), Some("thinking" | "redacted_thinking")))
+    }) {
+        block["cache_control"] = ephemeral();
+    }
+}
+
+fn openai_message(message: &Message, out: &mut Vec<Value>) {
+    if message.from_model {
+        let mut value = json!({"role": "assistant", "content": message.content});
+        if !message.tool_calls.is_empty() {
+            if message.content.is_empty() {
+                value["content"] = Value::Null;
+            }
+            value["tool_calls"] = message
+                .tool_calls
+                .iter()
+                .map(|call| {
+                    let mut value = json!({"id": call.id, "type": "function", "function": {
+                        "name": call.name, "arguments": call.arguments.to_string(),
+                    }});
+                    if let Some(extra) = &call.extra {
+                        value["extra_content"] = extra.clone();
+                    }
+                    value
+                })
+                .collect();
+        }
+        if let Some(details) = message
+            .native
+            .as_ref()
+            .and_then(|n| n.get("reasoning_details"))
+        {
+            value["reasoning_details"] = details.clone();
+        }
+        out.push(value);
+        return;
+    }
+    for result in &message.tool_results {
+        out.push(
+            json!({"role": "tool", "tool_call_id": result.call_id, "content": result.content}),
+        );
+    }
+    if message.content.is_empty() && message.images.is_empty() && !message.tool_results.is_empty() {
+        return;
+    }
+    let content = if message.images.is_empty() {
+        json!(message.content)
+    } else {
+        let mut parts = vec![json!({"type": "text", "text": message.content})];
+        parts.extend(
+            message
+                .images
+                .iter()
+                .map(|url| json!({"type": "image_url", "image_url": {"url": url}})),
+        );
+        json!(parts)
+    };
+    out.push(json!({"role": "user", "content": content}));
+}
+
+fn anthropic_message(message: &Message) -> Value {
+    if message.from_model {
+        if let Some(blocks) = message.native.as_ref().filter(|n| n.is_array()) {
+            return json!({"role": "assistant", "content": blocks});
+        }
+        if message.tool_calls.is_empty() && !message.content.is_empty() {
+            return json!({"role": "assistant", "content": message.content});
+        }
+        let mut blocks = Vec::new();
+        if !message.content.is_empty() {
+            blocks.push(json!({"type": "text", "text": message.content}));
+        }
+        blocks.extend(message.tool_calls.iter().map(|call| {
+            json!({"type": "tool_use", "id": call.id, "name": call.name, "input": call.arguments})
+        }));
+        if blocks.is_empty() {
+            blocks.push(json!({"type": "text", "text": "(no reply)"}));
+        }
+        return json!({"role": "assistant", "content": blocks});
+    }
+    if message.images.is_empty() && message.tool_results.is_empty() {
+        return json!({"role": "user", "content": message.content});
+    }
+    let mut blocks: Vec<Value> = message
+        .tool_results
+        .iter()
+        .map(|r| {
+            json!({"type": "tool_result", "tool_use_id": r.call_id, "content": r.content,
+                   "is_error": r.is_error})
+        })
+        .collect();
+    blocks.extend(
+        message
+            .images
+            .iter()
+            .filter_map(|url| data_parts(url))
+            .map(|(mime, data)| {
+                json!({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
+            }),
+    );
+    if !message.content.is_empty() {
+        blocks.push(json!({"type": "text", "text": message.content}));
+    }
+    json!({"role": "user", "content": blocks})
+}
+
+fn gemini_parts(message: &Message) -> Vec<Value> {
+    if message.from_model {
+        if let Some(parts) = message.native.as_ref().and_then(Value::as_array) {
+            return parts.clone();
+        }
+        let mut parts = Vec::new();
+        if !message.content.is_empty() || message.tool_calls.is_empty() {
+            parts.push(json!({"text": message.content}));
+        }
+        parts.extend(
+            message
+                .tool_calls
+                .iter()
+                .map(|c| json!({"functionCall": {"name": c.name, "args": c.arguments}})),
+        );
+        return parts;
+    }
+    let mut parts: Vec<Value> = message
+        .tool_results
+        .iter()
+        .map(|r| {
+            let key = if r.is_error { "error" } else { "output" };
+            let mut response =
+                json!({"name": r.name, "response": Map::from_iter([(key.into(), json!(r.content))])});
+            if !r.call_id.starts_with(LOCAL_ID) {
+                response["id"] = json!(r.call_id);
+            }
+            json!({"functionResponse": response})
+        })
+        .collect();
+    if !message.content.is_empty() || message.tool_results.is_empty() {
+        parts.push(json!({"text": message.content}));
+    }
+    parts.extend(
+        message
+            .images
+            .iter()
+            .filter_map(|url| data_parts(url))
+            .map(|(mime, data)| json!({"inline_data": {"mime_type": mime, "data": data}})),
+    );
+    parts
 }
 
 impl HttpProvider {
@@ -132,6 +415,8 @@ impl HttpProvider {
         Ok(Self {
             kind: config.kind,
             max_completion_tokens: config.max_completion_tokens == Some(true),
+            effort_style: config.effort_style,
+            prompt_cache: config.prompt_cache,
             base_url: config.base_url.trim_end_matches('/').to_string(),
             key,
             client,
@@ -162,6 +447,11 @@ impl HttpProvider {
         if status.is_success() {
             return Ok(response);
         }
+        let retry_after = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse().ok());
         let mut message = response.text().await.unwrap_or_default();
         if let Some(key) = &self.key
             && !key.expose().is_empty()
@@ -172,29 +462,41 @@ impl HttpProvider {
         Err(ProviderError::Status {
             status: status.as_u16(),
             message,
+            retry_after,
         })
     }
 
+    /// Indexes of the messages that end a cacheable prefix.
+    fn breakpoints(request: &ChatRequest) -> Vec<usize> {
+        let mut marks: Vec<usize> = request.stable_prefix.into_iter().collect();
+        if let Some(last) = request.messages.len().checked_sub(1)
+            && !marks.contains(&last)
+        {
+            marks.push(last);
+        }
+        marks
+    }
+
     fn body(&self, request: &ChatRequest) -> (String, Value) {
-        let role = |m: &Message, assistant: &'static str| {
-            if m.from_model { assistant } else { "user" }
-        };
+        let cache = self.prompt_cache.filter(|_| request.cache);
+        let marks = Self::breakpoints(request);
         match self.kind {
             ProviderKind::OpenaiCompatible => {
                 let mut all = vec![json!({"role": "system", "content": request.system})];
-                all.extend(request.messages.iter().map(|m| {
-                    let content =
-                        if m.images.is_empty() {
-                            json!(m.content)
-                        } else {
-                            let mut parts = vec![json!({"type": "text", "text": m.content})];
-                            parts.extend(m.images.iter().map(
-                                |url| json!({"type": "image_url", "image_url": {"url": url}}),
-                            ));
-                            json!(parts)
-                        };
-                    json!({"role": role(m, "assistant"), "content": content})
-                }));
+                let mut ends = Vec::new();
+                for message in &request.messages {
+                    openai_message(message, &mut all);
+                    ends.push(all.len() - 1);
+                }
+                if let Some(style) = cache {
+                    let targets = std::iter::once(0).chain(marks.iter().map(|i| ends[*i]));
+                    for index in targets {
+                        match style {
+                            PromptCache::ContentBlock => mark_block(&mut all[index]),
+                            PromptCache::Message => all[index]["cache_control"] = ephemeral(),
+                        }
+                    }
+                }
                 let mut body = json!({
                     "model": request.model,
                     "messages": all,
@@ -220,33 +522,22 @@ impl HttpProvider {
                         })
                         .collect();
                 }
+                self.add_effort(request, &mut body);
                 (format!("{}/chat/completions", self.base_url), body)
             }
             ProviderKind::Anthropic => {
-                let all: Vec<_> = request
-                    .messages
-                    .iter()
-                    .map(|m| {
-                        let content = if m.images.is_empty() {
-                            json!(m.content)
-                        } else {
-                            let mut parts: Vec<Value> = m
-                                .images
-                                .iter()
-                                .filter_map(|url| data_parts(url))
-                                .map(|(mime, data)| {
-                                    json!({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
-                                })
-                                .collect();
-                            parts.push(json!({"type": "text", "text": m.content}));
-                            json!(parts)
-                        };
-                        json!({"role": role(m, "assistant"), "content": content})
-                    })
-                    .collect();
+                let mut all: Vec<Value> = request.messages.iter().map(anthropic_message).collect();
+                let mut system = json!(request.system);
+                if cache.is_some() {
+                    for index in &marks {
+                        mark_block(&mut all[*index]);
+                    }
+                    system = json!([{"type": "text", "text": request.system,
+                                     "cache_control": ephemeral()}]);
+                }
                 let mut body = json!({
                     "model": request.model,
-                    "system": request.system,
+                    "system": system,
                     "messages": all,
                     "max_tokens": request.max_tokens,
                     "stream": true,
@@ -265,20 +556,23 @@ impl HttpProvider {
                         })
                         .collect();
                 }
+                self.add_effort(request, &mut body);
                 (format!("{}/messages", self.base_url), body)
             }
             ProviderKind::Gemini => {
-                let all: Vec<_> = request
-                    .messages
-                    .iter()
-                    .map(|m| {
-                        let mut parts = vec![json!({"text": m.content})];
-                        parts.extend(m.images.iter().filter_map(|url| data_parts(url)).map(
-                            |(mime, data)| json!({"inline_data": {"mime_type": mime, "data": data}}),
-                        ));
-                        json!({"role": role(m, "model"), "parts": parts})
-                    })
-                    .collect();
+                let mut all: Vec<Value> = Vec::new();
+                for message in &request.messages {
+                    let role = if message.from_model { "model" } else { "user" };
+                    let parts = gemini_parts(message);
+                    match all.last_mut() {
+                        Some(last) if last["role"] == role => {
+                            if let Some(existing) = last["parts"].as_array_mut() {
+                                existing.extend(parts);
+                            }
+                        }
+                        _ => all.push(json!({"role": role, "parts": parts})),
+                    }
+                }
                 let mut body = json!({
                     "systemInstruction": {"parts": [{"text": request.system}]},
                     "contents": all,
@@ -299,6 +593,7 @@ impl HttpProvider {
                         .collect();
                     body["tools"] = json!([{"functionDeclarations": declarations}]);
                 }
+                self.add_effort(request, &mut body);
                 let url = format!(
                     "{}/models/{}:streamGenerateContent?alt=sse",
                     self.base_url, request.model
@@ -307,16 +602,118 @@ impl HttpProvider {
             }
         }
     }
+
+    fn add_effort(&self, request: &ChatRequest, body: &mut Value) {
+        let (Some(style), Some(effort)) = (self.effort_style, request.effort.as_deref()) else {
+            return;
+        };
+        // `max` is spelled `xhigh` outside the Anthropic-shaped fields.
+        let capped = if effort == "max" { "xhigh" } else { effort };
+        match style {
+            EffortStyle::OutputConfig => body["output_config"] = json!({"effort": effort}),
+            EffortStyle::ReasoningEffort => body["reasoning_effort"] = capped.into(),
+            EffortStyle::ReasoningObject => body["reasoning"] = json!({"effort": effort}),
+            EffortStyle::ThinkingLevel => {
+                body["generationConfig"]["thinkingConfig"] = json!({"thinkingLevel": capped});
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct PartialCall {
+    id: String,
+    name: String,
+    arguments: String,
+    extra: Option<Value>,
 }
 
 /// Accumulates server-sent events from any of the wire formats.
 #[derive(Default)]
 struct Assembler {
     out: ChatResponse,
-    calls: BTreeMap<u64, (String, String)>,
+    calls: BTreeMap<u64, PartialCall>,
+    /// Anthropic content blocks, by index.
+    blocks: BTreeMap<u64, Value>,
+    /// Gemini parts in order.
+    parts: Vec<Value>,
+    /// OpenAI-compatible reasoning details, merged by index.
+    reasoning: Vec<Value>,
+    uncached_tokens: u64,
+}
+
+fn append(target: &mut Value, key: &str, part: &str) {
+    match target.get_mut(key) {
+        Some(Value::String(text)) => text.push_str(part),
+        _ => target[key] = part.into(),
+    }
+}
+
+/// Streams send one reasoning block in pieces that share an index and type.
+fn merge_reasoning(all: &mut Vec<Value>, piece: &Value) {
+    let same = |entry: &&mut Value| {
+        !piece["index"].is_null()
+            && entry["index"] == piece["index"]
+            && entry["type"] == piece["type"]
+    };
+    let Some(entry) = all.iter_mut().find(same) else {
+        all.push(piece.clone());
+        return;
+    };
+    let Some(fields) = piece.as_object() else {
+        return;
+    };
+    for (key, value) in fields {
+        match (key.as_str(), value.as_str()) {
+            ("text" | "summary" | "data", Some(part)) => append(entry, key, part),
+            _ if !value.is_null() => entry[key.as_str()] = value.clone(),
+            _ => {}
+        }
+    }
+}
+
+/// A stream error that the same request may well get past.
+fn stream_error(error: &Value) -> ProviderError {
+    let message = error["message"]
+        .as_str()
+        .unwrap_or("stream error")
+        .to_string();
+    let status = match error["type"].as_str() {
+        Some("overloaded_error") => Some(529),
+        Some("rate_limit_error") => Some(429),
+        Some("api_error") => Some(500),
+        _ => error["code"]
+            .as_u64()
+            .and_then(|c| u16::try_from(c).ok())
+            .filter(|c| (400..600).contains(c)),
+    };
+    match status {
+        Some(status) => ProviderError::Status {
+            status,
+            message: message.chars().take(300).collect(),
+            retry_after: None,
+        },
+        None => ProviderError::Protocol(message),
+    }
 }
 
 impl Assembler {
+    fn finished(&mut self, reason: Option<FinishReason>) {
+        // A later "stop" must not hide that the limit was reached.
+        if let Some(reason) = reason
+            && self.out.finish_reason != Some(FinishReason::Length)
+        {
+            self.out.finish_reason = Some(reason);
+        }
+    }
+
+    fn text(&mut self, text: &str, on_delta: DeltaSink<'_>) {
+        if !text.is_empty() {
+            self.out.text.push_str(text);
+            on_delta(text);
+        }
+    }
+
     fn event(
         &mut self,
         kind: ProviderKind,
@@ -324,119 +721,244 @@ impl Assembler {
         on_delta: DeltaSink<'_>,
     ) -> Result<(), ProviderError> {
         if let Some(error) = data.get("error").filter(|e| !e.is_null()) {
-            let message = error["message"].as_str().unwrap_or("stream error");
-            return Err(ProviderError::Protocol(message.to_string()));
+            return Err(stream_error(error));
         }
-        let text = |t: &str, out: &mut ChatResponse| {
-            if !t.is_empty() {
-                out.text.push_str(t);
-                on_delta(t);
-            }
-        };
         match kind {
-            ProviderKind::OpenaiCompatible => {
-                let delta = &data["choices"][0]["delta"];
-                if let Some(t) = delta["content"].as_str() {
-                    text(t, &mut self.out);
-                }
-                for call in delta["tool_calls"].as_array().into_iter().flatten() {
-                    let slot = self
-                        .calls
-                        .entry(call["index"].as_u64().unwrap_or(0))
-                        .or_default();
-                    slot.0
-                        .push_str(call["function"]["name"].as_str().unwrap_or_default());
-                    slot.1
-                        .push_str(call["function"]["arguments"].as_str().unwrap_or_default());
-                }
-                if data["choices"][0]["finish_reason"] == "length" {
-                    self.out.truncated = true;
-                }
-                if let Some(n) = data["usage"]["prompt_tokens"].as_u64() {
-                    self.out.input_tokens = n;
-                }
-                if let Some(n) = data["usage"]["completion_tokens"].as_u64() {
-                    self.out.output_tokens = n;
-                }
-            }
-            ProviderKind::Anthropic => {
-                let index = data["index"].as_u64().unwrap_or(0);
-                match data["type"].as_str().unwrap_or_default() {
-                    "message_start" => {
-                        if let Some(n) = data["message"]["usage"]["input_tokens"].as_u64() {
-                            self.out.input_tokens = n;
-                        }
-                    }
-                    "content_block_start" if data["content_block"]["type"] == "tool_use" => {
-                        let name = data["content_block"]["name"].as_str().unwrap_or_default();
-                        self.calls.insert(index, (name.to_string(), String::new()));
-                    }
-                    "content_block_delta" => {
-                        if let Some(t) = data["delta"]["text"].as_str() {
-                            text(t, &mut self.out);
-                        }
-                        if let Some(part) = data["delta"]["partial_json"].as_str()
-                            && let Some(slot) = self.calls.get_mut(&index)
-                        {
-                            slot.1.push_str(part);
-                        }
-                    }
-                    "message_delta" => {
-                        if data["delta"]["stop_reason"] == "max_tokens" {
-                            self.out.truncated = true;
-                        }
-                        if let Some(n) = data["usage"]["output_tokens"].as_u64() {
-                            self.out.output_tokens = n;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            ProviderKind::Gemini => {
-                for part in data["candidates"][0]["content"]["parts"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                {
-                    if let Some(t) = part["text"].as_str() {
-                        text(t, &mut self.out);
-                    }
-                    if let Some(name) = part["functionCall"]["name"].as_str() {
-                        self.out.tool_calls.push(ToolCall {
-                            name: name.to_string(),
-                            arguments: part["functionCall"]["args"].clone(),
-                        });
-                    }
-                }
-                if data["candidates"][0]["finishReason"] == "MAX_TOKENS" {
-                    self.out.truncated = true;
-                }
-                if let Some(n) = data["usageMetadata"]["promptTokenCount"].as_u64() {
-                    self.out.input_tokens = n;
-                }
-                if let Some(n) = data["usageMetadata"]["candidatesTokenCount"].as_u64() {
-                    self.out.output_tokens = n;
-                }
-            }
+            ProviderKind::OpenaiCompatible => self.openai(data, on_delta),
+            ProviderKind::Anthropic => self.anthropic(data, on_delta),
+            ProviderKind::Gemini => self.gemini(data, on_delta),
         }
         Ok(())
     }
 
-    fn finish(mut self) -> Result<ChatResponse, ProviderError> {
-        for (name, arguments) in self.calls.into_values() {
-            let arguments = if arguments.trim().is_empty() {
+    fn openai(&mut self, data: &Value, on_delta: DeltaSink<'_>) {
+        let choice = &data["choices"][0];
+        let delta = &choice["delta"];
+        if let Some(t) = delta["content"].as_str() {
+            self.text(t, on_delta);
+        }
+        for call in delta["tool_calls"].as_array().into_iter().flatten() {
+            let slot = self
+                .calls
+                .entry(call["index"].as_u64().unwrap_or(0))
+                .or_default();
+            if let Some(id) = call["id"].as_str().filter(|id| !id.is_empty()) {
+                slot.id = id.to_string();
+            }
+            slot.name
+                .push_str(call["function"]["name"].as_str().unwrap_or_default());
+            slot.arguments
+                .push_str(call["function"]["arguments"].as_str().unwrap_or_default());
+            if let Some(extra) = call.get("extra_content").filter(|e| !e.is_null()) {
+                slot.extra = Some(extra.clone());
+            }
+        }
+        for piece in delta["reasoning_details"].as_array().into_iter().flatten() {
+            merge_reasoning(&mut self.reasoning, piece);
+        }
+        self.finished(FinishReason::read(choice));
+        let usage = &data["usage"];
+        if let Some(n) = usage["prompt_tokens"].as_u64() {
+            self.out.input_tokens = n;
+        }
+        if let Some(n) = usage["completion_tokens"].as_u64() {
+            self.out.output_tokens = n;
+        }
+        if let Some(n) = usage["prompt_tokens_details"]["cached_tokens"].as_u64() {
+            self.out.cache_read_tokens = n;
+        }
+        if let Some(n) = usage["prompt_tokens_details"]["cache_write_tokens"].as_u64() {
+            self.out.cache_write_tokens = n;
+        }
+    }
+
+    fn anthropic_usage(&mut self, usage: &Value) {
+        if let Some(n) = usage["input_tokens"].as_u64() {
+            self.uncached_tokens = n;
+        }
+        if let Some(n) = usage["cache_read_input_tokens"].as_u64() {
+            self.out.cache_read_tokens = n;
+        }
+        if let Some(n) = usage["cache_creation_input_tokens"].as_u64() {
+            self.out.cache_write_tokens = n;
+        }
+        if let Some(n) = usage["output_tokens"].as_u64() {
+            self.out.output_tokens = n;
+        }
+    }
+
+    fn anthropic(&mut self, data: &Value, on_delta: DeltaSink<'_>) {
+        let index = data["index"].as_u64().unwrap_or(0);
+        match data["type"].as_str().unwrap_or_default() {
+            "message_start" => {
+                let message = &data["message"];
+                self.anthropic_usage(&message["usage"]);
+                self.finished(FinishReason::read(message));
+            }
+            "content_block_start" => {
+                let block = data["content_block"].clone();
+                if block["type"] == "tool_use" {
+                    self.calls.insert(
+                        index,
+                        PartialCall {
+                            id: block["id"].as_str().unwrap_or_default().to_string(),
+                            name: block["name"].as_str().unwrap_or_default().to_string(),
+                            ..PartialCall::default()
+                        },
+                    );
+                }
+                if let Some(t) = block["text"].as_str() {
+                    self.text(t, on_delta);
+                }
+                self.blocks.insert(index, block);
+            }
+            "content_block_delta" => {
+                let delta = &data["delta"];
+                if let Some(t) = delta["text"].as_str() {
+                    self.text(t, on_delta);
+                }
+                for key in ["text", "thinking", "signature"] {
+                    if let Some(part) = delta[key].as_str() {
+                        let block = self
+                            .blocks
+                            .entry(index)
+                            .or_insert_with(|| json!({"type": "text"}));
+                        append(block, key, part);
+                    }
+                }
+                if let Some(part) = delta["partial_json"].as_str()
+                    && let Some(slot) = self.calls.get_mut(&index)
+                {
+                    slot.arguments.push_str(part);
+                }
+            }
+            "message_delta" => {
+                self.finished(FinishReason::read(&data["delta"]));
+                self.anthropic_usage(&data["usage"]);
+            }
+            _ => {}
+        }
+    }
+
+    fn gemini(&mut self, data: &Value, on_delta: DeltaSink<'_>) {
+        let candidate = &data["candidates"][0];
+        for part in candidate["content"]["parts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            if let Some(t) = part["text"].as_str()
+                && part["thought"] != true
+            {
+                self.text(t, on_delta);
+            }
+            let mut part = part.clone();
+            if let Some(name) = part["functionCall"]["name"].as_str() {
+                let id = part["functionCall"]["id"]
+                    .as_str()
+                    .map_or_else(local_id, str::to_string);
+                self.out.tool_calls.push(ToolCall {
+                    id,
+                    name: name.to_string(),
+                    arguments: part["functionCall"]["args"].clone(),
+                    extra: None,
+                });
+            }
+            let plain = |p: &Value| {
+                p.as_object()
+                    .is_some_and(|o| o.len() == 1 && o.contains_key("text"))
+            };
+            match self.parts.last_mut() {
+                Some(last) if plain(last) && plain(&part) => {
+                    if let Some(Value::String(text)) = part.get_mut("text").map(Value::take) {
+                        append(last, "text", &text);
+                    }
+                }
+                _ => self.parts.push(part),
+            }
+        }
+        self.finished(FinishReason::read(candidate));
+        let usage = &data["usageMetadata"];
+        if let Some(n) = usage["promptTokenCount"].as_u64() {
+            self.out.input_tokens = n;
+        }
+        if let Some(n) = usage["candidatesTokenCount"].as_u64() {
+            self.out.output_tokens = n;
+        }
+        if let Some(n) = usage["cachedContentTokenCount"].as_u64() {
+            self.out.cache_read_tokens = n;
+        }
+    }
+
+    fn finish(mut self, kind: ProviderKind) -> Result<ChatResponse, ProviderError> {
+        let truncated = self.out.truncated();
+        for (index, call) in self.calls {
+            let arguments = if call.arguments.trim().is_empty() {
                 json!({})
             } else {
-                match serde_json::from_str(&arguments) {
+                match serde_json::from_str(&call.arguments) {
                     Ok(arguments) => arguments,
                     // The limit cut this call off part way through.
-                    Err(_) if self.out.truncated => continue,
+                    Err(_) if truncated => {
+                        self.blocks.remove(&index);
+                        continue;
+                    }
                     Err(e) => {
                         return Err(ProviderError::Protocol(format!("tool arguments: {e}")));
                     }
                 }
             };
-            self.out.tool_calls.push(ToolCall { name, arguments });
+            let id = if call.id.is_empty() {
+                local_id()
+            } else {
+                call.id
+            };
+            if let Some(block) = self.blocks.get_mut(&index) {
+                block["id"] = json!(id);
+                block["input"] = arguments.clone();
+            }
+            self.out.tool_calls.push(ToolCall {
+                id,
+                name: call.name,
+                arguments,
+                extra: call.extra,
+            });
+        }
+        match kind {
+            ProviderKind::Anthropic => {
+                self.out.input_tokens =
+                    self.uncached_tokens + self.out.cache_read_tokens + self.out.cache_write_tokens;
+                let blocks: Vec<Value> = self
+                    .blocks
+                    .into_values()
+                    .filter(|b| match b["type"].as_str() {
+                        Some("text") => b["text"].as_str().is_some_and(|t| !t.is_empty()),
+                        Some("thinking") => b["signature"].as_str().is_some_and(|s| !s.is_empty()),
+                        _ => true,
+                    })
+                    .collect();
+                // Only reasoning needs the blocks back exactly as they came.
+                if blocks
+                    .iter()
+                    .any(|b| b["type"].as_str().is_some_and(|t| t.ends_with("thinking")))
+                {
+                    self.out.native = Some(Value::Array(blocks));
+                }
+            }
+            ProviderKind::Gemini => {
+                if self
+                    .parts
+                    .iter()
+                    .any(|p| !p["thoughtSignature"].is_null() || p["thought"] == true)
+                {
+                    self.out.native = Some(Value::Array(self.parts));
+                }
+            }
+            ProviderKind::OpenaiCompatible => {
+                if !self.reasoning.is_empty() {
+                    self.out.native = Some(json!({"reasoning_details": self.reasoning}));
+                }
+            }
         }
         Ok(self.out)
     }
@@ -499,7 +1021,7 @@ impl ModelProvider for HttpProvider {
                 break;
             }
         }
-        assembler.finish()
+        assembler.finish(self.kind)
     }
 
     async fn ping(&self) -> Result<String, ProviderError> {

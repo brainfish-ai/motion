@@ -35,6 +35,7 @@ fn main() {
             app.manage(session::Session::new(&config)?);
             app.manage(commands::Spend::default());
             app.manage(commands::Renders::default());
+            app.manage(commands::Running::default());
             app.manage(mcp::Mcp::default());
 
             let handle = app.handle().clone();
@@ -62,6 +63,8 @@ fn main() {
             commands::redo,
             commands::create_thread,
             commands::propose_turn,
+            commands::cancel_turn,
+            commands::steer_turn,
             commands::asset_preview,
             commands::apply_turn,
             commands::get_routing,

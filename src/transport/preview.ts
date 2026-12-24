@@ -141,6 +141,15 @@ export class PreviewTransport implements Transport {
     return this.studio.snapshot();
   }
 
+  // Preview turns finish at once, so there is never one to stop or steer.
+  async cancelTurn() {
+    return false;
+  }
+
+  async steerTurn() {
+    return false;
+  }
+
   async assetPreview(path: string) {
     const file = this.files.get(path);
     if (!file) return null;

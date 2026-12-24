@@ -116,6 +116,45 @@ describe("routing", () => {
     expect(migrated(3, 2)).toEqual([3, 2]);
   });
 
+  it("adds harness options to a version 6 routing without replacing choices", () => {
+    const old = defaultRouting();
+    old.version = 6;
+    delete (old as Partial<typeof old>).harness;
+    delete old.roles.planner.max_tokens_on_length;
+    old.roles.fast_coder.max_tokens = 2000;
+    delete old.roles.fast_coder.max_tokens_on_length;
+    delete providerOf(old, "vercel_gateway")!.effort_style;
+    providerOf(old, "openrouter")!.prompt_cache = "message";
+    const next = restore(old);
+    expect(next.version).toBe(7);
+    expect(next.harness).toEqual(defaultRouting().harness);
+    expect(next.roles.planner.max_tokens_on_length).toBe(64000);
+    expect(next.roles.fast_coder.max_tokens_on_length).toBeUndefined();
+    expect(providerOf(next, "vercel_gateway")!.effort_style).toBe("reasoning_object");
+    expect(providerOf(next, "openrouter")!.prompt_cache).toBe("message");
+  });
+
+  it("keeps harness values that were set and fills the rest", () => {
+    const saved = { ...defaultRouting(), harness: { history_turns: 3, retry: { max_retries: 1 } } };
+    const { harness } = restore(saved);
+    expect(harness.history_turns).toBe(3);
+    expect(harness.retry).toEqual({ ...defaultRouting().harness.retry, max_retries: 1 });
+    expect(harness.loop_guard).toEqual(defaultRouting().harness.loop_guard);
+  });
+
+  it("rejects harness limits that cannot work", () => {
+    const broken = (change: (r: ReturnType<typeof defaultRouting>) => void) => {
+      const routing = defaultRouting();
+      change(routing);
+      return validate(routing);
+    };
+    expect(broken((r) => (r.harness.compaction_ratio = 1.5))).toContain("compaction_ratio");
+    expect(broken((r) => (r.harness.token_ratio_range = [2, 3]))).toContain("token_ratio_range");
+    expect(broken((r) => (r.harness.notes.path = "../notes.md"))).toContain("project folder");
+    expect(broken((r) => (r.harness.loop_guard.window = 2))).toContain("loop guard");
+    expect(broken((r) => (r.roles.planner.history_turns = 0))).toContain("history turns");
+  });
+
   it("keeps shipped-only sections out of the saved routing", () => {
     expect(Object.keys(defaultRouting())).not.toEqual(expect.arrayContaining(["presets"]));
     expect(Object.keys(defaultRouting())).not.toContain("superseded_turn_cap_usd");

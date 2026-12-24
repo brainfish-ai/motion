@@ -132,15 +132,29 @@ fn calls(list: &[(&str, Value)]) -> (String, String) {
     sse(json!({ "tool_calls": tool_calls }))
 }
 
-/// The `assets/` paths the follow-up message reports, in order.
+/// The text of a message, whether it was sent as a string or as blocks.
+fn text_of(message: &Value) -> String {
+    match &message["content"] {
+        Value::String(text) => text.clone(),
+        Value::Array(parts) => parts.iter().filter_map(|p| p["text"].as_str()).collect(),
+        _ => String::new(),
+    }
+}
+
+/// The `assets/` paths the image tool results report, in order.
 fn saved_paths(body: &Value) -> Vec<String> {
-    let last = body["messages"].as_array().unwrap().last().unwrap()["content"]
-        .as_str()
+    body["messages"]
+        .as_array()
         .unwrap()
-        .to_string();
-    last.split('`')
-        .filter(|part| part.starts_with("assets/"))
-        .map(str::to_string)
+        .iter()
+        .filter(|m| m["role"] == "tool")
+        .flat_map(|m| {
+            text_of(m)
+                .split('`')
+                .filter(|part| part.starts_with("assets/"))
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
         .collect()
 }
 
@@ -282,8 +296,9 @@ async fn authors_an_ad_with(gateway: &str) {
         .map(|t| t["function"]["name"].as_str().unwrap())
         .collect();
     assert_eq!(tools, ["apply_scene_ops", "generate_asset"]);
-    let system = chats[0]["messages"][0]["content"].as_str().unwrap();
-    assert!(system.contains("AddObject") && system.contains("\"lights\""));
+    let messages = chats[0]["messages"].as_array().unwrap();
+    assert!(text_of(&messages[0]).contains("AddObject"));
+    assert!(text_of(messages.last().unwrap()).contains("\"lights\""));
     assert!(server.head(0).starts_with("POST /v1/chat/completions"));
     assert!(
         server
@@ -307,6 +322,7 @@ async fn authors_an_ad_with(gateway: &str) {
         verify_source: "test".into(),
         cost_usd: proposal.cost_usd,
         assets: proposal.assets,
+        memory: proposal.memory,
     });
     assert_eq!(turn.status, TurnStatus::Applied, "{}", turn.reply);
     let material = studio.store().material("label").unwrap();
@@ -419,10 +435,15 @@ async fn earlier_turns_and_the_scene_are_sent_with_a_new_prompt() {
         .map(|m| m["role"].as_str().unwrap())
         .collect();
     assert_eq!(roles, ["system", "user", "assistant", "user"]);
-    assert_eq!(messages[1]["content"], "add a can");
-    let earlier = messages[2]["content"].as_str().unwrap();
+    assert_eq!(text_of(&messages[1]), "add a can");
+    let earlier = text_of(&messages[2]);
     assert!(earlier.contains("Added a can.") && earlier.contains("Add can"));
-    let system = messages[0]["content"].as_str().unwrap();
+    assert!(!text_of(&messages[0]).contains("Scene snapshot"));
+    let asked = text_of(&messages[3]);
+    assert!(
+        asked.starts_with("warm it up\n\nScene snapshot:"),
+        "{asked}"
+    );
     for part in [
         "\"id\":\"can\"",
         "\"type\":\"cylinder\"",
@@ -430,7 +451,7 @@ async fn earlier_turns_and_the_scene_are_sent_with_a_new_prompt() {
         "\"frames\":144",
         "assets/sky-dusk.png",
     ] {
-        assert!(system.contains(part), "{part}");
+        assert!(asked.contains(part), "{part}");
     }
 }
 
@@ -526,7 +547,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 6);
+    assert_eq!(shipped.version, 7);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -561,7 +582,7 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 6);
+    assert_eq!(migrated.version, 7);
     assert_eq!(migrated.budgets, shipped.budgets);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");
@@ -715,6 +736,11 @@ async fn a_cut_off_reply_is_retried_with_a_request_for_a_smaller_batch() {
     .await;
     let (mut routing, store) = only("vercel_gateway", &server.url);
     with_budget(&mut routing, 5.0);
+    routing
+        .roles
+        .get_mut(&Role::Planner)
+        .unwrap()
+        .max_tokens_on_length = None;
 
     let proposal = plan(&routing, &store).await.unwrap();
 
@@ -757,7 +783,16 @@ async fn a_cut_off_reply_says_why_instead_of_blaming_the_tool_or_the_budget() {
     let error = plan(&routing, &store).await.unwrap_err().to_string();
 
     assert!(error.contains("Raise `max_tokens`"), "{error}");
-    assert_eq!(server.chats().len(), 4, "the first try and three retries");
+    let sent: Vec<u64> = server
+        .chats()
+        .iter()
+        .map(|c| c["max_tokens"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        sent,
+        [32_000, 64_000, 32_000, 32_000, 32_000],
+        "the first try, one larger retry and three smaller batches"
+    );
 }
 
 /// The output sizes of a live two-step build, at the shipped price and budgets.

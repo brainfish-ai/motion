@@ -14,6 +14,11 @@ export interface ImageApi {
   omit_temperature?: boolean;
 }
 
+/** The request field an endpoint takes reasoning effort in. */
+export type EffortStyle = "output_config" | "reasoning_effort" | "reasoning_object" | "thinking_level";
+/** Where an endpoint takes prompt cache breakpoints. */
+export type PromptCache = "content_block" | "message";
+
 export interface ProviderConfig {
   id: string;
   label: string;
@@ -28,6 +33,10 @@ export interface ProviderConfig {
   key_check_path?: string;
   /** Chat requests send `max_completion_tokens` and no `temperature`. */
   max_completion_tokens?: boolean;
+  /** Unset means no reasoning effort is sent. */
+  effort_style?: EffortStyle;
+  /** Unset means no cache breakpoints are sent. */
+  prompt_cache?: PromptCache;
 }
 
 export interface ModelRef {
@@ -42,11 +51,37 @@ export interface RoleConfig extends ModelRef {
   max_tokens: number;
   /** When set, a request may ask for fewer output tokens to fit the turn budget, but not fewer than this. */
   max_tokens_floor?: number;
+  /** The output cap for one retry of a step whose reply reached `max_tokens`. */
+  max_tokens_on_length?: number;
   context_window: number;
+  /** Prompt tokens to stay under. Unset means `context_window` times the compaction ratio. */
+  context_budget_tokens?: number;
+  /** Earlier turns sent in full. Unset means the harness value. */
+  history_turns?: number;
   turn_budget_usd: number;
   verify_retry: boolean;
   max_retries: number;
   effort: string;
+}
+
+/** Limits of the agent loop and of what it sends. */
+export interface Harness {
+  history_turns: number;
+  compaction_ratio: number;
+  /** How far reported prompt usage may move the token estimate, down and up. */
+  token_ratio_range: number[];
+  cache_write_premium: number;
+  inspect_max_chars: number;
+  retry: { max_retries: number; base_delay_ms: number; max_delay_ms: number };
+  loop_guard: { window: number; max_cycle: number; warn_repeats: number; stop_repeats: number };
+  notes: { path: string; max_lines: number; max_bytes: number };
+  ledger: {
+    max_asks: number;
+    max_findings: number;
+    max_line_chars: number;
+    continuations: string[];
+    constraint_markers: string[];
+  };
 }
 
 export interface Routing {
@@ -58,10 +93,13 @@ export interface Routing {
   model_labels: Record<string, string>;
   /** Models that reject `temperature`, so chat requests leave it out. */
   models_without_temperature: string[];
+  /** Models that reject a reasoning effort, so requests leave it out. */
+  models_without_effort: string[];
   /** `width:height` shapes the image models accept. */
   image_aspect_ratios: string[];
   roles: Record<Role, RoleConfig>;
   budgets: { turn_cap_usd: number; session_cap_usd: number };
+  harness: Harness;
   permissions: { network_tools: boolean; shell_tools: boolean; mcp_http: boolean };
 }
 
@@ -164,8 +202,47 @@ export function validate(routing: Routing): string | null {
       return `${role}: turn budget must be zero or more`;
     }
     if (config.max_retries > 5) return `${role}: at most 5 retries`;
+    if (config.context_budget_tokens === 0 || config.history_turns === 0) {
+      return `${role}: the context budget and history turns must be above zero`;
+    }
   }
-  return null;
+  return validateHarness(routing.harness);
+}
+
+/** Whether `path` is relative and never climbs out of the folder it is joined to. */
+const isInside = (path: string) =>
+  path !== "" &&
+  !path.includes("\\") &&
+  !path.startsWith("/") &&
+  path.split("/").every((part, i) => part !== ".." && (part !== "." || i > 0));
+
+function validateHarness(h: Harness): string | null {
+  const { retry, loop_guard: guard, notes } = h;
+  const checks: [boolean, string][] = [
+    [h.history_turns >= 1, "history_turns must be at least 1"],
+    [h.compaction_ratio > 0 && h.compaction_ratio <= 1, "compaction_ratio must be above 0 and at most 1"],
+    [
+      h.token_ratio_range[0] > 0 && h.token_ratio_range[0] <= 1 && h.token_ratio_range[1] >= 1,
+      "token_ratio_range must run from above 0 and at most 1, to at least 1",
+    ],
+    [h.cache_write_premium >= 1, "cache_write_premium must be 1 or more"],
+    [retry.max_retries <= 10, "at most 10 same-model retries"],
+    [
+      retry.max_delay_ms <= 120_000 && retry.base_delay_ms <= retry.max_delay_ms,
+      "retry delays must be at most 120000 ms, base no more than max",
+    ],
+    [
+      guard.warn_repeats >= 2 && guard.stop_repeats >= guard.warn_repeats,
+      "loop guard: warn at 2 or more, stop at or after the warning",
+    ],
+    [
+      guard.max_cycle >= 1 && guard.window >= guard.stop_repeats && guard.window <= 1000,
+      "loop guard: the window must hold the stop count",
+    ],
+    [notes.max_lines > 0 && notes.max_bytes > 0, "notes caps must be above zero"],
+    [isInside(notes.path), "the notes path must stay inside the project folder"],
+  ];
+  return checks.find(([ok]) => !ok)?.[1] ?? null;
 }
 
 /** Mirrors `Routing::migrate`: updates an older saved routing without replacing the user's choices. */
@@ -178,6 +255,7 @@ export function migrate(saved: Routing): Routing {
   if (saved.version < 4) addSceneAuthoring(next, current);
   if (saved.version < 5) addReasoningHeadroom(next, current);
   if (saved.version < 6) raiseTurnBudget(next, current);
+  if (saved.version < 7) addHarnessOptions(next, current);
   next.version = current.version;
   return next;
 }
@@ -281,6 +359,35 @@ function raiseTurnBudget(next: Routing, current: Routing) {
   }
 }
 
+/**
+ * Version 7: effort and cache fields for shipped endpoints, and the longer retry cap for
+ * roles still on the shipped output cap.
+ */
+function addHarnessOptions(next: Routing, current: Routing) {
+  for (const provider of current.providers) {
+    const mine = providerOf(next, provider.id);
+    if (!mine || mine.base_url !== provider.base_url) continue;
+    if (provider.effort_style) mine.effort_style ??= provider.effort_style;
+    if (provider.prompt_cache) mine.prompt_cache ??= provider.prompt_cache;
+  }
+  for (const role of ROLES) {
+    const saved = next.roles[role];
+    const { max_tokens, max_tokens_on_length } = current.roles[role];
+    if (saved && max_tokens_on_length && saved.max_tokens === max_tokens) {
+      saved.max_tokens_on_length ??= max_tokens_on_length;
+    }
+  }
+}
+
+/** A saved section may set only some values. The rest stay as shipped. */
+function overlay<T>(base: T, over: unknown): T {
+  const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!plain(base) || !plain(over)) return (over === undefined ? base : over) as T;
+  const merged: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(over)) merged[key] = overlay(merged[key], value);
+  return merged as T;
+}
+
 /** Restores saved routing over the current defaults, dropping anything malformed. */
 export function restore(saved: unknown): Routing {
   const routing = defaultRouting();
@@ -294,6 +401,8 @@ export function restore(saved: unknown): Routing {
     models_without_temperature: Array.isArray(s.models_without_temperature)
       ? s.models_without_temperature
       : [],
+    models_without_effort: Array.isArray(s.models_without_effort) ? s.models_without_effort : [],
+    harness: overlay(routing.harness, s.harness),
     image_aspect_ratios: Array.isArray(s.image_aspect_ratios) ? s.image_aspect_ratios : [],
     active_preset: typeof s.active_preset === "string" ? s.active_preset : routing.active_preset,
     providers: Array.isArray(s.providers) ? s.providers : routing.providers,

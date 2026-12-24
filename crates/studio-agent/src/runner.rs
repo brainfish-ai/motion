@@ -2,25 +2,30 @@
 //! verify-and-retry.
 
 use crate::assets::{self, AssetPipeline, MAX_ASSETS_PER_TURN};
+use crate::control::TurnControl;
+use crate::loop_guard::{self, LoopGuard, Verdict};
+use crate::memory::{self, History};
+use crate::notes::{Notes, WriteMode};
 use crate::provider::{
-    ChatRequest, ChatResponse, DeltaSink, HttpProvider, Message, ModelProvider, ProviderError,
+    ChatRequest, ChatResponse, DeltaSink, HttpProvider, Message, ProviderError, ToolResult,
 };
-use crate::routing::{ModelRef, Role, Routing, ToolMode};
+use crate::retry::{self, Meter};
+use crate::routing::{LedgerConfig, ModelRef, Role, RoleConfig, Routing, ToolMode};
 use crate::secrets::{self, SecretStore};
 use crate::snapshot;
-use crate::tooling::{self, Parsed};
+use crate::tooling::{self, Parsed, SideCall};
 use async_trait::async_trait;
+use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use studio_cmd::verify::VerifyReport;
-use studio_cmd::{AssetStatus, AssetStep, Command, Studio};
+use studio_cmd::{AssetStatus, AssetStep, Command, Studio, Turn, TurnMemory};
 use studio_db::{Document, SceneStore};
 
 /// Model requests one turn may spend on tool calls, on top of retries.
 pub const MAX_STEPS: u32 = 8;
 /// Scene edits one turn may make across all its steps.
 pub const MAX_TURN_COMMANDS: usize = 200;
-/// Earlier exchanges sent with a new prompt.
-pub const HISTORY_TURNS: usize = 8;
 const REVIEW_SYSTEM: &str = "You review one rendered frame of a 3D studio scene against the \
                              request. Reply exactly PASS if it matches and reads as a clean \
                              product render. Otherwise list at most three concrete fixes.";
@@ -28,6 +33,15 @@ const REVIEW_SYSTEM: &str = "You review one rendered frame of a 3D studio scene 
 const CUT_OFF_RETRY: &str = "Your reply was cut off at the output token limit before any edit. \
                              Keep your reasoning short and send a smaller first batch of edits now; \
                              you can continue in later steps.";
+
+const CONTINUE: &str = "Now apply any scene edits the request still needs. If it is complete, \
+                        reply with a short summary and no tool calls.";
+
+const STOPPED: &str = "you stopped the turn";
+
+fn steer_message(steer: &String) -> Message {
+    Message::user(format!("While you were working, the user added: {steer}"))
+}
 
 /// Why a reply that reached the output limit produced nothing, and what would fix it.
 fn cut_off_message(mode: ToolMode, sent: u32, configured: u32) -> String {
@@ -57,22 +71,48 @@ pub trait FrameRenderer: Send + Sync {
     async fn render(&self, document: Document) -> Option<String>;
 }
 
-/// What the agent may see and try, without being able to change the project.
+/// What the agent may see and try. It cannot change the scene; only the
+/// project notes are written through it.
 #[async_trait]
 pub trait TurnHost: Send + Sync {
     fn main_script(&self) -> (String, String);
     fn scene_summary(&self) -> String;
+    /// Counts, ids and framing, for when the full snapshot does not fit.
+    fn compact_summary(&self) -> String {
+        self.scene_summary()
+    }
+    /// Details of parts of the scene, with `commands` applied.
+    fn inspect(&self, _commands: &[Command], _query: &Value, _max_chars: usize) -> String {
+        "Inspection is not available.".into()
+    }
+    /// Differs whenever the scene with `commands` applied differs.
+    fn fingerprint(&self, _commands: &[Command]) -> Option<String> {
+        None
+    }
     /// Applies the commands to a throwaway copy and runs the scene checks.
     fn preview(&self, commands: &[Command]) -> Result<VerifyReport, String>;
     /// Called for every billed response, including ones that end in an error.
     fn charge(&self, _usd: f64) {}
-    /// Earlier exchanges of this conversation, oldest first.
-    fn history(&self) -> Vec<Message> {
-        Vec::new()
+    /// Earlier turns of this conversation: the last `keep` in full, the rest
+    /// summarised.
+    fn history(&self, _keep: usize, _prompt: &str, _config: &LedgerConfig) -> History {
+        History::default()
+    }
+    /// Reported over estimated prompt tokens on the previous turn.
+    fn token_ratio(&self) -> Option<f64> {
+        None
     }
     /// What the session had already spent before this turn.
     fn session_spent(&self) -> f64 {
         0.0
+    }
+    /// How the caller cancels or steers this turn.
+    fn control(&self) -> TurnControl {
+        TurnControl::default()
+    }
+    /// The project's notes, when it can keep any.
+    fn notes(&self) -> Option<&Notes> {
+        None
     }
     /// A rendered frame with `commands` applied, or `None` where nothing can draw.
     async fn render(&self, _commands: &[Command]) -> Option<String> {
@@ -85,10 +125,12 @@ pub struct SceneHost {
     scripts: (String, String),
     selection: Option<String>,
     assets: Vec<String>,
-    history: Vec<Message>,
+    turns: Vec<Turn>,
     fork: SceneStore,
     session_spent: f64,
     renderer: Option<Arc<dyn FrameRenderer>>,
+    control: TurnControl,
+    notes: Option<Notes>,
     spent: Mutex<f64>,
 }
 
@@ -101,17 +143,24 @@ impl SceneHost {
             scripts: (main, source),
             selection: studio.selection().map(str::to_string),
             assets: Vec::new(),
-            history: Vec::new(),
+            turns: Vec::new(),
             fork: store,
             session_spent: 0.0,
             renderer: None,
+            control: TurnControl::default(),
+            notes: None,
             spent: Mutex::new(0.0),
         }
     }
 
     /// Includes the earlier turns of `thread` on the current branch.
     pub fn with_thread(mut self, studio: &Studio, thread: &str) -> Self {
-        self.history = snapshot::history(studio, thread, HISTORY_TURNS);
+        self.turns = studio
+            .turns()
+            .iter()
+            .filter(|t| t.thread == thread && t.branch == studio.branch())
+            .cloned()
+            .collect();
         self
     }
 
@@ -131,8 +180,22 @@ impl SceneHost {
         self
     }
 
+    pub fn with_control(mut self, control: TurnControl) -> Self {
+        self.control = control;
+        self
+    }
+
+    pub fn with_notes(mut self, notes: Notes) -> Self {
+        self.notes = Some(notes);
+        self
+    }
+
     pub fn spent(&self) -> f64 {
         *self.spent.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn forked(&self, commands: &[Command]) -> Option<SceneStore> {
+        studio_cmd::engine::fork(&self.fork, commands).ok()
     }
 }
 
@@ -146,6 +209,20 @@ impl TurnHost for SceneHost {
         snapshot::scene(&self.fork, self.selection.as_deref(), &self.assets)
     }
 
+    fn compact_summary(&self) -> String {
+        snapshot::compact_scene(&self.fork, self.selection.as_deref(), &self.assets)
+    }
+
+    fn inspect(&self, commands: &[Command], query: &Value, max_chars: usize) -> String {
+        let store = self.forked(commands);
+        let store = store.as_ref().unwrap_or(&self.fork);
+        snapshot::inspect(store, &self.assets, query, max_chars)
+    }
+
+    fn fingerprint(&self, commands: &[Command]) -> Option<String> {
+        self.forked(commands).map(|store| store.hash())
+    }
+
     fn preview(&self, commands: &[Command]) -> Result<VerifyReport, String> {
         studio_cmd::engine::preview(&self.fork, commands).map_err(|e| e.to_string())
     }
@@ -154,17 +231,29 @@ impl TurnHost for SceneHost {
         *self.spent.lock().unwrap_or_else(|e| e.into_inner()) += usd;
     }
 
-    fn history(&self) -> Vec<Message> {
-        self.history.clone()
+    fn history(&self, keep: usize, prompt: &str, config: &LedgerConfig) -> History {
+        memory::view(&self.turns, &self.fork, keep, prompt, config)
+    }
+
+    fn token_ratio(&self) -> Option<f64> {
+        self.turns.last().and_then(|t| t.memory.token_ratio)
     }
 
     fn session_spent(&self) -> f64 {
         self.session_spent
     }
 
+    fn control(&self) -> TurnControl {
+        self.control.clone()
+    }
+
+    fn notes(&self) -> Option<&Notes> {
+        self.notes.as_ref()
+    }
+
     async fn render(&self, commands: &[Command]) -> Option<String> {
         let renderer = self.renderer.as_ref()?;
-        let fork = studio_cmd::engine::fork(&self.fork, commands).ok()?;
+        let fork = self.forked(commands)?;
         renderer.render(fork.to_document()).await
     }
 }
@@ -179,6 +268,7 @@ pub struct Proposal {
     pub cost_usd: f64,
     pub attempts: u32,
     pub assets: Vec<AssetStep>,
+    pub memory: TurnMemory,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -192,14 +282,28 @@ pub enum AgentError {
     Failed(String),
 }
 
+/// A rough count: four characters to a token, and a flat charge per image.
 fn estimate_tokens(request: &ChatRequest) -> u64 {
-    let chars = request.system.len()
-        + request
-            .messages
-            .iter()
-            .map(|m| m.content.len() + m.images.len() * 4000)
-            .sum::<usize>();
-    (chars / 4) as u64
+    let messages: usize = request
+        .messages
+        .iter()
+        .map(|m| {
+            let calls: usize = m
+                .tool_calls
+                .iter()
+                .map(|c| c.name.len() + c.arguments.to_string().len())
+                .sum();
+            let results: usize = m.tool_results.iter().map(|r| r.content.len()).sum();
+            let native = m.native.as_ref().map_or(0, |n| n.to_string().len());
+            m.content.len() + m.images.len() * 4000 + calls + results + native
+        })
+        .sum();
+    let tools: usize = request
+        .tools
+        .iter()
+        .map(|t| t.name.len() + t.description.len() + t.schema.to_string().len())
+        .sum();
+    ((request.system.len() + messages + tools) / 4) as u64
 }
 
 fn truncated(text: &str, limit: usize) -> String {
@@ -209,33 +313,13 @@ fn truncated(text: &str, limit: usize) -> String {
     }
 }
 
-/// How the model's reply is replayed to it on the next step.
-fn replay(response: &ChatResponse) -> String {
-    let mut parts = Vec::new();
-    if !response.text.is_empty() {
-        parts.push(response.text.clone());
+/// The model's reply as sent back to it. Wire formats reject an empty turn.
+fn replay(response: &ChatResponse) -> Message {
+    let mut message = Message::replay(response);
+    if message.content.is_empty() && message.tool_calls.is_empty() {
+        message.content = "(no reply)".into();
     }
-    for call in &response.tool_calls {
-        parts.push(format!(
-            "Called {} {}",
-            call.name,
-            truncated(&call.arguments.to_string(), 4000)
-        ));
-    }
-    if parts.is_empty() {
-        "(tool call)".into()
-    } else {
-        parts.join("\n")
-    }
-}
-
-fn signature(response: &ChatResponse) -> String {
-    let calls: Vec<String> = response
-        .tool_calls
-        .iter()
-        .map(|c| format!("{}{}", c.name, c.arguments))
-        .collect();
-    format!("{}\n{}", response.text, calls.join("\n"))
+    message
 }
 
 /// Spend limits of one turn.
@@ -270,6 +354,61 @@ impl Budget {
         (self.asset_cap - self.assets)
             .min(self.turn_cap - self.total())
             .min(self.session_left - self.total())
+    }
+}
+
+/// What a reply costs, with cache writes carrying their premium.
+fn price_of(routing: &Routing, target: &ModelRef, response: &ChatResponse) -> f64 {
+    let premium = (routing.harness.cache_write_premium - 1.0).max(0.0);
+    let input = response.input_tokens + (response.cache_write_tokens as f64 * premium) as u64;
+    routing.cost(target, input, response.output_tokens)
+}
+
+struct ChatMeter<'a> {
+    routing: &'a Routing,
+    target: &'a ModelRef,
+    budget: &'a mut Budget,
+    host: &'a dyn TurnHost,
+    input: u64,
+}
+
+impl Meter for ChatMeter<'_> {
+    fn charge(&mut self, response: &ChatResponse) {
+        let cost = price_of(self.routing, self.target, response);
+        self.budget.chat += cost;
+        self.host.charge(cost);
+    }
+
+    fn affords(&self, request: &ChatRequest) -> bool {
+        let projected = self
+            .routing
+            .cost(self.target, self.input, u64::from(request.max_tokens));
+        self.budget.allows(projected)
+    }
+}
+
+/// The review is charged beside the images, outside the role's own cap.
+struct ReviewMeter<'a> {
+    routing: &'a Routing,
+    target: &'a ModelRef,
+    budget: &'a mut Budget,
+    host: &'a dyn TurnHost,
+}
+
+impl Meter for ReviewMeter<'_> {
+    fn charge(&mut self, response: &ChatResponse) {
+        let cost = price_of(self.routing, self.target, response);
+        self.budget.assets += cost;
+        self.host.charge(cost);
+    }
+
+    fn affords(&self, request: &ChatRequest) -> bool {
+        let projected = self.routing.cost(
+            self.target,
+            estimate_tokens(request),
+            u64::from(request.max_tokens),
+        );
+        self.budget.total() + projected <= self.budget.turn_cap
     }
 }
 
@@ -318,17 +457,22 @@ async fn review(
     if clients.is_empty() {
         return None;
     }
-    let image = host.render(commands).await?;
+    let control = host.control();
+    let image = tokio::select! {
+        () = control.token().cancelled() => return None,
+        image = host.render(commands) => image?,
+    };
     for (target, client) in clients {
         let mut message = Message::user(format!("The request: {prompt}"));
         message.images.push(image.clone());
-        let request = ChatRequest {
+        let mut request = ChatRequest {
             system: REVIEW_SYSTEM.into(),
             messages: vec![message],
             model: target.model.clone(),
             temperature: routing.temperature(&target.model, config.temperature),
             max_tokens: config.max_tokens,
-            tools: Vec::new(),
+            effort: routing.effort(&target.model, &config.effort),
+            ..ChatRequest::default()
         };
         let projected = routing.cost(
             &target,
@@ -338,13 +482,29 @@ async fn review(
         if projected > config.turn_budget_usd || budget.total() + projected > budget.turn_cap {
             return None;
         }
-        if let Ok(response) = client.complete(&request, &|_| {}).await {
-            let cost = routing.cost(&target, response.input_tokens, response.output_tokens);
-            budget.assets += cost;
-            host.charge(cost);
-            let said = response.text.trim();
-            let passed = said.is_empty() || said.to_ascii_uppercase().starts_with("PASS");
-            return (!passed).then(|| truncated(said, 1200));
+        let mut meter = ReviewMeter {
+            routing,
+            target: &target,
+            budget,
+            host,
+        };
+        let outcome = retry::complete(
+            &client,
+            &mut request,
+            &routing.harness.retry,
+            control.token(),
+            &|_| {},
+            &mut meter,
+        )
+        .await;
+        match outcome {
+            Err(_) => return None,
+            Ok(Ok(response)) => {
+                let said = response.text.trim();
+                let passed = said.is_empty() || said.to_ascii_uppercase().starts_with("PASS");
+                return (!passed).then(|| truncated(said, 1200));
+            }
+            Ok(Err(_)) => {}
         }
     }
     None
@@ -358,11 +518,26 @@ struct Work {
     title: Option<String>,
     assets: Vec<AssetStep>,
     requested: Vec<assets::AssetRequest>,
+    /// Project notes were saved.
+    noted: bool,
+    /// The scene or notes were read, so a plain answer is a fair reply.
+    looked: bool,
+    /// The model finished, or the turn was stopped on purpose.
+    done: bool,
+    steers: Vec<String>,
+    findings: Vec<String>,
+    token_ratio: Option<f64>,
 }
 
 impl Work {
     fn anything(&self) -> bool {
-        !self.commands.is_empty() || !self.assets.is_empty()
+        !self.commands.is_empty() || !self.assets.is_empty() || self.noted
+    }
+
+    fn finding(&mut self, text: &str) {
+        if !self.findings.iter().any(|f| f == text) {
+            self.findings.push(text.to_string());
+        }
     }
 
     /// Failed image requests are never left unsaid.
@@ -393,7 +568,7 @@ impl Work {
     }
 
     fn proposal(
-        self,
+        mut self,
         target: ModelRef,
         budget: &Budget,
         attempts: u32,
@@ -401,6 +576,9 @@ impl Work {
     ) -> Proposal {
         let reply = self.finished_reply(note);
         let title = self.title.clone().or_else(|| assets::title(&self.assets));
+        if let Some(note) = note {
+            self.finding(note);
+        }
         Proposal {
             commands: self.commands,
             reply,
@@ -409,7 +587,258 @@ impl Work {
             cost_usd: budget.total(),
             attempts,
             assets: self.assets,
+            memory: TurnMemory {
+                steers: self.steers,
+                findings: self.findings,
+                token_ratio: self.token_ratio,
+            },
         }
+    }
+}
+
+/// The messages of one turn and how far they have been condensed to fit.
+struct Conversation<'a> {
+    host: &'a dyn TurnHost,
+    routing: &'a Routing,
+    mode: ToolMode,
+    prompt: &'a str,
+    keep: usize,
+    history: History,
+    outline: bool,
+    /// Replies and results of this turn, after the prompt.
+    steps: Vec<Message>,
+    condensed: usize,
+}
+
+impl<'a> Conversation<'a> {
+    fn new(
+        host: &'a dyn TurnHost,
+        routing: &'a Routing,
+        config: &RoleConfig,
+        prompt: &'a str,
+    ) -> Self {
+        let keep = routing.history_turns(config);
+        Self {
+            host,
+            routing,
+            mode: config.tool_mode,
+            prompt,
+            keep,
+            history: host.history(keep, prompt, &routing.harness.ledger),
+            outline: false,
+            steps: Vec::new(),
+            condensed: 0,
+        }
+    }
+
+    /// The scene as it stood when the turn began. It rides on the prompt, so the
+    /// system prompt and earlier messages stay the same from step to step.
+    fn state_note(&self) -> String {
+        let (name, script) = self.host.main_script();
+        if !self.outline {
+            return format!(
+                "Scene snapshot:\n{}\n\n{name}:\n{script}",
+                self.host.scene_summary()
+            );
+        }
+        let mut note = format!(
+            "The scene is too large to send in full, so this is an outline. {}\nScene outline:\n{}",
+            tooling::inspect_instructions(self.mode),
+            self.host.compact_summary()
+        );
+        // A code patch rewrites the whole script, so it cannot be left out.
+        if self.mode == ToolMode::CodePatchOnly {
+            note.push_str(&format!("\n\n{name}:\n{script}"));
+        }
+        note
+    }
+
+    fn messages(&self, steers: &[String]) -> (Vec<Message>, Option<usize>) {
+        let mut messages = Vec::new();
+        if let Some(ledger) = &self.history.ledger {
+            messages.push(Message::user(ledger.clone()));
+        }
+        messages.extend(self.history.recent.iter().cloned());
+        let stable = messages.len().checked_sub(1);
+        let mut prompt = format!("{}\n\n{}", self.prompt, self.state_note());
+        if self.condensed > 0 {
+            prompt.push_str(&format!(
+                "\n\n{} earlier steps of this turn were condensed. Their edits are still applied.",
+                self.condensed
+            ));
+            if !steers.is_empty() {
+                prompt.push_str(&format!(
+                    " The user added while you were working: {}",
+                    steers.join("; ")
+                ));
+            }
+        }
+        messages.push(Message::user(prompt));
+        messages.extend(self.steps.iter().cloned());
+        (messages, stable)
+    }
+
+    /// Drops the oldest reply together with its results, never the latest pair.
+    fn condense_step(&mut self) -> bool {
+        let starts: Vec<usize> = self
+            .steps
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.from_model)
+            .map(|(i, _)| i)
+            .collect();
+        let [first, second, ..] = starts[..] else {
+            return false;
+        };
+        self.steps.drain(first..second);
+        self.condensed += 1;
+        true
+    }
+
+    /// Gives up detail until `fits` accepts the request or nothing is left to give.
+    fn request(
+        &mut self,
+        mut build: impl FnMut(Vec<Message>, Option<usize>, bool) -> ChatRequest,
+        steers: &[String],
+        fits: impl Fn(&ChatRequest) -> bool,
+    ) -> ChatRequest {
+        loop {
+            let (messages, stable) = self.messages(steers);
+            let request = build(messages, stable, self.outline);
+            if fits(&request) {
+                return request;
+            }
+            if !self.outline {
+                self.outline = true;
+            } else if self.keep > 1 && self.history.recent.len() > 2 {
+                self.keep = (self.history.recent.len() / 2).min(self.keep) - 1;
+                self.history =
+                    self.host
+                        .history(self.keep, self.prompt, &self.routing.harness.ledger);
+            } else if !self.condense_step() {
+                return request;
+            }
+        }
+    }
+}
+
+/// What one tool call is answered with.
+type Answers = HashMap<String, (String, bool)>;
+
+/// The reply and results to send back after a step.
+fn follow_up(mode: ToolMode, response: &ChatResponse, answers: &Answers, say: &str) -> Message {
+    let mut message = Message::user(say);
+    if mode == ToolMode::NativeJson {
+        message.tool_results = response
+            .tool_calls
+            .iter()
+            .map(|call| {
+                let (content, is_error) = answers
+                    .get(&call.id)
+                    .cloned()
+                    .unwrap_or_else(|| ("Not run.".into(), true));
+                ToolResult {
+                    call_id: call.id.clone(),
+                    name: call.name.clone(),
+                    content,
+                    is_error,
+                }
+            })
+            .collect();
+    }
+    message
+}
+
+/// The inspect and notes requests of a step, each with its call id.
+fn side_calls(mode: ToolMode, response: &ChatResponse) -> Vec<(String, SideCall)> {
+    match mode {
+        ToolMode::NativeJson => response
+            .tool_calls
+            .iter()
+            .filter(|c| {
+                [
+                    tooling::INSPECT_TOOL_NAME,
+                    tooling::READ_NOTES_TOOL_NAME,
+                    tooling::WRITE_NOTES_TOOL_NAME,
+                ]
+                .contains(&c.name.as_str())
+            })
+            .map(|c| {
+                let call = SideCall {
+                    name: c.name.clone(),
+                    arguments: c.arguments.clone(),
+                };
+                (c.id.clone(), call)
+            })
+            .collect(),
+        ToolMode::XmlFallback | ToolMode::CodePatchOnly => {
+            tooling::tagged_side_calls(&response.text)
+                .into_iter()
+                .enumerate()
+                .map(|(i, call)| (i.to_string(), call))
+                .collect()
+        }
+    }
+}
+
+/// Runs one inspect or notes request. `Err` is a refusal the model is told about.
+fn answer(
+    host: &dyn TurnHost,
+    routing: &Routing,
+    work: &mut Work,
+    call: &SideCall,
+) -> Result<String, String> {
+    if call.name == tooling::INSPECT_TOOL_NAME {
+        work.looked = true;
+        let limit = routing.harness.inspect_max_chars as usize;
+        return Ok(host.inspect(&work.commands, &call.arguments, limit));
+    }
+    let notes = host
+        .notes()
+        .ok_or("This project has no folder to keep notes in.")?;
+    if call.name == tooling::READ_NOTES_TOOL_NAME {
+        work.looked = true;
+        let text = notes.read();
+        return Ok(if text.is_empty() {
+            "No notes yet.".into()
+        } else {
+            text
+        });
+    }
+    let content = call.arguments["content"]
+        .as_str()
+        .filter(|c| !c.trim().is_empty())
+        .ok_or("`content` must be text")?;
+    let mode = match call.arguments["mode"].as_str() {
+        Some("replace") => WriteMode::Replace,
+        _ => WriteMode::Append,
+    };
+    let saved = notes.write(content, mode)?;
+    work.noted = true;
+    let mut said = format!("Saved. {} now has {} lines.", notes.path(), saved.lines);
+    if saved.redacted > 0 {
+        said.push_str(&format!(" {} secrets were removed.", saved.redacted));
+    }
+    Ok(said)
+}
+
+/// What the step did, for the loop guard.
+fn signature(mode: ToolMode, response: &ChatResponse, main_script: &str) -> u64 {
+    let text = json!(response.text.trim());
+    if mode == ToolMode::NativeJson && !response.tool_calls.is_empty() {
+        return loop_guard::signature(response.tool_calls.iter().map(|c| {
+            // The reply and title may be reworded while the edits stay the same.
+            let arguments = if c.name == tooling::TOOL_NAME {
+                &c.arguments["ops"]
+            } else {
+                &c.arguments
+            };
+            (c.name.as_str(), arguments)
+        }));
+    }
+    match tooling::parse(mode, response, main_script) {
+        Ok(parsed) => loop_guard::signature([("ops", &json!(parsed.commands))]),
+        Err(_) => loop_guard::signature([("text", &text)]),
     }
 }
 
@@ -442,17 +871,29 @@ pub async fn propose(
         chat: 0.0,
         assets: 0.0,
     };
-    let (script_name, script) = host.main_script();
-    let mut instructions = tooling::instructions(config.tool_mode, &script_name);
+    let (script_name, _) = host.main_script();
+    let mode = config.tool_mode;
+    let native = mode == ToolMode::NativeJson;
+    let mut instructions = tooling::instructions(mode, &script_name);
     if pipeline.is_some() {
         instructions.push(' ');
-        instructions.push_str(&tooling::asset_instructions(config.tool_mode));
+        instructions.push_str(&tooling::asset_instructions(mode));
     }
-    let system = format!(
+    let mut system = format!(
         "You are the artist's assistant in a 3D studio. You build and animate the open scene. \
-         {instructions}\n\nScene snapshot:\n{}\n\n{script_name}:\n{script}",
-        host.scene_summary(),
+         {instructions}"
     );
+    let notes = host.notes();
+    if let Some(notes) = notes {
+        system.push(' ');
+        system.push_str(&tooling::notes_instructions(mode));
+        let saved = notes.read();
+        if !saved.is_empty() {
+            system.push_str(&format!(
+                "\n\nProject notes, the saved preferences for this project:\n{saved}"
+            ));
+        }
+    }
 
     let max_tokens_floor = config
         .max_tokens_floor
@@ -463,10 +904,20 @@ pub async fn propose(
     } else {
         0
     };
+    let context_budget = routing.context_budget(config);
+    let control = host.control();
+    let [lowest, highest] = routing.harness.token_ratio_range;
+    let mut ratio = host.token_ratio().unwrap_or(1.0).clamp(lowest, highest);
     let mut work = Work::default();
+    // Steers no model has answered yet, so the user is told if none ever does.
+    let mut unread: Vec<String> = Vec::new();
     let mut unavailable = Vec::new();
     let mut failures = Vec::new();
     for target in chain {
+        if control.is_cancelled() {
+            work.done = true;
+            return Ok(work.proposal(target, &budget, 1, Some(STOPPED)));
+        }
         let (client, label) = match keyed_client(routing, secrets, &target)? {
             Ok(found) => found,
             Err(reason) => {
@@ -474,35 +925,74 @@ pub async fn propose(
                 continue;
             }
         };
-        let mut messages = host.history();
-        messages.push(Message::user(prompt));
+        let mut conversation = Conversation::new(host, routing, config, prompt);
+        conversation
+            .steps
+            .extend(work.steers.iter().map(steer_message));
+        let mut guard = LoopGuard::new(&routing.harness.loop_guard);
         let mut failed = 0;
-        let mut last_done: Option<String> = None;
         let mut reviewed = false;
         let mut note: Option<String> = None;
         let mut last_problem: Option<String> = None;
-        for step in 0..MAX_STEPS + retries {
-            let mut tools = Vec::new();
-            if config.tool_mode == ToolMode::NativeJson {
-                tools.push(tooling::tool_spec());
-                if pipeline.is_some() {
-                    tools.push(tooling::asset_tool_spec());
-                }
+        // The larger output cap, used once for each step that is cut off.
+        let mut roomier: Option<u32> = None;
+        let mut enlarged = false;
+        let mut step = 0;
+        while step < MAX_STEPS + retries {
+            if control.is_cancelled() {
+                note = Some(STOPPED.into());
+                work.done = true;
+                break;
             }
-            let mut request = ChatRequest {
-                system: system.clone(),
-                messages: messages.clone(),
-                model: target.model.clone(),
-                temperature: routing.temperature(&target.model, config.temperature),
-                max_tokens: config.max_tokens,
-                tools,
+            for steer in control.take_steers() {
+                conversation.steps.push(steer_message(&steer));
+                work.steers.push(steer.clone());
+                unread.push(steer);
+            }
+
+            let build = |messages: Vec<Message>, stable_prefix: Option<usize>, outline: bool| {
+                let mut tools = Vec::new();
+                if native {
+                    tools.push(tooling::tool_spec());
+                    if pipeline.is_some() {
+                        tools.push(tooling::asset_tool_spec());
+                    }
+                    if outline {
+                        tools.push(tooling::inspect_tool_spec());
+                    }
+                    if notes.is_some() {
+                        tools.extend(tooling::notes_tool_specs());
+                    }
+                }
+                ChatRequest {
+                    system: system.clone(),
+                    messages,
+                    model: target.model.clone(),
+                    temperature: routing.temperature(&target.model, config.temperature),
+                    max_tokens: config.max_tokens,
+                    tools,
+                    effort: routing.effort(&target.model, &config.effort),
+                    cache: true,
+                    stable_prefix,
+                }
             };
-            let input = estimate_tokens(&request);
-            if let Some(affordable) = routing.affordable_output(&target, input, budget.remaining())
-            {
+            let measured = |request: &ChatRequest| (estimate_tokens(request) as f64 * ratio) as u64;
+            let mut request = conversation.request(build, &work.steers, |request| {
+                measured(request) <= context_budget
+            });
+            let estimate = estimate_tokens(&request);
+            // Budgets take the larger of the two counts, to stay on the safe side.
+            let input = measured(&request).max(estimate);
+            let affordable = routing
+                .affordable_output(&target, input, budget.remaining())
                 // One token under, so rounding cannot push the estimate past a cap.
-                let affordable = u32::try_from(affordable.saturating_sub(1)).unwrap_or(u32::MAX);
+                .map(|a| u32::try_from(a.saturating_sub(1)).unwrap_or(u32::MAX));
+            if let Some(affordable) = affordable {
                 request.max_tokens = affordable.clamp(max_tokens_floor, config.max_tokens);
+            }
+            let boosted = roomier.take();
+            if let Some(larger) = boosted {
+                request.max_tokens = larger.min(affordable.unwrap_or(u32::MAX));
             }
             let projected = routing.cost(&target, input, u64::from(request.max_tokens));
             if !budget.allows(projected) {
@@ -517,64 +1007,150 @@ pub async fn propose(
                 note = Some(format!("the turn budget of ${cap:.2} was reached"));
                 break;
             }
-            let response = match client.complete(&request, on_delta).await {
-                Ok(response) => response,
-                Err(error) => {
+            let mut meter = ChatMeter {
+                routing,
+                target: &target,
+                budget: &mut budget,
+                host,
+                input,
+            };
+            let outcome = retry::complete(
+                &client,
+                &mut request,
+                &routing.harness.retry,
+                control.token(),
+                on_delta,
+                &mut meter,
+            )
+            .await;
+            let response = match outcome {
+                Err(retry::Cancelled) => {
+                    note = Some(STOPPED.into());
+                    work.done = true;
+                    break;
+                }
+                Ok(Ok(response)) => {
+                    unread.clear();
+                    response
+                }
+                // The endpoint refused the larger cap, so ask for less instead.
+                Ok(Err(ProviderError::Status {
+                    status: 400 | 422, ..
+                })) if boosted.is_some() && failed < retries => {
+                    failed += 1;
+                    conversation
+                        .steps
+                        .push(Message::model("(cut off at the output limit)"));
+                    conversation.steps.push(Message::user(CUT_OFF_RETRY));
+                    step += 1;
+                    continue;
+                }
+                Ok(Err(ProviderError::Status { status: 413, .. })) if !conversation.outline => {
+                    conversation.outline = true;
+                    continue;
+                }
+                Ok(Err(error)) => {
                     let message = format!("{label}: {error}");
                     if work.anything() {
                         note = Some(message);
                     } else {
                         match error {
-                            ProviderError::Protocol(_) => failures.push(message),
+                            ProviderError::Protocol(_) | ProviderError::Empty => {
+                                failures.push(message)
+                            }
                             _ => unavailable.push(message),
                         }
                     }
                     break;
                 }
             };
-            let cost = routing.cost(&target, response.input_tokens, response.output_tokens);
-            budget.chat += cost;
-            host.charge(cost);
-            // A model that repeats its last successful step has nothing left to do.
-            let repeat = signature(&response);
-            if last_done.as_deref() == Some(repeat.as_str()) {
+            if response.input_tokens > 0 && estimate > 0 {
+                ratio = (response.input_tokens as f64 / estimate as f64).clamp(lowest, highest);
+                work.token_ratio = Some(ratio);
+            }
+
+            let mut answers = Answers::new();
+            let mut said_back = Vec::new();
+            let mut created = Vec::new();
+            let mut invalid_asset = None;
+            let mut asked_assets = 0;
+            let mut cancelled = false;
+            if let Some(pipeline) = pipeline {
+                let ids: Vec<&str> = response
+                    .tool_calls
+                    .iter()
+                    .filter(|c| c.name == tooling::ASSET_TOOL_NAME)
+                    .map(|c| c.id.as_str())
+                    .collect();
+                match tooling::asset_calls(mode, &response) {
+                    Ok(calls) => {
+                        asked_assets = calls.len();
+                        for (index, call) in calls.into_iter().enumerate() {
+                            let earlier = work.requested.iter().position(|r| r == &call);
+                            let (said, failed) = if let Some(at) = earlier {
+                                let step = std::slice::from_ref(&work.assets[at]);
+                                (
+                                    format!("Already requested: {}", assets::describe(step)),
+                                    false,
+                                )
+                            } else if work.assets.len() >= MAX_ASSETS_PER_TURN {
+                                let limit = format!(
+                                    "Not generated: at most {MAX_ASSETS_PER_TURN} images a turn."
+                                );
+                                (limit, true)
+                            } else {
+                                let made = tokio::select! {
+                                    () = control.token().cancelled() => {
+                                        cancelled = true;
+                                        break;
+                                    }
+                                    made = pipeline.generate(&call, budget.for_asset()) => made,
+                                };
+                                let cost = made.cost_usd.unwrap_or(0.0);
+                                budget.assets += cost;
+                                host.charge(cost);
+                                work.requested.push(call);
+                                work.assets.push(made.clone());
+                                created.push(made.clone());
+                                let failed = matches!(
+                                    made.status,
+                                    AssetStatus::NeedsKey | AssetStatus::Failed
+                                );
+                                (assets::describe(std::slice::from_ref(&made)), failed)
+                            };
+                            match ids.get(index) {
+                                Some(id) => {
+                                    answers.insert((*id).to_string(), (said, failed));
+                                }
+                                None => said_back.push(said),
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        for id in ids {
+                            answers.insert(id.to_string(), (error.clone(), true));
+                        }
+                        invalid_asset = Some(error);
+                    }
+                }
+            }
+            if cancelled {
+                note = Some(STOPPED.into());
+                work.done = true;
                 break;
             }
 
-            let mut created = Vec::new();
-            let mut invalid_asset = None;
-            if let Some(pipeline) = pipeline {
-                match tooling::asset_calls(config.tool_mode, &response) {
-                    Ok(calls) => {
-                        for call in calls {
-                            if work.assets.len() >= MAX_ASSETS_PER_TURN {
-                                break;
-                            }
-                            if work.requested.contains(&call) {
-                                continue;
-                            }
-                            work.requested.push(call.clone());
-                            let step = pipeline.generate(&call, budget.for_asset()).await;
-                            let cost = step.cost_usd.unwrap_or(0.0);
-                            budget.assets += cost;
-                            host.charge(cost);
-                            created.push(step.clone());
-                            work.assets.push(step);
-                        }
-                    }
-                    Err(error) => invalid_asset = Some(error),
-                }
-            }
-
-            let edits = tooling::has_edits(config.tool_mode, &response);
+            let edits = tooling::has_edits(mode, &response);
             let saved = created
                 .iter()
                 .any(|s| matches!(s.status, AssetStatus::Generated | AssetStatus::Cached));
             let mut problem = invalid_asset;
             let mut finished = false;
             let mut applied = 0;
+            let mut changed = false;
+            let side = side_calls(mode, &response);
             if problem.is_none() && edits {
-                match tooling::parse(config.tool_mode, &response, &script_name) {
+                match tooling::parse(mode, &response, &script_name) {
                     Ok(Parsed {
                         commands,
                         reply,
@@ -589,7 +1165,12 @@ pub async fn propose(
                             match host.preview(&all) {
                                 Ok(report) if report.passed => {
                                     applied = commands.len();
-                                    work.commands = all;
+                                    let before = host.fingerprint(&work.commands);
+                                    changed = before.is_none() || before != host.fingerprint(&all);
+                                    // Repeating an edit adds nothing to the turn.
+                                    if changed || work.commands.is_empty() {
+                                        work.commands = all;
+                                    }
                                     work.reply = reply;
                                     work.title = work.title.take().or(title);
                                     finished = done;
@@ -612,38 +1193,112 @@ pub async fn propose(
                     }
                     Err(error) => problem = Some(error),
                 }
-            } else if problem.is_none() && created.is_empty() {
+            } else if problem.is_none() && asked_assets == 0 && side.is_empty() {
                 let said = tooling::prose(&response);
-                if work.anything() {
+                if work.anything() || work.looked {
                     if !said.is_empty() {
                         work.reply = said;
                     }
                     finished = true;
                 } else {
-                    problem = Some(match config.tool_mode {
+                    problem = Some(match mode {
                         ToolMode::NativeJson => "the model did not call the edit tool".into(),
                         ToolMode::XmlFallback => "no edits were proposed".into(),
                         ToolMode::CodePatchOnly => "no code block in the reply".into(),
                     });
                 }
-            } else if problem.is_none() && !saved {
+            } else if problem.is_none() && !created.is_empty() && !saved && side.is_empty() {
                 // Every image request failed, so there is nothing more to build on.
                 break;
             }
 
-            let cut_off = response.truncated
+            let edit_answer = match (&problem, applied) {
+                (Some(problem), _) => (
+                    format!("Nothing from this call was applied: {problem}"),
+                    true,
+                ),
+                (None, 0) => ("Nothing was applied.".into(), true),
+                (None, n) if changed => (format!("Applied {n} edits."), false),
+                (None, _) => (
+                    "Nothing changed: the scene already has these edits.".into(),
+                    false,
+                ),
+            };
+            if edits {
+                for call in &response.tool_calls {
+                    if call.name == tooling::TOOL_NAME {
+                        answers.insert(call.id.clone(), edit_answer.clone());
+                    }
+                }
+                if !native && problem.is_none() {
+                    said_back.push(edit_answer.0);
+                }
+            }
+            for (id, call) in &side {
+                let (said, failed) = match answer(host, routing, &mut work, call) {
+                    Ok(said) => (said, false),
+                    Err(refusal) => (refusal, true),
+                };
+                if native {
+                    answers.insert(id.clone(), (said, failed));
+                } else {
+                    said_back.push(format!("{}: {said}", call.name));
+                }
+            }
+
+            let cut_off = response.truncated()
                 && response.tool_calls.is_empty()
+                && side.is_empty()
                 && applied == 0
                 && created.is_empty();
             if cut_off {
-                problem = Some(cut_off_message(
-                    config.tool_mode,
-                    request.max_tokens,
-                    config.max_tokens,
-                ));
+                let window = u64::from(config.context_window).saturating_sub(input);
+                let larger = config.max_tokens_on_length.map(|larger| {
+                    let affordable = routing
+                        .affordable_output(&target, input, budget.remaining())
+                        .map_or(u64::MAX, |a| a.saturating_sub(1));
+                    u32::try_from(u64::from(larger).min(affordable).min(window)).unwrap_or(u32::MAX)
+                });
+                if let Some(larger) = larger.filter(|l| !enlarged && *l > request.max_tokens) {
+                    enlarged = true;
+                    roomier = Some(larger);
+                    last_problem =
+                        Some(cut_off_message(mode, request.max_tokens, config.max_tokens));
+                    continue;
+                }
+                problem = Some(cut_off_message(mode, request.max_tokens, config.max_tokens));
+                finished = false;
             }
 
+            let step_signature = signature(mode, &response, &script_name);
+            let verdict = if changed || saved {
+                guard.progress(step_signature);
+                Verdict::Proceed
+            } else {
+                guard.record(step_signature, problem.is_some())
+            };
+            if let Verdict::Stop(repeats) = verdict
+                && !finished
+            {
+                if let Some(problem) = &problem {
+                    work.finding(problem);
+                }
+                note = Some(format!(
+                    "the model repeated the same steps {repeats} times without changing the scene"
+                ));
+                work.done = true;
+                break;
+            }
+            let warning = match verdict {
+                Verdict::Warn(repeats) => Some(format!(
+                    "You have repeated the same step {repeats} times without changing the scene. \
+                     Try something different, or reply with a short summary and no tool calls."
+                )),
+                _ => None,
+            };
+
             if let Some(problem) = problem {
+                work.finding(&problem);
                 if failed >= retries {
                     let message = format!("{label}: {problem}");
                     if work.anything() {
@@ -655,61 +1310,84 @@ pub async fn propose(
                 }
                 failed += 1;
                 if cut_off {
-                    messages.push(Message::model("(cut off at the output limit)"));
-                    messages.push(Message::user(CUT_OFF_RETRY));
+                    conversation
+                        .steps
+                        .push(Message::model("(cut off at the output limit)"));
+                    conversation.steps.push(Message::user(CUT_OFF_RETRY));
                 } else {
-                    messages.push(Message::model(replay(&response)));
-                    messages.push(Message::user(format!(
+                    let mut say = said_back;
+                    say.push(format!(
                         "That did not work: {problem}. Send corrected edits."
-                    )));
+                    ));
+                    say.extend(warning);
+                    conversation.steps.push(replay(&response));
+                    conversation
+                        .steps
+                        .push(follow_up(mode, &response, &answers, &say.join(" ")));
                 }
                 last_problem = Some(problem);
+                step += 1;
                 continue;
             }
-            last_done = Some(repeat);
+            // The step got somewhere, so the next one may use the larger cap again.
+            enlarged = false;
 
-            if finished {
-                if !reviewed && config.verify_retry && !work.commands.is_empty() {
-                    reviewed = true;
-                    if let Some(fixes) =
-                        review(routing, secrets, host, &work.commands, prompt, &mut budget).await
-                    {
-                        messages.push(Message::model(replay(&response)));
-                        messages.push(Message::user(format!(
+            if finished && !reviewed && config.verify_retry && !work.commands.is_empty() {
+                reviewed = true;
+                if let Some(fixes) =
+                    review(routing, secrets, host, &work.commands, prompt, &mut budget).await
+                {
+                    work.finding(&format!("Review: {fixes}"));
+                    conversation.steps.push(replay(&response));
+                    conversation.steps.push(follow_up(
+                        mode,
+                        &response,
+                        &answers,
+                        &format!(
                             "A review of the rendered frame suggests: {fixes}\nApply the fixes \
                              that matter, then reply with a short summary."
-                        )));
-                        continue;
-                    }
+                        ),
+                    ));
+                    step += 1;
+                    continue;
                 }
-                break;
             }
             // Small local models answer in one go once they have edited.
-            if config.tool_mode != ToolMode::NativeJson && edits {
+            let answered = finished || (!native && edits);
+            if answered && (control.try_close() || step + 1 >= MAX_STEPS) {
+                work.done = true;
                 break;
             }
             if step + 1 >= MAX_STEPS {
                 note = Some(format!("the limit of {MAX_STEPS} steps was reached"));
+                // More steps from another model would only repeat the reading.
+                work.done |= work.looked;
                 break;
             }
-            let mut results = Vec::new();
-            if applied > 0 {
-                results.push(format!("Applied {applied} edits."));
+            let mut say = said_back;
+            if !answered {
+                say.push(CONTINUE.into());
             }
-            if !created.is_empty() {
-                results.push(assets::describe(&created));
-            }
-            results.push(
-                "Now apply any scene edits the request still needs. If it is complete, reply \
-                 with a short summary and no tool calls."
-                    .into(),
-            );
-            messages.push(Message::model(replay(&response)));
-            messages.push(Message::user(results.join(" ")));
+            say.extend(warning);
+            conversation.steps.push(replay(&response));
+            conversation
+                .steps
+                .push(follow_up(mode, &response, &answers, &say.join(" ")));
+            step += 1;
         }
         // Another model would ask for the same images again.
-        if work.anything() {
-            return Ok(work.proposal(target, &budget, failed + 1, note.as_deref()));
+        if work.anything() || work.done {
+            let late = control.close();
+            work.steers.extend(late.iter().cloned());
+            unread.extend(late);
+            let unapplied = (!unread.is_empty())
+                .then(|| format!("Not applied, send it again: {}", unread.join("; ")));
+            let mut proposal = work.proposal(target, &budget, failed + 1, note.as_deref());
+            if let Some(unapplied) = unapplied {
+                proposal.reply = format!("{} {unapplied}", proposal.reply);
+                proposal.memory.findings.push(unapplied);
+            }
+            return Ok(proposal);
         }
     }
     if failures.is_empty() {

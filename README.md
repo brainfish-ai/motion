@@ -89,6 +89,25 @@ node scripts/record-scene.mjs artifacts/ad-project --out artifacts/record
 headless Chromium and encodes H.264 with `ffmpeg`. On Linux it uses native GL (Mesa's llvmpipe
 without a GPU), which is many times faster than Chrome's software renderer.
 
+## Long sessions
+
+The settings below are in the `harness` section of
+`crates/studio-agent/defaults/routing.json`, and your saved routing can override them.
+
+- **Memory**: the latest `history_turns` turns are sent in full. Older ones are folded into a
+  ledger built from the stored turns, without a model call, which keeps your constraints and the
+  current objective. The thread itself is never trimmed.
+- **Large scenes**: above `compaction_ratio` of the model's context window, the scene is sent as
+  an outline and the model reads details with a read-only `inspect_scene` tool.
+- **Failures**: rate limits, server errors, dropped connections and empty replies are retried on
+  the same model with backoff before the fallback chain. A step cut off at the output limit is
+  retried once with the role's `max_tokens_on_length`.
+- **Loops**: a model repeating itself without changing the scene is warned, then stopped.
+- **Stop and steer**: while a turn runs, **Stop** ends it and keeps the finished edits, and
+  anything you send is read at the next step.
+- **Project notes**: the bot saves lasting preferences to `.motion/notes.md` in the project and
+  reads them in later sessions. Keys and tokens are removed before saving.
+
 ## Image assets
 
 Ask for an image ("generate a walnut albedo texture") and the desktop app sends it to the
@@ -149,7 +168,7 @@ src/viewport3d/     scene compiler, renderer, timeline, picking and export for t
 src-tauri/          desktop shell: IPC, project folders, keychain, MCP lifecycle
 crates/studio-db    scene model, history, project files, sample projects
 crates/studio-cmd   typed commands, transactional turns, script sync, scene checks
-crates/studio-agent providers, role routing, budgets, keychain
+crates/studio-agent providers, role routing, budgets, keychain, agent loop and session memory
 crates/studio-mcp   MCP server (also a headless binary)
 fixtures/           scenarios that both engines must agree on
 ```
@@ -176,8 +195,8 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
   endpoint host, never logged, and never stored in a project.
 - Endpoints must use HTTPS, or HTTP on localhost.
 - Models can send typed scene commands and request images, and a vision model can be sent one
-  rendered frame. They have no file, shell or general
-  network tools, and do not choose where an image is sent or saved. Image requests go only to the
+  rendered frame. Their only file access is the project's notes file. They have no shell or
+  general network tools, and do not choose where an image is sent or saved. Image requests go only to the
   configured Asset Generation endpoints. An image a provider returns by link is fetched over
   HTTPS (or from localhost) without your key.
 - Per-turn and per-session spend caps are enforced in Rust, using the listed token prices and, for

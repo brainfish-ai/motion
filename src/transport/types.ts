@@ -20,6 +20,10 @@ export interface Transport {
   undo(): Promise<Snapshot>;
   redo(): Promise<Snapshot>;
   botTurn(thread: string, prompt: string): Promise<Snapshot>;
+  /** Stops the turn running on `thread`. `false` when none is. */
+  cancelTurn(thread: string): Promise<boolean>;
+  /** Adds a note to the running turn's next step. `false` when it can no longer take one. */
+  steerTurn(thread: string, text: string): Promise<boolean>;
   /** A saved asset as a data URL, or `null` where none can be read. */
   assetPreview(path: string): Promise<string | null>;
   createThread(title: string): Promise<{ id: string; snapshot: Snapshot }>;

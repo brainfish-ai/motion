@@ -2,9 +2,10 @@
 //! the project's `assets/` folder. Models, providers and endpoints all come from
 //! the routing configuration.
 
-use crate::images::{self, Image, ImageJob};
-use crate::provider::HttpProvider;
-use crate::routing::{ModelRef, ProviderConfig, ProviderKind, Role, RoleConfig, Routing};
+use crate::images::{self, Image, ImageJob, ImageReply};
+use crate::provider::{HttpProvider, ProviderError};
+use crate::retry;
+use crate::routing::{ImageApi, ModelRef, ProviderConfig, ProviderKind, Role, RoleConfig, Routing};
 use crate::secrets::{self, Secret, SecretStore};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -423,8 +424,8 @@ impl AssetPipeline<'_> {
                 }
             };
             let api = candidate.provider.image_api.unwrap_or_default();
-            let reply = client
-                .generate_image(api, &job(&candidate.target.model, config))
+            let reply = self
+                .send(&client, api, &job(&candidate.target.model, config))
                 .await;
             if let Some(cost) = reply.cost_usd {
                 spent += cost;
@@ -462,6 +463,30 @@ impl AssetPipeline<'_> {
             ));
         } else {
             step.message = Some(notes.join("; "));
+        }
+    }
+
+    /// Retries on the same model while the endpoint refuses the request without
+    /// billing it. A timed-out image may still have been billed, so it is not
+    /// sent again.
+    async fn send(&self, client: &HttpProvider, api: ImageApi, job: &ImageJob) -> ImageReply {
+        let policy = &self.routing.harness.retry;
+        let mut attempt = 0;
+        loop {
+            let reply = client.generate_image(api, job).await;
+            let retry_after = match &reply.image {
+                Err(error @ ProviderError::Status { retry_after, .. })
+                    if reply.cost_usd.is_none() && retry::is_transient(error) =>
+                {
+                    *retry_after
+                }
+                _ => return reply,
+            };
+            if attempt >= policy.max_retries {
+                return reply;
+            }
+            tokio::time::sleep(retry::delay(policy, attempt, retry_after)).await;
+            attempt += 1;
         }
     }
 

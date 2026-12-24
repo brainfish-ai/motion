@@ -29,6 +29,26 @@ pub struct Thread {
     pub title: String,
 }
 
+/// What the agent carries forward from a turn beyond its prompt and reply.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TurnMemory {
+    /// Notes the user added while the turn ran.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steers: Vec<String>,
+    /// Review findings, failed edits and why the turn stopped early.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub findings: Vec<String>,
+    /// Prompt tokens the provider reported over the estimate for that request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token_ratio: Option<f64>,
+}
+
+impl TurnMemory {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Turn {
     pub id: String,
@@ -52,6 +72,8 @@ pub struct Turn {
     pub cost_usd: f64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assets: Vec<AssetStep>,
+    #[serde(default, skip_serializing_if = "TurnMemory::is_empty")]
+    pub memory: TurnMemory,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -69,6 +91,8 @@ pub struct TurnRequest {
     pub cost_usd: f64,
     #[serde(default)]
     pub assets: Vec<AssetStep>,
+    #[serde(default)]
+    pub memory: TurnMemory,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -592,6 +616,7 @@ impl Studio {
             inverse,
             cost_usd: request.cost_usd,
             assets: request.assets,
+            memory: request.memory,
         };
         if status == TurnStatus::Applied && changed {
             let previous = std::mem::replace(&mut self.store, Arc::new(fork));
