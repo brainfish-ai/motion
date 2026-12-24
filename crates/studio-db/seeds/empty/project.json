@@ -44,9 +44,9 @@
         }
       },
       {
-        "id": "assembly",
-        "name": "Assembly",
-        "kind": "group",
+        "id": "cyclorama_floor",
+        "name": "Cyclorama_Floor",
+        "kind": "floor",
         "parent": "scene_root",
         "visible": true,
         "locked": false,
@@ -66,37 +66,15 @@
             1,
             1
           ]
-        }
-      },
-      {
-        "id": "cyclorama_floor",
-        "name": "Cyclorama_Floor",
-        "kind": "floor",
-        "parent": "scene_root",
-        "visible": true,
-        "locked": true,
-        "transform": {
-          "position": [
-            0,
-            0,
-            0
-          ],
-          "rotation": [
-            0,
-            0,
-            0
-          ],
-          "scale": [
-            4,
-            1,
-            4
-          ]
         },
         "material": "cyclorama",
-        "anchor": [
-          18,
-          86
-        ]
+        "geometry": {
+          "type": "cyclorama",
+          "width": 12,
+          "depth": 9,
+          "height": 6,
+          "radius": 1.6
+        }
       },
       {
         "id": "softbox_key",
@@ -124,12 +102,14 @@
         },
         "light": {
           "intensity": 1,
-          "kelvin": 5000
+          "kelvin": 5000,
+          "kind": "area",
+          "target": [
+            0,
+            0.3,
+            0
+          ]
         },
-        "anchor": [
-          26,
-          10
-        ],
         "diff_key": "softboxKey"
       },
       {
@@ -158,12 +138,15 @@
         },
         "light": {
           "intensity": 0.6,
-          "kelvin": 6500
+          "kelvin": 6500,
+          "kind": "spot",
+          "target": [
+            0,
+            0.45,
+            0
+          ],
+          "angle": 30
         },
-        "anchor": [
-          82,
-          18
-        ],
         "diff_key": "rimFillCool"
       },
       {
@@ -176,11 +159,11 @@
         "transform": {
           "position": [
             0,
-            0.45,
-            1.9
+            0.55,
+            2.4
           ],
           "rotation": [
-            -9,
+            -5,
             0,
             0
           ],
@@ -193,7 +176,12 @@
         "camera": {
           "focal_mm": 50,
           "aperture": 4,
-          "iso": 100
+          "iso": 100,
+          "target": [
+            0,
+            0.35,
+            0
+          ]
         }
       }
     ],
@@ -228,24 +216,8 @@
         0,
         144
       ],
-      "tracks": [
-        {
-          "id": "cam",
-          "object": "camera_hero",
-          "property": "dolly",
-          "label": "Camera_Hero_50mm",
-          "keys": [
-            {
-              "frame": 0,
-              "value": 0
-            },
-            {
-              "frame": 144,
-              "value": 0
-            }
-          ]
-        }
-      ]
+      "tracks": [],
+      "loop": true
     },
     "scripts": [],
     "bindings": [
@@ -402,6 +374,12 @@
           "width": 1.6
         }
       ]
+    },
+    "active_camera": "camera_hero",
+    "environment": {
+      "intensity": 1,
+      "rotation": 0,
+      "cyclorama_color": "#1c1d20"
     }
   },
   "threads": [

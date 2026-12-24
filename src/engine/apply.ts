@@ -1,6 +1,7 @@
 // Applies one command to a mutable document. Mirrors crates/studio-cmd/src/apply.rs.
 
 import * as fmt from "./format";
+import { applyScene } from "./scene";
 import type { Command, Modifier, ModifierKind, SceneDocument, SceneObject, Vec3 } from "./types";
 
 export class CommandError extends Error {
@@ -15,15 +16,15 @@ export const POSITION_LIMIT = 100;
 export const SCALE_MIN = 0.01;
 export const SCALE_MAX = 20;
 
-export const SAMPLE_PLATE_ASSET = "assets/hero-lamp.jpg";
 export const NOT_DRAGGABLE = "can’t be dragged on the sample image";
 
 /**
- * The lamp's viewport is a photograph with one cut-out part, its dial. Transforming any other
- * part would move the data away from what is shown, so those transforms are refused.
+ * A part baked into a pre-rendered sample picture cannot be transformed while the picture is
+ * shown, or the data would drift from what is seen. Once the scene holds real geometry the 3D
+ * viewport draws it, and everything can move.
  */
 export const fixedOnSample = (doc: SceneDocument, object: SceneObject) =>
-  doc.render_asset === SAMPLE_PLATE_ASSET && object.id !== "dimmer_dial" && !object.light && !object.camera;
+  !!object.baked && doc.render_asset !== null && doc.objects.every((o) => !o.geometry);
 
 export const MODIFIER_LABELS: Record<ModifierKind, string> = {
   bevel: "Bevel",
@@ -53,7 +54,7 @@ export function range(name: string, v: number, min: number, max: number): number
   throw invalid(`${name} must be between ${fmt.num(min)} and ${fmt.num(max)}`);
 }
 
-const unit = (name: string, v: number) => range(name, v, 0, 1);
+export const unit = (name: string, v: number) => range(name, v, 0, 1);
 
 function number(name: string, v: unknown): number {
   if (typeof v !== "number") throw invalid(`${name} expects a number`);
@@ -71,7 +72,7 @@ function find(doc: SceneDocument, id: string): SceneObject {
   return object;
 }
 
-function editable(doc: SceneDocument, id: string): SceneObject {
+export function editable(doc: SceneDocument, id: string): SceneObject {
   const object = find(doc, id);
   if (object.locked) throw invalid(`\`${object.name}\` is locked`);
   return object;
@@ -99,6 +100,14 @@ export function modifierParam(param: string, value: number): number {
   if (!rule) throw invalid(`unknown modifier parameter \`${param}\``);
   const [min, max, whole] = rule;
   return range(param, whole ? Math.round(value) : value, min, max);
+}
+
+export function checkTransform(position?: Vec3, rotation?: Vec3, scale?: Vec3) {
+  position?.forEach((v) => range("position", v, -POSITION_LIMIT, POSITION_LIMIT));
+  if (rotation?.some((n) => !Number.isFinite(n) || Math.abs(n) > 1e6)) {
+    throw invalid("rotation is out of range");
+  }
+  scale?.forEach((v) => range("scale", v, SCALE_MIN, SCALE_MAX));
 }
 
 export interface Applied {
@@ -137,11 +146,7 @@ export function apply(doc: SceneDocument, command: Command): Applied {
     case "SetTransform": {
       const object = editable(doc, command.object);
       const old = object.transform;
-      command.position?.forEach((v) => range("position", v, -POSITION_LIMIT, POSITION_LIMIT));
-      if (command.rotation?.some((n) => !Number.isFinite(n) || Math.abs(n) > 1e6)) {
-        throw invalid("rotation is out of range");
-      }
-      command.scale?.forEach((v) => range("scale", v, SCALE_MIN, SCALE_MAX));
+      checkTransform(command.position, command.rotation, command.scale);
       object.transform = {
         position: command.position ?? old.position,
         rotation: command.rotation ?? old.rotation,
@@ -310,7 +315,13 @@ export function apply(doc: SceneDocument, command: Command): Applied {
         inverse: { ...command, value: old },
       };
     }
-    default:
+    case "SelectNode":
+    case "UpdateSceneScript":
+    case "RevertTurn":
+    case "CreateBranch":
+    case "SwitchBranch":
       throw invalid("command is handled by the engine");
+    default:
+      return applyScene(doc, command);
   }
 }

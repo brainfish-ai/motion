@@ -20,6 +20,49 @@ export interface Modifier {
   params: Record<string, number>;
 }
 
+export type LightKind = "directional" | "spot" | "point" | "area";
+export type Easing = "linear" | "ease_in" | "ease_out" | "ease_in_out" | "hold";
+
+/** Mirrors `studio_db::Geometry`. Sizes are metres. */
+export type Geometry =
+  | { type: "box"; size: Vec3 }
+  | { type: "sphere"; radius: number }
+  | { type: "cylinder"; radius: number; height: number }
+  | { type: "cone"; radius: number; height: number }
+  | { type: "torus"; radius: number; tube: number }
+  | { type: "plane"; size: [number, number] }
+  | { type: "capsule"; radius: number; length: number }
+  | { type: "lathe"; points: [number, number][]; segments: number }
+  | { type: "cyclorama"; width: number; depth: number; height: number; radius: number };
+
+export type TextureSlot = "albedo" | "normal" | "roughness" | "metallic" | "decal";
+export type TextureSet = Partial<Record<TextureSlot, string>>;
+
+export interface LightProps {
+  intensity: number;
+  kelvin: number;
+  kind?: LightKind;
+  color?: string;
+  target?: Vec3;
+  angle?: number;
+}
+
+export interface CameraProps {
+  focal_mm: number;
+  aperture: number;
+  iso: number;
+  target?: Vec3;
+  near?: number;
+  far?: number;
+}
+
+export interface Environment {
+  sky_asset?: string;
+  intensity: number;
+  rotation: number;
+  cyclorama_color?: string;
+}
+
 export interface SceneObject {
   id: string;
   name: string;
@@ -30,12 +73,15 @@ export interface SceneObject {
   transform: Transform;
   material?: string;
   modifiers?: Modifier[];
-  light?: { intensity: number; kelvin: number };
-  camera?: { focal_mm: number; aperture: number; iso: number };
+  light?: LightProps;
+  camera?: CameraProps;
   anchor?: [number, number];
   /** `diameter` holds the width when `rectangular`. */
   size_mm?: { diameter: number; height: number; rectangular?: boolean };
   diff_key?: string;
+  geometry?: Geometry;
+  /** Part of a pre-rendered sample picture, so it cannot be moved on that picture. */
+  baked?: boolean;
 }
 
 export interface Material {
@@ -48,6 +94,16 @@ export interface Material {
   anisotropy: number;
   bump?: number;
   diff_key?: string;
+  clearcoat?: number;
+  clearcoat_roughness?: number;
+  transmission?: number;
+  ior?: number;
+  opacity?: number;
+  emissive?: string;
+  emissive_intensity?: number;
+  textures?: TextureSet;
+  /** `[u0, v0, u1, v1]` region the decal covers, v from the top. */
+  decal_rect?: [number, number, number, number];
 }
 
 export interface PostSettings {
@@ -70,7 +126,13 @@ export interface Track {
   object: string;
   property: string;
   label: string;
-  keys: { frame: number; value: number }[];
+  keys: Keyframe[];
+}
+
+export interface Keyframe {
+  frame: number;
+  value: number;
+  easing?: Easing;
 }
 
 export interface Timeline {
@@ -78,6 +140,7 @@ export interface Timeline {
   frames: number;
   markers: number[];
   tracks: Track[];
+  loop?: boolean;
 }
 
 export type BindingTarget =
@@ -168,7 +231,97 @@ export interface SceneDocument {
   scripts: Script[];
   bindings: ScriptBinding[];
   graph: Graph;
+  environment?: Environment;
+  active_camera?: string;
 }
+
+export interface MaterialFields {
+  base_color?: string;
+  metallic?: number;
+  roughness?: number;
+  clearcoat?: number;
+  clearcoat_roughness?: number;
+  transmission?: number;
+  ior?: number;
+  opacity?: number;
+  emissive?: string;
+  emissive_intensity?: number;
+  textures?: Partial<Record<TextureSlot, string | null>>;
+  decal_rect?: [number, number, number, number];
+}
+
+export interface TransformPatch {
+  position?: Vec3;
+  rotation?: Vec3;
+  scale?: Vec3;
+}
+
+export interface RemovedObject {
+  index: number;
+  object: SceneObject;
+}
+
+export interface RemovedTrack {
+  index: number;
+  track: Track;
+}
+
+/** Geometry as a command gives it: omitted sizes take the defaults. */
+export type GeometryInput = Geometry | { type: Geometry["type"]; [key: string]: unknown };
+
+export type SceneCommand =
+  | {
+      type: "AddObject";
+      id: string;
+      label?: string;
+      parent?: string;
+      geometry?: GeometryInput;
+      transform?: TransformPatch;
+      material_id?: string;
+      visible?: boolean;
+      locked?: boolean;
+    }
+  | { type: "DeleteObject"; id: string }
+  | { type: "UndoAdd"; id: string }
+  | { type: "UndoAddMaterial"; id: string }
+  | { type: "RestoreObjects"; objects: RemovedObject[]; tracks: RemovedTrack[]; active_camera: string | null }
+  | { type: "SetGeometry"; id: string; geometry: GeometryInput | null }
+  | ({ type: "AddMaterial"; id: string; label?: string } & MaterialFields)
+  | ({ type: "UpdateMaterial"; id: string; label?: string } & MaterialFields)
+  | { type: "DeleteMaterial"; id: string }
+  | { type: "RestoreMaterial"; material: Material; index: number }
+  | { type: "AssignMaterial"; object_id: string; material_id: string | null }
+  | {
+      type: "AddLight";
+      id: string;
+      label?: string;
+      kind?: LightKind;
+      pos: Vec3;
+      target?: Vec3;
+      kelvin?: number;
+      color?: string;
+      intensity?: number;
+      angle?: number;
+    }
+  | { type: "RemoveLight"; id: string }
+  | { type: "AddCamera"; id: string; label?: string; pos: Vec3; target?: Vec3; focal_mm?: number; aperture?: number }
+  | { type: "SetActiveCamera"; id: string; label?: string; pos?: Vec3; target?: Vec3; focal_mm?: number; aperture?: number }
+  | { type: "RestoreCamera"; camera: SceneObject; active_camera: string | null }
+  | { type: "SetEnvironment"; sky_asset?: string; intensity?: number; rotation?: number; cyclorama_color?: string }
+  | { type: "RestoreEnvironment"; environment: Environment | null }
+  | { type: "SetTimeline"; fps?: number; frames?: number; loop?: boolean; markers?: number[] }
+  | { type: "RestoreTimeline"; fps: number; frames: number; loop: boolean | null; markers: number[] }
+  | {
+      type: "SetKeyframe";
+      track_id?: string;
+      object_id: string;
+      property: string;
+      frame: number;
+      value: number;
+      easing?: Easing;
+    }
+  | { type: "DeleteKeyframe"; track_id: string; frame: number }
+  | { type: "RestoreTrack"; track_id: string; index: number; previous: Track | null };
 
 export type MaterialParam = "roughness" | "metallic" | "anisotropy" | "bump" | "base_color";
 export type LightParam = "intensity" | "kelvin";
@@ -177,6 +330,7 @@ export type PostParam = "ao" | "ao_enabled" | "exposure_ev";
 export type RenderParam = "shading" | "path_tracer" | "bounces" | "max_spp";
 
 export type Command =
+  | SceneCommand
   | { type: "SetMaterialParam"; material: string; param: MaterialParam; value: number | string | null }
   | { type: "SetTransform"; object: string; position?: Vec3; rotation?: Vec3; scale?: Vec3 }
   | { type: "MoveLight"; light: string; position: Vec3 }

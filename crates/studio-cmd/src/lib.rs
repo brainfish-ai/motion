@@ -7,15 +7,18 @@ pub mod diff;
 pub mod engine;
 pub mod format;
 mod modifiers;
+mod scene;
 pub mod script;
 pub mod templates;
 pub mod verify;
 
 pub use asset::{AssetKind, AssetStatus, AssetStep};
 pub use command::{
-    CameraParam, Command, CommandError, LightParam, MaterialParam, PostParam, RenderParam,
+    CameraParam, Command, CommandError, LightParam, MaterialFields, MaterialParam, PostParam,
+    RenderParam, TransformPatch,
 };
 pub use engine::{Snapshot, Studio, Thread, Turn, TurnRequest, TurnStatus};
+pub use scene::asset_path;
 
 /// JSON Schema of every command, for tool definitions.
 pub fn command_schema() -> serde_json::Value {

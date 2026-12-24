@@ -294,7 +294,7 @@ pub fn current(store: &SceneStore, target: &BindingTarget) -> Option<Value> {
         }
         BindingTarget::Position { object } => Value::Vec3(store.object(object)?.transform.position),
         BindingTarget::Light { light, param } => {
-            let l = store.object(light)?.light?;
+            let l = store.object(light)?.light.as_ref()?;
             match param.as_str() {
                 "intensity" => Value::Num(l.intensity),
                 "kelvin" => Value::Num(l.kelvin),

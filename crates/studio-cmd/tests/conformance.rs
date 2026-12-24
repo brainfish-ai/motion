@@ -43,6 +43,9 @@ fn state(studio: &Studio, error: Option<String>, files: &[Value]) -> Value {
         "objects": doc.objects,
         "materials": doc.materials,
         "post": doc.post,
+        "timeline": doc.timeline,
+        "environment": doc.environment,
+        "activeCamera": doc.active_camera,
         "script": main,
         "diagnostics": snapshot.diagnostics.iter().map(|d| d.line).collect::<Vec<_>>(),
     });

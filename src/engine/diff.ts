@@ -1,7 +1,8 @@
 // Semantic scene diff. Mirrors crates/studio-cmd/src/diff.rs.
 
 import * as fmt from "./format";
-import type { DiffLine, Modifier, SceneDocument, Vec3 } from "./types";
+import { TEXTURE_SLOTS } from "./scene";
+import type { DiffLine, Material, Modifier, SceneDocument, SceneObject, TextureSet, Track, Vec3 } from "./types";
 
 export interface SceneDiff {
   lines: DiffLine[];
@@ -41,6 +42,100 @@ function modifierChanges(changes: Change[], before: Modifier[], after: Modifier[
   }
 }
 
+function textures(set: TextureSet | undefined): string | null {
+  if (!set) return null;
+  const parts = TEXTURE_SLOTS.flatMap((slot) => (set[slot] ? [`${slot}=${set[slot]}`] : []));
+  return parts.length ? parts.join(" ") : null;
+}
+
+function materialExtras(changes: Change[], prefix: string, old: Material, next: Material) {
+  const pairs: [string, number | undefined, number | undefined][] = [
+    ["clearcoat", old.clearcoat, next.clearcoat],
+    ["clearcoatRoughness", old.clearcoat_roughness, next.clearcoat_roughness],
+    ["transmission", old.transmission, next.transmission],
+    ["ior", old.ior, next.ior],
+    ["opacity", old.opacity, next.opacity],
+    ["emissiveIntensity", old.emissive_intensity, next.emissive_intensity],
+  ];
+  for (const [name, a, b] of pairs) push(changes, `${prefix}.${name}`, maybe(a), maybe(b));
+  push(changes, `${prefix}.emissive`, old.emissive ?? null, next.emissive ?? null);
+  push(changes, `${prefix}.textures`, textures(old.textures), textures(next.textures));
+  const rect = (r: number[] | undefined) => (r ? r.map((v) => fmt.num(v)).join(" ") : null);
+  push(changes, `${prefix}.decalRect`, rect(old.decal_rect), rect(next.decal_rect));
+}
+
+const objectKind = (o: SceneObject) => o.geometry?.type ?? (o.light ? "light" : o.camera ? "camera" : "group");
+
+function objectExtras(changes: Change[], key: string, old: SceneObject, next: SceneObject) {
+  const a = old.geometry;
+  const b = next.geometry;
+  if (!sameGeometry(a, b)) {
+    const same = a?.type === b?.type;
+    push(changes, `${key}.geometry`, a ? (same ? "previous shape" : a.type) : null, b ? (same ? "new shape" : b.type) : null);
+  }
+  push(changes, `${key}.material`, old.material ?? null, next.material ?? null);
+  const vec = (v: Vec3 | undefined) => (v ? fmt.vec3(v) : null);
+  if (old.light && next.light) {
+    push(changes, `${key}.color`, old.light.color ?? null, next.light.color ?? null);
+    push(changes, `${key}.target`, vec(old.light.target), vec(next.light.target));
+  }
+  if (old.camera && next.camera) push(changes, "camera.target", vec(old.camera.target), vec(next.camera.target));
+}
+
+const sameGeometry = (a: SceneObject["geometry"], b: SceneObject["geometry"]) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const keys = (track: Track) => track.keys.map((k) => `${fmt.num(k.frame)}:${fmt.num(k.value)}`).join(" ");
+
+function structural(out: SceneDiff, before: SceneDocument, after: SceneDocument) {
+  let changes: Change[] = [];
+  for (const material of after.materials) {
+    if (before.materials.some((m) => m.id === material.id)) continue;
+    push(changes, `material.${material.id}`, null, material.base_color);
+    push(changes, `${material.id}.textures`, null, textures(material.textures));
+  }
+  for (const material of before.materials) {
+    if (!after.materials.some((m) => m.id === material.id)) {
+      push(changes, `material.${material.id}`, material.base_color, null);
+    }
+  }
+  emit(out, changes);
+
+  changes = [];
+  for (const object of after.objects) {
+    if (!before.objects.some((o) => o.id === object.id)) push(changes, object.name, null, objectKind(object));
+  }
+  for (const object of before.objects) {
+    if (!after.objects.some((o) => o.id === object.id)) push(changes, object.name, objectKind(object), null);
+  }
+  emit(out, changes);
+
+  changes = [];
+  const x = before.environment ?? { intensity: 1, rotation: 0 };
+  const y = after.environment ?? { intensity: 1, rotation: 0 };
+  push(changes, "env.sky", x.sky_asset ?? null, y.sky_asset ?? null);
+  push(changes, "env.intensity", fmt.num(x.intensity), fmt.num(y.intensity));
+  push(changes, "env.rotation", fmt.num(x.rotation), fmt.num(y.rotation));
+  push(changes, "env.cyclorama", x.cyclorama_color ?? null, y.cyclorama_color ?? null);
+  push(changes, "camera.active", before.active_camera ?? null, after.active_camera ?? null);
+  emit(out, changes);
+
+  const a = before.timeline;
+  const b = after.timeline;
+  changes = [];
+  push(changes, "timeline.fps", String(a.fps), String(b.fps));
+  push(changes, "timeline.frames", String(a.frames), String(b.frames));
+  push(changes, "timeline.loop", String(a.loop ?? true), String(b.loop ?? true));
+  for (const track of b.tracks) {
+    const old = a.tracks.find((t) => t.id === track.id);
+    push(changes, `${track.label}.keys`, old ? keys(old) : null, keys(track));
+  }
+  for (const track of a.tracks) {
+    if (!b.tracks.some((t) => t.id === track.id)) push(changes, `${track.label}.keys`, keys(track), null);
+  }
+  emit(out, changes);
+}
+
 function emit(diff: SceneDiff, changes: Change[]) {
   if (changes.length === 0) return;
   const side = (i: 1 | 2) =>
@@ -77,6 +172,7 @@ export function diff(before: SceneDocument, after: SceneDocument): SceneDiff {
       }
       push(changes, `${prefix}.bump`, maybe(old.bump), maybe(material.bump));
       push(changes, `${prefix}.albedo`, old.base_color, material.base_color);
+      materialExtras(changes, prefix, old, material);
     }
     for (const object of after.objects) {
       if (object.material === material.id) {
@@ -114,6 +210,7 @@ export function diff(before: SceneDocument, after: SceneDocument): SceneDiff {
     if (!grouped.has(object.id)) {
       modifierChanges(changes, old.modifiers ?? [], object.modifiers ?? []);
     }
+    objectExtras(changes, key, old, object);
     emit(out, changes);
   }
 
@@ -124,5 +221,6 @@ export function diff(before: SceneDocument, after: SceneDocument): SceneDiff {
   push(changes, "post.aoEnabled", String(a.ao_enabled), String(b.ao_enabled));
   push(changes, "post.exposureEv", fmt.num(a.exposure_ev), fmt.num(b.exposure_ev));
   emit(out, changes);
+  structural(out, before, after);
   return out;
 }

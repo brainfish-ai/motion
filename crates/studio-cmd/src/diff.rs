@@ -2,7 +2,7 @@
 
 use crate::format;
 use serde::{Deserialize, Serialize};
-use studio_db::{Modifier, SceneStore};
+use studio_db::{Material, Modifier, SceneObject, SceneStore, TextureSet, Track};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiffField {
@@ -73,6 +73,266 @@ fn modifier_changes(changes: &mut Vec<Change>, before: &[Modifier], after: &[Mod
             );
         }
     }
+}
+
+fn textures(set: Option<&TextureSet>) -> Option<String> {
+    let set = set?;
+    let parts: Vec<String> = TextureSet::SLOTS
+        .iter()
+        .filter_map(|slot| set.slot(slot).map(|path| format!("{slot}={path}")))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" "))
+}
+
+fn material_extras(changes: &mut Vec<Change>, prefix: &str, old: &Material, new: &Material) {
+    let num = |v: Option<f64>| v.map(|v| format::num(v, 0));
+    for (name, a, b) in [
+        ("clearcoat", old.clearcoat, new.clearcoat),
+        (
+            "clearcoatRoughness",
+            old.clearcoat_roughness,
+            new.clearcoat_roughness,
+        ),
+        ("transmission", old.transmission, new.transmission),
+        ("ior", old.ior, new.ior),
+        ("opacity", old.opacity, new.opacity),
+        (
+            "emissiveIntensity",
+            old.emissive_intensity,
+            new.emissive_intensity,
+        ),
+    ] {
+        push(changes, format!("{prefix}.{name}"), num(a), num(b));
+    }
+    push(
+        changes,
+        format!("{prefix}.emissive"),
+        old.emissive.clone(),
+        new.emissive.clone(),
+    );
+    push(
+        changes,
+        format!("{prefix}.textures"),
+        textures(old.textures.as_ref()),
+        textures(new.textures.as_ref()),
+    );
+    let rect = |r: Option<[f64; 4]>| {
+        r.map(|r| {
+            r.iter()
+                .map(|v| format::num(*v, 0))
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+    };
+    push(
+        changes,
+        format!("{prefix}.decalRect"),
+        rect(old.decal_rect),
+        rect(new.decal_rect),
+    );
+}
+
+fn object_kind(object: &SceneObject) -> String {
+    if let Some(geometry) = &object.geometry {
+        geometry.kind_name().to_string()
+    } else if object.light.is_some() {
+        "light".into()
+    } else if object.camera.is_some() {
+        "camera".into()
+    } else {
+        "group".into()
+    }
+}
+
+fn object_extras(changes: &mut Vec<Change>, key: &str, old: &SceneObject, new: &SceneObject) {
+    if old.geometry != new.geometry {
+        let describe = |o: &SceneObject| {
+            o.geometry
+                .as_ref()
+                .map(|g| serde_json::to_string(g).unwrap_or_default())
+        };
+        let (a, b) = (describe(old), describe(new));
+        let (a, b) = if old.geometry.as_ref().map(|g| g.kind_name())
+            == new.geometry.as_ref().map(|g| g.kind_name())
+        {
+            (
+                a.map(|_| "previous shape".into()),
+                b.map(|_| "new shape".into()),
+            )
+        } else {
+            (
+                old.geometry.as_ref().map(|g| g.kind_name().to_string()),
+                new.geometry.as_ref().map(|g| g.kind_name().to_string()),
+            )
+        };
+        push(changes, format!("{key}.geometry"), a, b);
+    }
+    push(
+        changes,
+        format!("{key}.material"),
+        old.material.clone(),
+        new.material.clone(),
+    );
+    let vec = |v: Option<[f64; 3]>| v.map(|v| format::vec3(v, 0));
+    if let (Some(a), Some(b)) = (&old.light, &new.light) {
+        push(
+            changes,
+            format!("{key}.color"),
+            a.color.clone(),
+            b.color.clone(),
+        );
+        push(
+            changes,
+            format!("{key}.target"),
+            vec(a.target),
+            vec(b.target),
+        );
+    }
+    if let (Some(a), Some(b)) = (&old.camera, &new.camera) {
+        push(
+            changes,
+            "camera.target".into(),
+            vec(a.target),
+            vec(b.target),
+        );
+    }
+}
+
+fn keys(track: &Track) -> String {
+    track
+        .keys
+        .iter()
+        .map(|k| format!("{}:{}", format::num(k.frame, 0), format::num(k.value, 0)))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn structural(out: &mut SceneDiff, before: &SceneStore, after: &SceneStore) {
+    let mut changes = Vec::new();
+    for material in after.materials() {
+        if before.material(&material.id).is_none() {
+            push(
+                &mut changes,
+                format!("material.{}", material.id),
+                None,
+                Some(material.base_color.clone()),
+            );
+            push(
+                &mut changes,
+                format!("{}.textures", material.id),
+                None,
+                textures(material.textures.as_ref()),
+            );
+        }
+    }
+    for material in before.materials() {
+        if after.material(&material.id).is_none() {
+            push(
+                &mut changes,
+                format!("material.{}", material.id),
+                Some(material.base_color.clone()),
+                None,
+            );
+        }
+    }
+    emit(out, changes);
+
+    let mut changes = Vec::new();
+    for object in after.objects() {
+        if before.object(&object.id).is_none() {
+            push(
+                &mut changes,
+                object.name.clone(),
+                None,
+                Some(object_kind(object)),
+            );
+        }
+    }
+    for object in before.objects() {
+        if after.object(&object.id).is_none() {
+            push(
+                &mut changes,
+                object.name.clone(),
+                Some(object_kind(object)),
+                None,
+            );
+        }
+    }
+    emit(out, changes);
+
+    let (a, b) = (&before.settings, &after.settings);
+    let mut changes = Vec::new();
+    let (x, y) = (
+        a.environment.clone().unwrap_or_default(),
+        b.environment.clone().unwrap_or_default(),
+    );
+    push(&mut changes, "env.sky".into(), x.sky_asset, y.sky_asset);
+    push(
+        &mut changes,
+        "env.intensity".into(),
+        Some(format::num(x.intensity, 0)),
+        Some(format::num(y.intensity, 0)),
+    );
+    push(
+        &mut changes,
+        "env.rotation".into(),
+        Some(format::num(x.rotation, 0)),
+        Some(format::num(y.rotation, 0)),
+    );
+    push(
+        &mut changes,
+        "env.cyclorama".into(),
+        x.cyclorama_color,
+        y.cyclorama_color,
+    );
+    push(
+        &mut changes,
+        "camera.active".into(),
+        a.active_camera.clone(),
+        b.active_camera.clone(),
+    );
+    emit(out, changes);
+
+    let (a, b) = (&before.settings.timeline, &after.settings.timeline);
+    let mut changes = Vec::new();
+    push(
+        &mut changes,
+        "timeline.fps".into(),
+        Some(a.fps.to_string()),
+        Some(b.fps.to_string()),
+    );
+    push(
+        &mut changes,
+        "timeline.frames".into(),
+        Some(a.frames.to_string()),
+        Some(b.frames.to_string()),
+    );
+    push(
+        &mut changes,
+        "timeline.loop".into(),
+        Some(a.looped.unwrap_or(true).to_string()),
+        Some(b.looped.unwrap_or(true).to_string()),
+    );
+    for track in &b.tracks {
+        let old = a.tracks.iter().find(|t| t.id == track.id);
+        push(
+            &mut changes,
+            format!("{}.keys", track.label),
+            old.map(keys),
+            Some(keys(track)),
+        );
+    }
+    for track in &a.tracks {
+        if !b.tracks.iter().any(|t| t.id == track.id) {
+            push(
+                &mut changes,
+                format!("{}.keys", track.label),
+                Some(keys(track)),
+                None,
+            );
+        }
+    }
+    emit(out, changes);
 }
 
 fn emit(diff: &mut SceneDiff, changes: Vec<Change>) {
@@ -150,6 +410,7 @@ pub fn diff(before: &SceneStore, after: &SceneStore) -> SceneDiff {
                 Some(old.base_color.clone()),
                 Some(material.base_color.clone()),
             );
+            material_extras(&mut changes, prefix, old, material);
         }
         for object in after.objects() {
             if object.material.as_deref() == Some(material.id.as_str()) {
@@ -187,7 +448,7 @@ pub fn diff(before: &SceneStore, after: &SceneStore) -> SceneDiff {
                 Some(format::vec3(to, 0)),
             );
         }
-        if let (Some(a), Some(b)) = (old.light, object.light) {
+        if let (Some(a), Some(b)) = (&old.light, &object.light) {
             push(
                 &mut changes,
                 format!("{key}.kelvin"),
@@ -224,6 +485,7 @@ pub fn diff(before: &SceneStore, after: &SceneStore) -> SceneDiff {
         if !grouped.contains(&object.id) {
             modifier_changes(&mut changes, &old.modifiers, &object.modifiers);
         }
+        object_extras(&mut changes, &key, old, object);
         emit(&mut out, changes);
     }
 
@@ -248,5 +510,6 @@ pub fn diff(before: &SceneStore, after: &SceneStore) -> SceneDiff {
         Some(format::num(b.exposure_ev, 0)),
     );
     emit(&mut out, changes);
+    structural(&mut out, before, after);
     out
 }

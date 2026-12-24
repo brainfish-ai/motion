@@ -343,6 +343,14 @@ impl Studio {
         &self.turns
     }
 
+    fn prune_selection(&mut self) {
+        if let Some(id) = &self.selection
+            && self.store.object(id).is_none()
+        {
+            self.selection = None;
+        }
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         let document = self.store.to_document();
         let diagnostics = document
@@ -450,10 +458,12 @@ impl Studio {
                     self.history.record(label, previous, None);
                 }
                 self.coalesce = key;
+                self.prune_selection();
                 return Ok(());
             }
         }
         self.coalesce = None;
+        self.prune_selection();
         Ok(())
     }
 
@@ -495,6 +505,7 @@ impl Studio {
             self.set_status(&mark.id, mark.before);
         }
         self.coalesce = None;
+        self.prune_selection();
         Some(entry.label)
     }
 
@@ -505,6 +516,7 @@ impl Studio {
             self.set_status(&mark.id, mark.after);
         }
         self.coalesce = None;
+        self.prune_selection();
         Some(entry.label)
     }
 
@@ -593,6 +605,7 @@ impl Studio {
                 }),
             );
             self.coalesce = None;
+            self.prune_selection();
         }
         self.turns.push(turn.clone());
         turn
@@ -604,8 +617,8 @@ impl Studio {
     }
 }
 
-/// Applies commands to a copy of `store` and runs the scene checks on the result.
-pub fn preview(store: &SceneStore, commands: &[Command]) -> Result<VerifyReport, CommandError> {
+/// A copy of `store` with the commands applied.
+pub fn fork(store: &SceneStore, commands: &[Command]) -> Result<SceneStore, CommandError> {
     let mut fork = store.clone();
     for command in commands {
         if !command.is_scene_edit() {
@@ -615,5 +628,10 @@ pub fn preview(store: &SceneStore, commands: &[Command]) -> Result<VerifyReport,
         }
         edit(&mut fork, command)?;
     }
-    Ok(verify(&fork))
+    Ok(fork)
+}
+
+/// Applies commands to a copy of `store` and runs the scene checks on the result.
+pub fn preview(store: &SceneStore, commands: &[Command]) -> Result<VerifyReport, CommandError> {
+    Ok(verify(&fork(store, commands)?))
 }

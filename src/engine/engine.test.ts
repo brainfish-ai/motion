@@ -48,6 +48,9 @@ function state(studio: Studio, error: string | null, files: string[]) {
     objects: doc.objects,
     materials: doc.materials,
     post: doc.post,
+    timeline: doc.timeline,
+    environment: doc.environment ?? null,
+    activeCamera: doc.active_camera ?? null,
     script: doc.scripts.find((x) => x.name === doc.main_script)?.source ?? null,
     diagnostics: s.diagnostics.map((d) => d.line),
     ...(files.length > 0 && {
