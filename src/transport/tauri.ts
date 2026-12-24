@@ -7,6 +7,8 @@ import { sceneBundle } from "../engine/bundle";
 import { plan } from "../engine/planner";
 import type { Template } from "../engine/templates";
 import type { Command, Snapshot } from "../engine/types";
+import { createFrameSource } from "../viewport3d/frames";
+import { bundledAsset } from "../viewport3d/bundled";
 import type { ExportFormat, McpInfo, Transport } from "./types";
 
 interface RenderRequest {
@@ -17,12 +19,10 @@ interface RenderRequest {
 const REVIEW_SIZE = { width: 960, height: 540 };
 
 /** Draws the agent's work in progress so the vision reviewer can look at it. */
-async function answerRender({ id, document }: RenderRequest) {
+async function answerRender({ id, document }: RenderRequest, preview: (path: string) => Promise<string | null>) {
   let image: string | null = null;
   try {
-    const { createFrameSource } = await import("../viewport3d/frames");
-    const { loadAsset } = await import("../viewport3d/load");
-    const source = await createFrameSource(document, loadAsset, REVIEW_SIZE);
+    const source = await createFrameSource(document, async (path) => (await preview(path)) ?? bundledAsset(path), REVIEW_SIZE);
     try {
       image = await source.render(Math.round(document.timeline.frames / 2));
     } finally {
@@ -59,7 +59,7 @@ export class TauriTransport implements Transport {
   redo = () => invoke<Snapshot>("redo");
 
   async botTurn(thread: string, prompt: string): Promise<Snapshot> {
-    const stop = await listen<RenderRequest>("render-request", (event) => void answerRender(event.payload));
+    const stop = await listen<RenderRequest>("render-request", (event) => void answerRender(event.payload, this.assetPreview));
     const outcome = await invoke<TurnOutcome>("propose_turn", { thread, prompt }).finally(stop);
     if (outcome.status === "applied") return outcome.snapshot;
     // No model is usable: fall back to the built-in rules and say why.
