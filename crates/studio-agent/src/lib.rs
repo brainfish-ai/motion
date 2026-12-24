@@ -54,7 +54,7 @@ pub async fn test_connection(
     let key = if provider.needs_key {
         match secrets.get(&secrets::account(provider)) {
             Ok(Some(key)) => Some(key),
-            Ok(None) => return ConnectionReport::failed("No API key stored — not tested"),
+            Ok(None) => return ConnectionReport::failed("No API key stored, not tested"),
             Err(e) => return ConnectionReport::failed(e.to_string()),
         }
     } else {

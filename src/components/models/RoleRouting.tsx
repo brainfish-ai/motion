@@ -296,7 +296,7 @@ function RoleDetail({
             value={config.provider}
             options={[
               ...(images ? [{ value: "", label: "Unassigned" }] : []),
-              ...providersFor(routing, role).map((p) => ({ value: p.id, label: `${p.label} — ${host(p.base_url)}` })),
+              ...providersFor(routing, role).map((p) => ({ value: p.id, label: `${p.label} (${host(p.base_url)})` })),
             ]}
             onChange={(id) => {
               const listed = providerOf(routing, id)?.models ?? [];
@@ -307,7 +307,7 @@ function RoleDetail({
             display={
               provider ? (
                 <>
-                  {provider.label} —{" "}
+                  {provider.label}:{" "}
                   <span className="mono" style={{ color: "var(--ink-3)", fontSize: 10.2 }}>
                     {routed ? "active provider" : host(provider.base_url)}
                   </span>
@@ -324,9 +324,9 @@ function RoleDetail({
           <Select
             label="Model ID"
             value={config.model}
-            options={models.length ? models.map((m) => ({ value: m, label: m })) : [{ value: "", label: "—" }]}
+            options={models.length ? models.map((m) => ({ value: m, label: m })) : [{ value: "", label: "None" }]}
             onChange={(model) => onChange({ model })}
-            display={config.model || "—"}
+            display={config.model || "None"}
           />
         </div>
 
