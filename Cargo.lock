@@ -2418,6 +2418,8 @@ dependencies = [
 name = "motion-studio"
 version = "0.8.0"
 dependencies = [
+ "async-trait",
+ "base64 0.22.1",
  "serde",
  "serde_json",
  "studio-agent",
@@ -2427,6 +2429,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+ "tokio",
 ]
 
 [[package]]
