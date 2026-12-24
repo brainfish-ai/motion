@@ -722,8 +722,164 @@ async function guards() {
   check("Cancel with no edits closes at once", (await dialog.count()) === 0);
 }
 
+const settled = () => page.waitForSelector('[data-viewport="live"][data-settled="true"]', { timeout: 120000 });
+
+/** How much the pixels of an element vary, and a fingerprint of them. */
+async function pixels(locator) {
+  const png = (await locator.screenshot()).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const canvas = new OffscreenCanvas(48, 27);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(image, 0, 0, 48, 27);
+    const rgba = ctx.getImageData(0, 0, 48, 27).data;
+    const lum = [];
+    for (let i = 0; i < rgba.length; i += 4) lum.push(0.3 * rgba[i] + 0.6 * rgba[i + 1] + 0.1 * rgba[i + 2]);
+    const mean = lum.reduce((a, b) => a + b) / lum.length;
+    return { spread: Math.sqrt(lum.reduce((a, b) => a + (b - mean) ** 2, 0) / lum.length), lum };
+  }, png);
+}
+const differs = (a, b) => a.lum.reduce((sum, v, i) => sum + Math.abs(v - b.lum[i]), 0) / a.lum.length;
+
+/** Types into a number field the way a person does: focus, then replace the value. */
+async function enter(field, value) {
+  await field.focus();
+  await wait();
+  await field.fill(value);
+  await field.press("Enter");
+  await wait();
+}
+
+async function threeD() {
+  await open(page, "?project=empty-studio&mode=studio");
+  await settled();
+  const view = page.locator('[data-viewport="live"]');
+  check("an empty project opens a live 3D viewport", (await view.locator("canvas").count()) === 1);
+  const stage = await pixels(view);
+  check("the stage is drawn, not blank", stage.spread > 3, String(stage.spread));
+  check("the viewport says it is live 3D", (await text(".vp-right-stats")).includes("Live 3D"));
+
+  await click(button("Add object"));
+  await click(button("Bottle (lathe)"));
+  await settled();
+  check("adds a lathed bottle", await page.getByRole("treeitem", { name: /Bottle_1/ }).isVisible());
+  check("the new object is selected", (await text(".sel-obj-name")) === "Bottle_1");
+  const added = await pixels(view);
+  check("the bottle is drawn", differs(stage, added) > 2, String(differs(stage, added)));
+
+  await click(page.getByRole("tab", { name: "Material" }));
+  check("the bottle has its own material", (await page.getByLabel("Assigned material").inputValue()) === "bottle_mat_1");
+  await page.getByLabel("Albedo map").selectOption("assets/pavilion.jpg");
+  await page.waitForSelector('[data-viewport="live"][data-textures="1"]', { timeout: 30000 });
+  await settled();
+  const textured = await pixels(view);
+  check("a bound texture changes the picture", differs(added, textured) > 1, String(differs(added, textured)));
+
+  const addKey = async (channel) => {
+    await click(button("Key", { exact: true }));
+    await click(page.locator(".popover .menu-item", { hasText: channel }));
+  };
+  await addKey("Rotation");
+  check("keys three rotation channels", (await page.locator(".tl-track-lbl").count()) === 3);
+  const playhead = page.getByRole("slider", { name: "Playhead" });
+  const lanes = await playhead.boundingBox();
+  await page.mouse.click(lanes.x + lanes.width / 2, lanes.y + 10);
+  await wait();
+  await click(page.getByRole("tab", { name: "Object" }));
+  const spin = page.getByLabel("Rotation Y");
+  await enter(spin, "120");
+  const rotY = page.locator('[data-track="bottle_1:rot.y"]');
+  check("editing an animated value keys it at the playhead", (await rotY.count()) === 2);
+  await enter(page.getByLabel("Position X"), "0.25");
+  await settled();
+  await click(rotY.first());
+  await wait();
+  const start = await spin.inputValue();
+  await click(rotY.last());
+  await wait();
+  const end = await spin.inputValue();
+  check("the timeline animates the value", start === "0.0°" && end === "120.0°", `${start} → ${end}`);
+  await click(button("Delete key"));
+  check("deletes the selected key", (await rotY.count()) === 1);
+  await page.keyboard.press("Control+z");
+  await wait();
+  check("undo brings the key back", (await rotY.count()) === 2);
+
+  await click(button("Add object"));
+  await click(button("Area light"));
+  check("adds a light", await page.getByRole("treeitem", { name: /Area_Light_1/ }).isVisible());
+
+  await enter(page.getByLabel("Duration in seconds"), "0.25");
+  check("sets the duration", (await text(".tl-meta")).includes("/ 6"), await text(".tl-meta"));
+
+  await click(button("Export"));
+  const dialog = page.getByRole("dialog", { name: /^Export/ });
+  check("offers frame and video export", (await dialog.getByRole("button", { name: "Export Frame" }).isVisible()) && (await dialog.getByRole("button", { name: "Export Video" }).isEnabled()));
+  await click(dialog.getByRole("radio", { name: "MP4 · H.264" }));
+  check("MP4 is honestly unavailable in the preview", (await dialog.getByRole("button", { name: "Export Video" }).isDisabled()) && (await dialog.textContent()).includes("ffmpeg"));
+  await click(dialog.getByRole("radio", { name: "WebM" }));
+  const [still] = await Promise.all([
+    page.waitForEvent("download", { timeout: 120000 }),
+    dialog.getByRole("button", { name: "Export Frame" }).click(),
+  ]);
+  const png = await readFile(await still.path());
+  check("exports a 1280×720 PNG frame", still.suggestedFilename().endsWith(".png") && png.readUInt32BE(16) === 1280 && png.readUInt32BE(20) === 720);
+  await wait();
+  await click(button("Export"));
+  const [video] = await Promise.all([
+    page.waitForEvent("download", { timeout: 180000 }),
+    page.getByRole("dialog", { name: /^Export/ }).getByRole("button", { name: "Export Video" }).click(),
+  ]);
+  const webm = await readFile(await video.path());
+  check("exports a WebM video", video.suggestedFilename() === "empty-studio.webm" && webm.length > 2000 && webm.readUInt32BE(0) === 0x1a45dfa3, String(webm.length));
+  await page.locator(".toast").waitFor();
+
+  await click(mode("Bot"));
+  await settled();
+  check("the Bot view draws the same 3D scene", (await view.locator("canvas").count()) === 1);
+  await say(page.getByLabel("Message Motion Bot"), "exposure 0.3");
+  await say(page.getByLabel("Message Motion Bot"), "AO 0.6");
+  check("the thread keeps both turns on the 3D scene", (await turns()) === 2);
+}
+
+async function routingUpgrade() {
+  await open(page);
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem("motion-studio.routing") ?? "null");
+    if (saved) localStorage.removeItem("motion-studio.routing");
+    localStorage.setItem(
+      "motion-studio.routing",
+      JSON.stringify({
+        version: 3,
+        roles: {
+          planner: {
+            provider: "anthropic", model: "claude-opus-5-6", tool_mode: "native_json",
+            fallback: [{ provider: "anthropic", model: "claude-sonnet-5-6" }],
+            temperature: 0.4, max_tokens: 8192, context_window: 1000000, turn_budget_usd: 0.5,
+            verify_retry: true, max_retries: 3, effort: "high",
+          },
+        },
+      }),
+    );
+  });
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
+  const dialog = page.getByRole("dialog", { name: "Models & Providers" });
+  await click(dialog.locator(".role-card", { hasText: "Planner" }));
+  await click(dialog.getByRole("button", { name: "Fallback Chain" }));
+  const rows = await dialog.locator(".chain-row").allTextContents();
+  check("a version 3 routing gains gateway fallbacks", rows.length === 3, rows.join(" | "));
+  check(
+    "the planner falls back to Vercel and OpenRouter",
+    rows.some((r) => r.includes("Vercel · anthropic/claude-opus-5.6")) && rows.some((r) => r.includes("OpenRouter · anthropic/claude-opus-5.6")),
+    rows.join(" | "),
+  );
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.removeItem("motion-studio.routing"));
+}
+
 try {
-  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards]) {
+  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, routingUpgrade]) {
     try {
       await step();
     } catch (error) {
