@@ -26,6 +26,8 @@ export interface ProviderConfig {
   image_api?: ImageApi;
   /** Route the connection test calls. Some gateways list models without checking the key. */
   key_check_path?: string;
+  /** Chat requests send `max_completion_tokens` and no `temperature`. */
+  max_completion_tokens?: boolean;
 }
 
 export interface ModelRef {
@@ -52,6 +54,8 @@ export interface Routing {
   pricing: Record<string, [number, number]>;
   /** Display names for model IDs. */
   model_labels: Record<string, string>;
+  /** Models that reject `temperature`, so chat requests leave it out. */
+  models_without_temperature: string[];
   roles: Record<Role, RoleConfig>;
   budgets: { turn_cap_usd: number; session_cap_usd: number };
   permissions: { network_tools: boolean; shell_tools: boolean; mcp_http: boolean };
@@ -65,7 +69,11 @@ export interface ConnectionReport {
 
 export const ROLES: Role[] = ["planner", "fast_coder", "vision_reviewer", "asset_gen"];
 
-export const defaultRouting = (): Routing => structuredClone(defaults) as unknown as Routing;
+export function defaultRouting(): Routing {
+  // Presets, short labels and superseded roles are read from the shipped file, never saved.
+  const { presets: _presets, short_labels: _short, superseded_roles: _old, ...routing } = structuredClone(defaults);
+  return routing as unknown as Routing;
+}
 
 export const providerOf = (routing: Routing, id: string) => routing.providers.find((p) => p.id === id);
 
@@ -78,42 +86,32 @@ export function chain(routing: Routing, role: Role): ModelRef[] {
 /** A tested connection counts only for the endpoint it was tested against. */
 export const connectionKey = (routing: Routing, id: string) => `${id}@${providerOf(routing, id)?.base_url}`;
 
-const MODEL_NAMES: Record<string, string> = {
-  "claude-opus-5-6": "Opus 5.6",
-  "claude-sonnet-5-6": "Sonnet 5.6",
-  "claude-fable-5-2": "Fable 5.2",
-  "claude-haiku-5-5": "Haiku 5.5",
-  "gpt-6.2-sol": "GPT-6.2 Sol",
-  "gpt-6.3-astra": "GPT-6.3 Astra",
-  "gpt-6-luna": "GPT-6 Luna",
-  "gemini-3.8-flash": "Gemini 3.8 Flash",
-  "gemini-helium": "Gemini Helium",
-  "gemini-4-carbon": "Gemini 4 Carbon",
-  "grok-4.7": "Grok 4.7",
-  "grok-4.6": "Grok 4.6",
-  "brainfish/motion-scene-coder-0.5b": "0.5B Coder",
-};
+const SHIPPED_LABELS: Record<string, string> = defaults.model_labels;
+const SHORT_LABELS: Record<string, string> = defaults.short_labels;
 
-export function modelName(model: string, labels: Record<string, string> = defaults.model_labels): string {
+export function modelName(model: string, labels: Record<string, string> = SHIPPED_LABELS): string {
   if (!model) return "Not set";
-  return labels[model] ?? MODEL_NAMES[model] ?? model.split("/").at(-1)!;
+  return labels[model] ?? SHIPPED_LABELS[model] ?? model.split("/").at(-1)!;
 }
 
 export function shortName(model: string): string {
-  return model === "brainfish/motion-scene-coder-0.5b" ? "0.5B" : modelName(model);
+  return SHORT_LABELS[model] ?? modelName(model);
 }
+
+/** Endpoints that need no key run on this machine. */
+export const isLocal = (routing: Routing, id: string) => providerOf(routing, id)?.needs_key === false;
 
 export function fastLabel(routing: Routing): string {
   const fast = routing.roles.fast_coder;
   if (!fast.model) return "Not set";
-  const where = fast.provider === "ollama" ? "Local" : (providerOf(routing, fast.provider)?.short ?? fast.provider);
+  const where = isLocal(routing, fast.provider) ? "Local" : (providerOf(routing, fast.provider)?.short ?? fast.provider);
   return `${shortName(fast.model)} ${where}`;
 }
 
 const UNKNOWN_PRICE: [number, number] = [4, 20];
 
 export function price(routing: Routing, target: ModelRef): [number, number] {
-  if (target.provider === "ollama") return [0, 0];
+  if (isLocal(routing, target.provider)) return [0, 0];
   return (
     routing.pricing[`${target.model}@${target.provider}`] ?? routing.pricing[target.model] ?? UNKNOWN_PRICE
   );
@@ -166,6 +164,7 @@ export function migrate(saved: Routing): Routing {
   const next = structuredClone(saved);
   if (saved.version < 2) addAssetGeneration(next, current);
   addRequestOptions(next, current);
+  if (saved.version < 4) addSceneAuthoring(next, current);
   next.version = current.version;
   return next;
 }
@@ -205,6 +204,39 @@ function addRequestOptions(next: Routing, current: Routing) {
   }
 }
 
+type SupersededRole = ModelRef & { fallback: ModelRef[] };
+
+const sameRefs = (a: ModelRef[], b: ModelRef[]) =>
+  a.length === b.length && a.every((r, i) => r.provider === b[i].provider && r.model === b[i].model);
+
+/**
+ * Version 4: gateway chat models and their fallbacks. A role's fallbacks are only replaced
+ * while they are the ones the previous release shipped.
+ */
+function addSceneAuthoring(next: Routing, current: Routing) {
+  for (const provider of current.providers) {
+    const mine = providerOf(next, provider.id);
+    if (!mine || mine.base_url !== provider.base_url) continue;
+    mine.models = [...mine.models, ...provider.models.filter((m) => !mine.models.includes(m))];
+    mine.max_completion_tokens ??= provider.max_completion_tokens;
+    if (mine.max_completion_tokens === undefined) delete mine.max_completion_tokens;
+  }
+  next.pricing = { ...current.pricing, ...next.pricing };
+  next.model_labels = { ...current.model_labels, ...next.model_labels };
+  next.models_without_temperature = [
+    ...new Set([...(next.models_without_temperature ?? []), ...current.models_without_temperature]),
+  ];
+  for (const [role, old] of Object.entries(defaults.superseded_roles) as [Role, SupersededRole][]) {
+    const saved = next.roles[role];
+    if (!saved) continue;
+    const primary = saved.provider === old.provider && saved.model === old.model;
+    // A role moved to a local model keeps its choice not to reach further.
+    if (sameRefs(saved.fallback, old.fallback) && (primary || !isLocal(next, saved.provider))) {
+      saved.fallback = structuredClone(current.roles[role].fallback);
+    }
+  }
+}
+
 /** Restores saved routing over the current defaults, dropping anything malformed. */
 export function restore(saved: unknown): Routing {
   const routing = defaultRouting();
@@ -215,6 +247,9 @@ export function restore(saved: unknown): Routing {
     version: typeof s.version === "number" ? s.version : 0,
     pricing: { ...routing.pricing, ...(s.pricing ?? {}) },
     model_labels: { ...routing.model_labels, ...(s.model_labels ?? {}) },
+    models_without_temperature: Array.isArray(s.models_without_temperature)
+      ? s.models_without_temperature
+      : [],
     active_preset: typeof s.active_preset === "string" ? s.active_preset : routing.active_preset,
     providers: Array.isArray(s.providers) ? s.providers : routing.providers,
     roles: { ...routing.roles, ...(s.roles ?? {}) },
@@ -237,41 +272,7 @@ export interface Preset {
   turn_cap_usd: number;
 }
 
-export const PRESETS: Preset[] = [
-  {
-    id: "balanced_hybrid",
-    label: "Balanced Hybrid",
-    note: "Frontier planner, local patcher, fast vision check.",
-    roles: {
-      planner: { provider: "anthropic", model: "claude-opus-5-6" },
-      fast_coder: { provider: "ollama", model: "brainfish/motion-scene-coder-0.5b", tool_mode: "xml_fallback" },
-      vision_reviewer: { provider: "google", model: "gemini-3.8-flash" },
-    },
-    turn_cap_usd: 0.5,
-  },
-  {
-    id: "local_first",
-    label: "Local First",
-    note: "Everything on this machine. No cloud spend.",
-    roles: {
-      planner: { provider: "ollama", model: "qwen3.8:27b", tool_mode: "xml_fallback" },
-      fast_coder: { provider: "ollama", model: "brainfish/motion-scene-coder-0.5b", tool_mode: "xml_fallback" },
-      vision_reviewer: { provider: "ollama", model: "gemma4:12b", tool_mode: "xml_fallback" },
-    },
-    turn_cap_usd: 0,
-  },
-  {
-    id: "frontier",
-    label: "Frontier",
-    note: "Strongest models for planning and review.",
-    roles: {
-      planner: { provider: "anthropic", model: "claude-fable-5-2" },
-      fast_coder: { provider: "anthropic", model: "claude-sonnet-5-6", tool_mode: "native_json" },
-      vision_reviewer: { provider: "google", model: "gemini-helium" },
-    },
-    turn_cap_usd: 2,
-  },
-];
+export const PRESETS = defaults.presets as Preset[];
 
 export function applyPreset(routing: Routing, preset: Preset): Routing {
   const next = structuredClone(routing);

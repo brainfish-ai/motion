@@ -11,6 +11,25 @@ use std::time::Duration;
 pub struct Message {
     pub from_model: bool,
     pub content: String,
+    /// Attached images as `data:` URLs.
+    pub images: Vec<String>,
+}
+
+impl Message {
+    pub fn user(content: impl Into<String>) -> Self {
+        Self {
+            from_model: false,
+            content: content.into(),
+            images: Vec::new(),
+        }
+    }
+
+    pub fn model(content: impl Into<String>) -> Self {
+        Self {
+            from_model: true,
+            ..Self::user(content)
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -25,7 +44,8 @@ pub struct ChatRequest {
     pub system: String,
     pub messages: Vec<Message>,
     pub model: String,
-    pub temperature: f64,
+    /// `None` for models that reject it.
+    pub temperature: Option<f64>,
     pub max_tokens: u32,
     pub tools: Vec<ToolSpec>,
 }
@@ -69,8 +89,14 @@ pub trait ModelProvider: Send + Sync {
     async fn ping(&self) -> Result<String, ProviderError>;
 }
 
+/// Splits a `data:<mime>;base64,<data>` URL.
+fn data_parts(url: &str) -> Option<(&str, &str)> {
+    url.strip_prefix("data:")?.split_once(";base64,")
+}
+
 pub struct HttpProvider {
     kind: ProviderKind,
+    max_completion_tokens: bool,
     pub(crate) base_url: String,
     pub(crate) key: Option<Secret>,
     pub(crate) client: reqwest::Client,
@@ -97,6 +123,7 @@ impl HttpProvider {
             .map_err(|e| ProviderError::Network(e.to_string()))?;
         Ok(Self {
             kind: config.kind,
+            max_completion_tokens: config.max_completion_tokens == Some(true),
             base_url: config.base_url.trim_end_matches('/').to_string(),
             key,
             client,
@@ -141,35 +168,38 @@ impl HttpProvider {
     }
 
     fn body(&self, request: &ChatRequest) -> (String, Value) {
-        let messages = |assistant: &str| {
-            request
-                .messages
-                .iter()
-                .map(|m| {
-                    let role = if m.from_model { assistant } else { "user" };
-                    (role.to_string(), m.content.clone())
-                })
-                .collect::<Vec<_>>()
+        let role = |m: &Message, assistant: &'static str| {
+            if m.from_model { assistant } else { "user" }
         };
         match self.kind {
             ProviderKind::OpenaiCompatible => {
                 let mut all = vec![json!({"role": "system", "content": request.system})];
-                all.extend(
-                    messages("assistant")
-                        .into_iter()
-                        .map(|(role, content)| json!({"role": role, "content": content})),
-                );
+                all.extend(request.messages.iter().map(|m| {
+                    let content =
+                        if m.images.is_empty() {
+                            json!(m.content)
+                        } else {
+                            let mut parts = vec![json!({"type": "text", "text": m.content})];
+                            parts.extend(m.images.iter().map(
+                                |url| json!({"type": "image_url", "image_url": {"url": url}}),
+                            ));
+                            json!(parts)
+                        };
+                    json!({"role": role(m, "assistant"), "content": content})
+                }));
                 let mut body = json!({
                     "model": request.model,
                     "messages": all,
                     "stream": true,
                     "stream_options": {"include_usage": true},
                 });
-                if self.base_url.contains("api.openai.com") {
+                if self.max_completion_tokens {
                     body["max_completion_tokens"] = request.max_tokens.into();
                 } else {
                     body["max_tokens"] = request.max_tokens.into();
-                    body["temperature"] = request.temperature.into();
+                    if let Some(temperature) = request.temperature {
+                        body["temperature"] = temperature.into();
+                    }
                 }
                 if !request.tools.is_empty() {
                     body["tools"] = request
@@ -185,18 +215,37 @@ impl HttpProvider {
                 (format!("{}/chat/completions", self.base_url), body)
             }
             ProviderKind::Anthropic => {
-                let all: Vec<_> = messages("assistant")
-                    .into_iter()
-                    .map(|(role, content)| json!({"role": role, "content": content}))
+                let all: Vec<_> = request
+                    .messages
+                    .iter()
+                    .map(|m| {
+                        let content = if m.images.is_empty() {
+                            json!(m.content)
+                        } else {
+                            let mut parts: Vec<Value> = m
+                                .images
+                                .iter()
+                                .filter_map(|url| data_parts(url))
+                                .map(|(mime, data)| {
+                                    json!({"type": "image", "source": {"type": "base64", "media_type": mime, "data": data}})
+                                })
+                                .collect();
+                            parts.push(json!({"type": "text", "text": m.content}));
+                            json!(parts)
+                        };
+                        json!({"role": role(m, "assistant"), "content": content})
+                    })
                     .collect();
                 let mut body = json!({
                     "model": request.model,
                     "system": request.system,
                     "messages": all,
                     "max_tokens": request.max_tokens,
-                    "temperature": request.temperature.clamp(0.0, 1.0),
                     "stream": true,
                 });
+                if let Some(temperature) = request.temperature {
+                    body["temperature"] = temperature.clamp(0.0, 1.0).into();
+                }
                 if !request.tools.is_empty() {
                     body["tools"] = request
                         .tools
@@ -211,18 +260,25 @@ impl HttpProvider {
                 (format!("{}/messages", self.base_url), body)
             }
             ProviderKind::Gemini => {
-                let all: Vec<_> = messages("model")
-                    .into_iter()
-                    .map(|(role, text)| json!({"role": role, "parts": [{"text": text}]}))
+                let all: Vec<_> = request
+                    .messages
+                    .iter()
+                    .map(|m| {
+                        let mut parts = vec![json!({"text": m.content})];
+                        parts.extend(m.images.iter().filter_map(|url| data_parts(url)).map(
+                            |(mime, data)| json!({"inline_data": {"mime_type": mime, "data": data}}),
+                        ));
+                        json!({"role": role(m, "model"), "parts": parts})
+                    })
                     .collect();
                 let mut body = json!({
                     "systemInstruction": {"parts": [{"text": request.system}]},
                     "contents": all,
-                    "generationConfig": {
-                        "temperature": request.temperature,
-                        "maxOutputTokens": request.max_tokens,
-                    },
+                    "generationConfig": {"maxOutputTokens": request.max_tokens},
                 });
+                if let Some(temperature) = request.temperature {
+                    body["generationConfig"]["temperature"] = temperature.into();
+                }
                 if !request.tools.is_empty() {
                     let declarations: Vec<Value> = request
                         .tools

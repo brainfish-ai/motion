@@ -1,0 +1,584 @@
+//! Scene authoring through a single gateway key: multi-step tool loop, image assets,
+//! history and the vision review. Every endpoint is a local mock.
+
+use async_trait::async_trait;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use studio_agent::assets::{AssetDirs, AssetPipeline};
+use studio_agent::routing::role_for;
+use studio_agent::{
+    AgentError, FrameRenderer, MemoryStore, ModelRef, Role, Routing, SceneHost, Secret,
+    SecretStore, propose, secrets,
+};
+use studio_cmd::{AssetStatus, Studio, TurnRequest, TurnStatus};
+use studio_db::{Document, seeds};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+const KEY: &str = "sk-test-do-not-leak";
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\nmotion-studio-test-pixels";
+
+type Handler = Box<dyn FnMut(&Value) -> (String, String) + Send>;
+
+struct Mock {
+    url: String,
+    requests: Arc<Mutex<Vec<(String, Value)>>>,
+}
+
+impl Mock {
+    fn chats(&self) -> Vec<Value> {
+        self.requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, body)| body.get("modalities").is_none())
+            .map(|(_, body)| body.clone())
+            .collect()
+    }
+
+    fn images(&self) -> Vec<Value> {
+        self.requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, body)| body.get("modalities").is_some())
+            .map(|(_, body)| body.clone())
+            .collect()
+    }
+
+    fn head(&self, index: usize) -> String {
+        self.requests.lock().unwrap()[index].0.clone()
+    }
+}
+
+/// One server for chat and image routes. `handler` sees each request body and returns the
+/// content type and body to answer with.
+async fn mock(mut handler: Handler) -> Mock {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let log = requests.clone();
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut data = Vec::new();
+            let mut chunk = [0u8; 16384];
+            let (head, body) = loop {
+                let n = socket.read(&mut chunk).await.unwrap();
+                data.extend_from_slice(&chunk[..n]);
+                let text = String::from_utf8_lossy(&data).to_string();
+                let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                    continue;
+                };
+                let length: usize = head
+                    .lines()
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .map(|v| v.trim().parse().unwrap())
+                    })
+                    .unwrap_or(0);
+                if body.len() >= length || n == 0 {
+                    break (head.to_string(), body.to_string());
+                }
+            };
+            let parsed: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+            let (content_type, reply) = handler(&parsed);
+            log.lock().unwrap().push((head, parsed));
+            let response = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{reply}",
+                reply.len()
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+        }
+    });
+    Mock { url, requests }
+}
+
+fn image_reply() -> (String, String) {
+    let url = format!("data:image/png;base64,{}", STANDARD.encode(PNG));
+    (
+        "application/json".into(),
+        json!({
+            "choices": [{"message": {"images": [{"type": "image_url", "image_url": {"url": url}}]}}],
+            "usage": {"cost": 0.034},
+        })
+        .to_string(),
+    )
+}
+
+fn sse(delta: Value) -> (String, String) {
+    let events = [
+        json!({"choices": [{"delta": delta}]}),
+        json!({"choices": [], "usage": {"prompt_tokens": 2000, "completion_tokens": 500}}),
+    ];
+    let mut body: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+    body.push_str("data: [DONE]\n\n");
+    ("text/event-stream".into(), body)
+}
+
+fn calls(list: &[(&str, Value)]) -> (String, String) {
+    let tool_calls: Vec<Value> = list
+        .iter()
+        .enumerate()
+        .map(|(i, (name, args))| {
+            json!({"index": i, "function": {"name": name, "arguments": args.to_string()}})
+        })
+        .collect();
+    sse(json!({ "tool_calls": tool_calls }))
+}
+
+/// The `assets/` paths the follow-up message reports, in order.
+fn saved_paths(body: &Value) -> Vec<String> {
+    let last = body["messages"].as_array().unwrap().last().unwrap()["content"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    last.split('`')
+        .filter(|part| part.starts_with("assets/"))
+        .map(str::to_string)
+        .collect()
+}
+
+fn scene_ops(paths: &[String]) -> Value {
+    json!({
+        "title": "Coke ad",
+        "reply": "Built a bottle with a label, lights and a camera move.",
+        "done": true,
+        "ops": [
+            {"type": "AddMaterial", "id": "label", "base_color": "#b3261e", "roughness": "0.3",
+             "clearcoat": 1, "textures": {"decal": paths[0], "normal": paths[1]}},
+            {"type": "AddObject", "id": "bottle", "label": "Coke_Bottle", "material_id": "label",
+             "geometry": {"type": "lathe", "points": [[0,0],[0.16,0],[0.18,0.5],[0.06,0.75],[0,0.76]]}},
+            {"type": "AddLight", "id": "rim", "kind": "spot", "pos": [1.5, 1.6, -1.4], "target": [0, 0.4, 0]},
+            {"type": "AddCamera", "id": "cam_ad", "pos": [0, 0.6, 2.8], "target": [0, 0.4, 0], "focal_mm": 85},
+            {"type": "SetActiveCamera", "id": "cam_ad"},
+            {"type": "SetEnvironment", "env_rotation": 30, "env_intensity": 1.2},
+            {"type": "SetTimeline", "fps": 24, "frames": 120},
+            {"type": "SetKeyframe", "object_id": "cam_ad", "property": "cam.pos.z", "frame": 0, "value": 3.2},
+            {"type": "SetKeyframe", "object_id": "cam_ad", "property": "cam.pos.z", "frame": 120, "value": 2.4,
+             "easing": "ease_out"}
+        ]
+    })
+}
+
+/// Asks for two maps first, then builds the scene with the paths it was told.
+fn author() -> Handler {
+    let mut chats = 0;
+    Box::new(move |body: &Value| {
+        if body.get("modalities").is_some() {
+            return image_reply();
+        }
+        chats += 1;
+        match chats {
+            1 => calls(&[
+                (
+                    "generate_asset",
+                    json!({"kind": "decal", "prompt": "red soda label", "name": "label"}),
+                ),
+                (
+                    "generate_asset",
+                    json!({"kind": "normal", "prompt": "condensation droplets", "name": "condensation"}),
+                ),
+            ]),
+            _ => calls(&[("apply_scene_ops", scene_ops(&saved_paths(body)))]),
+        }
+    })
+}
+
+fn scratch() -> PathBuf {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "motion-authoring-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+fn dirs(root: &std::path::Path) -> AssetDirs {
+    AssetDirs {
+        cache: root.join(".motion/cache/assets"),
+        assets: root.join("assets"),
+    }
+}
+
+/// The shipped routing with one gateway pointed at `url` and every other endpoint dead.
+fn only(gateway: &str, url: &str) -> (Routing, MemoryStore) {
+    let mut routing = Routing::default();
+    for provider in &mut routing.providers {
+        provider.base_url = if provider.id == gateway {
+            url.to_string()
+        } else {
+            "http://127.0.0.1:1/v1".to_string()
+        };
+    }
+    let store = MemoryStore::default();
+    let account = secrets::account(routing.provider(gateway).unwrap());
+    store.set(&account, &Secret::new(KEY)).unwrap();
+    (routing, store)
+}
+
+fn empty_studio() -> Studio {
+    Studio::open(seeds::load("empty-studio").unwrap()).unwrap()
+}
+
+async fn authors_an_ad_with(gateway: &str) {
+    let server = mock(author()).await;
+    let (routing, store) = only(gateway, &server.url);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+    let mut studio = empty_studio();
+    let host = SceneHost::new(&studio).with_thread(&studio, "thread_main");
+    let prompt = "create an ad for coke";
+    assert_eq!(role_for(prompt), Role::Planner);
+
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        Some(&pipeline),
+        prompt,
+        &|_| {},
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        proposal.target,
+        ModelRef {
+            provider: gateway.into(),
+            model: "anthropic/claude-opus-5.6".into()
+        }
+    );
+    assert_eq!(proposal.assets.len(), 2);
+    assert!(proposal.assets.iter().all(|a| {
+        a.status == AssetStatus::Generated
+            && a.provider == gateway
+            && a.model == "google/gemini-nano-banana-3"
+    }));
+    assert_eq!(proposal.commands.len(), 9);
+    assert_eq!(proposal.title.as_deref(), Some("Coke ad"));
+
+    let chats = server.chats();
+    assert_eq!(chats.len(), 2, "done=true ends the loop");
+    assert_eq!(chats[0]["model"], "anthropic/claude-opus-5.6");
+    assert!(chats[0].get("temperature").is_none());
+    assert_eq!(chats[0]["max_tokens"], 8192);
+    let tools: Vec<&str> = chats[0]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["function"]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(tools, ["apply_scene_ops", "generate_asset"]);
+    let system = chats[0]["messages"][0]["content"].as_str().unwrap();
+    assert!(system.contains("AddObject") && system.contains("\"lights\""));
+    assert!(server.head(0).starts_with("POST /v1/chat/completions"));
+    assert!(
+        server
+            .head(0)
+            .contains(&format!("authorization: Bearer {KEY}"))
+    );
+    assert_eq!(server.images().len(), 2);
+    assert_eq!(server.images()[0]["model"], "google/gemini-nano-banana-3");
+
+    let chat_cost = 2.0 * (2000.0 * 4.0 + 500.0 * 20.0) / 1.0e6;
+    assert!((proposal.cost_usd - (chat_cost + 0.068)).abs() < 1.0e-9);
+    assert!(!format!("{proposal:?}").contains(KEY));
+
+    let turn = studio.run_turn(TurnRequest {
+        thread: "thread_main".into(),
+        prompt: prompt.into(),
+        reply: proposal.reply,
+        commands: proposal.commands,
+        title: proposal.title,
+        provider: gateway.into(),
+        verify_source: "test".into(),
+        cost_usd: proposal.cost_usd,
+        assets: proposal.assets,
+    });
+    assert_eq!(turn.status, TurnStatus::Applied, "{}", turn.reply);
+    let material = studio.store().material("label").unwrap();
+    let textures = material.textures.clone().unwrap();
+    assert!(textures.decal.unwrap().starts_with("assets/decal-label-"));
+    assert!(
+        textures
+            .normal
+            .unwrap()
+            .starts_with("assets/normal-condensation-")
+    );
+    assert_eq!(
+        studio.store().settings.active_camera.as_deref(),
+        Some("cam_ad")
+    );
+    assert_eq!(studio.store().settings.timeline.tracks.len(), 1);
+    assert_eq!(
+        studio
+            .store()
+            .settings
+            .environment
+            .as_ref()
+            .unwrap()
+            .rotation,
+        30.0
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn a_vercel_key_alone_authors_the_scene_and_its_assets() {
+    authors_an_ad_with("vercel_gateway").await;
+}
+
+#[tokio::test]
+async fn an_openrouter_key_alone_authors_the_scene_and_its_assets() {
+    authors_an_ad_with("openrouter").await;
+}
+
+#[tokio::test]
+async fn a_numeric_tweak_with_only_a_gateway_key_reaches_the_fast_fallback() {
+    let server = mock(Box::new(|_: &Value| {
+        sse(json!({"content": "<motion_op>{\"type\":\"SetPostParam\",\"param\":\"exposure_ev\",\"value\":0.3}</motion_op> Brighter."}))
+    }))
+    .await;
+    let (routing, store) = only("vercel_gateway", &server.url);
+    let host = SceneHost::new(&empty_studio());
+
+    let proposal = propose(
+        &routing,
+        role_for("exposure 0.3"),
+        &store,
+        &host,
+        None,
+        "exposure 0.3",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(proposal.target.model, "anthropic/claude-sonnet-5.6");
+    assert_eq!(proposal.commands.len(), 1);
+    assert_eq!(server.chats().len(), 1);
+}
+
+#[tokio::test]
+async fn earlier_turns_and_the_scene_are_sent_with_a_new_prompt() {
+    let server = mock(Box::new(|_: &Value| {
+        calls(&[(
+            "apply_scene_ops",
+            json!({"reply": "Warmer.", "done": true, "ops": [
+                {"type": "SetLightParam", "light": "softbox_key", "param": "kelvin", "value": 3800}
+            ]}),
+        )])
+    }))
+    .await;
+    let (routing, store) = only("vercel_gateway", &server.url);
+    let mut studio = empty_studio();
+    let added = studio.run_turn(TurnRequest {
+        thread: "thread_main".into(),
+        prompt: "add a can".into(),
+        reply: "Added a can.".into(),
+        commands: serde_json::from_value(json!([
+            {"type": "AddObject", "id": "can", "geometry": {"type": "cylinder", "radius": 0.1, "height": 0.4}}
+        ]))
+        .unwrap(),
+        ..TurnRequest::default()
+    });
+    assert_eq!(added.status, TurnStatus::Applied);
+    let host = SceneHost::new(&studio)
+        .with_thread(&studio, "thread_main")
+        .with_assets(vec!["assets/sky-dusk.png".into()]);
+
+    propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "warm it up",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+
+    let chat = &server.chats()[0];
+    let messages = chat["messages"].as_array().unwrap();
+    let roles: Vec<&str> = messages
+        .iter()
+        .map(|m| m["role"].as_str().unwrap())
+        .collect();
+    assert_eq!(roles, ["system", "user", "assistant", "user"]);
+    assert_eq!(messages[1]["content"], "add a can");
+    let earlier = messages[2]["content"].as_str().unwrap();
+    assert!(earlier.contains("Added a can.") && earlier.contains("Add can"));
+    let system = messages[0]["content"].as_str().unwrap();
+    for part in [
+        "\"id\":\"can\"",
+        "\"type\":\"cylinder\"",
+        "\"focal_mm\"",
+        "\"frames\":144",
+        "assets/sky-dusk.png",
+    ] {
+        assert!(system.contains(part), "{part}");
+    }
+}
+
+struct FakeRenderer(Arc<AtomicUsize>);
+
+#[async_trait]
+impl FrameRenderer for FakeRenderer {
+    async fn render(&self, document: Document) -> Option<String> {
+        assert!(document.objects.iter().any(|o| o.id == "can"));
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Some(format!("data:image/png;base64,{}", STANDARD.encode(PNG)))
+    }
+}
+
+#[tokio::test]
+async fn the_vision_reviewer_checks_a_render_once() {
+    let mut planner = 0;
+    let server = mock(Box::new(move |body: &Value| {
+        if body["model"] == "google/gemini-3.8-flash" {
+            return sse(json!({"content": "The can has no material; make it brushed metal."}));
+        }
+        planner += 1;
+        match planner {
+            1 => calls(&[(
+                "apply_scene_ops",
+                json!({"reply": "Added a can.", "done": true, "ops": [
+                    {"type": "AddObject", "id": "can", "geometry": {"type": "cylinder", "radius": 0.1, "height": 0.4}}
+                ]}),
+            )]),
+            _ => calls(&[(
+                "apply_scene_ops",
+                json!({"reply": "Gave the can a metal finish.", "done": true, "ops": [
+                    {"type": "AddMaterial", "id": "metal", "metallic": 1, "roughness": 0.3},
+                    {"type": "AssignMaterial", "object_id": "can", "material_id": "metal"}
+                ]}),
+            )]),
+        }
+    }))
+    .await;
+    let (routing, store) = only("vercel_gateway", &server.url);
+    let renders = Arc::new(AtomicUsize::new(0));
+    let host =
+        SceneHost::new(&empty_studio()).with_renderer(Arc::new(FakeRenderer(renders.clone())));
+
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a can ad",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(renders.load(Ordering::SeqCst), 1);
+    assert_eq!(proposal.commands.len(), 3);
+    assert_eq!(proposal.reply, "Gave the can a metal finish.");
+    let chats = server.chats();
+    assert_eq!(chats.len(), 3);
+    let review = &chats[1];
+    assert_eq!(
+        review["messages"][1]["content"][1]["type"], "image_url",
+        "{review}"
+    );
+    let fix = chats[2]["messages"].as_array().unwrap().last().unwrap();
+    assert!(fix["content"].as_str().unwrap().contains("brushed metal"));
+}
+
+#[tokio::test]
+async fn a_spent_session_budget_stops_before_any_request() {
+    let server = mock(author()).await;
+    let (routing, store) = only("vercel_gateway", &server.url);
+    let host = SceneHost::new(&empty_studio()).with_session_spent(5.0);
+
+    let error = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "create an ad",
+        &|_| {},
+    )
+    .await
+    .unwrap_err();
+
+    assert!(matches!(error, AgentError::Budget(_)), "{error}");
+    assert!(server.chats().is_empty());
+}
+
+#[test]
+fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
+    let shipped = Routing::default();
+    assert_eq!(shipped.version, 4);
+    let v3 = |mutate: &dyn Fn(&mut Value)| {
+        let mut old = serde_json::to_value(&shipped).unwrap();
+        old["version"] = 3.into();
+        old.as_object_mut()
+            .unwrap()
+            .remove("models_without_temperature");
+        old["pricing"]
+            .as_object_mut()
+            .unwrap()
+            .retain(|k, _| !k.contains("claude-opus-5.6"));
+        for provider in old["providers"].as_array_mut().unwrap() {
+            if provider["id"] == "vercel_gateway" {
+                provider["models"] = json!(["google/gemini-nano-banana-3"]);
+            }
+        }
+        old["roles"]["planner"]["fallback"] =
+            json!([{"provider": "anthropic", "model": "claude-sonnet-5-6"}]);
+        old["roles"]["fast_coder"]["fallback"] = json!([
+            {"provider": "featherless", "model": "brainfish/motion-scene-coder-0.5b"},
+            {"provider": "anthropic", "model": "claude-sonnet-5-6"}
+        ]);
+        old["roles"]["vision_reviewer"]["fallback"] = json!([]);
+        mutate(&mut old);
+        serde_json::from_value::<Routing>(old).unwrap().migrate()
+    };
+
+    let migrated = v3(&|_| {});
+    assert_eq!(migrated.version, 4);
+    for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
+        assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");
+    }
+    assert!(
+        migrated
+            .provider("vercel_gateway")
+            .unwrap()
+            .models
+            .contains(&"anthropic/claude-opus-5.6".to_string())
+    );
+    assert_eq!(
+        migrated.pricing["anthropic/claude-opus-5.6"],
+        shipped.pricing["anthropic/claude-opus-5.6"]
+    );
+    assert_eq!(
+        migrated.models_without_temperature,
+        shipped.models_without_temperature
+    );
+
+    let chosen = v3(&|old| {
+        old["roles"]["planner"]["fallback"] = json!([]);
+        old["roles"]["vision_reviewer"]["provider"] = "ollama".into();
+        old["roles"]["vision_reviewer"]["model"] = "gemma4:12b".into();
+    });
+    assert!(chosen.roles[&Role::Planner].fallback.is_empty());
+    assert!(chosen.roles[&Role::VisionReviewer].fallback.is_empty());
+}

@@ -31,7 +31,7 @@ fn tools() -> Vec<Tool> {
         "required": ["ops"],
         "properties": {
             "title": {"type": "string"},
-            "ops": {"type": "array", "maxItems": 24, "items": commands},
+            "ops": {"type": "array", "maxItems": 64, "items": commands},
         },
     });
     vec![
@@ -99,6 +99,9 @@ impl MotionServer {
                     "objects": snapshot.document.objects,
                     "materials": snapshot.document.materials,
                     "post": snapshot.document.post,
+                    "environment": snapshot.document.environment,
+                    "activeCamera": snapshot.document.active_camera,
+                    "timeline": snapshot.document.timeline,
                     "scripts": snapshot.document.scripts.iter().map(|s| &s.name).collect::<Vec<_>>(),
                 })
             }
@@ -115,8 +118,8 @@ impl MotionServer {
                     serde_json::from_value::<Vec<Command>>(args["ops"].clone())
                         .map_err(|e| e.to_string())?
                 };
-                if commands.len() > 24 {
-                    return Err("at most 24 operations per turn".into());
+                if commands.len() > 64 {
+                    return Err("at most 64 operations per turn".into());
                 }
                 // Listed in an existing conversation so the person sees the diff and can revert it.
                 let thread = match studio.snapshot().threads.first() {

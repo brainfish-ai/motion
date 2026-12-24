@@ -15,7 +15,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::Instant;
 use studio_cmd::{AssetKind, AssetStatus, AssetStep};
 
-pub const MAX_ASSETS_PER_TURN: usize = 4;
+pub const MAX_ASSETS_PER_TURN: usize = 6;
 pub const MAX_REFS: usize = 14;
 const MAX_PROMPT_CHARS: usize = 4000;
 const MAX_REF_BYTES: u64 = 10 * 1024 * 1024;
@@ -158,6 +158,33 @@ fn data_url(image: &Image) -> String {
         image.mime,
         STANDARD.encode(&image.bytes)
     )
+}
+
+/// Every image under the project's `assets/` folder, as the paths scenes use.
+pub fn list(dirs: &AssetDirs) -> Vec<String> {
+    fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<String>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = format!("{prefix}/{name}");
+            // Only regular files and folders: a link could point outside the project.
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() && depth < 3 {
+                walk(&entry.path(), &path, depth + 1, out);
+            } else if kind.is_file() && studio_cmd::asset_path(&path).is_ok() {
+                out.push(path);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&dirs.assets, PREFIX, 0, &mut out);
+    out.sort();
+    out.truncate(500);
+    out
 }
 
 /// A saved asset as a data URL, for showing it in the app.

@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "active_preset": "balanced_hybrid",
   "providers": [
     { "id": "ollama", "label": "Ollama (Local)", "short": "Ollama", "kind": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1", "needs_key": false, "icon": "cpu",
@@ -8,17 +8,17 @@
       "models": ["brainfish/motion-scene-coder-0.5b", "Qwen/Qwen3.8-27B"] },
     { "id": "anthropic", "label": "Anthropic", "short": "Anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com/v1", "needs_key": true, "icon": "cloud",
       "models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"] },
-    { "id": "openai", "label": "OpenAI", "short": "OpenAI", "kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "needs_key": true, "icon": "cloud",
+    { "id": "openai", "label": "OpenAI", "short": "OpenAI", "kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "needs_key": true, "icon": "cloud", "max_completion_tokens": true,
       "models": ["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"] },
     { "id": "google", "label": "Google Gemini", "short": "Google", "kind": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta", "needs_key": true, "icon": "cloud",
       "models": ["gemini-3.8-flash", "gemini-helium", "gemini-4-carbon"] },
     { "id": "xai", "label": "xAI", "short": "xAI", "kind": "openai_compatible", "base_url": "https://api.x.ai/v1", "needs_key": true, "icon": "cloud",
       "models": ["grok-4.7", "grok-4.6"] },
     { "id": "openrouter", "label": "OpenRouter", "short": "OpenRouter", "kind": "openai_compatible", "base_url": "https://openrouter.ai/api/v1", "needs_key": true, "icon": "cloud",
-      "models": ["anthropic/claude-sonnet-5-6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash", "google/gemini-nano-banana-3"],
+      "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3"],
       "image_api": { "endpoint": "chat_completions", "sizing": "image_config" }, "key_check_path": "/key" },
     { "id": "vercel_gateway", "label": "Vercel AI Gateway", "short": "Vercel", "kind": "openai_compatible", "base_url": "https://ai-gateway.vercel.sh/v1", "needs_key": true, "icon": "cloud",
-      "models": ["google/gemini-nano-banana-3"],
+      "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3"],
       "image_api": { "endpoint": "chat_completions", "sizing": "google_provider_options", "omit_temperature": true }, "key_check_path": "/credits" }
   ],
   "pricing": {
@@ -33,25 +33,69 @@
     "gemini-4-carbon": [4, 20],
     "grok-4.7": [2, 6],
     "google/gemini-nano-banana-3": [1.5, 7.5],
+    "anthropic/claude-opus-5.6": [4, 20],
+    "anthropic/claude-sonnet-5.6": [2, 10],
+    "google/gemini-3.8-flash": [0.75, 3.75],
+    "google/gemini-3.8-flash@openrouter": [0.825, 4.125],
+    "google/gemini-3.1-pro-preview": [2, 12],
     "brainfish/motion-scene-coder-0.5b@ollama": [0, 0],
     "qwen3.8:27b@ollama": [0, 0],
     "gemma4:12b@ollama": [0, 0]
   },
   "model_labels": {
+    "claude-opus-5-6": "Opus 5.6",
+    "claude-sonnet-5-6": "Sonnet 5.6",
+    "claude-fable-5-2": "Fable 5.2",
+    "claude-haiku-5-5": "Haiku 5.5",
+    "gpt-6.2-sol": "GPT-6.2 Sol",
+    "gpt-6.3-astra": "GPT-6.3 Astra",
+    "gpt-6-luna": "GPT-6 Luna",
+    "gemini-3.8-flash": "Gemini 3.8 Flash",
+    "gemini-helium": "Gemini Helium",
+    "gemini-4-carbon": "Gemini 4 Carbon",
+    "grok-4.7": "Grok 4.7",
+    "grok-4.6": "Grok 4.6",
+    "brainfish/motion-scene-coder-0.5b": "0.5B Coder",
+    "anthropic/claude-opus-5.6": "Opus 5.6",
+    "anthropic/claude-sonnet-5.6": "Sonnet 5.6",
+    "google/gemini-3.8-flash": "Gemini 3.8 Flash",
+    "google/gemini-3.1-pro-preview": "Gemini 3.1 Pro",
     "google/gemini-nano-banana-3": "Nano Banana 3"
   },
+  "short_labels": {
+    "brainfish/motion-scene-coder-0.5b": "0.5B"
+  },
+  "models_without_temperature": [
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
+    "anthropic/claude-opus-5.6",
+    "anthropic/claude-sonnet-5.6"
+  ],
   "roles": {
     "planner": {
-      "provider": "anthropic", "model": "claude-opus-5-6", "tool_mode": "native_json", "fallback": [{ "provider": "anthropic", "model": "claude-sonnet-5-6" }],
+      "provider": "anthropic", "model": "claude-opus-5-6", "tool_mode": "native_json", "fallback": [
+        { "provider": "anthropic", "model": "claude-sonnet-5-6" },
+        { "provider": "vercel_gateway", "model": "anthropic/claude-opus-5.6" },
+        { "provider": "openrouter", "model": "anthropic/claude-opus-5.6" }
+      ],
       "temperature": 0.4, "max_tokens": 8192, "context_window": 1000000, "turn_budget_usd": 0.5, "verify_retry": true, "max_retries": 3, "effort": "high"
     },
     "fast_coder": {
       "provider": "ollama", "model": "brainfish/motion-scene-coder-0.5b", "tool_mode": "xml_fallback",
-      "fallback": [{ "provider": "featherless", "model": "brainfish/motion-scene-coder-0.5b" }, { "provider": "anthropic", "model": "claude-sonnet-5-6" }],
+      "fallback": [
+        { "provider": "featherless", "model": "brainfish/motion-scene-coder-0.5b" },
+        { "provider": "anthropic", "model": "claude-sonnet-5-6" },
+        { "provider": "vercel_gateway", "model": "anthropic/claude-sonnet-5.6" },
+        { "provider": "openrouter", "model": "anthropic/claude-sonnet-5.6" }
+      ],
       "temperature": 0.15, "max_tokens": 4096, "context_window": 16384, "turn_budget_usd": 0.25, "verify_retry": true, "max_retries": 3, "effort": "low"
     },
     "vision_reviewer": {
-      "provider": "google", "model": "gemini-3.8-flash", "tool_mode": "native_json", "fallback": [],
+      "provider": "google", "model": "gemini-3.8-flash", "tool_mode": "native_json",
+      "fallback": [
+        { "provider": "vercel_gateway", "model": "google/gemini-3.8-flash" },
+        { "provider": "openrouter", "model": "google/gemini-3.8-flash" }
+      ],
       "temperature": 0.2, "max_tokens": 1024, "context_window": 1000000, "turn_budget_usd": 0.05, "verify_retry": true, "max_retries": 1, "effort": "low"
     },
     "asset_gen": {
@@ -61,5 +105,39 @@
     }
   },
   "budgets": { "turn_cap_usd": 0.5, "session_cap_usd": 5 },
-  "permissions": { "network_tools": false, "shell_tools": false, "mcp_http": true }
+  "permissions": { "network_tools": false, "shell_tools": false, "mcp_http": true },
+  "superseded_roles": {
+    "planner": { "provider": "anthropic", "model": "claude-opus-5-6", "fallback": [{ "provider": "anthropic", "model": "claude-sonnet-5-6" }] },
+    "fast_coder": {
+      "provider": "ollama", "model": "brainfish/motion-scene-coder-0.5b",
+      "fallback": [{ "provider": "featherless", "model": "brainfish/motion-scene-coder-0.5b" }, { "provider": "anthropic", "model": "claude-sonnet-5-6" }]
+    },
+    "vision_reviewer": { "provider": "google", "model": "gemini-3.8-flash", "fallback": [] }
+  },
+  "presets": [
+    {
+      "id": "balanced_hybrid", "label": "Balanced Hybrid", "note": "Frontier planner, local patcher, fast vision check.", "turn_cap_usd": 0.5,
+      "roles": {
+        "planner": { "provider": "anthropic", "model": "claude-opus-5-6" },
+        "fast_coder": { "provider": "ollama", "model": "brainfish/motion-scene-coder-0.5b", "tool_mode": "xml_fallback" },
+        "vision_reviewer": { "provider": "google", "model": "gemini-3.8-flash" }
+      }
+    },
+    {
+      "id": "local_first", "label": "Local First", "note": "Everything on this machine. No cloud spend.", "turn_cap_usd": 0,
+      "roles": {
+        "planner": { "provider": "ollama", "model": "qwen3.8:27b", "tool_mode": "xml_fallback" },
+        "fast_coder": { "provider": "ollama", "model": "brainfish/motion-scene-coder-0.5b", "tool_mode": "xml_fallback" },
+        "vision_reviewer": { "provider": "ollama", "model": "gemma4:12b", "tool_mode": "xml_fallback" }
+      }
+    },
+    {
+      "id": "frontier", "label": "Frontier", "note": "Strongest models for planning and review.", "turn_cap_usd": 2,
+      "roles": {
+        "planner": { "provider": "anthropic", "model": "claude-fable-5-2" },
+        "fast_coder": { "provider": "anthropic", "model": "claude-sonnet-5-6", "tool_mode": "native_json" },
+        "vision_reviewer": { "provider": "google", "model": "gemini-helium" }
+      }
+    }
+  ]
 }

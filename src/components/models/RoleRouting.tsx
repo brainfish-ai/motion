@@ -3,6 +3,7 @@ import {
   PRESETS,
   ROLES,
   modelName,
+  isLocal,
   price,
   providerOf,
   type ModelRef,
@@ -52,7 +53,7 @@ function cardModel(routing: Routing, config: RoleConfig) {
 function cardCost(routing: Routing, role: Role, config: RoleConfig) {
   // Image output is priced per image by the provider, so a token rate would mislead.
   if (role === "asset_gen") return <span className="rc-cost">Billed per image</span>;
-  if (config.provider === "ollama") return <span className="rc-cost free">Local · $0.00</span>;
+  if (isLocal(routing, config.provider)) return <span className="rc-cost free">Local · $0.00</span>;
   const [input, output] = price(routing, config);
   return (
     <span className="rc-cost">
