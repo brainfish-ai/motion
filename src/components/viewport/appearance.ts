@@ -2,6 +2,7 @@
 // the sample's seeded values, so an untouched scene shows the render exactly as designed.
 
 import { loadSeed, PROJECT_IDS } from "../../engine/seeds";
+import { sampleKeys } from "../../viewport3d/timeline";
 import type { SceneDocument, SceneObject, Vec3 } from "../../engine/types";
 
 const references = new Map<string, SceneDocument>();
@@ -17,18 +18,7 @@ export const assetUrl = (asset: string) => `${import.meta.env.BASE_URL}${asset.r
 /** Position of an animated track at a frame, or `null` when the object has no such track. */
 export function sample(doc: SceneDocument, object: string, property: string, frame: number): number | null {
   const keys = doc.timeline.tracks.find((t) => t.object === object && t.property === property)?.keys;
-  if (!keys?.length) return null;
-  if (frame <= keys[0].frame) return keys[0].value;
-  for (let i = 1; i < keys.length; i++) {
-    const a = keys[i - 1];
-    const b = keys[i];
-    if (frame <= b.frame) {
-      const t = (frame - a.frame) / (b.frame - a.frame);
-      const eased = t * t * (3 - 2 * t);
-      return a.value + (b.value - a.value) * eased;
-    }
-  }
-  return keys[keys.length - 1].value;
+  return keys ? sampleKeys(keys, frame) : null;
 }
 
 /** How far a track has moved from its value at the frame the render was made. */

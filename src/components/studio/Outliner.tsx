@@ -1,7 +1,50 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { SceneObject } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
+import { geometryOf, usesLiveViewport } from "../../viewport3d/compile";
+import { triangles } from "../../viewport3d/geometry";
+import { addShape, SHAPES, type ShapeId } from "../../viewport3d/shapes";
 import { Icon, type IconName } from "../Icon";
+import { Popover } from "../Popover";
+
+function AddMenu() {
+  const doc = useSnapshot().document;
+  const dispatch = useStudio((s) => s.dispatch);
+  const select = useStudio((s) => s.select);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const add = async (shape: ShapeId) => {
+    setOpen(false);
+    const { commands, id } = addShape(doc, shape);
+    const group = `add-${id}-${Date.now()}`;
+    for (const command of commands) if (await dispatch(command, group)) return;
+    await select(id);
+  };
+  return (
+    <Popover
+      open={open}
+      onClose={close}
+      trigger={
+        <button className="add-object" aria-label="Add object" title="Add to the scene" onClick={() => setOpen(!open)}>
+          <Icon name="plus" />
+        </button>
+      }
+    >
+      <div className="add-menu">
+        {["Product", "Primitive", "Studio"].map((group) => (
+          <div key={group}>
+            <div className="popover-title">{group}</div>
+            {SHAPES.filter((s) => s.group === group).map((shape) => (
+              <button key={shape.id} className="menu-item" onClick={() => void add(shape.id)}>
+                {shape.label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Popover>
+  );
+}
 
 function glyph(object: SceneObject): IconName {
   switch (object.kind) {
@@ -45,7 +88,14 @@ function rows(objects: SceneObject[], filter: string, collapsed: Set<string>): R
 
 export function Outliner() {
   const snapshot = useSnapshot();
-  const { objects, tris } = snapshot.document;
+  const doc = snapshot.document;
+  const { objects } = doc;
+  const tris = usesLiveViewport(doc)
+    ? objects.reduce((total, o) => {
+        const shape = geometryOf(o);
+        return total + (shape ? triangles(shape) : 0);
+      }, 0)
+    : doc.tris;
   const select = useStudio((s) => s.select);
   const dispatch = useStudio((s) => s.dispatch);
   const [filter, setFilter] = useState("");
@@ -62,6 +112,7 @@ export function Outliner() {
     <aside className="outliner">
       <div className="panel-head">
         <span>Outliner</span>
+        <AddMenu />
       </div>
       <div className="search-wrap">
         <label className="search-input">
@@ -108,6 +159,10 @@ export function Outliner() {
                 void select(object.id);
               }
               if (parent && (e.key === "ArrowLeft" || e.key === "ArrowRight")) collapse(object.id);
+              if ((e.key === "Delete" || e.key === "Backspace") && object.kind !== "root" && usesLiveViewport(doc)) {
+                e.preventDefault();
+                void dispatch({ type: "DeleteObject", id: object.id });
+              }
             }}
           >
             <span className="left">

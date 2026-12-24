@@ -22,6 +22,8 @@
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
     "@fontsource-variable/geist-mono": "5.3.1",
+    "@motion-sdk/core": "^0.8.0",
+    "@motion-sdk/scene": "^0.8.0",
     "@tauri-apps/api": "~2.11",
     "react": "19.3.1",
     "react-dom": "19.3.1",

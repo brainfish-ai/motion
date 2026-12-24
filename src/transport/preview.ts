@@ -13,8 +13,8 @@ import type { ExportFormat, McpInfo, Transport } from "./types";
 
 const ROUTING_KEY = "motion-studio.routing";
 
-export function download(name: string, contents: string, type = "text/plain") {
-  const url = URL.createObjectURL(new Blob([contents], { type }));
+export function download(name: string, contents: string | Blob, type = "text/plain") {
+  const url = URL.createObjectURL(contents instanceof Blob ? contents : new Blob([contents], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -22,8 +22,22 @@ export function download(name: string, contents: string, type = "text/plain") {
   URL.revokeObjectURL(url);
 }
 
+/** Images bundled with the app, which sample projects and the preview can bind. */
+const BUNDLED_IMAGES = [
+  "assets/four-view.jpg",
+  "assets/hero-lamp.jpg",
+  "assets/pavilion.jpg",
+  "assets/speaker.jpg",
+  "assets/watch.jpg",
+];
+
+interface Folder {
+  seed: Seed;
+  assets: Map<string, File>;
+}
+
 /** Reads a project folder chosen with the browser's directory picker. */
-async function readFolder(): Promise<Seed | null> {
+async function readFolder(): Promise<Folder | null> {
   const files = await new Promise<File[]>((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -46,12 +60,16 @@ async function readFolder(): Promise<Seed | null> {
       return { name, source: await file.text() };
     }),
   );
+  const assets = new Map([...byPath].filter(([path, file]) => path.startsWith("assets/") && file.type.startsWith("image/")));
   return {
-    branch: "main",
-    document: scene,
-    main_branch_script: null,
-    threads: [{ id: "thread_main", title: project.name }],
-    turns: [],
+    seed: {
+      branch: "main",
+      document: scene,
+      main_branch_script: null,
+      threads: [{ id: "thread_main", title: project.name }],
+      turns: [],
+    },
+    assets,
   };
 }
 
@@ -59,9 +77,12 @@ export class PreviewTransport implements Transport {
   readonly kind = "preview" as const;
   private studio = new Studio(loadSeed("architectural-desk-lamp")!);
   private routing: Routing | null = null;
+  private files = new Map<string, File>();
+  readonly canExportMp4 = false;
 
-  private open(seed: Seed): Snapshot {
+  private open(seed: Seed, files = new Map<string, File>()): Snapshot {
     this.studio = new Studio(seed);
+    this.files = files;
     return this.studio.snapshot();
   }
 
@@ -72,8 +93,8 @@ export class PreviewTransport implements Transport {
   }
 
   async openFolder() {
-    const seed = await readFolder();
-    return seed ? this.open(seed) : null;
+    const folder = await readFolder();
+    return folder ? this.open(folder.seed, folder.assets) : null;
   }
 
   async pickFolder() {
@@ -120,8 +141,36 @@ export class PreviewTransport implements Transport {
     return this.studio.snapshot();
   }
 
-  async assetPreview() {
-    return null;
+  async assetPreview(path: string) {
+    const file = this.files.get(path);
+    if (!file) return null;
+    return new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async listAssets() {
+    return [...new Set([...this.files.keys(), ...BUNDLED_IMAGES])].sort();
+  }
+
+  async exportStill(name: string, image: string) {
+    const file = `${name}.png`;
+    download(file, await (await fetch(image)).blob());
+    return `Downloaded ${file}`;
+  }
+
+  async exportVideoFrame(): Promise<void> {
+    throw new Error("MP4 export needs the desktop app and ffmpeg. Export WebM instead.");
+  }
+
+  async exportVideo(_job: string, _fps: number, format: "webm" | "mp4", name: string, video: Blob | null) {
+    if (format !== "webm" || !video) throw new Error("MP4 export needs the desktop app and ffmpeg. Export WebM instead.");
+    const file = `${name}.${video.type.includes("mp4") ? "mp4" : "webm"}`;
+    download(file, video);
+    return `Downloaded ${file}`;
   }
 
   async createThread(title: string) {

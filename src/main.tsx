@@ -11,8 +11,12 @@ import "./styles/models.css";
 import "./styles/launcher.css";
 import "./styles/viewport.css";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+if (new URLSearchParams(window.location.search).get("harness") === "render") {
+  void import("./viewport3d/harness").then(({ installHarness }) => installHarness());
+} else {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}

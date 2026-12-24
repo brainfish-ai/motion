@@ -6,6 +6,7 @@ import type { ExportFormat } from "../../transport/types";
 import { Icon } from "../Icon";
 import { useModalLayer } from "../useModalLayer";
 import { assetUrl } from "../viewport/appearance";
+import { VideoExport } from "./VideoExport";
 
 function Dialog({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
   const set = useStudio((s) => s.set);
@@ -31,7 +32,6 @@ const FORMATS: { id: ExportFormat; title: string; detail: string; ready: boolean
   { id: "ts", title: "TypeScript bundle", detail: "Every scene script in one .ts file", ready: true },
   { id: "glb", title: "GLB", detail: "Binary glTF mesh and materials", ready: false },
   { id: "usd", title: "USD", detail: "Universal Scene Description stage", ready: false },
-  { id: "mp4", title: "MP4 turntable", detail: "6 s orbit at 24 fps", ready: false },
 ];
 
 export function ExportDialog() {
@@ -55,7 +55,7 @@ export function ExportDialog() {
     <Dialog title={`Export ${snapshot.document.id}`}>
       {FORMATS.map((f) => (
         <button key={f.id} className="export-row" disabled={!f.ready || busy} onClick={() => run(f.id)}>
-          <Icon name={f.id === "ts" ? "fileCode" : f.id === "mp4" ? "camera" : "cube"} />
+          <Icon name={f.id === "ts" ? "fileCode" : "cube"} />
           <span className="grow">
             <strong>{f.title}</strong>
             <small>{f.detail}</small>
@@ -63,9 +63,8 @@ export function ExportDialog() {
           <span className="tag">{f.ready ? "Export" : "Not in this build"}</span>
         </button>
       ))}
-      <p className="dialog-note">
-        GLB, USD and video need the native renderer, which this build does not include. Exports never contain API keys.
-      </p>
+      <VideoExport />
+      <p className="dialog-note">GLB and USD are not in this build. Exports never contain API keys.</p>
     </Dialog>
   );
 }

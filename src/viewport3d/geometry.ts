@@ -1,0 +1,217 @@
+// Meshes the engine's primitives don't cover: UV-mapped surfaces of revolution (bottles,
+// cans, glasses), floors and the studio cyclorama.
+
+import { cyclorama } from "@motion-sdk/scene/kits";
+import { modelGeometry, toMesh, type Mesh } from "@motion-sdk/scene/model";
+import type { Geometry } from "../engine/types";
+
+/** Edges sharper than this stay hard. */
+const CREASE_COS = Math.cos((40 * Math.PI) / 180);
+
+interface Row {
+  r: number;
+  y: number;
+  nr: number;
+  ny: number;
+  v: number;
+  /** Set when the next row belongs to the same profile segment. */
+  joined: boolean;
+}
+
+/** Outward normal in the (radius, height) plane of a segment walked bottom to top. */
+function segmentNormal([r0, y0]: [number, number], [r1, y1]: [number, number]): [number, number] {
+  const length = Math.hypot(r1 - r0, y1 - y0);
+  return [(y1 - y0) / length, -(r1 - r0) / length];
+}
+
+/** The profile bottom to top without repeated points, so normals face out. */
+export function cleanProfile(points: [number, number][]): [number, number][] {
+  const unique = points.filter((p, i) => i === 0 || Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) > 1e-6);
+  return unique.length > 1 && unique[0][1] > unique[unique.length - 1][1] ? [...unique].reverse() : unique;
+}
+
+function rows(points: [number, number][]): Row[] {
+  const lengths = [0];
+  for (let i = 1; i < points.length; i++) {
+    lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  }
+  const total = lengths[lengths.length - 1] || 1;
+  const out: Row[] = [];
+  for (let i = 0; i < points.length; i++) {
+    const [r, y] = points[i];
+    // v = 0 is the top of the image, so it sits at the top of the profile.
+    const v = 1 - lengths[i] / total;
+    const before = i > 0 ? segmentNormal(points[i - 1], points[i]) : null;
+    const after = i < points.length - 1 ? segmentNormal(points[i], points[i + 1]) : null;
+    if (before && after && before[0] * after[0] + before[1] * after[1] > CREASE_COS) {
+      const n = [before[0] + after[0], before[1] + after[1]];
+      const size = Math.hypot(n[0], n[1]) || 1;
+      out.push({ r, y, nr: n[0] / size, ny: n[1] / size, v, joined: true });
+      continue;
+    }
+    if (before) out.push({ r, y, nr: before[0], ny: before[1], v, joined: false });
+    if (after) out.push({ r, y, nr: after[0], ny: after[1], v, joined: true });
+  }
+  return out;
+}
+
+/** Revolves `points` of `[radius, height]` about Y. u = 0.5 faces +z and grows to the right. */
+export function revolve(points: [number, number][], segments: number): Mesh {
+  const profile = rows(cleanProfile(points));
+  const columns = segments + 1;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (const row of profile) {
+    for (let j = 0; j < columns; j++) {
+      const u = j / segments;
+      const angle = (u - 0.5) * Math.PI * 2;
+      const [s, c] = [Math.sin(angle), Math.cos(angle)];
+      positions.push(s * row.r, row.y, c * row.r);
+      normals.push(s * row.nr, row.ny, c * row.nr);
+      uvs.push(u, row.v);
+    }
+  }
+  for (let i = 0; i < profile.length - 1; i++) {
+    if (!profile[i].joined) continue;
+    for (let j = 0; j < segments; j++) {
+      const a = i * columns + j;
+      const d = a + columns;
+      indices.push(a, a + 1, d + 1, a, d + 1, d);
+    }
+  }
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    uvs: new Float32Array(uvs),
+    indices: new Uint32Array(indices),
+  };
+}
+
+/** A horizontal sheet facing up, with the image's top at the back. */
+export function floorPlane(width: number, depth: number): Mesh {
+  const [w, d] = [width / 2, depth / 2];
+  return {
+    positions: new Float32Array([-w, 0, d, w, 0, d, w, 0, -d, -w, 0, -d]),
+    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
+    uvs: new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]),
+    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+  };
+}
+
+/** Engine geometry for a document geometry; `open` marks single-sided shells. */
+export interface Built {
+  geometry: Record<string, unknown>;
+  open: boolean;
+}
+
+const cache = new Map<string, Built>();
+
+function build(shape: Geometry): Built {
+  const model = (mesh: Mesh, name: string, open = false): Built => ({
+    geometry: modelGeometry(mesh, { name }) as unknown as Record<string, unknown>,
+    open,
+  });
+  switch (shape.type) {
+    case "box":
+      return { geometry: { box: { size: shape.size } }, open: false };
+    case "sphere":
+      return { geometry: { sphere: { radius: shape.radius, segments: 96 } }, open: false };
+    case "cylinder":
+      return { geometry: { cylinder: { radius: shape.radius, height: shape.height, segments: 64 } }, open: false };
+    case "cone":
+      return { geometry: { cone: { radius: shape.radius, height: shape.height, segments: 64 } }, open: false };
+    case "torus":
+      return { geometry: { torus: { radius: shape.radius, tube: shape.tube } }, open: false };
+    case "capsule":
+      return { geometry: { capsule: { radius: shape.radius, length: shape.length } }, open: false };
+    case "plane":
+      return model(floorPlane(shape.size[0], shape.size[1]), "plane", true);
+    case "lathe": {
+      const profile = cleanProfile(shape.points);
+      const open = profile.length > 0 && (profile[0][0] > 1e-6 || profile[profile.length - 1][0] > 1e-6);
+      return model(revolve(shape.points, shape.segments), "lathe", open);
+    }
+    case "cyclorama": {
+      const poly = cyclorama({
+        width: shape.width,
+        front: shape.depth * 0.65,
+        back: shape.depth * 0.35,
+        height: shape.height,
+        radius: shape.radius,
+      });
+      return model(toMesh(poly), "cyclorama");
+    }
+  }
+}
+
+export function engineGeometry(shape: Geometry): Built {
+  const key = JSON.stringify(shape);
+  let found = cache.get(key);
+  if (!found) {
+    found = build(shape);
+    cache.set(key, found);
+    if (cache.size > 200) cache.delete(cache.keys().next().value!);
+  }
+  return found;
+}
+
+/** Half extents of a geometry about the object's origin, as `[min, max]`. */
+export function extent(shape: Geometry): [[number, number, number], [number, number, number]] {
+  const sym = (x: number, y: number, z: number): [[number, number, number], [number, number, number]] => [
+    [-x, -y, -z],
+    [x, y, z],
+  ];
+  switch (shape.type) {
+    case "box":
+      return sym(shape.size[0] / 2, shape.size[1] / 2, shape.size[2] / 2);
+    case "sphere":
+      return sym(shape.radius, shape.radius, shape.radius);
+    case "cylinder":
+    case "cone":
+      return sym(shape.radius, shape.height / 2, shape.radius);
+    case "torus":
+      return sym(shape.radius + shape.tube, shape.tube, shape.radius + shape.tube);
+    case "capsule":
+      return sym(shape.radius, shape.length / 2 + shape.radius, shape.radius);
+    case "plane":
+      return sym(shape.size[0] / 2, 0.002, shape.size[1] / 2);
+    case "lathe": {
+      const r = Math.max(...shape.points.map((p) => p[0]));
+      const ys = shape.points.map((p) => p[1]);
+      return [
+        [-r, Math.min(...ys), -r],
+        [r, Math.max(...ys), r],
+      ];
+    }
+    case "cyclorama":
+      return [
+        [-shape.width / 2, 0, -shape.depth * 0.35],
+        [shape.width / 2, shape.height, shape.depth * 0.65],
+      ];
+  }
+}
+
+/** Rough triangle count, for the outliner. */
+export function triangles(shape: Geometry): number {
+  switch (shape.type) {
+    case "box":
+      return 12;
+    case "plane":
+      return 2;
+    case "sphere":
+      return 96 * 48 * 2;
+    case "cylinder":
+    case "cone":
+      return 64 * 4;
+    case "torus":
+      return 48 * 24 * 2;
+    case "capsule":
+      return 48 * 24 * 2;
+    case "lathe":
+      return (cleanProfile(shape.points).length - 1) * shape.segments * 2;
+    case "cyclorama":
+      return 16 * 8 + 12;
+  }
+}
