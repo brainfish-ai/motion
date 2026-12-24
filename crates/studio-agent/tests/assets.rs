@@ -429,6 +429,29 @@ async fn temperature_follows_each_providers_config() {
 }
 
 #[tokio::test]
+async fn own_key_spend_is_not_reported_as_free() {
+    let server = mock(vec![ok(json!({
+        "choices": [{"message": {"images": [{"image_url": {"url": data_url()}}]}}],
+        "usage": {"cost": 0, "is_byok": true, "market_cost": 0.042831},
+        "provider_metadata": {"gateway": {"cost": "0"}},
+    }))])
+    .await;
+    let routing = gateways(&server.url, &server.url);
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+
+    let step = pipeline.generate(&request("walnut"), 1.0).await;
+
+    assert_eq!(step.cost_usd, Some(0.042831));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn images_route_is_selected_by_config() {
     let server = mock(vec![ok(
         json!({"data": [{"b64_json": STANDARD.encode(PNG)}]}),

@@ -168,18 +168,32 @@ fn first_image(body: &Value) -> Option<Source<'_>> {
         .find_map(source)
 }
 
+/// What the response says the image cost. A gateway billing the caller's own
+/// upstream key reports its charge as zero and puts the price in other fields, so
+/// the first positive amount wins. Zero is returned only when a charge field says
+/// zero and no field says more.
 fn reported_cost(body: &Value) -> Option<f64> {
-    body["usage"]["cost"]
-        .as_f64()
-        .or_else(|| {
-            [
-                &body["provider_metadata"],
-                &body["choices"][0]["message"]["provider_metadata"],
-            ]
-            .into_iter()
-            .find_map(|meta| meta["gateway"]["cost"].as_str()?.parse().ok())
-        })
-        .filter(|cost: &f64| cost.is_finite() && *cost >= 0.0)
+    let amount = |value: &Value| {
+        value
+            .as_f64()
+            .or_else(|| value.as_str()?.trim().parse().ok())
+            .filter(|cost: &f64| cost.is_finite() && *cost >= 0.0)
+    };
+    let usage = &body["usage"];
+    let charged = [
+        &usage["cost"],
+        &body["provider_metadata"]["gateway"]["cost"],
+        &body["choices"][0]["message"]["provider_metadata"]["gateway"]["cost"],
+    ];
+    let market = [
+        &usage["cost_details"]["upstream_inference_cost"],
+        &usage["market_cost"],
+    ];
+    charged
+        .iter()
+        .chain(&market)
+        .find_map(|value| amount(value).filter(|cost| *cost > 0.0))
+        .or_else(|| charged.iter().find_map(|value| amount(value)))
 }
 
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
@@ -366,5 +380,54 @@ mod tests {
             );
             assert_eq!(body["max_tokens"], 8192);
         }
+    }
+
+    #[test]
+    fn a_positive_charge_is_reported_as_is() {
+        let body = json!({"usage": {"cost": 0.0336, "market_cost": 0.05}});
+        assert_eq!(reported_cost(&body), Some(0.0336));
+        let gateway = json!({"provider_metadata": {"gateway": {"cost": "0.0123"}}});
+        assert_eq!(reported_cost(&gateway), Some(0.0123));
+        let nested = json!({
+            "usage": {"cost": 0},
+            "choices": [{"message": {"provider_metadata": {"gateway": {"cost": "0.02"}}}}],
+        });
+        assert_eq!(reported_cost(&nested), Some(0.02));
+    }
+
+    #[test]
+    fn own_key_calls_fall_back_to_the_market_price() {
+        let body = json!({
+            "usage": {"cost": 0, "is_byok": true, "market_cost": 0.042831},
+            "provider_metadata": {"gateway": {"cost": "0"}},
+        });
+        assert_eq!(reported_cost(&body), Some(0.042831));
+        let text = json!({"usage": {"cost": 0, "market_cost": "0.042831"}});
+        assert_eq!(reported_cost(&text), Some(0.042831));
+    }
+
+    #[test]
+    fn upstream_cost_comes_before_market_cost() {
+        let body = json!({"usage": {
+            "cost": 0,
+            "is_byok": true,
+            "cost_details": {"upstream_inference_cost": 0.038088},
+            "market_cost": 0.05,
+        }});
+        assert_eq!(reported_cost(&body), Some(0.038088));
+    }
+
+    #[test]
+    fn no_positive_amount_is_zero_or_unknown() {
+        let zero = json!({
+            "usage": {"cost": 0, "market_cost": 0, "cost_details": {"upstream_inference_cost": 0}},
+            "provider_metadata": {"gateway": {"cost": "0"}},
+        });
+        assert_eq!(reported_cost(&zero), Some(0.0));
+        assert_eq!(
+            reported_cost(&json!({"usage": {"prompt_tokens": 12}})),
+            None
+        );
+        assert_eq!(reported_cost(&json!({})), None);
     }
 }

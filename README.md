@@ -135,7 +135,8 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
   configured Asset Generation endpoints. An image a provider returns by link is fetched over
   HTTPS (or from localhost) without your key.
 - Per-turn and per-session spend caps are enforced in Rust, using the listed token prices and, for
-  images, the cost the provider reports. An image whose cost is not reported is not counted.
+  images, the cost the provider reports (the market price when a gateway bills your own upstream
+  key and reports no charge). An image whose cost is not reported is not counted.
 
 ## Licensing
 
