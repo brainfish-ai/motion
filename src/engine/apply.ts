@@ -3,7 +3,10 @@
 import * as fmt from "./format";
 import type { Command, Modifier, ModifierKind, SceneDocument, SceneObject, Vec3 } from "./types";
 
-export class CommandError extends Error {}
+export class CommandError extends Error {
+  /** The script line holding the refused value, when a script edit caused this. */
+  line?: number;
+}
 
 const invalid = (message: string) => new CommandError(message);
 

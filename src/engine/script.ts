@@ -156,6 +156,11 @@ export function read(source: string, binding: ScriptBinding): BoundValue | null 
   return parseNumber(literal);
 }
 
+export function literalLine(source: string, binding: ScriptBinding): number | undefined {
+  const range = findLiteral(source, binding.block, binding.key);
+  return range ? lineOf(source, range[0]) : undefined;
+}
+
 export function patch(source: string, binding: ScriptBinding, value: BoundValue): string | null {
   const range = findLiteral(source, binding.block, binding.key);
   if (!range) return null;

@@ -285,6 +285,30 @@ async function nodes() {
   await setRoughness("0.24");
   check("a valid value clears the flag", (await text(".sync-pill")).startsWith("Syntax-checked"));
 
+  const original = await editor.inputValue();
+  const offending = original.split("\n").findIndex((l) => l.includes("roughness: 0.24")) + 1;
+  await editor.fill("");
+  await page.waitForTimeout(700);
+  await editor.fill(original.replace("roughness: 0.24", "roughness: -5"));
+  await page.waitForTimeout(700);
+  check("a bad paste into an emptied file marks its own line", (await page.locator(".cl.error-line .ln").textContent()) === String(offending));
+  const wrapped = await page.locator(".ed-statusbar span").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().height > 18).length);
+  check("the status bar stays on one line", wrapped === 0, String(wrapped));
+  for (const [width, height] of [[1280, 800], [1024, 700]]) {
+    await page.setViewportSize({ width, height });
+    await wait();
+    const readable = await page.locator(".sync-text").evaluate((el) => {
+      const range = document.createRange();
+      range.setStart(el.firstChild, 0);
+      range.setEnd(el.firstChild, el.textContent.indexOf(":") + 1);
+      return range.getBoundingClientRect().right <= el.getBoundingClientRect().right;
+    });
+    check(`${width}×${height} keeps the error's line number readable`, readable);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await editor.fill(original);
+  await page.waitForTimeout(700);
+
   await click(page.getByRole("tab", { name: "materials.ts" }));
   check("switches script tabs", await page.getByLabel("Edit materials.ts").isVisible());
 
@@ -319,6 +343,12 @@ async function models() {
     await click(dialog.locator(".nav-item", { hasText: section }));
     check(`models section ${section}`, (await dialog.locator(".s-main .sec-title").first().textContent()) === section);
   }
+  await click(dialog.getByRole("button", { name: "Close" }));
+  const discard = page.getByRole("alertdialog");
+  check("the X button asks before discarding edits", await discard.isVisible());
+  const keep = discard.getByRole("button", { name: "Keep editing" });
+  check("Keep editing is the primary action", (await attr(keep, "class")).includes("btn-brass"));
+  await click(keep);
   await click(dialog.getByRole("button", { name: "Save Routing" }));
   check("save updates the composer pill", (await attr(page.locator(".model-pill"), "title")).includes("Fable 5.2"));
   check("preview labels its fallback", (await text(".model-pill")).includes("Local rules"));
@@ -396,6 +426,13 @@ async function keyboard() {
 async function viewport() {
   await open(page, "?project=architectural-desk-lamp&mode=bot");
   await click(button("Move (G)"));
+  const base = await page.locator(".vp-hit").boundingBox();
+  await page.mouse.click(base.x + base.width * 0.6, base.y + base.height * 0.78);
+  await wait();
+  check("a part without a cut-out has no drag handle", (await page.locator(".gizmo-handle").count()) === 0 && (await text(".knob-tag")).startsWith("Travertine_Base"));
+  check("its transform tools are disabled, with the reason", (await button("Move (G)").isDisabled()) && (await text(".knob-hint")).includes("sample image"));
+  await page.mouse.click(base.x + base.width * 0.69, base.y + base.height * 0.38);
+  await wait();
   const handle = page.locator(".gizmo-handle");
   const before = await handle.boundingBox();
   const from = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
@@ -416,6 +453,47 @@ async function viewport() {
   const roughness = page.getByRole("slider", { name: "Roughness" });
   check("a locked object's material is read only", (await attr(roughness, "aria-disabled")) === "true");
   await click(button("Unlock Dimmer_Dial_Knurled"));
+
+  const lanes = await page.locator(".tl-lanes").boundingBox();
+  const ends = await page.locator(".kf").evaluateAll((keys) =>
+    keys
+      .filter((k) => ["0", "144"].includes(k.dataset.frame))
+      .map((k) => {
+        const r = k.getBoundingClientRect();
+        const lane = k.closest(".tl-lanes").getBoundingClientRect();
+        return r.left >= lane.left - 0.5 && r.right <= lane.right + 0.5;
+      }),
+  );
+  check("first and last keyframes are whole", ends.length > 1 && ends.every(Boolean), ends.join());
+  const playhead = page.getByRole("slider", { name: "Playhead" });
+  const last = await page.locator('.kf[data-frame="144"]').first().boundingBox();
+  await page.mouse.move(last.x + last.width / 2 - 6, last.y + last.height / 2);
+  await page.mouse.down();
+  check("pressing a keyframe snaps to it", (await attr(playhead, "aria-valuenow")) === "144");
+  await page.mouse.move(lanes.x + lanes.width / 2, last.y + last.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await wait();
+  check("dragging from a keyframe scrubs", Math.abs(Number(await attr(playhead, "aria-valuenow")) - 72) <= 1, await attr(playhead, "aria-valuenow"));
+
+  await open(page, "?project=chrono-studio-v2&mode=bot");
+  await say(page.getByLabel("Message Motion Bot"), "titanium roughness 0.4");
+  const card = await page.locator(".verify-split").evaluate((el) => {
+    const rows = el.querySelectorAll(".vc-row");
+    return {
+      columns: getComputedStyle(el).gridTemplateColumns.split(" ").length,
+      gap: el.querySelector(".vc-summary").getBoundingClientRect().top - rows[rows.length - 1].getBoundingClientRect().bottom,
+    };
+  });
+  check("a card without a sheet is one column", card.columns === 1, String(card.columns));
+  check("the result box is spaced from the last check", card.gap >= 8, String(card.gap));
+
+  await open(page);
+  await click(button("Model pair"));
+  await click(button("Customize roles…"));
+  check("the launcher menu closes behind Models", (await page.locator(".popover").count()) === 0);
+  await page.keyboard.press("Escape");
+  await wait();
+  check("one Escape returns to the launcher", (await page.locator(".sheet").count()) === 0);
 }
 
 async function limits() {
@@ -474,6 +552,20 @@ async function narrow() {
   }
   await page.keyboard.press("Escape");
   await wait();
+  const covered = await page.evaluate(() => {
+    const tag = document.querySelector(".knob-tag").getBoundingClientRect();
+    const arrow = document.querySelector('.knob-gizmo polygon[fill="#68ad84"]').getBoundingClientRect();
+    return tag.left < arrow.right + 4 && tag.right > arrow.left - 4 && tag.top < arrow.bottom + 24 && tag.bottom > arrow.top;
+  });
+  check("1024×700 keeps the knob label off the move arrow", !covered);
+  await open(page);
+  const clippedMeta = await page.locator(".proj-meta").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length);
+  check("1024×700 shows every launcher line count", clippedMeta === 0, String(clippedMeta));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  check("1280×800 shows the whole project name", await page.locator(".project-crumb .proj").evaluate((e) => e.scrollWidth <= e.clientWidth));
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open(page, "?project=architectural-desk-lamp&mode=bot");
   await click(mode("Studio"));
   check("1024×700 keeps inspector fields reachable", await reachable(page.getByLabel("Scale Z")));
   await page.setViewportSize({ width: 1440, height: 900 });

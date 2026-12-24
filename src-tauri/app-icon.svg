@@ -1,0 +1,9 @@
+<!-- Source for icons/, regenerated with: npm run icons -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#0f1012"/>
+  <!-- The official Motion SDK mark, scaled 17x with its bounding box centred. -->
+  <g transform="translate(248.5 240) scale(17)">
+    <path fill="#ededed" fill-opacity="0.55" d="M2 16 L17 7 V25 Z"/>
+    <circle fill="#ededed" cx="20.5" cy="16" r="8.5"/>
+  </g>
+</svg>

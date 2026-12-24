@@ -55,7 +55,15 @@ function ModelPair() {
           {routing.active_preset === preset.id && <Icon name="check" />}
         </button>
       ))}
-      <button className="menu-item" onClick={() => set({ modal: "models", modelsSection: "roles" })}>
+      <button
+        className="menu-item"
+        onClick={(event) => {
+          // The menu unmounts, so leave focus on its trigger for the sheet to return to.
+          event.currentTarget.closest(".popover-anchor")?.querySelector("button")?.focus();
+          close();
+          set({ modal: "models", modelsSection: "roles" });
+        }}
+      >
         Customize roles…
       </button>
     </Popover>

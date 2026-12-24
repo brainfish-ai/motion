@@ -73,12 +73,12 @@ export function Icon({ name, size = "xs", style }: Props) {
   );
 }
 
-export function Logo({ size = 13 }: { size?: number }) {
+/** The official Motion SDK mark. The geometry must match public/icon-dark.svg. */
+export function Logo({ size = 16 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M2.5 11.5L8 3.2L13.5 11.5" stroke="#ededef" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M5.2 12.2L8 8.2L10.8 12.2" stroke="#c9a86a" strokeWidth="1.5" strokeLinejoin="round" />
-      <circle cx="8" cy="3.2" r="1.1" fill="#c9a86a" />
+    <svg className="motion-logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#ededed" fillOpacity="0.55" d="M2 16 L17 7 V25 Z" />
+      <circle fill="#ededed" cx="20.5" cy="16" r="8.5" />
     </svg>
   );
 }

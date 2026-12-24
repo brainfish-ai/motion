@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { rejectedLine } from "../../engine/engine";
 import { findBlock } from "../../engine/script";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { highlight, lineChanges } from "./highlight";
@@ -66,7 +67,13 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
       const started = performance.now();
       void dispatch({ type: "UpdateSceneScript", file, source: next }, `script-${file}`).then((error) => {
         setElapsed(Math.max(1, Math.round(performance.now() - started)));
-        setRejected(error === null ? null : { file, line: firstChangedLine(source, next), message: error });
+        // The stored script can be far behind the draft (after clearing a file, say), so ask the engine.
+        const doc = useStudio.getState().snapshot!.document;
+        setRejected(
+          error === null
+            ? null
+            : { file, line: rejectedLine(doc, file, next) ?? firstChangedLine(source, next), message: error },
+        );
       });
     };
     pending.current = { flush, timer: window.setTimeout(flush, APPLY_DELAY) };
@@ -108,6 +115,10 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
   // A rejected edit leaves the document as it was, so the draft stays ahead of it.
   const refused = rejected?.file === file && draft !== source ? rejected : null;
   const problem = refused ?? diagnostics[0];
+  const count = refused ? 1 : diagnostics.length;
+  const status = problem
+    ? `${refused ? "Not applied · line" : "Line"} ${problem.line}: ${problem.message}`
+    : `Syntax-checked${elapsed ? ` · ${elapsed} ms` : ""}`;
 
   return (
     <section className="code-pane">
@@ -182,25 +193,23 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
         </div>
       </div>
 
-      <div className="ed-statusbar">
+      <div className={`ed-statusbar${problem ? " failed" : ""}`}>
         <div className="ed-status-left">
-          <span className={`sync-pill${problem ? " failed" : ""}`} role="status">
+          <span className={`sync-pill${problem ? " failed" : ""}`} role="status" title={problem ? `${status}. The viewport holds the last good state.` : status}>
             <span className={problem ? "dot-rust" : "dot-sage"} style={{ width: 5, height: 5 }} />
-            {problem
-              ? `${refused ? "Not applied · line" : "Line"} ${problem.line}: ${problem.message}`
-              : `Syntax-checked${elapsed ? ` · ${elapsed} ms` : ""}`}
+            <span className="sync-text">{status}</span>
           </span>
           <span style={{ color: "var(--ink-4)" }}>·</span>
           <span>
-            {diagnostics.length} {diagnostics.length === 1 ? "diagnostic" : "diagnostics"}
+            {count} {count === 1 ? "diagnostic" : "diagnostics"}
           </span>
         </div>
         <div className="ed-status-right">
           <span>
             Ln {cursor.line}, Col {cursor.column}
           </span>
-          <span style={{ color: "var(--ink-4)" }}>·</span>
-          <span>
+          <span className="view-state" style={{ color: "var(--ink-4)" }}>·</span>
+          <span className="view-state">
             {problem ? "Viewport holds last good state" : draft === source ? "Synced to viewport" : "Applying…"}
           </span>
         </div>

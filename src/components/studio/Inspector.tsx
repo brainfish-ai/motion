@@ -290,7 +290,7 @@ function PathTracerSection({ full }: { full?: boolean }) {
           title="Path tracing setting. The viewport shows a sample image and does not trace rays."
           onClick={() => dispatch({ type: "SetRenderParam", param: "path_tracer", value: !render.path_tracer })}
         >
-          {render.path_tracer ? "Path trace set" : "Off"}
+          {render.path_tracer ? "Path trace" : "Off"}
         </button>
       </div>
       <div className="toggle-row">

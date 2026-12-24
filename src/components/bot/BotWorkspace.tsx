@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../Icon";
 import { PlaybackStrip } from "../Playback";
 import { Scene } from "../viewport/Scene";
 import { AxisWidget } from "../viewport/AxisWidget";
+import { canDrag } from "../viewport/drag";
 import { ChatRail } from "./ChatRail";
 
 const TOOLS: { id: Tool; icon: IconName; label: string }[] = [
@@ -16,24 +17,31 @@ const TOOLS: { id: Tool; icon: IconName; label: string }[] = [
 const NEXT_SHADING: Record<Shading, Shading> = { path_trace: "solid", solid: "lit", lit: "path_trace" };
 
 function Toolbar() {
-  const { render, verify_asset: hasSheet } = useSnapshot().document;
+  const { document: doc, selection } = useSnapshot();
+  const { render, verify_asset: hasSheet } = doc;
   const tool = useStudio((s) => s.tool);
   const set = useStudio((s) => s.set);
   const dispatch = useStudio((s) => s.dispatch);
+  const selected = doc.objects.find((o) => o.id === selection);
+  const fixed = !!selected && !canDrag(doc, selected);
   return (
     <div className="vp-toolbar" role="toolbar" aria-label="Viewport tools">
-      {TOOLS.map((t) => (
-        <button
-          key={t.id}
-          className={`tool-btn${tool === t.id ? " active" : ""}`}
-          title={t.label}
-          aria-label={t.label}
-          aria-pressed={tool === t.id}
-          onClick={() => set({ tool: t.id })}
-        >
-          <Icon name={t.icon} size="sm" />
-        </button>
-      ))}
+      {TOOLS.map((t) => {
+        const off = fixed && t.id !== "select";
+        return (
+          <button
+            key={t.id}
+            className={`tool-btn${tool === t.id && !off ? " active" : ""}`}
+            title={off ? `${t.label}: ${selected.name} can’t be dragged on the sample image` : t.label}
+            aria-label={t.label}
+            aria-pressed={tool === t.id}
+            disabled={off}
+            onClick={() => set({ tool: t.id })}
+          >
+            <Icon name={t.icon} size="sm" />
+          </button>
+        );
+      })}
       <span className="tb-sep" />
       {hasSheet && (
         <button className="tool-btn" onClick={() => set({ modal: "fourview" })}>

@@ -343,7 +343,7 @@
 
 .scope-nodes .nu { color: #cfa27e; }
 
-.scope-nodes .cm { color: #5c606a; font-style: italic; }
+.scope-nodes .cm { color: var(--ink-3); font-style: italic; }
 
 .scope-nodes .pr { color: #d7dae0; }
 
@@ -374,7 +374,19 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   color: var(--sage);
+}
+
+/* Only the message gives way when the pane is narrow. */
+.scope-nodes .ed-statusbar { gap: 12px; white-space: nowrap; }
+.scope-nodes .ed-status-left { min-width: 0; }
+.scope-nodes .ed-status-left > :not(.sync-pill), .scope-nodes .ed-status-right, .scope-nodes .sync-pill > :not(.sync-text) { flex-shrink: 0; }
+.scope-nodes .sync-text { overflow: hidden; text-overflow: ellipsis; }
+/* In a narrow pane the line number matters more than restating that the edit was held back. */
+.scope-nodes .code-pane { container-type: inline-size; }
+@container (max-width: 760px) {
+  .scope-nodes .ed-statusbar.failed .view-state { display: none; }
 }
 
 /* ---- Interactive states ---- */

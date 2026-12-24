@@ -1,8 +1,12 @@
 import { POSITION_LIMIT, SCALE_MAX, SCALE_MIN } from "../../engine/apply";
-import type { Transform, Vec3 } from "../../engine/types";
-import { screenOffset } from "./appearance";
+import type { SceneDocument, SceneObject, Transform, Vec3 } from "../../engine/types";
+import { referenceFor, screenOffset } from "./appearance";
 
 export type DragTool = "move" | "rotate" | "scale";
+
+/** Only the lamp's dial has a cut-out clean enough to transform on the sample image. */
+export const canDrag = (doc: SceneDocument, object: SceneObject) =>
+  object.id === "dimmer_dial" && referenceFor(doc).id === "architectural-desk-lamp";
 
 const round = (v: number) => Math.round(v * 1000) / 1000;
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));

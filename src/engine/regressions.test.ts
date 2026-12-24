@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screenOffset } from "../components/viewport/appearance";
-import { dragTransform } from "../components/viewport/drag";
+import { canDrag, dragTransform } from "../components/viewport/drag";
 import { PreviewTransport } from "../transport/preview";
-import { Studio } from "./engine";
+import { rejectedLine, Studio } from "./engine";
 import { plan } from "./planner";
 import { checkSyntax } from "./script";
 import { loadSeed, PROJECT_IDS } from "./seeds";
@@ -68,6 +68,16 @@ describe("viewport drag", () => {
   });
 });
 
+describe("viewport transform tools", () => {
+  it("work on the lamp dial and nothing else", () => {
+    for (const id of PROJECT_IDS) {
+      const doc = loadSeed(id)!.document;
+      const movable = doc.objects.filter((o) => canDrag(doc, o)).map((o) => o.id);
+      expect(movable, id).toEqual(id === "architectural-desk-lamp" ? ["dimmer_dial"] : []);
+    }
+  });
+});
+
 describe("diff counts", () => {
   it("match the rows shown", () => {
     const studio = lamp();
@@ -112,6 +122,30 @@ describe("script and value validation", () => {
     expect(edited).not.toBe(source);
     expect(() => studio.dispatch({ type: "UpdateSceneScript", file, source: edited })).toThrow(/roughness/);
     expect(studio.document.materials.find((m) => m.id === "brass")!.roughness).toBe(0.24);
+  });
+});
+
+describe("a refused script edit", () => {
+  const broken = () => {
+    const studio = lamp();
+    const file = studio.document.main_script;
+    const source = studio.document.scripts.find((s) => s.name === file)!.source;
+    const edited = source.replace("roughness: 0.24", "roughness: -5");
+    const line = edited.split("\n").findIndex((l) => l.includes("roughness: -5")) + 1;
+    return { studio, file, edited, line };
+  };
+
+  it("is attributed to the offending line, even after the file was cleared", () => {
+    const { studio, file, edited, line } = broken();
+    studio.dispatch({ type: "UpdateSceneScript", file, source: "" });
+    expect(line).toBeGreaterThan(1);
+    expect(rejectedLine(studio.document, file, edited)).toBe(line);
+  });
+
+  it("names no line when nothing is refused", () => {
+    const { studio, file } = broken();
+    const source = studio.document.scripts.find((s) => s.name === file)!.source;
+    expect(rejectedLine(studio.document, file, source)).toBeNull();
   });
 });
 

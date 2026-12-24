@@ -32,6 +32,7 @@ npm test                       # unit tests
 npm run e2e                    # interaction tests in Chrome (set CHROME_PATH if needed)
 npm run screenshots            # 2880x1800 captures into artifacts/qa
 npm run licenses               # dependency license check
+npm run icons                  # rebuild desktop icons from src-tauri/app-icon.svg
 cargo fmt --all --check
 cargo test --workspace
 cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS keychain

@@ -11,7 +11,7 @@ import {
   screenOffset,
   shadingFilter,
 } from "./appearance";
-import { dragTransform } from "./drag";
+import { canDrag, dragTransform } from "./drag";
 import { BASE, KNOB, type Rect } from "./plates";
 import { knurlOff, previewNote } from "./preview-note";
 
@@ -318,12 +318,19 @@ function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; v
     : size.rectangular
       ? `${name} · ${Math.round(size.diameter)} × ${Math.round(size.height)}mm`
       : `${name} · Ø${Math.round(size.diameter)}mm`;
+  const movable = canDrag(props.doc, props.object);
+  const axes = movable ? tool : "select";
+  const centre = (x / 100) * props.stageWidth;
+  // Kept inside the pane in narrow windows; the label is 10px monospace.
+  const left = Math.min(centre + 32, props.visibleRight - (tag.length * 6.2 + 34));
+  // A label pushed back over the gizmo goes above the vertical arrow instead.
+  const rise = left < centre + 14 ? 84 : 50;
   return (
     <>
       <svg className="knob-gizmo" style={{ left: `${x}%`, top: `${y}%` }} viewBox="0 0 160 160" fill="none">
         <circle cx="80" cy="80" r="30" stroke="#c9a86a" strokeWidth="1" strokeDasharray="3 3" opacity="0.65" />
         <circle cx="80" cy="80" r="3" fill="#c9a86a" opacity="0.95" />
-        {tool === "move" && (
+        {axes === "move" && (
           <>
             <line x1="80" y1="80" x2="128" y2="91" stroke="#c97463" strokeWidth="1.4" strokeLinecap="round" />
             <polygon points="133,92.1 125.5,87.5 124.2,93.2" fill="#c97463" />
@@ -333,14 +340,14 @@ function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; v
             <polygon points="38,101.6 46,100.6 43.2,95.4" fill="#7198ce" />
           </>
         )}
-        {tool === "rotate" && (
+        {axes === "rotate" && (
           <g strokeWidth="1.4">
             <ellipse cx="80" cy="80" rx="44" ry="15" stroke="#68ad84" />
             <ellipse cx="80" cy="80" rx="15" ry="44" stroke="#c97463" />
             <circle cx="80" cy="80" r="48" stroke="#7198ce" />
           </g>
         )}
-        {tool === "scale" && (
+        {axes === "scale" && (
           <g strokeWidth="1.4">
             <path d="M80 80L126 91" stroke="#c97463" />
             <rect x="124" y="88" width="7" height="7" fill="#c97463" />
@@ -351,7 +358,7 @@ function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; v
           </g>
         )}
       </svg>
-      {tool !== "select" && !props.object.locked && (
+      {axes !== "select" && !props.object.locked && (
         <button
           className="gizmo-handle"
           style={{ left: `${x}%`, top: `${y}%` }}
@@ -360,17 +367,15 @@ function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; v
           {...drag}
         />
       )}
-      {/* Kept inside the pane in narrow windows; the label is 10px monospace. */}
-      <div
-        className="knob-tag"
-        style={{
-          left: Math.min((x / 100) * props.stageWidth + 32, props.visibleRight - (tag.length * 6.2 + 34)),
-          top: `calc(${y}% - 50px)`,
-        }}
-      >
+      <div className="knob-tag" style={{ left, top: `calc(${y}% - ${rise}px)` }}>
         <span className="dot" />
         {tag}
       </div>
+      {!movable && tool !== "select" && (
+        <div className="knob-hint" role="note" style={{ left, top: `calc(${y}% - ${rise - 24}px)` }}>
+          Can’t be dragged on the sample image
+        </div>
+      )}
     </>
   );
 }

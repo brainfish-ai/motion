@@ -67,6 +67,18 @@
   white-space: nowrap;
 }
 
+.scope-bot .knob-hint {
+  position: absolute;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(16, 17, 20, 0.86);
+  font-size: 10.5px;
+  color: var(--ink-2);
+  z-index: 7;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .scope-bot .knob-tag .dot {
   width: 4.5px;
   height: 4.5px;
@@ -457,6 +469,7 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 10px;
   background: #131418;
 }
 
@@ -611,9 +624,9 @@
 
 .scope-bot .dl {
   display: grid;
-  grid-template-columns: 18px 1fr;
+  grid-template-columns: 18px minmax(0, 1fr);
   padding: 0 10px;
-  white-space: pre;
+  white-space: pre-wrap;
 }
 
 .scope-bot .dl.add { background: rgba(94, 166, 122, 0.085); color: #cde2d4; }
@@ -743,15 +756,17 @@
 .scope-bot .turn-state { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rust); border: 1px solid rgba(196, 104, 104, 0.35); border-radius: 3px; padding: 0 4px; }
 
 .scope-bot button.verify-grid { display: block; border: 0; border-right: 1px solid var(--line); }
-.scope-bot .verify-none { display: flex; height: 100%; align-items: center; justify-content: center; padding: 0 30px; text-align: center; font-size: 11px; color: var(--ink-3); }
+.scope-bot .verify-split.single { grid-template-columns: minmax(0, 1fr); }
 .scope-bot .vc-summary.failed { background: rgba(196, 104, 104, 0.09); border-color: rgba(196, 104, 104, 0.3); color: #d9a1a1; }
 .scope-bot .vc-row .fail, .scope-bot .verify-foot .fail { color: var(--rust); }
 .scope-bot .verify-foot .fail { display: inline-flex; align-items: center; gap: 5px; }
-.scope-bot .dl > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+/* Long values wrap, with continuation lines kept in line with the first. */
+.scope-bot .dl > span:last-child { padding-left: 2ch; overflow-wrap: anywhere; }
+.scope-bot .dl .f { display: inline-block; max-width: 100%; }
 
 .scope-bot textarea.composer-input { width: 100%; height: 36px; resize: none; color: var(--ink-1); }
 .scope-bot button.model-pill:hover, .scope-bot button.chip:hover, .scope-bot button.thread-select:hover { border-color: var(--line-strong); color: var(--ink-1); }
-.scope-bot button.tool-btn:hover:not(.active), .scope-bot button.tr-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
+.scope-bot button.tool-btn:hover:not(.active, :disabled), .scope-bot button.tr-btn:hover { background: var(--bg-hover); color: var(--ink-1); }
 .scope-bot button.send-btn:hover:not(:disabled) { background: var(--brass-bright); }
 .scope-bot .scrubber-wrap { cursor: pointer; touch-action: none; }
 .scope-bot .knob-tag { pointer-events: none; }

@@ -2,15 +2,18 @@ import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { timecode, Transport, useScrub, useTimelineKeys } from "../Playback";
 
+/** Space at each end of the lanes, so that the first and last keyframes are whole. */
+const TRACK_INSET = 12;
+
 export function Dopesheet() {
   const snapshot = useSnapshot();
   const { timeline, objects } = snapshot.document;
   const frame = useStudio((s) => s.frame);
   const select = useStudio((s) => s.select);
   const setFrame = useStudio((s) => s.setFrame);
-  const scrub = useScrub(timeline.frames);
+  const scrub = useScrub(timeline.frames, TRACK_INSET);
   const keys = useTimelineKeys(timeline.frames, timeline.fps);
-  const percent = (f: number) => `${(f / timeline.frames) * 100}%`;
+  const at = (f: number) => `calc(${TRACK_INSET}px + (100% - ${TRACK_INSET * 2}px) * ${f / timeline.frames})`;
   const seconds = Math.round(timeline.frames / timeline.fps);
   const active = snapshot.selection;
 
@@ -56,7 +59,7 @@ export function Dopesheet() {
               <span
                 key={i}
                 className="ruler-mark"
-                style={i === seconds ? { right: 6, left: "auto", alignItems: "flex-end" } : { left: percent(i * timeline.fps) }}
+                style={i === seconds ? { right: TRACK_INSET, left: "auto", alignItems: "flex-end" } : { left: at(i * timeline.fps) }}
               >
                 <span>{timecode(i * timeline.fps, timeline.fps)}</span>
                 <i className="tick" />
@@ -69,16 +72,17 @@ export function Dopesheet() {
                 <button
                   key={k.frame}
                   className={`kf${track.object === active && Math.abs(k.frame - frame) < 1 ? " brass" : ""}`}
-                  style={{ left: percent(k.frame) }}
+                  style={{ left: at(k.frame) }}
+                  data-frame={k.frame}
                   aria-label={`${track.label} key at frame ${Math.round(k.frame)}`}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => setFrame(k.frame)}
+                  // Pointer presses are handled by the lanes; this is for the keyboard.
+                  onClick={(e) => e.detail === 0 && setFrame(k.frame)}
                 />
               ))}
             </div>
           ))}
-          <span className="tl-playhead-line" style={{ left: percent(frame) }} />
-          <span className="tl-playhead-cap" style={{ left: percent(frame) }} />
+          <span className="tl-playhead-line" style={{ left: at(frame) }} />
+          <span className="tl-playhead-cap" style={{ left: at(frame) }} />
         </div>
       </div>
     </div>

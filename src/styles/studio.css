@@ -371,6 +371,10 @@
     rgba(255, 255, 255, 0.025) calc(16.666% - 1px),
     rgba(255, 255, 255, 0.025) 16.666%
   );
+  /* Spans frame 0 to the last frame; matches TRACK_INSET in Dopesheet.tsx. */
+  background-size: calc(100% - 24px) 100%;
+  background-position: 12px 0;
+  background-repeat: no-repeat;
 }
 
 .scope-studio .tl-lane.sel { background-color: rgba(201, 168, 106, 0.045); }

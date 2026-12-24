@@ -257,7 +257,7 @@
 .scope-launcher .proj-slug {
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #7a7e88;
+  color: var(--ink-3);
 }
 
 .scope-launcher .proj-meta {
@@ -292,7 +292,7 @@
   justify-content: space-between;
   font-family: var(--font-mono);
   font-size: 10px;
-  color: #6c7079;
+  color: var(--ink-3);
 }
 
 /* ---- Interactive states ---- */
@@ -313,3 +313,10 @@
 .scope-launcher .proj-thumb { display: block; }
 .scope-launcher .proj-body { flex-direction: column; }
 .scope-launcher .recent-actions button:hover { color: var(--ink-1); }
+
+/* Narrow cards give the branch its own line so that the line count is never cut off. */
+@media (max-width: 1150px) {
+  .scope-launcher .proj-meta { flex-wrap: wrap; row-gap: 2px; }
+  .scope-launcher .proj-branch { width: 100%; }
+  .scope-launcher .proj-branch + span { display: none; }
+}

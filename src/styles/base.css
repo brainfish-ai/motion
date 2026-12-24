@@ -710,5 +710,5 @@ button.toggle-sw { padding: 0; }
 @media (max-width: 1320px) {
   .models-label { display: none; }
   .titlebar { gap: 8px; padding: 0 10px; }
-  .project-crumb .proj { max-width: 130px; }
+  .project-crumb .proj { max-width: 150px; }
 }

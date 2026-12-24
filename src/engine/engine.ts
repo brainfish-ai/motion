@@ -121,9 +121,23 @@ function updateScript(doc: SceneDocument, file: string, source: string) {
     if (binding.script !== file) continue;
     const wanted = script.read(source, binding);
     const now = script.current(doc, binding.target);
-    if (wanted !== null && now !== null && !script.same(wanted, now)) {
+    if (wanted === null || now === null || script.same(wanted, now)) continue;
+    try {
       applyBound(doc, binding.target, wanted);
+    } catch (error) {
+      if (error instanceof CommandError) error.line = script.literalLine(source, binding);
+      throw error;
     }
+  }
+}
+
+/** The line of the value that makes this script edit unacceptable, if one value is at fault. */
+export function rejectedLine(doc: SceneDocument, file: string, source: string): number | null {
+  try {
+    updateScript(structuredClone(doc), file, source);
+    return null;
+  } catch (error) {
+    return error instanceof CommandError ? (error.line ?? null) : null;
   }
 }
 

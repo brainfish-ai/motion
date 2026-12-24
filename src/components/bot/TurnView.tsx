@@ -31,11 +31,12 @@ export function DiffRow({ line }: { line: DiffLine }) {
     <div className={`dl ${added ? "add" : "del"}`}>
       <span className="g">{added ? "+" : "−"}</span>
       <span>
-        {"  "}
         {line.fields.map((field, i) => (
           <Fragment key={field.key}>
             {i > 0 && "  "}
-            <span className="k">{field.key}</span>: {diffValue(field.value, added)},
+            <span className="f">
+              <span className="k">{field.key}</span>: {diffValue(field.value, added)},
+            </span>
           </Fragment>
         ))}
         {line.comment && <span style={{ color: "var(--ink-3)" }}> // {line.comment}</span>}
@@ -51,7 +52,7 @@ function VerifyCard({ turn }: { turn: Turn }) {
   const passed = turn.verify.passed;
   return (
     <div className="verify-card">
-      <div className="verify-split">
+      <div className={`verify-split${asset ? "" : " single"}`}>
         {asset && (
           <button
             className="verify-grid"

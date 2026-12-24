@@ -63,7 +63,7 @@ export function ModelsModal() {
                 Keys stored in OS Keychain · Never saved to project git repo
               </span>
             </div>
-            <button className="sheet-close" aria-label="Close" onClick={close}>
+            <button className="sheet-close" aria-label="Close" onClick={dismiss}>
               <Icon name="close" size="sm" />
             </button>
           </header>
@@ -145,10 +145,10 @@ export function ModelsModal() {
                 <strong>Discard unsaved routing changes?</strong>
                 <p>Your edits in this sheet have not been saved.</p>
                 <div className="discard-actions">
-                  <button className="btn" autoFocus onClick={() => setConfirming(false)}>
+                  <button className="btn btn-brass" autoFocus onClick={() => setConfirming(false)}>
                     Keep editing
                   </button>
-                  <button className="btn btn-brass" onClick={close}>
+                  <button className="btn" onClick={close}>
                     Discard changes
                   </button>
                 </div>

@@ -1,4 +1,4 @@
-import { useEffect, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { useSnapshot, useStudio } from "../store/studio";
 import { Icon } from "./Icon";
 
@@ -45,20 +45,30 @@ export function togglePlayback() {
   useStudio.setState({ playing: !playing, ...(!playing && frame >= frames ? { frame: 0 } : {}) });
 }
 
-/** Pointer handlers that turn a horizontal strip into a frame scrubber. */
-export function useScrub(frames: number) {
+/**
+ * Pointer handlers that turn a horizontal strip into a frame scrubber, with `inset` pixels unused
+ * at each end. Pressing on a `data-frame` child snaps to that frame until the pointer is dragged.
+ */
+export function useScrub(frames: number, inset = 0) {
   const setFrame = useStudio((s) => s.setFrame);
+  const snappedAt = useRef<number | null>(null);
   const seek = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    setFrame(((event.clientX - box.left) / box.width) * frames);
+    setFrame(((event.clientX - box.left - inset) / (box.width - inset * 2)) * frames);
   };
   return {
     onPointerDown(event: PointerEvent<HTMLElement>) {
       event.currentTarget.setPointerCapture(event.pointerId);
-      seek(event);
+      const key = (event.target as Element).closest<HTMLElement>("[data-frame]");
+      snappedAt.current = key ? event.clientX : null;
+      if (key) setFrame(Number(key.dataset.frame));
+      else seek(event);
     },
     onPointerMove(event: PointerEvent<HTMLElement>) {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) seek(event);
+      if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+      if (snappedAt.current !== null && Math.abs(event.clientX - snappedAt.current) < 4) return;
+      snappedAt.current = null;
+      seek(event);
     },
   };
 }
