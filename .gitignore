@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+.DS_Store
+artifacts/
+src-tauri/gen/
+tauri.updater.json

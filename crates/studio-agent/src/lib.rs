@@ -1,0 +1,61 @@
+//! Model access for Motion Studio.
+
+pub mod provider;
+pub mod routing;
+pub mod runner;
+pub mod secrets;
+pub mod tooling;
+
+pub use routing::{ModelRef, ProviderConfig, Role, RoleConfig, Routing, ToolMode};
+pub use runner::{AgentError, Proposal, SceneHost, TurnHost, propose};
+pub use secrets::{KeyringStore, MemoryStore, Secret, SecretStore};
+
+use provider::{HttpProvider, ModelProvider};
+use serde::Serialize;
+use std::time::Instant;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ConnectionReport {
+    pub ok: bool,
+    pub message: String,
+    pub latency_ms: Option<u64>,
+}
+
+impl ConnectionReport {
+    fn failed(message: impl Into<String>) -> Self {
+        Self {
+            ok: false,
+            message: message.into(),
+            latency_ms: None,
+        }
+    }
+}
+
+/// Lists models at the provider endpoint. Never returns or logs the key.
+pub async fn test_connection(
+    provider: &ProviderConfig,
+    secrets: &dyn SecretStore,
+) -> ConnectionReport {
+    let key = if provider.needs_key {
+        match secrets.get(&secrets::account(provider)) {
+            Ok(Some(key)) => Some(key),
+            Ok(None) => return ConnectionReport::failed("No API key stored — not tested"),
+            Err(e) => return ConnectionReport::failed(e.to_string()),
+        }
+    } else {
+        None
+    };
+    let client = match HttpProvider::new(provider, key) {
+        Ok(client) => client,
+        Err(e) => return ConnectionReport::failed(e.to_string()),
+    };
+    let started = Instant::now();
+    match client.ping().await {
+        Ok(message) => ConnectionReport {
+            ok: true,
+            message,
+            latency_ms: Some(started.elapsed().as_millis() as u64),
+        },
+        Err(e) => ConnectionReport::failed(e.to_string()),
+    }
+}

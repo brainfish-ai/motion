@@ -1,0 +1,426 @@
+.scope-nodes .split-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  min-height: 0;
+  background: var(--bg-base);
+}
+
+.scope-nodes .graph-pane {
+  position: relative;
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px) 0 0 / 22px 22px,
+    #121316;
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.scope-nodes .pane-subbar {
+  height: 36px;
+  min-height: 36px;
+  background: #141519;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  z-index: 10;
+}
+
+.scope-nodes .subbar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-1);
+}
+
+.scope-nodes .subbar-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.scope-nodes .graph-stage {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.scope-nodes .edges-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.scope-nodes .node {
+  position: absolute;
+  background: #181a1e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  z-index: 4;
+  font-size: 11px;
+}
+
+.scope-nodes .node.selected {
+  border-color: rgba(201, 168, 106, 0.72);
+  box-shadow: 0 0 0 1px rgba(201, 168, 106, 0.22), 0 8px 26px rgba(0, 0, 0, 0.42);
+}
+
+.scope-nodes .node-head {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+  background: #1d1f24;
+  border-radius: 6px 6px 0 0;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--ink-1);
+  gap: 6px;
+}
+
+.scope-nodes .node.selected .node-head {
+  background: rgba(201, 168, 106, 0.11);
+  border-bottom-color: rgba(201, 168, 106, 0.2);
+  color: var(--brass-bright);
+}
+
+.scope-nodes .node-kind {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.scope-nodes .k-geo { background: #8f96a3; }
+
+.scope-nodes .k-mat { background: var(--brass); }
+
+.scope-nodes .k-scene { background: var(--sage); }
+
+.scope-nodes .k-post { background: var(--slate); }
+
+.scope-nodes .node-tag {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scope-nodes .node-body {
+  padding: 6px 9px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scope-nodes .n-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  gap: 8px;
+}
+
+.scope-nodes .n-row .val { color: var(--ink-1); }
+
+.scope-nodes .n-row .brass { color: var(--brass-bright); }
+
+.scope-nodes .node-port {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22252b;
+  border: 1.5px solid #8f96a3;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+}
+
+.scope-nodes .node-port.out { border-color: #9fa6b2; }
+
+.scope-nodes .node-port.mat { border-color: var(--brass); background: rgba(201,168,106,0.22); }
+
+.scope-nodes .node-port.scene { border-color: var(--sage); background: rgba(94,166,122,0.22); }
+
+.scope-nodes .node-port.post { border-color: var(--slate); background: rgba(109,146,196,0.22); }
+
+.scope-nodes .canvas-hint {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-3);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.scope-nodes .graph-legend {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(18, 19, 22, 0.86);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-3);
+  z-index: 10;
+}
+
+.scope-nodes .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+
+.scope-nodes .live-inset {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  width: 244px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #171719;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+  z-index: 12;
+}
+
+.scope-nodes .live-inset-img {
+  width: 100%;
+  height: 137px;
+  overflow: hidden;
+  position: relative;
+  background: #171719;
+}
+
+.scope-nodes .live-inset-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% 48%;
+  display: block;
+}
+
+.scope-nodes .live-inset-foot {
+  height: 25px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #141518;
+  border-top: 1px solid var(--line-subtle);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-2);
+}
+
+.scope-nodes .code-pane {
+  background: #111214;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.scope-nodes .editor-tabs {
+  height: 36px;
+  min-height: 36px;
+  background: #141519;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: stretch;
+  padding-left: 4px;
+}
+
+.scope-nodes .ed-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  border-right: 1px solid var(--line-subtle);
+  border-bottom: 1.5px solid transparent;
+}
+
+.scope-nodes .ed-tab.active {
+  background: #111214;
+  color: var(--ink-1);
+  border-bottom-color: var(--brass);
+}
+
+.scope-nodes .ed-tab .mod-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.scope-nodes .ed-crumb {
+  height: 26px;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  background: #121316;
+}
+
+.scope-nodes .code-body {
+  flex: 1;
+  padding: 10px 0;
+  font-family: var(--font-mono);
+  font-size: 11.4px;
+  line-height: 1.72;
+  overflow: hidden;
+  color: #c8cbd2;
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-nodes .cl {
+  display: grid;
+  grid-template-columns: 38px 6px 1fr;
+  padding-right: 14px;
+  white-space: pre;
+  align-items: center;
+}
+
+.scope-nodes .cl .ln {
+  text-align: right;
+  padding-right: 10px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  user-select: none;
+}
+
+.scope-nodes .cl .gut {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 1px;
+}
+
+.scope-nodes .cl .gut.add { background: var(--sage); }
+
+.scope-nodes .cl .gut.mod { background: var(--brass); }
+
+.scope-nodes .cl .tx { padding-left: 8px; }
+
+.scope-nodes .cl.active-line {
+  background: rgba(201, 168, 106, 0.08);
+  box-shadow: inset 2px 0 0 var(--brass);
+}
+
+.scope-nodes .cl.diff-add {
+  background: rgba(94, 166, 122, 0.055);
+}
+
+.scope-nodes .kw { color: #8da9d1; }
+
+.scope-nodes .fn { color: #d8bc85; }
+
+.scope-nodes .st { color: #9ec1a8; }
+
+.scope-nodes .nu { color: #cfa27e; }
+
+.scope-nodes .cm { color: var(--ink-3); font-style: italic; }
+
+.scope-nodes .pr { color: #d7dae0; }
+
+.scope-nodes .op { color: #7f8592; }
+
+.scope-nodes .ed-statusbar {
+  height: 28px;
+  min-height: 28px;
+  background: #141519;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.scope-nodes .ed-status-left,
+.scope-nodes .ed-status-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scope-nodes .sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--sage);
+}
+
+/* Only the message gives way when the pane is narrow. */
+.scope-nodes .ed-statusbar { gap: 12px; white-space: nowrap; }
+.scope-nodes .ed-status-left { min-width: 0; }
+.scope-nodes .ed-status-left > :not(.sync-pill), .scope-nodes .ed-status-right, .scope-nodes .sync-pill > :not(.sync-text) { flex-shrink: 0; }
+.scope-nodes .sync-text { overflow: hidden; text-overflow: ellipsis; }
+/* In a narrow pane the line number matters more than restating that the edit was held back. */
+.scope-nodes .code-pane { container-type: inline-size; }
+@container (max-width: 760px) {
+  .scope-nodes .ed-statusbar.failed .view-state { display: none; }
+}
+
+/* ---- Interactive states ---- */
+
+.scope-nodes .split-body { grid-template-rows: minmax(0, 1fr); }
+.scope-nodes .split-body.single { grid-template-columns: 1fr; }
+.scope-nodes .graph-pane { min-width: 0; min-height: 0; }
+.scope-nodes .subbar-right { display: inline-flex; align-items: center; gap: 8px; }
+.scope-nodes .pane-toggle { display: none; color: var(--ink-3); }
+.scope-nodes .pane-subbar:hover .pane-toggle, .scope-nodes .single .pane-toggle, .scope-nodes .pane-toggle:focus-visible { display: flex; }
+.scope-nodes .node { cursor: grab; user-select: none; touch-action: none; }
+.scope-nodes .node:active { cursor: grabbing; }
+.scope-nodes .graph-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--ink-3); }
+.scope-nodes .live-inset-img .vp-hit, .scope-nodes .live-inset { pointer-events: none; }
+
+.scope-nodes button.ed-tab:hover:not(.active) { color: var(--ink-2); }
+.scope-nodes .code-body { overflow: auto; }
+.scope-nodes .code-inner { position: relative; width: max-content; min-width: 100%; }
+.scope-nodes .cl { height: 19.4px; line-height: 19.4px; }
+.scope-nodes .cl .gut { height: 19.4px; }
+.scope-nodes .code-input {
+  position: absolute;
+  top: 0;
+  left: 52px;
+  width: calc(100% - 52px);
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 11.4px;
+  line-height: 19.4px;
+  font-variant-numeric: tabular-nums;
+  color: transparent;
+  caret-color: var(--ink-1);
+}
+.scope-nodes .sync-pill.failed { color: var(--rust); }
+.scope-nodes .cl.error-line { background: rgba(196, 104, 104, 0.14); box-shadow: inset 2px 0 0 var(--rust); }

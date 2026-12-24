@@ -1,0 +1,63 @@
+// Sample projects, imported from the same files the Rust crates embed.
+
+import chronoScript from "../../crates/studio-db/seeds/chrono/chrono.scene.ts?raw";
+import chrono from "../../crates/studio-db/seeds/chrono/project.json";
+import lampMainScript from "../../crates/studio-db/seeds/desk-lamp/lamp.scene.main.ts?raw";
+import lampScript from "../../crates/studio-db/seeds/desk-lamp/lamp.scene.ts?raw";
+import materialsScript from "../../crates/studio-db/seeds/desk-lamp/materials.ts?raw";
+import lamp from "../../crates/studio-db/seeds/desk-lamp/project.json";
+import studioScript from "../../crates/studio-db/seeds/desk-lamp/studio.ts?raw";
+import emptyScript from "../../crates/studio-db/seeds/empty/empty.scene.ts?raw";
+import empty from "../../crates/studio-db/seeds/empty/project.json";
+import pavilionScript from "../../crates/studio-db/seeds/pavilion/pavilion.scene.ts?raw";
+import pavilion from "../../crates/studio-db/seeds/pavilion/project.json";
+import speaker from "../../crates/studio-db/seeds/speaker/project.json";
+import speakerScript from "../../crates/studio-db/seeds/speaker/speaker.scene.ts?raw";
+import type { Seed } from "./types";
+
+export const PROJECT_IDS = [
+  "architectural-desk-lamp",
+  "chrono-studio-v2",
+  "rams-speaker-01",
+  "pavilion-courtyard",
+  "empty-studio",
+] as const;
+
+export type ProjectId = (typeof PROJECT_IDS)[number];
+
+const SEEDS: Record<ProjectId, { file: unknown; scripts: Record<string, string> }> = {
+  "architectural-desk-lamp": {
+    file: lamp,
+    scripts: {
+      "lamp.scene.ts": lampScript,
+      "materials.ts": materialsScript,
+      "studio.ts": studioScript,
+      "lamp.scene.main.ts": lampMainScript,
+    },
+  },
+  "chrono-studio-v2": { file: chrono, scripts: { "chrono.scene.ts": chronoScript } },
+  "rams-speaker-01": { file: speaker, scripts: { "speaker.scene.ts": speakerScript } },
+  "pavilion-courtyard": { file: pavilion, scripts: { "pavilion.scene.ts": pavilionScript } },
+  "empty-studio": { file: empty, scripts: { "empty.scene.ts": emptyScript } },
+};
+
+interface SeedFile extends Omit<Seed, "main_branch_script"> {
+  script_files: string[];
+  main_branch_script: string | null;
+}
+
+export function loadSeed(id: string): Seed | null {
+  const entry = SEEDS[id as ProjectId];
+  if (!entry) return null;
+  const file = structuredClone(entry.file) as SeedFile;
+  return {
+    branch: file.branch,
+    document: {
+      ...file.document,
+      scripts: file.script_files.map((name) => ({ name, source: entry.scripts[name] })),
+    },
+    main_branch_script: file.main_branch_script ? entry.scripts[file.main_branch_script] : null,
+    threads: file.threads,
+    turns: file.turns,
+  };
+}

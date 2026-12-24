@@ -1,0 +1,55 @@
+{
+  "active_preset": "balanced_hybrid",
+  "providers": [
+    { "id": "ollama", "label": "Ollama (Local)", "short": "Ollama", "kind": "openai_compatible", "base_url": "http://127.0.0.1:11434/v1", "needs_key": false, "icon": "cpu",
+      "models": ["brainfish/motion-scene-coder-0.5b", "qwen3.8:27b", "gemma4:12b"] },
+    { "id": "featherless", "label": "Featherless.ai", "short": "Featherless.ai", "kind": "openai_compatible", "base_url": "https://api.featherless.ai/v1", "needs_key": true, "icon": "cloud",
+      "models": ["brainfish/motion-scene-coder-0.5b", "Qwen/Qwen3.8-27B"] },
+    { "id": "anthropic", "label": "Anthropic", "short": "Anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com/v1", "needs_key": true, "icon": "cloud",
+      "models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"] },
+    { "id": "openai", "label": "OpenAI", "short": "OpenAI", "kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "needs_key": true, "icon": "cloud",
+      "models": ["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"] },
+    { "id": "google", "label": "Google Gemini", "short": "Google", "kind": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta", "needs_key": true, "icon": "cloud",
+      "models": ["gemini-3.8-flash", "gemini-helium", "gemini-4-carbon"] },
+    { "id": "xai", "label": "xAI", "short": "xAI", "kind": "openai_compatible", "base_url": "https://api.x.ai/v1", "needs_key": true, "icon": "cloud",
+      "models": ["grok-4.7", "grok-4.6"] },
+    { "id": "openrouter", "label": "OpenRouter", "short": "OpenRouter", "kind": "openai_compatible", "base_url": "https://openrouter.ai/api/v1", "needs_key": true, "icon": "cloud",
+      "models": ["anthropic/claude-sonnet-5-6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash"] }
+  ],
+  "pricing": {
+    "claude-opus-5-6": [4, 20],
+    "claude-sonnet-5-6": [2, 10],
+    "claude-fable-5-2": [8, 40],
+    "claude-haiku-5-5": [0.1, 0.5],
+    "gpt-6.2-sol": [2, 10],
+    "gpt-6.3-astra": [8, 40],
+    "gpt-6-luna": [0.1, 0.5],
+    "gemini-3.8-flash": [0.75, 3.75],
+    "gemini-4-carbon": [4, 20],
+    "grok-4.7": [2, 6],
+    "brainfish/motion-scene-coder-0.5b@ollama": [0, 0],
+    "qwen3.8:27b@ollama": [0, 0],
+    "gemma4:12b@ollama": [0, 0]
+  },
+  "roles": {
+    "planner": {
+      "provider": "anthropic", "model": "claude-opus-5-6", "tool_mode": "native_json", "fallback": [{ "provider": "anthropic", "model": "claude-sonnet-5-6" }],
+      "temperature": 0.4, "max_tokens": 8192, "context_window": 1000000, "turn_budget_usd": 0.5, "verify_retry": true, "max_retries": 3, "effort": "high"
+    },
+    "fast_coder": {
+      "provider": "ollama", "model": "brainfish/motion-scene-coder-0.5b", "tool_mode": "xml_fallback",
+      "fallback": [{ "provider": "featherless", "model": "brainfish/motion-scene-coder-0.5b" }, { "provider": "anthropic", "model": "claude-sonnet-5-6" }],
+      "temperature": 0.15, "max_tokens": 4096, "context_window": 16384, "turn_budget_usd": 0.25, "verify_retry": true, "max_retries": 3, "effort": "low"
+    },
+    "vision_reviewer": {
+      "provider": "google", "model": "gemini-3.8-flash", "tool_mode": "native_json", "fallback": [],
+      "temperature": 0.2, "max_tokens": 1024, "context_window": 1000000, "turn_budget_usd": 0.05, "verify_retry": true, "max_retries": 1, "effort": "low"
+    },
+    "asset_gen": {
+      "provider": "", "model": "", "tool_mode": "native_json", "fallback": [],
+      "temperature": 0.5, "max_tokens": 1024, "context_window": 8192, "turn_budget_usd": 0.5, "verify_retry": false, "max_retries": 0, "effort": "low"
+    }
+  },
+  "budgets": { "turn_cap_usd": 0.5, "session_cap_usd": 5 },
+  "permissions": { "network_tools": false, "shell_tools": false, "mcp_http": true }
+}

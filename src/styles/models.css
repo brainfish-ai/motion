@@ -1,0 +1,529 @@
+.scope-models .modal-backdrop {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.scope-models .bg-studio {
+  position: absolute;
+  inset: -18px;
+  width: calc(100% + 36px);
+  height: calc(100% + 36px);
+  object-fit: cover;
+  filter: blur(11px) brightness(0.42) saturate(0.85);
+  pointer-events: none;
+}
+
+.scope-models .bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(10, 11, 13, 0.35) 0%, rgba(10, 11, 13, 0.62) 100%);
+  pointer-events: none;
+}
+
+.scope-models .sheet {
+  position: relative;
+  z-index: 10;
+  width: min(1040px, calc(100vw - 32px));
+  height: min(684px, calc(100vh - 16px));
+  border-radius: 12px;
+  background: #141518;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.85),
+    0 28px 80px rgba(0, 0, 0, 0.72),
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.scope-models .sheet-head {
+  height: 52px;
+  min-height: 52px;
+  padding: 0 18px 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: #16171b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scope-models .sheet-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scope-models .sheet-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink-1);
+}
+
+.scope-models .keychain-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(94, 166, 122, 0.1);
+  border: 1px solid rgba(94, 166, 122, 0.24);
+  font-size: 10.5px;
+  color: #93cba7;
+  font-weight: 500;
+}
+
+.scope-models .sheet-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line-subtle);
+}
+
+.scope-models .sheet-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 224px 1fr;
+  min-height: 0;
+}
+
+.scope-models .s-nav {
+  background: #121316;
+  border-right: 1px solid var(--line);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.scope-models .nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scope-models .nav-lbl {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 0 8px 4px;
+}
+
+.scope-models .nav-item {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.8px;
+  color: var(--ink-2);
+  gap: 8px;
+}
+
+.scope-models .nav-item .left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.scope-models .nav-item.active {
+  background: rgba(201, 168, 106, 0.11);
+  color: var(--ink-1);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px rgba(201, 168, 106, 0.24);
+}
+
+.scope-models .nav-item.active .ico { color: var(--brass); }
+
+.scope-models .nav-add {
+  color: var(--ink-3);
+  font-size: 11.2px;
+  margin-top: 2px;
+}
+
+.scope-models .nav-footer {
+  margin-top: auto;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line-subtle);
+  font-size: 10.2px;
+  line-height: 1.45;
+  color: #7d818b;
+}
+
+.scope-models .s-main {
+  padding: 18px 22px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+}
+
+.scope-models .sec-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.scope-models .sec-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-1);
+  letter-spacing: -0.01em;
+}
+
+.scope-models .sec-sub {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.scope-models .roles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.scope-models .role-card {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #17181c;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scope-models .role-card.active {
+  background: #1a1b1f;
+  border-color: rgba(201, 168, 106, 0.65);
+  box-shadow: 0 0 0 1px rgba(201, 168, 106, 0.22);
+}
+
+.scope-models .role-card.empty {
+  background: #151619;
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+.scope-models .rc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scope-models .rc-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-1);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scope-models .rc-cost {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-models .rc-cost.free { color: var(--sage); }
+
+.scope-models .rc-model {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #b4b7c0;
+}
+
+.scope-models .role-card.active .rc-model { color: var(--brass-bright); }
+
+.scope-models .rc-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+}
+
+.scope-models .tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-subtle);
+  color: var(--ink-2);
+}
+
+.scope-models .tag.brass {
+  background: rgba(201, 168, 106, 0.1);
+  border-color: rgba(201, 168, 106, 0.24);
+  color: var(--brass-bright);
+}
+
+.scope-models .detail-panel {
+  flex: 1;
+  border-radius: 9px;
+  background: #17181c;
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.scope-models .dp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-subtle);
+}
+
+.scope-models .dp-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scope-models .test-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgba(94, 166, 122, 0.1);
+  border: 1px solid rgba(94, 166, 122, 0.26);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #93cba7;
+}
+
+.scope-models .form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px 16px;
+}
+
+.scope-models .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4.5px;
+}
+
+.scope-models .field.full { grid-column: 1 / -1; }
+
+.scope-models .f-lbl {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.scope-models .f-input {
+  height: 30px;
+  border-radius: 6px;
+  background: #101114;
+  border: 1px solid var(--line);
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-1);
+}
+
+.scope-models .f-input.sans { font-family: var(--font-sans); font-size: 11.5px; }
+
+.scope-models .seg {
+  height: 30px;
+  border-radius: 6px;
+  background: #101114;
+  border: 1px solid var(--line);
+  padding: 2px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+
+.scope-models .seg-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 10.8px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.scope-models .seg-opt.active {
+  background: rgba(201, 168, 106, 0.16);
+  color: var(--brass-bright);
+  box-shadow: inset 0 0 0 1px rgba(201, 168, 106, 0.28);
+}
+
+.scope-models .inline-toggles {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  padding-top: 2px;
+}
+
+.scope-models .mini-card {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #121316;
+  border: 1px solid var(--line-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.scope-models .mini-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.8px;
+  font-weight: 500;
+  color: var(--ink-1);
+}
+
+.scope-models .mini-sub {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  color: var(--ink-3);
+}
+
+.scope-models .sw-on {
+  width: 24px;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--brass);
+  position: relative;
+}
+
+.scope-models .sw-on::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #111214;
+}
+
+.scope-models .sheet-foot {
+  height: 46px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-top: 1px solid var(--line);
+  background: #16171b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+/* ---- Interactive states ---- */
+
+.scope-models .modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  backdrop-filter: blur(11px) brightness(0.42) saturate(0.85);
+  background: radial-gradient(circle at center, rgba(10, 11, 13, 0.35) 0%, rgba(10, 11, 13, 0.62) 100%);
+}
+.scope-models .sheet { max-height: calc(100% - 28px); max-width: calc(100% - 28px); outline: none; text-align: left; }
+.scope-models .sheet-body { grid-template-rows: minmax(0, 1fr); }
+.scope-models .s-nav { overflow-y: auto; min-height: 0; }
+.scope-models .s-main { overflow-y: auto; min-width: 0; min-height: 0; }
+.scope-models .s-main > * { flex-shrink: 0; }
+.scope-models .nav-item { text-align: left; width: 100%; flex-shrink: 0; }
+.scope-models button.nav-item:hover:not(.active) { background: rgba(255, 255, 255, 0.035); }
+.scope-models .role-card { text-align: left; }
+.scope-models button.role-card:hover:not(.active) { border-color: var(--line-strong); }
+.scope-models .roles-grid.three { grid-template-columns: repeat(3, 1fr); }
+.scope-models .rc-model.wrap { font-family: var(--font-sans); font-size: 11px; line-height: 1.45; min-height: 32px; }
+.scope-models .rc-tags.wrap { flex-wrap: wrap; }
+.scope-models .detail-panel { flex: 1 0 auto; }
+.scope-models .detail-panel.fit { flex: 0 0 auto; }
+.scope-models .test-btn:hover:not(:disabled) { border-color: rgba(94, 166, 122, 0.5); }
+.scope-models .test-btn.failed { background: rgba(196, 104, 104, 0.1); border-color: rgba(196, 104, 104, 0.3); color: #dca0a0; }
+.scope-models .test-note { font-size: 10.5px; color: var(--ink-3); line-height: 1.45; margin-top: -4px; }
+.scope-models .test-note.failed { color: #dca0a0; }
+.scope-models .f-input { position: relative; width: 100%; min-width: 0; gap: 8px; }
+.scope-models input.f-input { outline: none; }
+.scope-models input.f-input:focus { border-color: var(--line-focus); }
+.scope-models .f-input .f-value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.scope-models .f-input .ico { flex-shrink: 0; }
+.scope-models .f-input.select select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.scope-models .f-input.select:focus-within, .scope-models button.f-input:hover { border-color: var(--line-focus); }
+.scope-models .popover-anchor { width: 100%; }
+.scope-models .popover { width: 340px; padding: 6px; display: flex; flex-direction: column; gap: 3px; }
+.scope-models .chain-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 6px; font-size: 10.5px; color: var(--ink-1); }
+.scope-models .chain-row button { display: flex; color: var(--ink-3); }
+.scope-models .chain-add { width: 100%; height: 28px; border-radius: 5px; background: #101114; border: 1px solid var(--line); color: var(--ink-2); font-size: 11px; padding: 0 6px; }
+.scope-models .seg-opt:hover:not(.active) { color: var(--ink-1); }
+.scope-models .card-number { text-align: right; font-family: var(--font-mono); font-size: inherit; font-weight: inherit; }
+.scope-models .inline-toggles.two { grid-template-columns: 1fr 1fr; }
+.scope-models .verify-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 11px; border-radius: 6px; background: #121316; border: 1px solid var(--line-subtle); }
+.scope-models .verify-title { font-size: 11.5px; font-weight: 500; color: var(--ink-1); }
+.scope-models .verify-sub { font-size: 10.2px; color: var(--ink-3); }
+.scope-models .verify-sub .card-number { color: var(--ink-2); text-align: center; }
+.scope-models .key-row { display: flex; gap: 8px; }
+.scope-models .key-row .f-input { flex: 1; }
+.scope-models .sheet { position: relative; }
+.scope-models .discard-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: rgba(8, 9, 10, 0.7);
+}
+.scope-models .discard-box {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #17181b;
+  font-size: 12px;
+  color: var(--ink-1);
+}
+.scope-models .discard-box p { color: var(--ink-2); }
+.scope-models .discard-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.scope-models .keychain-pill { white-space: nowrap; min-width: 0; }
+.scope-models .sheet-foot { gap: 12px; }
+.scope-models .sheet-foot > div { flex-shrink: 0; }
+
+@media (max-width: 1100px) {
+  .scope-models .sheet-body { grid-template-columns: 196px minmax(0, 1fr); }
+  .scope-models .s-main { padding: 14px 16px 12px; }
+  .scope-models .keychain-pill { overflow: hidden; }
+  .scope-models .roles-grid, .scope-models .roles-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

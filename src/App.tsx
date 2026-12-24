@@ -1,0 +1,119 @@
+import { useEffect } from "react";
+import { BotWorkspace } from "./components/bot/BotWorkspace";
+import { ExportDialog, FourViewDialog } from "./components/dialogs/Dialogs";
+import { Launcher } from "./components/launcher/Launcher";
+import { ModelsModal } from "./components/models/ModelsModal";
+import { CodeWorkspace } from "./components/nodes/CodeWorkspace";
+import { usePlaybackClock, togglePlayback } from "./components/Playback";
+import { StudioWorkspace } from "./components/studio/StudioWorkspace";
+import { Titlebar } from "./components/Titlebar";
+import { useStudio, type Modal, type Mode, type Tool } from "./store/studio";
+import { isDesktop, transport } from "./transport";
+
+/** Controls that use Space themselves, so it must not also start playback. */
+const INTERACTIVE =
+  "button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [role=tab], [role=radio], [role=treeitem], [role=menuitem], [contenteditable=true]";
+
+const TOOL_KEYS: Record<string, Tool> = { v: "select", g: "move", r: "rotate", s: "scale" };
+
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const state = useStudio.getState();
+      const mod = event.metaKey || event.ctrlKey;
+      const target = event.target as HTMLElement;
+      const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      const key = event.key.toLowerCase();
+
+      if (state.screen !== "workspace" || state.modal) return;
+      if (mod && event.key === "\\") {
+        event.preventDefault();
+        state.toggleStudio();
+      } else if (mod && key === "j") {
+        event.preventDefault();
+        state.focusPrompt();
+      } else if (mod && key === "z" && !typing) {
+        event.preventDefault();
+        void (event.shiftKey ? state.redo() : state.undo());
+      } else if (!mod && event.key === " " && !target.closest?.(INTERACTIVE)) {
+        event.preventDefault();
+        togglePlayback();
+      } else if (!mod && !typing && TOOL_KEYS[key]) {
+        state.set({ tool: TOOL_KEYS[key] });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+/** `?project=<id>&mode=<mode>&modal=<name>` opens a sample directly, for the preview and for QA. */
+function useDeepLink() {
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const project = query.get("project");
+    if (!project) return;
+    void useStudio
+      .getState()
+      .openSample(project, (query.get("mode") as Mode) ?? "bot")
+      .then(() => useStudio.setState({ modal: query.get("modal") as Modal }));
+  }, []);
+}
+
+function Toast() {
+  const toast = useStudio((s) => s.toast);
+  const set = useStudio((s) => s.set);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => set({ toast: null }), toast.tone === "error" ? 5000 : 2800);
+    return () => clearTimeout(timer);
+  }, [toast, set]);
+  if (!toast) return null;
+  return (
+    <div className={`toast ${toast.tone}`} role="status">
+      <span className={toast.tone === "error" ? "dot-rust" : "dot-sage"} />
+      {toast.text}
+    </div>
+  );
+}
+
+function Workspace() {
+  const mode = useStudio((s) => s.mode);
+  const project = useStudio((s) => s.snapshot?.document.id);
+  return (
+    <>
+      <Titlebar />
+      {mode === "bot" && <BotWorkspace key={project} />}
+      {mode === "studio" && <StudioWorkspace key={project} />}
+      {(mode === "nodes" || mode === "code") && <CodeWorkspace key={project} codeOnly={mode === "code"} />}
+    </>
+  );
+}
+
+export function App() {
+  const screen = useStudio((s) => s.screen);
+  const init = useStudio((s) => s.init);
+  const modal = useStudio((s) => s.modal);
+  useShortcuts();
+  usePlaybackClock();
+  useDeepLink();
+
+  useEffect(() => {
+    void init();
+    return transport.onSceneChanged((snapshot) => useStudio.setState({ snapshot }));
+  }, [init]);
+
+  return (
+    <div className={`desktop-stage${isDesktop ? " native" : ""}`}>
+      <div className="app-window">
+        <div className="app-content" inert={modal !== null}>
+          {screen === "workspace" ? <Workspace /> : <Launcher />}
+        </div>
+        {modal === "models" && <ModelsModal />}
+        {modal === "export" && screen === "workspace" && <ExportDialog />}
+        {modal === "fourview" && screen === "workspace" && <FourViewDialog />}
+        <Toast />
+      </div>
+    </div>
+  );
+}

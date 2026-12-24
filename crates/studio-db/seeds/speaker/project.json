@@ -1,0 +1,762 @@
+{
+  "branch": "walnut-base",
+  "script_files": [
+    "speaker.scene.ts"
+  ],
+  "main_branch_script": null,
+  "document": {
+    "id": "rams-speaker-01",
+    "name": "Acoustic Speaker",
+    "template": "product",
+    "render_asset": "assets/speaker.jpg",
+    "verify_asset": null,
+    "thumb_position": "50% 50%",
+    "updated": "3d",
+    "loc": 28,
+    "tris": 42800,
+    "default_selection": "mesh_body",
+    "main_script": "speaker.scene.ts",
+    "graph_file": "speaker.dag",
+    "objects": [
+      {
+        "id": "scene_root",
+        "name": "Scene Root",
+        "kind": "root",
+        "parent": null,
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "assembly",
+        "name": "Speaker_Assembly",
+        "kind": "group",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "walnut_base",
+        "name": "Walnut_Base",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.02,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "walnut",
+        "anchor": [
+          50,
+          83
+        ],
+        "size_mm": {
+          "diameter": 108,
+          "height": 26
+        }
+      },
+      {
+        "id": "mesh_body",
+        "name": "Perforated_Body",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.13,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "anodized",
+        "anchor": [
+          50,
+          43
+        ],
+        "size_mm": {
+          "diameter": 108,
+          "height": 170
+        },
+        "modifiers": [
+          {
+            "id": "array",
+            "kind": "array",
+            "label": "Perforation Array",
+            "enabled": true,
+            "params": {
+              "count": 96,
+              "offset_mm": 2.4
+            }
+          }
+        ]
+      },
+      {
+        "id": "top_cap",
+        "name": "Top_Cap",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.23,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "anodized",
+        "anchor": [
+          50,
+          13
+        ],
+        "size_mm": {
+          "diameter": 108,
+          "height": 14
+        },
+        "modifiers": [
+          {
+            "id": "bevel",
+            "kind": "bevel",
+            "label": "Bevel",
+            "enabled": true,
+            "params": {
+              "segments": 3,
+              "width_mm": 1.2
+            }
+          }
+        ]
+      },
+      {
+        "id": "cyclorama_floor",
+        "name": "Cyclorama_Floor",
+        "kind": "floor",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4,
+            1,
+            4
+          ]
+        },
+        "material": "cyclorama",
+        "anchor": [
+          18,
+          86
+        ]
+      },
+      {
+        "id": "softbox_key",
+        "name": "Softbox_Key",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            -1.6,
+            2.4,
+            1.2
+          ],
+          "rotation": [
+            -48,
+            -32,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 1,
+          "kelvin": 4800
+        },
+        "anchor": [
+          26,
+          10
+        ],
+        "diff_key": "softboxKey"
+      },
+      {
+        "id": "rim_fill",
+        "name": "Rim_Fill_Cool",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            1.6,
+            1.8,
+            -1.9
+          ],
+          "rotation": [
+            -30,
+            140,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 0.6,
+          "kelvin": 6500
+        },
+        "anchor": [
+          82,
+          18
+        ],
+        "diff_key": "rimFillCool"
+      },
+      {
+        "id": "camera_hero",
+        "name": "Camera_Hero_70mm",
+        "kind": "camera",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.45,
+            1.9
+          ],
+          "rotation": [
+            -9,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "camera": {
+          "focal_mm": 70,
+          "aperture": 4,
+          "iso": 100
+        }
+      }
+    ],
+    "materials": [
+      {
+        "id": "anodized",
+        "name": "Graphite Anodize",
+        "kind": "anodized_metal",
+        "base_color": "#3a3b3e",
+        "metallic": 0.9,
+        "roughness": 0.42,
+        "anisotropy": 0.3
+      },
+      {
+        "id": "walnut",
+        "name": "Oiled Walnut",
+        "kind": "wood",
+        "base_color": "#5a3524",
+        "metallic": 0,
+        "roughness": 0.55,
+        "anisotropy": 0.2
+      },
+      {
+        "id": "cyclorama",
+        "name": "Matte Cyclorama",
+        "kind": "matte_backdrop",
+        "base_color": "#1d1e20",
+        "metallic": 0,
+        "roughness": 0.94,
+        "anisotropy": 0
+      }
+    ],
+    "post": {
+      "ao": 0.4,
+      "ao_enabled": true,
+      "exposure_ev": 0.0,
+      "tonemap": "agx"
+    },
+    "render": {
+      "path_tracer": true,
+      "shading": "path_trace",
+      "spp": 64,
+      "max_spp": 256,
+      "bounces": 4
+    },
+    "timeline": {
+      "fps": 24,
+      "frames": 144,
+      "markers": [
+        0,
+        36,
+        72,
+        108,
+        144
+      ],
+      "tracks": [
+        {
+          "id": "cam",
+          "object": "camera_hero",
+          "property": "dolly",
+          "label": "Camera_Hero_70mm",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0
+            },
+            {
+              "frame": 72,
+              "value": 0.02
+            },
+            {
+              "frame": 144,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "obj",
+          "object": "assembly",
+          "property": "rotation.y",
+          "label": "Speaker_Assembly.rotY",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0
+            },
+            {
+              "frame": 144,
+              "value": 360
+            }
+          ]
+        }
+      ]
+    },
+    "scripts": [],
+    "bindings": [
+      {
+        "script": "speaker.scene.ts",
+        "block": "const anodized ",
+        "key": "albedo",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "anodized",
+          "param": "base_color"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "const anodized ",
+        "key": "roughness",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "anodized",
+          "param": "roughness"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "const walnut ",
+        "key": "albedo",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "walnut",
+          "param": "base_color"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "const walnut ",
+        "key": "roughness",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "walnut",
+          "param": "roughness"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "const grille ",
+        "key": "count",
+        "min_decimals": 0,
+        "target": {
+          "kind": "modifier",
+          "object": "mesh_body",
+          "modifier": "array",
+          "param": "count"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "camera:",
+        "key": "focalMm",
+        "min_decimals": 0,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "focal_mm"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "camera:",
+        "key": "aperture",
+        "min_decimals": 1,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "aperture"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "softboxKey:",
+        "key": "pos",
+        "min_decimals": 1,
+        "target": {
+          "kind": "position",
+          "object": "softbox_key"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "softboxKey:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "softbox_key",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "rimFillCool:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "rim_fill",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "post:",
+        "key": "ao",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "ao"
+        }
+      },
+      {
+        "script": "speaker.scene.ts",
+        "block": "post:",
+        "key": "exposureEv",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "exposure_ev"
+        }
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "geo",
+          "title": "PerforatedBody",
+          "tag": "geo",
+          "kind": "geo",
+          "x": 24,
+          "y": 92,
+          "w": 160,
+          "block": "const grille ",
+          "rows": [
+            {
+              "k": "count",
+              "fmt": "int",
+              "target": {
+                "kind": "modifier",
+                "object": "mesh_body",
+                "modifier": "array",
+                "param": "count"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "geo"
+            }
+          ]
+        },
+        {
+          "id": "mat",
+          "title": "AnodizedMetal",
+          "tag": "mat",
+          "kind": "mat",
+          "x": 24,
+          "y": 240,
+          "w": 160,
+          "block": "const anodized ",
+          "rows": [
+            {
+              "k": "albedo",
+              "fmt": "color",
+              "target": {
+                "kind": "material",
+                "material": "anodized",
+                "param": "base_color"
+              }
+            },
+            {
+              "k": "roughness",
+              "fmt": "f2",
+              "target": {
+                "kind": "material",
+                "material": "anodized",
+                "param": "roughness"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "mat"
+            }
+          ]
+        },
+        {
+          "id": "merge",
+          "title": "MergeGeo",
+          "tag": "asm",
+          "kind": "geo",
+          "x": 220,
+          "y": 166,
+          "w": 150,
+          "block": "parts:",
+          "rows": [
+            {
+              "k": "tris",
+              "fmt": "tris"
+            },
+            {
+              "k": "parts",
+              "v": "assembly"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "geo"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "scene"
+            }
+          ]
+        },
+        {
+          "id": "scene",
+          "title": "StudioScene",
+          "tag": "rig",
+          "kind": "scene",
+          "x": 404,
+          "y": 166,
+          "w": 170,
+          "block": "export default studioScene",
+          "rows": [
+            {
+              "k": "softbox",
+              "fmt": "vec2",
+              "target": {
+                "kind": "position",
+                "object": "softbox_key"
+              }
+            },
+            {
+              "k": "camera",
+              "fmt": "camera",
+              "target": {
+                "kind": "camera",
+                "camera": "camera_hero",
+                "param": "focal_mm"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "scene"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "title": "Output \u00b7 AgX",
+          "tag": "out",
+          "kind": "scene",
+          "x": 606,
+          "y": 166,
+          "w": 150,
+          "block": "post:",
+          "rows": [
+            {
+              "k": "spp",
+              "fmt": "spp"
+            },
+            {
+              "k": "exposure",
+              "fmt": "ev",
+              "target": {
+                "kind": "post",
+                "param": "exposure_ev"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "geo.out",
+          "to": "merge.in",
+          "kind": "geo",
+          "width": 1.5
+        },
+        {
+          "from": "mat.out",
+          "to": "merge.in",
+          "kind": "mat",
+          "width": 1.5
+        },
+        {
+          "from": "merge.out",
+          "to": "scene.in",
+          "kind": "scene",
+          "width": 1.6
+        },
+        {
+          "from": "scene.out",
+          "to": "out.in",
+          "kind": "post",
+          "width": 1.6
+        }
+      ]
+    }
+  },
+  "threads": [
+    {
+      "id": "thread_main",
+      "title": "Walnut base study"
+    }
+  ],
+  "turns": []
+}
