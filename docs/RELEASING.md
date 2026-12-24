@@ -136,10 +136,14 @@ Releases carry signatures and `latest.json`, but the app does not check for upda
   and `option-ext`.
 - The AppImage is different from the other installers: it carries copies of system libraries.
   WebKitGTK, GTK and GStreamer are LGPL.
-- The workflow leaves out `gstreamer1.0-libav`, whose FFmpeg libraries bring in GPL codecs, and
-  fails if x264, x265 or libpostproc end up in the AppImage.
-- **The AppImage is still not GPL-free.** Built on Ubuntu 24.04, it includes `libslang` and
-  `libgpm` (used by GStreamer's text-mode video sinks) and `libjbig` (used by GTK's TIFF image
-  loader), all GPL.
+- To keep GPL libraries out of the AppImage, the workflow does not install `gstreamer1.0-libav`
+  (FFmpeg with x264, x265 and libpostproc), and before building it deletes GStreamer's two
+  text-mode video sinks (`libslang`, `libgpm`) and GTK's TIFF loader (`libjbig`) from the runner.
+  The build fails if any of those six libraries appear.
+- A build made this way on Ubuntu 24.04 had no GPL-only library, going by the packages' licence
+  files. Some libraries in it are dual-licensed. Check again if the runner image or package list
+  changes.
+- A local Linux build copies whatever your system has, so publish only AppImages from the
+  workflow.
 
 `npm run licenses` covers npm and Cargo dependencies, not the system libraries in the AppImage.
