@@ -16,21 +16,21 @@
   },
   "dependencies": {
     "fumadocs-core": "16.20.4",
-    "fumadocs-mdx": "16.1.2",
+    "fumadocs-mdx": "16.1.6",
     "geist": "^1.10.0",
-    "next": "16.5.1",
-    "posthog-js": "^1.458.9",
+    "next": "16.5.3",
+    "posthog-js": "^1.467.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.3",
     "@types/mdx": "^2.0.14",
-    "@types/react": "~19.3.3",
+    "@types/react": "~19.3.4",
     "@types/react-dom": "~19.3.0",
     "esbuild": "^0.28.2",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.3",
-    "typescript": "~7.0.2"
+    "typescript": "~7.1.2"
   }
 }
