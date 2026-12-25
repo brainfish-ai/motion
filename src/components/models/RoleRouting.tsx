@@ -16,7 +16,7 @@ import {
   type Routing,
   type ToolMode,
 } from "../../agent/routing";
-import { assetChain } from "../../agent/assets";
+import { roleChain } from "../../agent/assets";
 import { useStudio } from "../../store/studio";
 import { isDesktop } from "../../transport";
 import { Icon } from "../Icon";
@@ -76,9 +76,14 @@ function cardTags(role: Role, config: RoleConfig, active: boolean): string[] {
   return [mode, effort];
 }
 
-function assetTags(routing: Routing, keys: Record<string, boolean>, active: boolean): string[] {
-  const entries = assetChain(routing, keys);
-  const fallbacks = entries.length - 1;
+function assetTags(
+  routing: Routing,
+  role: "asset_gen" | "svg_gen",
+  keys: Record<string, boolean>,
+  active: boolean,
+): string[] {
+  const entries = roleChain(routing, role, keys);
+  const fallbacks = Math.max(0, entries.length - 1);
   const state = !isDesktop
     ? "Keys: desktop app"
     : entries.some((e) => e.ready)
@@ -119,7 +124,7 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
         {empty ? (
           <span className="tag">Bring your own endpoint</span>
         ) : (
-          (role === "asset_gen" ? assetTags(routing, keys, active) : cardTags(role, config, active)).map((tag, i) => (
+          (isMediaRole(role) ? assetTags(routing, role as "asset_gen" | "svg_gen", keys, active) : cardTags(role, config, active)).map((tag, i) => (
             <span key={tag} className={`tag${active && i === 0 ? " brass" : ""}`}>
               {tag}
             </span>
@@ -236,10 +241,22 @@ function FallbackChain({
   );
 }
 
-/** Which entries of the asset chain have a key. Only yes or no reaches the page. */
-function AssetKeys({ routing, onOpenProvider }: { routing: Routing; onOpenProvider(id: string): void }) {
+/** Which entries of a media role chain have a key. Only yes or no reaches the page. */
+function AssetKeys({
+  routing,
+  role,
+  onOpenProvider,
+}: {
+  routing: Routing;
+  role: "asset_gen" | "svg_gen";
+  onOpenProvider(id: string): void;
+}) {
   const keys = useStudio((s) => s.keys);
-  const entries = assetChain(routing, keys);
+  const entries = roleChain(routing, role, keys);
+  const emptyCopy =
+    role === "svg_gen"
+      ? "Assign a provider and model to generate SVGs via gateway (local vtracer still works offline for raster sources)."
+      : "Assign a provider and model to generate images.";
   return (
     <div className="field full">
       <span className="f-lbl">API Keys</span>
@@ -258,7 +275,7 @@ function AssetKeys({ routing, onOpenProvider }: { routing: Routing; onOpenProvid
           </button>
         </div>
       ))}
-      {entries.length === 0 && <span className="verify-sub">Assign a provider and model to generate images.</span>}
+      {entries.length === 0 && <span className="verify-sub">{emptyCopy}</span>}
     </div>
   );
 }
@@ -339,10 +356,16 @@ function RoleDetail({
               })),
             ]}
             onChange={(id) => {
-              const listed = providerOf(routing, id)?.models ?? [];
-              // Moving an image model between gateways keeps the model when both serve it.
-              const model = images && listed.includes(config.model) ? config.model : (listed[0] ?? "");
-              onChange({ provider: id, model });
+              const target = providerOf(routing, id);
+              if (images) {
+                // Only select models explicitly mapped for this media role on the target provider.
+                const mapped = target?.role_models?.[role]?.models ?? [];
+                const model = mapped.includes(config.model) ? config.model : (mapped[0] ?? "");
+                onChange({ provider: id, model });
+              } else {
+                const listed = target?.models ?? [];
+                onChange({ provider: id, model: listed[0] ?? "" });
+              }
             }}
           />
         </div>
@@ -384,7 +407,7 @@ function RoleDetail({
           <FallbackChain routing={routing} role={role} onChange={(fallback) => onChange({ fallback })} />
         </div>
 
-        {images && <AssetKeys routing={routing} onOpenProvider={onOpenProvider} />}
+        {images && <AssetKeys routing={routing} role={role as "asset_gen" | "svg_gen"} onOpenProvider={onOpenProvider} />}
 
         <div className="inline-toggles">
           <div className="mini-card">

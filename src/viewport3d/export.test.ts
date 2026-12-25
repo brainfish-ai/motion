@@ -62,4 +62,21 @@ describe("editorial 2D overlays", () => {
       expect(ids.has(id)).toBe(true);
     }
   });
+
+  it("allows cursor click at frame 0 and scales only progress bar width", () => {
+    const ptr = cursorPath("c0", [{ frame: 0, x: 1, y: 2, click: true }], 0.35, 10);
+    const frames = ptr
+      .filter((c): c is Extract<typeof c, { type: "SetKeyframe" }> => c.type === "SetKeyframe")
+      .map((c) => c.frame);
+    expect(frames.every((f) => f >= 0)).toBe(true);
+    expect(frames).toContain(0);
+
+    const bar = linearProgressBar("p0", [0, 0], [4, 0.2], 0, 48, "dark", 20);
+    const scaleProps = bar
+      .filter((c): c is Extract<typeof c, { type: "SetKeyframe" }> => c.type === "SetKeyframe")
+      .map((c) => c.property)
+      .filter((p) => p.startsWith("scale"));
+    expect(scaleProps.length).toBeGreaterThan(0);
+    expect(scaleProps.every((p) => p === "scale.x")).toBe(true);
+  });
 });

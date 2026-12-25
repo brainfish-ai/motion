@@ -474,13 +474,15 @@ pub fn cursor_path(
         ops.push(key(id.clone(), "pos.x", wp.frame, wp.x, Easing::EaseInOut));
         ops.push(key(id.clone(), "pos.y", wp.frame, wp.y, Easing::EaseInOut));
         if wp.click {
-            ops.push(key(
-                id.clone(),
-                "scale",
-                wp.frame - 2.0,
-                1.0,
-                Easing::EaseOut,
-            ));
+            if wp.frame >= 2.0 {
+                ops.push(key(
+                    id.clone(),
+                    "scale",
+                    wp.frame - 2.0,
+                    1.0,
+                    Easing::EaseOut,
+                ));
+            }
             ops.push(key(id.clone(), "scale", wp.frame, 0.86, Easing::EaseIn));
             ops.push(key(
                 id.clone(),
@@ -532,8 +534,14 @@ pub fn linear_progress_bar(
             layer + 1,
             Some(1.0),
         ),
-        key(fill_id.clone(), "scale", start_frame, 0.01, Easing::Linear),
-        key(fill_id.clone(), "scale", end_frame, 1.0, Easing::EaseOut),
+        key(
+            fill_id.clone(),
+            "scale.x",
+            start_frame,
+            0.01,
+            Easing::Linear,
+        ),
+        key(fill_id.clone(), "scale.x", end_frame, 1.0, Easing::EaseOut),
         key(
             fill_id.clone(),
             "pos.x",
@@ -951,5 +959,57 @@ mod tests {
         assert!(studio.store().objects().any(|o| o.id == "cbar_arc"));
         assert!(studio.store().objects().any(|o| o.id == "toast_bg"));
         assert!(studio.store().objects().any(|o| o.id == "headline_fill"));
+    }
+
+    #[test]
+    fn cursor_click_at_frame_zero_and_progress_bar_scale_x_only() {
+        let ptr_cmds = cursor_path(
+            "c0",
+            &[CursorWaypoint {
+                frame: 0.0,
+                x: 1.0,
+                y: 2.0,
+                click: true,
+            }],
+            0.35,
+            10,
+        );
+        for cmd in &ptr_cmds {
+            if let Command::SetKeyframe { frame, .. } = cmd {
+                assert!(*frame >= 0.0, "negative keyframe generated: {frame}");
+            }
+        }
+        assert!(ptr_cmds.iter().any(|c| matches!(
+            c,
+            Command::SetKeyframe {
+                frame,
+                property,
+                ..
+            } if *frame == 0.0 && property == "scale"
+        )));
+
+        let bar_cmds = linear_progress_bar(
+            "p0",
+            [0.0, 0.0],
+            [4.0, 0.2],
+            0.0,
+            48.0,
+            SurfaceTheme::Dark,
+            20,
+        );
+        let scale_props: Vec<&str> = bar_cmds
+            .iter()
+            .filter_map(|c| match c {
+                Command::SetKeyframe { property, .. } if property.starts_with("scale") => {
+                    Some(property.as_str())
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(!scale_props.is_empty());
+        assert!(
+            scale_props.iter().all(|p| *p == "scale.x"),
+            "{scale_props:?}"
+        );
     }
 }

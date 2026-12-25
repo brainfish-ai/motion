@@ -207,7 +207,7 @@ export function cursorPath(prefix: string, waypoints: CursorWaypoint[], width = 
     ops.push(keyCmd(id, "pos.x", wp.frame, wp.x, "ease_in_out"));
     ops.push(keyCmd(id, "pos.y", wp.frame, wp.y, "ease_in_out"));
     if (wp.click) {
-      ops.push(keyCmd(id, "scale", wp.frame - 2, 1, "ease_out"));
+      if (wp.frame >= 2) ops.push(keyCmd(id, "scale", wp.frame - 2, 1, "ease_out"));
       ops.push(keyCmd(id, "scale", wp.frame, 0.86, "ease_in"));
       ops.push(keyCmd(id, "scale", wp.frame + 3, 1, "ease_out"));
     }
@@ -231,8 +231,8 @@ export function linearProgressBar(
   return [
     shapeCmd(`${prefix}_track`, { rect: [w, h], radius: h * 0.5 }, [cx, cy, 0], c.border, layer, 0.65),
     shapeCmd(fillId, { rect: [w, h], radius: h * 0.5 }, [cx - w * 0.5, cy, 0], EDITORIAL.accentBlue, layer + 1),
-    keyCmd(fillId, "scale", startFrame, 0.01, "linear"),
-    keyCmd(fillId, "scale", endFrame, 1, "ease_out"),
+    keyCmd(fillId, "scale.x", startFrame, 0.01, "linear"),
+    keyCmd(fillId, "scale.x", endFrame, 1, "ease_out"),
     keyCmd(fillId, "pos.x", startFrame, cx - w * 0.5, "linear"),
     keyCmd(fillId, "pos.x", endFrame, cx, "ease_out"),
   ];

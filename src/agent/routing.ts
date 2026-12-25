@@ -90,6 +90,8 @@ export interface VectorizeConfig {
   max_dimension: number;
   default_stroke_color: string;
   default_stroke_width: number;
+  min_stroke_width: number;
+  max_stroke_width: number;
 }
 
 /** Asset generation and batching limits. All caps live in `routing.json`. */
@@ -350,8 +352,15 @@ function validateAssets(a: AssetsConfig): string | null {
     [v.max_source_bytes >= 65_536 && v.max_source_bytes <= 104_857_600, "assets.vectorize.max_source_bytes must be between 64 KB and 100 MB"],
     [v.max_dimension >= 64 && v.max_dimension <= 8192, "assets.vectorize.max_dimension must be between 64 and 8192"],
     [
-      Number.isFinite(v.default_stroke_width) && v.default_stroke_width >= 0.25 && v.default_stroke_width <= 32,
-      "assets.vectorize.default_stroke_width must be between 0.25 and 32",
+      Number.isFinite(v.min_stroke_width) &&
+        Number.isFinite(v.max_stroke_width) &&
+        v.min_stroke_width >= 0.05 &&
+        v.max_stroke_width >= v.min_stroke_width &&
+        v.max_stroke_width <= 128 &&
+        Number.isFinite(v.default_stroke_width) &&
+        v.default_stroke_width >= v.min_stroke_width &&
+        v.default_stroke_width <= v.max_stroke_width,
+      "assets.vectorize stroke width limits must be valid (0.05 to 128) and contain default_stroke_width",
     ],
     [
       a.svg_gen.max_output_bytes >= 1_024 && a.svg_gen.max_output_bytes <= 10_485_760,
