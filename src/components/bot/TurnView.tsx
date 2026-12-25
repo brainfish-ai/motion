@@ -209,6 +209,10 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
           )}
         </button>
         <PreviewStrip shots={turn.previews ?? []} />
+        {turn.unreviewed && <p className="trace-note">Not reviewed: {turn.unreviewed}.</p>}
+        {!!turn.project_skills?.length && (
+          <p className="trace-note">Project skills used: {turn.project_skills.join(", ")}</p>
+        )}
         {expanded && (
           <ol className="trace-ops">
             {turn.ops.map((op, i) => (

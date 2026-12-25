@@ -842,6 +842,7 @@
 .scope-bot .preview-strip { display: flex; flex-wrap: wrap; gap: 6px; }
 .scope-bot .preview-strip figure { margin: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #101114; }
 .scope-bot .preview-strip img { display: block; width: 148px; height: auto; }
+.scope-bot .trace-note { margin: 0; font-size: 11px; color: var(--ink-3); }
 .scope-bot .preview-strip figcaption { padding: 3px 7px; font-family: var(--font-mono); font-size: 9.5px; color: var(--ink-3); }
 .scope-bot .connect-btn { align-self: flex-start; }
 .scope-bot .msg-bot .bot-prose { white-space: pre-wrap; }

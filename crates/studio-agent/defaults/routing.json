@@ -1,5 +1,5 @@
 {
-  "version": 9,
+  "version": 10,
   "active_preset": "balanced_hybrid",
   "active_provider": null,
   "providers": [
@@ -227,6 +227,12 @@
     "max_per_turn": 3,
     "thumbnail_edge": 320,
     "thumbnail_max_bytes": 24000,
+    "max_review_chars": 2400,
+    "review_frames": 6,
+    "max_sheet_frames": 12,
+    "inspect_min_frames": 4,
+    "inspect_min_spread": 0.75,
+    "min_text_percent": 2.6,
     "views": {
       "hero": { "azimuth_deg": 35, "elevation_deg": 18, "distance": 1.0 },
       "front": { "azimuth_deg": 0, "elevation_deg": 6, "distance": 1.0 },
@@ -234,6 +240,15 @@
       "top": { "azimuth_deg": 0, "elevation_deg": 85, "distance": 1.2 },
       "detail": { "azimuth_deg": 30, "elevation_deg": 15, "distance": 0.45 }
     }
+  },
+  "skills": {
+    "max_loaded_per_turn": 8,
+    "max_skill_bytes": 16384,
+    "max_reference_bytes": 16384,
+    "max_project_skills": 32,
+    "max_prompt_index_chars": 4000,
+    "max_description_chars": 200,
+    "max_always_on_bytes": 8192
   },
   "harness": {
     "max_steps": 14,

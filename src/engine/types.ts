@@ -586,11 +586,16 @@ export interface Thinking {
 
 /** A frame the agent rendered to look at its work. */
 export interface PreviewShot {
+  /** The frame shown, or the first one of a contact sheet. */
   frame: number;
+  /** Every frame of a contact sheet, in reading order. Absent for a single still. */
+  frames?: number[];
   view: string;
   width: number;
   height: number;
   thumbnail?: string;
+  /** Who looked at it. Absent until a model answered after receiving it, and on older turns. */
+  viewer?: "model" | "reviewer" | "nobody";
 }
 
 export interface Turn {
@@ -618,6 +623,9 @@ export interface Turn {
   no_model?: string;
   thinking?: Thinking;
   previews?: PreviewShot[];
+  /** Why nothing looked at the scene as the agent's edits left it. */
+  unreviewed?: string;
+  project_skills?: string[];
 }
 
 export type AssetKind =
@@ -674,6 +682,8 @@ export interface TurnRequest {
   no_model?: string;
   thinking?: Thinking;
   previews?: PreviewShot[];
+  unreviewed?: string | null;
+  project_skills?: string[];
 }
 
 export interface Thread {

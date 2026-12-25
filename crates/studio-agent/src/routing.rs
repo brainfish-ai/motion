@@ -164,7 +164,35 @@ pub struct RenderPreview {
     /// The thumbnail kept with the turn.
     pub thumbnail_edge: u32,
     pub thumbnail_max_bytes: u32,
+    /// The longest reviewer reply kept and passed back to the editing model.
+    pub max_review_chars: u32,
+    /// Frames the review gate samples from an animated scene.
+    pub review_frames: u32,
+    /// The most frames one contact sheet may hold.
+    pub max_sheet_frames: u32,
+    /// Distinct frames a contact sheet of an animation needs to stand in for its review.
+    pub inspect_min_frames: u32,
+    /// The share of the timeline, 0 to 1, that such a sheet must span.
+    pub inspect_min_spread: f64,
+    /// Smallest readable cap height, as a percentage of the frame's short side.
+    pub min_text_percent: f64,
     pub views: BTreeMap<String, ViewPreset>,
+}
+
+/// Caps of the Agent Skills loader.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SkillsConfig {
+    /// Distinct skills and files `load_skill` returns in one turn.
+    pub max_loaded_per_turn: usize,
+    pub max_skill_bytes: usize,
+    pub max_reference_bytes: usize,
+    pub max_project_skills: usize,
+    /// Longest skill index placed in the system prompt.
+    pub max_prompt_index_chars: usize,
+    /// Longest description shown for one skill in the index.
+    pub max_description_chars: usize,
+    /// Always-on skill text beyond the built-in doctrine must fit in this.
+    pub max_always_on_bytes: usize,
 }
 
 /// How much of a model's reasoning is kept with a turn and how it is labelled.
@@ -475,6 +503,37 @@ fn saved_preview<'de, D: Deserializer<'de>>(deserializer: D) -> Result<RenderPre
     serde_json::from_value(merged).map_err(serde::de::Error::custom)
 }
 
+impl Default for SkillsConfig {
+    fn default() -> Self {
+        serde_json::from_value(shipped("skills")).expect("default skill caps parse")
+    }
+}
+
+/// A saved skills section may set only some values. The rest stay as shipped.
+fn saved_skills<'de, D: Deserializer<'de>>(deserializer: D) -> Result<SkillsConfig, D::Error> {
+    let mut merged = shipped("skills");
+    overlay(&mut merged, Value::deserialize(deserializer)?);
+    serde_json::from_value(merged).map_err(serde::de::Error::custom)
+}
+
+impl SkillsConfig {
+    fn validate(&self) -> Result<(), String> {
+        let caps = [
+            self.max_loaded_per_turn,
+            self.max_skill_bytes,
+            self.max_reference_bytes,
+            self.max_project_skills,
+            self.max_prompt_index_chars,
+            self.max_description_chars,
+            self.max_always_on_bytes,
+        ];
+        if caps.contains(&0) {
+            return Err("every skills cap must be above 0".to_string());
+        }
+        Ok(())
+    }
+}
+
 impl RenderPreview {
     fn validate(&self) -> Result<(), String> {
         let edge = |v: u32| (self.min_edge..=self.max_edge).contains(&v);
@@ -501,6 +560,22 @@ impl RenderPreview {
                     && self.thumbnail_edge <= 640
                     && (2_000..=100_000).contains(&self.thumbnail_max_bytes),
                 "preview thumbnails must be 16 to 640 pixels and 2 KB to 100 KB",
+            ),
+            (
+                self.max_review_chars > 0
+                    && self.review_frames > 0
+                    && self.max_sheet_frames >= self.review_frames,
+                "review limits must be above 0, with review_frames at most max_sheet_frames",
+            ),
+            (
+                self.inspect_min_frames >= 2
+                    && self.inspect_min_frames <= self.max_sheet_frames
+                    && self.inspect_min_spread > 0.0
+                    && self.inspect_min_spread <= 1.0
+                    && self.min_text_percent > 0.0
+                    && self.min_text_percent < 100.0,
+                "inspect_min_frames runs from 2 to max_sheet_frames, inspect_min_spread above 0 up \
+                 to 1, and min_text_percent above 0 below 100",
             ),
             (
                 self.views.values().all(|v| {
@@ -658,6 +733,8 @@ pub struct Routing {
     pub assets: AssetsConfig,
     #[serde(default, deserialize_with = "saved_preview")]
     pub render_preview: RenderPreview,
+    #[serde(default, deserialize_with = "saved_skills")]
+    pub skills: SkillsConfig,
     #[serde(default, deserialize_with = "saved_harness")]
     pub harness: Harness,
     pub permissions: Permissions,
@@ -1185,6 +1262,7 @@ impl Routing {
         }
         self.assets.validate()?;
         self.render_preview.validate()?;
+        self.skills.validate()?;
         self.harness.validate()
     }
 }

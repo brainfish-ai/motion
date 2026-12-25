@@ -144,6 +144,7 @@ const TOOL_LABELS: Record<string, string> = {
   inspect_scene: "Reading the scene",
   read_notes: "Reading project notes",
   write_notes: "Saving project notes",
+  load_skill: "Loading a skill",
   render_preview: "Rendering a preview",
 };
 

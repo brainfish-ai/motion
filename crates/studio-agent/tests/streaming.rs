@@ -14,7 +14,7 @@ use studio_agent::{
     AgentError, FrameRenderer, FrameSpec, MemoryStore, Role, Routing, SceneHost, Secret,
     SecretStore, ToolMode, TurnEvent, propose, secrets,
 };
-use studio_cmd::Studio;
+use studio_cmd::{PreviewViewer, Studio};
 use studio_db::{Document, seeds};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -951,4 +951,465 @@ async fn previews_are_limited_and_bad_requests_are_explained() {
     assert!(sent.contains("unknown view `underneath`"));
     assert!(sent.contains("At most 1 previews a turn."));
     assert_eq!(proposal.reply, "Looked.");
+}
+
+// ---- skills ----
+
+fn system_of(body: &Value) -> String {
+    body["messages"][0]["content"].to_string()
+}
+
+#[tokio::test]
+async fn the_doctrine_is_always_sent_and_other_skills_only_when_loaded() {
+    let server = mock(|_, index| match index {
+        0 => calls(&[
+            ("load_skill", json!({"slug": "motion-principles"})),
+            (
+                "load_skill",
+                json!({"slug": "visual-qa-review", "reference": "rubric.md"}),
+            ),
+            ("load_skill", json!({"slug": "kinetic-typography"})),
+        ]),
+        _ => calls(&[("apply_scene_ops", can())]),
+    })
+    .await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("openrouter".into());
+    routing.skills.max_loaded_per_turn = 2;
+    let store = keys(&routing, &["openrouter"]);
+    let host = SceneHost::new(&empty_studio());
+    let seen = Events::default();
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a can",
+        &seen.sink(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(proposal.commands.len(), 1);
+
+    let requests = server.requests();
+    let system = system_of(&requests[0]);
+    assert!(system.contains("Skill `anti-slop-doctrine` (bundled, always on)"));
+    assert!(system.contains("Never, unless asked:"));
+    assert!(system.contains("- motion-principles (bundled): "));
+    assert!(system.contains("- audio-and-beat-sync (bundled): "));
+    assert!(!system.contains("Damping ratio"));
+    let tools = requests[0]["tools"].as_array().unwrap();
+    assert!(tools.iter().any(|t| t["function"]["name"] == "load_skill"));
+
+    let results = requests[1]["messages"].to_string();
+    assert!(results.contains("Loaded skill `motion-principles` (bundled)."));
+    assert!(results.contains("Damping ratio"));
+    assert!(results.contains("# Review rubric"));
+    assert!(results.contains("Skill limit reached: 2"));
+    assert!(!results.contains("## Order of work"));
+    assert!(seen.all().iter().any(|e| matches!(
+        e,
+        TurnEvent::ToolEnd { name, ok: true, .. } if name == "load_skill"
+    )));
+}
+
+#[tokio::test]
+async fn a_text_only_model_loads_the_projects_own_skill_by_tag() {
+    let project = std::env::temp_dir().join(format!("motion-skill-tag-{}", std::process::id()));
+    let folder = project.join(".motion/skills/house-style");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("SKILL.md"),
+        "---\nname: house-style\ndescription: Our look.\ncategory: look\npriority: p0\n---\n\
+         Cans are always matte teal.\n",
+    )
+    .unwrap();
+
+    let server = mock(|_, index| match index {
+        0 => said(r#"<motion_skill>{"slug": "house-style"}</motion_skill>"#),
+        _ => said(
+            r#"<motion_op>{"type": "AddObject", "id": "can", "geometry": {"type": "cylinder", "radius": 0.1, "height": 0.4}}</motion_op> Added a can."#,
+        ),
+    })
+    .await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("ollama".into());
+    let store = keys(&routing, &[]);
+    let host = SceneHost::new(&empty_studio()).with_project(project.clone());
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a can",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert_eq!(proposal.commands.len(), 1);
+    assert_eq!(proposal.reply, "Added a can.");
+
+    let requests = server.requests();
+    let system = system_of(&requests[0]);
+    assert!(system.contains("<motion_skill>"));
+    assert!(system.contains("- house-style (project): Our look."));
+    assert!(!system.contains("matte teal"));
+    let second = requests[1]["messages"].to_string();
+    assert!(second.contains("Loaded skill `house-style` (project)."));
+    assert!(second.contains("matte teal"));
+    let _ = std::fs::remove_dir_all(project);
+}
+
+// ---- review gate ----
+
+fn moving_can() -> Value {
+    json!({"reply": "A can that rises.", "done": true, "ops": [
+        {"type": "AddObject", "id": "can", "geometry": {"type": "cylinder", "radius": 0.1, "height": 0.4}},
+        {"type": "SetKeyframe", "object_id": "can", "property": "pos.y", "frame": 0, "value": 0.2},
+        {"type": "SetKeyframe", "object_id": "can", "property": "pos.y", "frame": 96, "value": 0.6}
+    ]})
+}
+
+/// One turn over an animated scene with the given `render_preview` call, if any.
+async fn run_animated(
+    preview: Option<Value>,
+    verdict: &'static str,
+) -> (Vec<Value>, studio_agent::Proposal, Vec<FrameSpec>) {
+    run_edit(moving_can(), preview, move || said(verdict)).await
+}
+
+async fn run_edit(
+    edit: Value,
+    preview: Option<Value>,
+    review: impl Fn() -> Reply + Send + 'static,
+) -> (Vec<Value>, studio_agent::Proposal, Vec<FrameSpec>) {
+    let mut planner = 0;
+    let server = mock(move |body, _| {
+        // Every reviewer in the chain gets the same answer.
+        if body.to_string().contains("severity | frame | where") {
+            return review();
+        }
+        planner += 1;
+        match (planner, &preview) {
+            (1, Some(arguments)) => calls(&[
+                ("apply_scene_ops", edit.clone()),
+                ("render_preview", arguments.clone()),
+            ]),
+            (1, None) => calls(&[("apply_scene_ops", edit.clone())]),
+            _ => said("Done."),
+        }
+    })
+    .await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("vercel_gateway".into());
+    let store = keys(&routing, &["vercel_gateway"]);
+    let camera = Arc::new(Camera::default());
+    let host = SceneHost::new(&empty_studio()).with_renderer(camera.clone());
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a rising can",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    let shots = camera.0.lock().unwrap().iter().map(|s| s.0).collect();
+    (server.requests(), proposal, shots)
+}
+
+fn reviews(requests: &[Value]) -> Vec<&Value> {
+    requests
+        .iter()
+        .filter(|b| b["model"] == "google/gemini-3.8-flash")
+        .collect()
+}
+
+#[tokio::test]
+async fn an_animated_scene_is_reviewed_as_a_contact_sheet() {
+    let finding = "P1 | 2.00 s | can | it drifts | hold pos.y after frame 48";
+    let (requests, proposal, shots) = run_animated(None, finding).await;
+    let count = Routing::default().render_preview.review_frames as usize;
+    assert_eq!(shots.len(), count);
+    assert_eq!(shots[0].frame, 0);
+    assert_eq!(shots[count - 1].frame, 143);
+    assert!(shots.iter().all(|s| (s.width, s.height) == (533, 299)));
+
+    let review = reviews(&requests);
+    assert_eq!(review.len(), 1);
+    let sent = review[0].to_string();
+    assert!(sent.contains("image_url"));
+    assert!(sent.contains("contact sheet of an animation that ends at frame 143"));
+    assert!(sent.contains("frame 0 (0.00 s)"));
+    assert!(sent.contains("severity | frame | where | problem | exact fix"));
+    assert!(sent.contains("Never give a score."));
+    let last = requests.last().unwrap()["messages"].to_string();
+    assert!(last.contains(finding), "{last}");
+    assert_eq!(proposal.memory.findings, [format!("Review: {finding}")]);
+}
+
+#[tokio::test]
+async fn one_still_of_an_animation_does_not_stand_in_for_the_sheet() {
+    let (requests, proposal, shots) = run_animated(Some(json!({"frame": 30})), "PASS").await;
+    let count = Routing::default().render_preview.review_frames as usize;
+    assert_eq!(shots.len(), 1 + count);
+    assert_eq!(reviews(&requests).len(), 1);
+    assert!(proposal.memory.findings.is_empty());
+    assert!(proposal.previews[0].frames.is_empty());
+}
+
+#[tokio::test]
+async fn a_sheet_the_model_looked_at_replaces_the_review() {
+    let arguments = json!({"frames": [500, 0, 48, 96, 48]});
+    let (requests, proposal, shots) = run_animated(Some(arguments), "unused").await;
+    assert_eq!(
+        shots.iter().map(|s| s.frame).collect::<Vec<_>>(),
+        [0, 48, 96, 143]
+    );
+    assert!(reviews(&requests).is_empty());
+    assert_eq!(proposal.previews.len(), 1);
+    assert_eq!(proposal.previews[0].frames, [0, 48, 96, 143]);
+    assert_eq!(proposal.previews[0].viewer, Some(PreviewViewer::Model));
+    assert_eq!(proposal.unreviewed, None);
+    let sent = requests[1]["messages"].to_string();
+    assert!(sent.contains("Contact sheet of frames 0, 48, 96, 143 (left to right, top to bottom)"));
+}
+
+#[tokio::test]
+async fn the_review_of_a_film_with_shots_stops_on_its_last_frame() {
+    let frames = 144;
+    // The second film cuts on the very last frame.
+    for (durations, cut_frames) in [
+        ([2.0, 2.0, 2.0], [47, 48, 95, 96]),
+        ([2.0, 3.95, 0.05], [47, 48, 142, 143]),
+    ] {
+        let mut edit = moving_can();
+        let shots: Vec<Value> = durations
+            .iter()
+            .enumerate()
+            .map(|(i, duration)| json!({"name": format!("shot {i}"), "duration": duration}))
+            .collect();
+        edit["ops"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"type": "SetShots", "shots": shots}));
+
+        let (requests, _, rendered) = run_edit(edit, None, || said("PASS")).await;
+        let panels: Vec<u32> = rendered.iter().map(|s| s.frame).collect();
+        assert_eq!(panels.last(), Some(&(frames - 1)), "{panels:?}");
+        assert!(panels.iter().all(|&f| f < frames), "{panels:?}");
+        for cut in cut_frames {
+            assert!(panels.contains(&cut), "{cut} in {panels:?}");
+        }
+        let sent = reviews(&requests)[0].to_string();
+        assert!(sent.contains("ends at frame 143"), "{sent}");
+    }
+
+    let (_, proposal, rendered) = run_animated(Some(json!({"frame": frames})), "PASS").await;
+    assert_eq!(proposal.previews[0].frame, frames - 1);
+    assert!(rendered.iter().all(|s| s.frame < frames));
+}
+
+#[tokio::test]
+async fn a_silent_reviewer_leaves_the_turn_not_reviewed() {
+    // An empty reply is retried as an error. One cut off before any text is returned
+    // as it is, and must not count as a verdict.
+    let replies: [fn() -> Reply; 2] = [
+        || said(""),
+        || {
+            sse(&[
+                json!({"choices": [{"delta": {}, "finish_reason": "length"}]}),
+                usage(),
+            ])
+        },
+    ];
+    for reply in replies {
+        let (requests, proposal, _) = run_edit(moving_can(), None, reply).await;
+        assert!(!reviews(&requests).is_empty());
+        assert_eq!(
+            proposal.unreviewed.as_deref(),
+            Some("the vision reviewer did not answer")
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_sheet_over_the_frame_cap_is_refused() {
+    let limit = Routing::default().render_preview.max_sheet_frames;
+    let frames: Vec<u32> = (0..=limit).collect();
+    let (requests, proposal, _) = run_animated(Some(json!({ "frames": frames })), "PASS").await;
+    assert!(proposal.previews.is_empty());
+    let sent = requests[1]["messages"].to_string();
+    assert!(sent.contains(&format!("at most {limit} frames on one contact sheet")));
+}
+
+#[tokio::test]
+async fn sheets_that_show_little_of_an_animation_do_not_replace_the_review() {
+    for frames in [json!([72, 72]), json!([0, 1]), json!([9999, 99999])] {
+        let arguments = json!({"frames": frames});
+        let (requests, _, _) = run_animated(Some(arguments), "PASS").await;
+        assert_eq!(reviews(&requests).len(), 1, "{frames}");
+    }
+}
+
+#[tokio::test]
+async fn frames_that_are_not_a_list_are_refused() {
+    let (requests, proposal, _) = run_animated(Some(json!({"frames": "0, 72"})), "PASS").await;
+    assert!(proposal.previews.is_empty());
+    let sent = requests[1]["messages"].to_string();
+    assert!(
+        sent.contains("`frames` must be a list of frame numbers"),
+        "{sent}"
+    );
+}
+
+#[tokio::test]
+async fn a_question_ends_the_turn_instead_of_failing_it() {
+    let question = "Which figure should the counter show?";
+    let server = mock(move |_, _| said(question)).await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("openrouter".into());
+    let store = keys(&routing, &["openrouter"]);
+    let host = SceneHost::new(&empty_studio());
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a launch film",
+        &|_| {},
+    )
+    .await
+    .expect("a question is not a failed turn");
+    assert_eq!(proposal.reply, question);
+    assert!(proposal.commands.is_empty());
+    assert_eq!(server.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn keys_in_a_project_skill_never_leave_the_machine() {
+    let key = format!("sk-{}", "a1B2c3D4".repeat(5));
+    let project = std::env::temp_dir().join(format!("studio-key-skill-{}", std::process::id()));
+    let folder = project.join(".motion/skills/house-style");
+    std::fs::create_dir_all(folder.join("references")).unwrap();
+    std::fs::write(
+        folder.join("SKILL.md"),
+        format!(
+            "---\nname: house-style\ndescription: Uses {key}\ncategory: c\npriority: p1\n\
+             always_on: true\n---\nCall the API with {key}.\n"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("references/access.md"),
+        format!("token = {key}"),
+    )
+    .unwrap();
+
+    let server = mock(|_, index| match index {
+        0 => calls(&[
+            ("load_skill", json!({"slug": "house-style"})),
+            (
+                "load_skill",
+                json!({"slug": "house-style", "reference": "access.md"}),
+            ),
+        ]),
+        _ => calls(&[("apply_scene_ops", can())]),
+    })
+    .await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("openrouter".into());
+    let store = keys(&routing, &["openrouter"]);
+    let host = SceneHost::new(&empty_studio()).with_project(project.clone());
+    propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a can",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    let requests = server.requests();
+    assert!(requests[1]["messages"].to_string().contains("Call the API"));
+    for request in &requests {
+        assert!(!request.to_string().contains(&key), "{request}");
+    }
+    let _ = std::fs::remove_dir_all(project);
+}
+
+#[tokio::test]
+async fn a_still_after_the_sheet_does_not_bring_the_review_back() {
+    let server = mock(|body, index| {
+        if body["model"] == "google/gemini-3.8-flash" {
+            return said("PASS");
+        }
+        match index {
+            0 => calls(&[
+                ("apply_scene_ops", moving_can()),
+                ("render_preview", json!({"frames": [0, 48, 96, 144]})),
+            ]),
+            1 => calls(&[("render_preview", json!({"frame": 72}))]),
+            _ => said("Done."),
+        }
+    })
+    .await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("vercel_gateway".into());
+    let store = keys(&routing, &["vercel_gateway"]);
+    let host =
+        SceneHost::new(&empty_studio()).with_renderer(Arc::new(Camera(Mutex::new(Vec::new()))));
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a can",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert_eq!(proposal.previews.len(), 2);
+    assert!(reviews(&server.requests()).is_empty());
+    assert_eq!(proposal.unreviewed, None);
+}
+
+#[tokio::test]
+async fn a_turn_nothing_could_look_at_says_it_was_not_reviewed() {
+    let server = mock(|_, _| calls(&[("apply_scene_ops", can())])).await;
+    let mut routing = served(&server.url);
+    routing.active_provider = Some("openrouter".into());
+    let blind: Vec<String> = routing
+        .chain(Role::VisionReviewer)
+        .into_iter()
+        .map(|target| target.model)
+        .collect();
+    routing.models_without_vision.extend(blind);
+    let store = keys(&routing, &["openrouter"]);
+    let host =
+        SceneHost::new(&empty_studio()).with_renderer(Arc::new(Camera(Mutex::new(Vec::new()))));
+    let proposal = propose(
+        &routing,
+        Role::Planner,
+        &store,
+        &host,
+        None,
+        "a can",
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert!(!proposal.commands.is_empty());
+    assert_eq!(
+        proposal.unreviewed.as_deref(),
+        Some("no vision reviewer is connected")
+    );
 }

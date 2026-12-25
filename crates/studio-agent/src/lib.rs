@@ -13,6 +13,7 @@ mod retry;
 pub mod routing;
 pub mod runner;
 pub mod secrets;
+pub mod skills;
 mod snapshot;
 pub mod svg_gen;
 pub mod tooling;
@@ -26,6 +27,7 @@ pub use notes::Notes;
 pub use routing::{ModelRef, ProviderConfig, Role, RoleConfig, Routing, ToolMode};
 pub use runner::{AgentError, FrameRenderer, FrameSpec, Proposal, SceneHost, TurnHost, propose};
 pub use secrets::{KeyringStore, MemoryStore, Secret, SecretStore};
+pub use skills::Library as SkillLibrary;
 pub use svg_gen::{
     SvgGenError, SvgGenRequest, SvgGenResult, generate_svg, generate_svg_cancellable, sanitize_svg,
 };

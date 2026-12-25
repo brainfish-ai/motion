@@ -56,16 +56,34 @@ pub struct Thinking {
     pub ms: u64,
 }
 
+/// Who looked at a rendered frame.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PreviewViewer {
+    /// The editing model.
+    Model,
+    /// The vision reviewer, for an editing model that cannot read images.
+    Reviewer,
+    Nobody,
+}
+
 /// A frame the agent rendered to look at its work.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PreviewShot {
+    /// The frame shown, or the first one of a contact sheet.
     pub frame: u32,
+    /// Every frame of a contact sheet, in reading order. Empty for a single still.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub frames: Vec<u32>,
     pub view: String,
     pub width: u32,
     pub height: u32,
     /// A small `data:` URL of the frame.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail: Option<String>,
+    /// Unset until a model answered after receiving it, and on older turns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub viewer: Option<PreviewViewer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -100,6 +118,11 @@ pub struct Turn {
     pub thinking: Option<Thinking>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub previews: Vec<PreviewShot>,
+    /// Why nothing looked at the scene as the agent's edits left it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unreviewed: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub project_skills: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -125,6 +148,10 @@ pub struct TurnRequest {
     pub thinking: Option<Thinking>,
     #[serde(default)]
     pub previews: Vec<PreviewShot>,
+    #[serde(default)]
+    pub unreviewed: Option<String>,
+    #[serde(default)]
+    pub project_skills: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -652,6 +679,8 @@ impl Studio {
             no_model: request.no_model,
             thinking: request.thinking,
             previews: request.previews,
+            unreviewed: request.unreviewed,
+            project_skills: request.project_skills,
         };
         if status == TurnStatus::Applied && changed {
             let previous = std::mem::replace(&mut self.store, Arc::new(fork));

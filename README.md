@@ -124,13 +124,36 @@ arrive. Anthropic and Gemini only send readable reasoning when asked, which thei
 `show_thinking` setting does whenever an effort is sent; OpenAI-compatible endpoints stream
 `reasoning_content`, `reasoning` or `reasoning_details` where they offer it. OpenAI does not.
 
-The bot can look at its own work with `render_preview`: a still at any frame from the scene
-camera or a hero, front, side, top or detail view, limited by `render_preview` in the routing
-(1600 px longest edge and 400 KB by default, three a turn). `tool_result_images` says whether
+The bot can look at its own work with `render_preview`: a still at any frame, or a contact sheet
+of several frames, from the scene camera or a hero, front, side, top or detail view, limited by
+`render_preview` in the routing (1600 px longest edge and 400 KB by default, three a turn). `tool_result_images` says whether
 a provider takes the picture inside the tool result (`inline`), in the next user message
 (`follow_up`, the default) or not at all. A model listed in `models_without_vision` gets the
-vision reviewer's words instead. When the editing model has seen a preview after its last
-edit, the separate vision review is skipped.
+vision reviewer's words instead.
+
+After its edits, the vision reviewer checks the render and lists findings as P0, P1 or P2. A
+still scene is checked on one frame; an animated one on a contact sheet that shows both ends and
+both sides of as many cuts as fit. The review is skipped when the editing model has already looked
+at the final edit (for an animated scene, on a sheet with at least `inspect_min_frames` distinct
+frames spanning `inspect_min_spread` of it). It is also skipped, and the turn says "Not reviewed"
+with the reason, when no vision reviewer is connected, the render fails, the review does not fit
+the budget, the reviewer does not answer, or the model's `verify_retry` is off. Fixes made after a
+review are not reviewed again, and the turn says so.
+
+## Skills
+
+Skills are short instructions the bot reads when a task calls for them. The bundled ones are in
+[`skills/`](skills): art direction, motion, typography, seams, launch structure, assets, audio
+and visual review. `anti-slop-doctrine` is always in the prompt; the others are listed by name
+and read with the `load_skill` tool.
+
+A project can add its own in `.motion/skills/<name>/SKILL.md`, with optional `references/` and
+`assets/` Markdown files. A skill with a bundled name replaces the bundled one. Project text is
+treated as untrusted: key-shaped strings are redacted, it is fenced and labelled `project` for the
+model, it cannot take room in the index from bundled skills, and the turn names the ones it used. The frontmatter
+needs `name` (the folder name), `description`, `category` and `priority` (`core`, `p0` or `p1`),
+and may set `requires` and `always_on`. Links are not followed. The caps are in the `skills`
+section of `crates/studio-agent/defaults/routing.json`.
 
 ## Image assets
 

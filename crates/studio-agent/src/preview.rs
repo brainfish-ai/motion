@@ -146,10 +146,60 @@ fn jpeg(image: &DynamicImage, quality: u8) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// Shrinks a `data:image/...` URL until its longest edge is at most `max_edge` and
-/// its encoded size at most `max_bytes`, preferring lossless PNG and then JPEG at
-/// lower quality and smaller sizes.
-pub fn cap(url: &str, max_edge: u32, max_bytes: u32, quality: u8) -> Result<Capped, String> {
+/// `count` frames spread evenly from the first to `last`, both included.
+pub fn sample_frames(last: u32, count: u32) -> Vec<u32> {
+    if count <= 1 {
+        return vec![last / 2];
+    }
+    let steps = u64::from(count - 1);
+    let mut frames: Vec<u32> = (0..u64::from(count))
+        .map(|i| ((i * u64::from(last) + steps / 2) / steps) as u32)
+        .collect();
+    frames.dedup();
+    frames
+}
+
+/// Columns of a contact sheet holding `count` frames, keeping it close to square.
+pub fn sheet_columns(count: usize) -> u32 {
+    (1..).find(|c| (c * c) as usize >= count).unwrap_or(1)
+}
+
+/// Pixels of mid grey between panels, so neighbouring frames stay apart.
+const SHEET_GAP: u32 = 4;
+
+/// Lays frames out left to right, top to bottom, at the size of the first one.
+pub fn contact_sheet(frames: &[String]) -> Result<String, String> {
+    let images = frames
+        .iter()
+        .map(|url| Ok(decode(url)?.2.to_rgb8()))
+        .collect::<Result<Vec<_>, String>>()?;
+    let (width, height) = images.first().ok_or("there are no frames")?.dimensions();
+    let columns = sheet_columns(images.len());
+    let rows = (images.len() as u32).div_ceil(columns);
+    let mut sheet = image::RgbImage::from_pixel(
+        columns * width + (columns - 1) * SHEET_GAP,
+        rows * height + (rows - 1) * SHEET_GAP,
+        image::Rgb([128, 128, 128]),
+    );
+    for (i, frame) in (0u32..).zip(&images) {
+        let x = i64::from((i % columns) * (width + SHEET_GAP));
+        let y = i64::from((i / columns) * (height + SHEET_GAP));
+        if frame.dimensions() == (width, height) {
+            image::imageops::replace(&mut sheet, frame, x, y);
+        } else {
+            let sized = image::imageops::resize(frame, width, height, FilterType::Lanczos3);
+            image::imageops::replace(&mut sheet, &sized, x, y);
+        }
+    }
+    let mut png = std::io::Cursor::new(Vec::new());
+    sheet
+        .write_to(&mut png, ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    Ok(data_url("image/png", &png.into_inner()))
+}
+
+/// The header, bytes and pixels of a `data:image/...;base64,` URL.
+fn decode(url: &str) -> Result<(&str, Vec<u8>, DynamicImage), String> {
     let (header, data) = url
         .strip_prefix("data:")
         .and_then(|rest| rest.split_once(";base64,"))
@@ -157,7 +207,15 @@ pub fn cap(url: &str, max_edge: u32, max_bytes: u32, quality: u8) -> Result<Capp
     let raw = STANDARD
         .decode(data)
         .map_err(|_| "the frame is not valid base64")?;
-    let source = image::load_from_memory(&raw).map_err(|e| format!("unreadable frame: {e}"))?;
+    let image = image::load_from_memory(&raw).map_err(|e| format!("unreadable frame: {e}"))?;
+    Ok((header, raw, image))
+}
+
+/// Shrinks a `data:image/...` URL until its longest edge is at most `max_edge` and
+/// its encoded size at most `max_bytes`, preferring lossless PNG and then JPEG at
+/// lower quality and smaller sizes.
+pub fn cap(url: &str, max_edge: u32, max_bytes: u32, quality: u8) -> Result<Capped, String> {
+    let (header, raw, source) = decode(url)?;
     let limit = max_bytes as usize;
     let fits_edge = source.width().max(source.height()) <= max_edge;
     if fits_edge && raw.len() <= limit && matches!(header, "image/png" | "image/jpeg") {
@@ -248,6 +306,34 @@ mod tests {
         let tiny = cap(&noise(640, 360), 320, 24_000, 85).unwrap();
         assert!(tiny.width <= 320 && tiny.bytes <= 24_000);
         assert!(cap("data:text/plain;base64,aGk=", 100, 10_000, 85).is_err());
+    }
+
+    #[test]
+    fn frames_are_sampled_evenly_and_laid_out_in_reading_order() {
+        assert_eq!(sample_frames(144, 6), [0, 29, 58, 86, 115, 144]);
+        assert_eq!(sample_frames(144, 1), [72]);
+        assert_eq!(sample_frames(2, 6), [0, 1, 2]);
+        assert_eq!(
+            [1, 2, 4, 5, 6, 9, 12].map(sheet_columns),
+            [1, 2, 2, 3, 3, 3, 4]
+        );
+
+        let solid = |rgb: [u8; 3]| {
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::RgbImage::from_pixel(16, 8, image::Rgb(rgb))
+                .write_to(&mut png, ImageFormat::Png)
+                .unwrap();
+            data_url("image/png", &png.into_inner())
+        };
+        let colours = [[255, 0, 0], [0, 255, 0], [0, 0, 255]];
+        let sheet = contact_sheet(&colours.map(solid)).unwrap();
+        let pixels = decode(&sheet).unwrap().2.to_rgb8();
+        assert_eq!(pixels.dimensions(), (36, 20));
+        assert_eq!(pixels.get_pixel(0, 0).0, colours[0]);
+        assert_eq!(pixels.get_pixel(20, 0).0, colours[1]);
+        assert_eq!(pixels.get_pixel(0, 12).0, colours[2]);
+        assert_eq!(pixels.get_pixel(17, 0).0, [128, 128, 128]);
+        assert!(contact_sheet(&[]).is_err());
     }
 
     #[test]

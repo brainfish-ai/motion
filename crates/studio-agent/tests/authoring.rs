@@ -302,7 +302,8 @@ async fn authors_an_ad_with(gateway: &str) {
             "generate_asset",
             "generate_asset_batch",
             "generate_svg",
-            "vectorize_asset"
+            "vectorize_asset",
+            "load_skill"
         ]
     );
     let messages = chats[0]["messages"].as_array().unwrap();
@@ -472,7 +473,7 @@ impl FrameRenderer for FakeRenderer {
     async fn render(&self, document: Document, spec: FrameSpec) -> Option<String> {
         assert!(document.objects.iter().any(|o| o.id == "can"));
         assert_eq!((spec.width, spec.height), (960, 540));
-        assert_eq!(spec.frame, document.timeline.frames / 2);
+        assert_eq!(spec.frame, (document.timeline.frames - 1) / 2);
         self.0.fetch_add(1, Ordering::SeqCst);
         let mut png = std::io::Cursor::new(Vec::new());
         image::RgbImage::new(spec.width / 8, spec.height / 8)
@@ -566,7 +567,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 9);
+    assert_eq!(shipped.version, 10);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -601,7 +602,7 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 9);
+    assert_eq!(migrated.version, 10);
     assert_eq!(migrated.budgets, shipped.budgets);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");
@@ -850,4 +851,58 @@ async fn the_shipped_budget_sends_the_full_cap_on_both_steps_of_a_build() {
         .map(|c| c["max_tokens"].clone())
         .collect();
     assert_eq!(sent, [json!(32_000), json!(32_000)]);
+}
+
+#[test]
+fn a_version_nine_routing_gains_skill_caps_and_keeps_its_choices() {
+    let shipped = Routing::default();
+    let mut old = serde_json::to_value(&shipped).unwrap();
+    old["version"] = 9.into();
+    old.as_object_mut().unwrap().remove("skills");
+    let preview = old["render_preview"].as_object_mut().unwrap();
+    for key in [
+        "max_review_chars",
+        "review_frames",
+        "max_sheet_frames",
+        "inspect_min_frames",
+        "inspect_min_spread",
+        "min_text_percent",
+    ] {
+        preview.remove(key);
+    }
+    old["render_preview"]["max_per_turn"] = 1.into();
+    old["assets"]["svg_gen"]["max_prompt_chars"] = 1234.into();
+    old["roles"]["svg_gen"]["model"] = "my/own-svg-model".into();
+
+    let migrated = serde_json::from_value::<Routing>(old.clone())
+        .unwrap()
+        .migrate();
+    assert_eq!(migrated.version, 10);
+    assert_eq!(migrated.skills, shipped.skills);
+    assert_eq!(
+        migrated.render_preview.review_frames,
+        shipped.render_preview.review_frames
+    );
+    assert_eq!(migrated.render_preview.max_per_turn, 1);
+    assert_eq!(migrated.assets.svg_gen.max_prompt_chars, 1234);
+    assert_eq!(migrated.roles[&Role::SvgGen].model, "my/own-svg-model");
+    assert!(migrated.validate().is_ok());
+
+    old["skills"] = json!({"max_loaded_per_turn": 2});
+    let partial: Routing = serde_json::from_value(old).unwrap();
+    assert_eq!(partial.skills.max_loaded_per_turn, 2);
+    assert_eq!(
+        partial.skills.max_skill_bytes,
+        shipped.skills.max_skill_bytes
+    );
+
+    let mut broken = shipped.clone();
+    broken.skills.max_skill_bytes = 0;
+    assert!(broken.validate().is_err());
+    let mut broken = shipped.clone();
+    broken.render_preview.max_sheet_frames = broken.render_preview.review_frames - 1;
+    assert!(broken.validate().is_err());
+    let mut broken = shipped;
+    broken.render_preview.inspect_min_spread = 1.5;
+    assert!(broken.validate().is_err());
 }

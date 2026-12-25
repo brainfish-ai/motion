@@ -50,7 +50,33 @@ describe("turn view", () => {
     expect(html).toContain("Thought for 4s");
     expect(html).not.toContain("secret plan");
     expect(html).toContain('alt="Preview: Frame 72 · side"');
+    const sheet = renderToStaticMarkup(
+      <TurnView
+        turn={turn({ previews: [{ frame: 0, frames: [0, 29, 58], view: "camera", width: 960, height: 364 }] })}
+        latest={false}
+      />,
+    );
+    expect(sheet).toContain("Frames 0, 29, 58 · camera");
     expect(html).not.toContain("Open Models");
+  });
+
+  it("says who saw a preview, and when nothing reviewed the turn", () => {
+    const shot = { frame: 0, view: "camera", width: 960, height: 540 };
+    const html = renderToStaticMarkup(
+      <TurnView
+        turn={turn({
+          previews: [shot, { ...shot, viewer: "reviewer" }],
+          unreviewed: "no vision reviewer is connected",
+          project_skills: ["house-style"],
+        })}
+        latest={false}
+      />,
+    );
+    expect(html).toContain('title="Frame 0 · camera · 960×540"');
+    expect(html).toContain("seen by the vision reviewer");
+    expect(html).not.toContain("seen by the model");
+    expect(html).toContain("Not reviewed: no vision reviewer is connected.");
+    expect(html).toContain("Project skills used: house-style");
   });
 
   it("keeps the reasoning open while it streams", () => {

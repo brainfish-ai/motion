@@ -326,9 +326,10 @@ async fn run_propose(
     let generation = session.generation()?;
     let already = *lock(&spend.0)?;
     let dirs = asset_dirs(app)?;
-    let notes = session
-        .project_dir()?
-        .and_then(|dir| Notes::open(&dir, &routing.harness.notes).ok());
+    let project = session.project_dir()?;
+    let notes = project
+        .as_deref()
+        .and_then(|dir| Notes::open(dir, &routing.harness.notes).ok());
     let host = {
         let studio = lock(&session.studio)?;
         SceneHost::new(&studio)
@@ -340,6 +341,10 @@ async fn run_propose(
     };
     let host = match notes {
         Some(notes) => host.with_notes(notes),
+        None => host,
+    };
+    let host = match project {
+        Some(dir) => host.with_project(dir),
         None => host,
     };
 
@@ -404,6 +409,8 @@ async fn run_propose(
             memory: proposal.memory,
             thinking: proposal.thinking,
             previews: proposal.previews,
+            unreviewed: proposal.unreviewed,
+            project_skills: proposal.project_skills,
             no_model: None,
         },
         // A direct image request does not need a chat model.

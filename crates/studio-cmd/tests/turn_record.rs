@@ -1,6 +1,6 @@
 //! What a turn keeps about how it was answered.
 
-use studio_cmd::{PreviewShot, Studio, Thinking, TurnRequest};
+use studio_cmd::{PreviewShot, PreviewViewer, Studio, Thinking, TurnRequest};
 use studio_db::seeds;
 
 #[test]
@@ -16,12 +16,16 @@ fn a_turn_keeps_reasoning_previews_and_why_no_model_answered() {
             ms: 2400,
         }),
         previews: vec![PreviewShot {
+            frames: Vec::new(),
             frame: 72,
             view: "hero".into(),
             width: 960,
             height: 540,
             thumbnail: Some("data:image/jpeg;base64,AA==".into()),
+            viewer: Some(PreviewViewer::Model),
         }],
+        unreviewed: Some("no vision reviewer is connected".into()),
+        project_skills: vec!["house-style".into()],
         ..TurnRequest::default()
     };
     let turn = studio.run_turn(request);
@@ -29,6 +33,9 @@ fn a_turn_keeps_reasoning_previews_and_why_no_model_answered() {
     assert_eq!(saved["no_model"], "Anthropic: no API key");
     assert_eq!(saved["thinking"]["ms"], 2400);
     assert_eq!(saved["previews"][0]["view"], "hero");
+    assert_eq!(saved["previews"][0]["viewer"], "model");
+    assert_eq!(saved["unreviewed"], "no vision reviewer is connected");
+    assert_eq!(saved["project_skills"][0], "house-style");
 
     let plain = studio.run_turn(TurnRequest {
         thread: "thread_main".into(),

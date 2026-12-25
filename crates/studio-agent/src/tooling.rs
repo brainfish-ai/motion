@@ -3,6 +3,7 @@
 use crate::assets::{AssetBatchRequest, AssetRequest};
 use crate::provider::{ChatResponse, ToolSpec};
 use crate::routing::{AssetsConfig, RenderPreview, ToolMode, VectorizeConfig};
+use crate::skills::Library as SkillLibrary;
 use crate::svg_gen::SvgGenRequest;
 use crate::vectorize::{VectorizePreset, VectorizeRequest};
 use serde_json::{Value, json};
@@ -17,6 +18,7 @@ pub const INSPECT_TOOL_NAME: &str = "inspect_scene";
 pub const READ_NOTES_TOOL_NAME: &str = "read_notes";
 pub const WRITE_NOTES_TOOL_NAME: &str = "write_notes";
 pub const PREVIEW_TOOL_NAME: &str = "render_preview";
+pub const LOAD_SKILL_TOOL_NAME: &str = "load_skill";
 /// Embedded 48s kinetic 2D launch-promo storyboard guide.
 pub const PROMO_2D_GUIDE: &str = include_str!("../defaults/promo_2d_guide.md");
 /// Edits one tool call may carry.
@@ -31,6 +33,8 @@ const INSPECT_OPEN: &str = "<motion_inspect>";
 const INSPECT_CLOSE: &str = "</motion_inspect>";
 const NOTES_OPEN: &str = "<motion_notes>";
 const NOTES_CLOSE: &str = "</motion_notes>";
+const SKILL_OPEN: &str = "<motion_skill>";
+const SKILL_CLOSE: &str = "</motion_skill>";
 
 const OP_TYPES: [&str; 31] = [
     "SetMaterialParam",
@@ -365,7 +369,8 @@ pub fn inspect_tool_spec() -> ToolSpec {
 
 /// Added to the system prompt when the model can render what it built.
 pub const PREVIEW_NUDGE: &str = "After a change the user can see, call `render_preview` once and \
-check the frame before you report done; fix what looks wrong.";
+check the picture before you report done; fix what looks wrong. For an animated scene pass \
+`frames` (one per beat, or the frames around a cut) to get them on one contact sheet.";
 
 pub fn preview_tool_spec(limits: &RenderPreview) -> ToolSpec {
     let size = json!({"type": "integer", "minimum": limits.min_edge, "maximum": limits.max_edge});
@@ -374,17 +379,47 @@ pub fn preview_tool_spec(limits: &RenderPreview) -> ToolSpec {
         .collect();
     ToolSpec {
         name: PREVIEW_TOOL_NAME.into(),
-        description: "Render a still of the scene as it stands, including this turn's edits, so \
-                      you can look at it. Read-only."
-            .into(),
+        description: format!(
+            "Render a still, or a contact sheet of up to {} frames, of the scene as it stands, \
+             including this turn's edits, so you can look at it. At most {} calls a turn. A sheet \
+             of an animation replaces the end-of-turn review only with at least {} distinct frames \
+             spanning {:.0}% of it. A sheet cannot show timing or idle motion, so check those in \
+             the keyframes. Read-only.",
+            limits.max_sheet_frames,
+            limits.max_per_turn,
+            limits.inspect_min_frames,
+            limits.inspect_min_spread * 100.0
+        ),
         schema: json!({
             "type": "object",
             "properties": {
                 "frame": {"type": "integer", "minimum": 0,
                           "description": "Timeline frame; the middle one when left out"},
+                "frames": {"type": "array", "items": {"type": "integer", "minimum": 0},
+                           "maxItems": limits.max_sheet_frames,
+                           "description": "Two or more frames drawn as one contact sheet"},
                 "view": {"type": "string", "enum": views,
                          "description": "`camera` is the scene camera; the others orbit its target"},
                 "width": size, "height": size,
+            }
+        }),
+    }
+}
+
+pub fn load_skill_tool_spec(library: &SkillLibrary) -> ToolSpec {
+    let slugs: Vec<&str> = library.skills().iter().map(|s| s.slug()).collect();
+    ToolSpec {
+        name: LOAD_SKILL_TOOL_NAME.into(),
+        description: "Read a skill from the index: its instructions, or one of its reference \
+                      files. Read-only."
+            .into(),
+        schema: json!({
+            "type": "object",
+            "required": ["slug"],
+            "properties": {
+                "slug": {"type": "string", "enum": slugs},
+                "reference": {"type": "string", "description":
+                    "A file named by the skill, under its references/ or assets/ folder"},
             }
         }),
     }
@@ -446,7 +481,7 @@ pub struct SideCall {
     pub arguments: Value,
 }
 
-/// The inspect and notes requests written as tags by the text-only modes.
+/// The inspect, notes and skill requests written as tags by the text-only modes.
 pub fn tagged_side_calls(text: &str) -> Vec<SideCall> {
     let call = |name: &str, raw: &str| SideCall {
         name: name.to_string(),
@@ -466,7 +501,11 @@ pub fn tagged_side_calls(text: &str) -> Vec<SideCall> {
             }
             call
         });
-    inspects.chain(notes).collect()
+    let skills = tagged(text, SKILL_OPEN, SKILL_CLOSE)
+        .0
+        .into_iter()
+        .map(|raw| call(LOAD_SKILL_TOOL_NAME, raw));
+    inspects.chain(notes).chain(skills).collect()
 }
 
 /// Added to the system prompt when a model is assigned to asset generation.
@@ -606,7 +645,8 @@ pub fn prose(response: &ChatResponse) -> String {
     let text = tagged(&text, SVG_GEN_OPEN, SVG_GEN_CLOSE).1;
     let text = tagged(&text, VECTORIZE_OPEN, VECTORIZE_CLOSE).1;
     let text = tagged(&text, INSPECT_OPEN, INSPECT_CLOSE).1;
-    tagged(&text, NOTES_OPEN, NOTES_CLOSE).1
+    let text = tagged(&text, NOTES_OPEN, NOTES_CLOSE).1;
+    tagged(&text, SKILL_OPEN, SKILL_CLOSE).1
 }
 
 /// Whether the response tried to edit the scene.

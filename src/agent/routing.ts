@@ -152,7 +152,34 @@ export interface RenderPreview {
   max_per_turn: number;
   thumbnail_edge: number;
   thumbnail_max_bytes: number;
+  /** The longest reviewer reply kept and passed back to the editing model. */
+  max_review_chars: number;
+  /** Frames the review gate samples from an animated scene. */
+  review_frames: number;
+  /** The most frames one contact sheet may hold. */
+  max_sheet_frames: number;
+  /** Distinct frames a contact sheet of an animation needs to stand in for its review. */
+  inspect_min_frames: number;
+  /** The share of the timeline, 0 to 1, that such a sheet must span. */
+  inspect_min_spread: number;
+  /** Smallest readable cap height, as a percentage of the frame's short side. */
+  min_text_percent: number;
   views: Record<string, { azimuth_deg: number; elevation_deg: number; distance: number }>;
+}
+
+/** Caps of the Agent Skills loader. */
+export interface SkillsConfig {
+  /** Distinct skills and files `load_skill` returns in one turn. */
+  max_loaded_per_turn: number;
+  max_skill_bytes: number;
+  max_reference_bytes: number;
+  max_project_skills: number;
+  /** Longest skill index placed in the system prompt. */
+  max_prompt_index_chars: number;
+  /** Longest description shown for one skill in the index. */
+  max_description_chars: number;
+  /** Always-on skill text beyond the built-in doctrine must fit in this. */
+  max_always_on_bytes: number;
 }
 
 export interface Routing {
@@ -176,6 +203,7 @@ export interface Routing {
   budgets: { turn_cap_usd: number; session_cap_usd: number };
   assets: AssetsConfig;
   render_preview: RenderPreview;
+  skills: SkillsConfig;
   harness: Harness;
   permissions: { network_tools: boolean; shell_tools: boolean; mcp_http: boolean };
 }
@@ -328,7 +356,16 @@ export function validate(routing: Routing): string | null {
       return `${role}: the context budget and history turns must be above zero`;
     }
   }
-  return validateAssets(routing.assets) ?? validatePreview(routing.render_preview) ?? validateHarness(routing.harness);
+  return (
+    validateAssets(routing.assets) ??
+    validatePreview(routing.render_preview) ??
+    validateSkills(routing.skills) ??
+    validateHarness(routing.harness)
+  );
+}
+
+function validateSkills(s: SkillsConfig): string | null {
+  return Object.values(s).every((cap) => cap > 0) ? null : "every skills cap must be above 0";
 }
 
 function validateAssets(a: AssetsConfig): string | null {
@@ -399,6 +436,19 @@ function validatePreview(p: RenderPreview): string | null {
     [
       p.thumbnail_edge >= 16 && p.thumbnail_edge <= 640 && p.thumbnail_max_bytes >= 2_000 && p.thumbnail_max_bytes <= 100_000,
       "preview thumbnails must be 16 to 640 pixels and 2 KB to 100 KB",
+    ],
+    [
+      p.max_review_chars > 0 && p.review_frames > 0 && p.max_sheet_frames >= p.review_frames,
+      "review limits must be above 0, with review_frames at most max_sheet_frames",
+    ],
+    [
+      p.inspect_min_frames >= 2 &&
+        p.inspect_min_frames <= p.max_sheet_frames &&
+        p.inspect_min_spread > 0 &&
+        p.inspect_min_spread <= 1 &&
+        p.min_text_percent > 0 &&
+        p.min_text_percent < 100,
+      "inspect_min_frames runs from 2 to max_sheet_frames, inspect_min_spread above 0 up to 1, and min_text_percent above 0 below 100",
     ],
     [
       Object.values(p.views).every((v) => Math.abs(v.elevation_deg) <= 89 && v.distance > 0),
@@ -648,6 +698,7 @@ export function restore(saved: unknown): Routing {
     active_provider: typeof s.active_provider === "string" && s.active_provider ? s.active_provider : null,
     assets: overlay(routing.assets, s.assets),
     render_preview: overlay(routing.render_preview, s.render_preview),
+    skills: overlay(routing.skills, s.skills),
     harness: overlay(routing.harness, s.harness),
     image_aspect_ratios: Array.isArray(s.image_aspect_ratios) ? s.image_aspect_ratios : [],
     active_preset: typeof s.active_preset === "string" ? s.active_preset : routing.active_preset,

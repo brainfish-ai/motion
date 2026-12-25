@@ -19,7 +19,8 @@ pub use command::{
     RenderParam, TransformPatch,
 };
 pub use engine::{
-    PreviewShot, Snapshot, Studio, Thinking, Thread, Turn, TurnMemory, TurnRequest, TurnStatus,
+    PreviewShot, PreviewViewer, Snapshot, Studio, Thinking, Thread, Turn, TurnMemory, TurnRequest,
+    TurnStatus,
 };
 pub use scene::{asset_path, is_procedural_texture, svg_asset_path};
 

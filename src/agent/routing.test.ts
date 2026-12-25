@@ -205,4 +205,35 @@ describe("routing", () => {
     expect(migrated.roles.svg_gen.model).toBe("quiverai/arrow-2.5");
     expect(migrated.roles.svg_gen.fallback[0].model).toBe("quiverai/arrow-2.5-telos");
   });
+
+  it("adds skill and review caps to v9 configs without replacing the user's choices", () => {
+    const shipped = defaultRouting();
+    expect(shipped.version).toBe(10);
+    const old = structuredClone(shipped);
+    old.version = 9;
+    delete (old as Partial<typeof old>).skills;
+    const preview = old.render_preview as Partial<typeof old.render_preview>;
+    delete preview.max_review_chars;
+    delete preview.review_frames;
+    delete preview.max_sheet_frames;
+    delete preview.inspect_min_frames;
+    delete preview.inspect_min_spread;
+    delete preview.min_text_percent;
+    old.render_preview.max_per_turn = 1;
+    old.assets.svg_gen.max_prompt_chars = 1234;
+    old.roles.svg_gen.model = "my/own-svg-model";
+
+    const migrated = restore(old);
+    expect(migrated.version).toBe(10);
+    expect(migrated.skills).toEqual(shipped.skills);
+    expect(migrated.render_preview.review_frames).toBe(shipped.render_preview.review_frames);
+    expect(migrated.render_preview.inspect_min_spread).toBe(shipped.render_preview.inspect_min_spread);
+    expect(migrated.render_preview.max_per_turn).toBe(1);
+    expect(migrated.assets.svg_gen.max_prompt_chars).toBe(1234);
+    expect(migrated.roles.svg_gen.model).toBe("my/own-svg-model");
+
+    const custom = { ...old, version: 10, skills: { max_loaded_per_turn: 2 } };
+    expect(restore(custom).skills).toEqual({ ...shipped.skills, max_loaded_per_turn: 2 });
+    expect(validate({ ...shipped, skills: { ...shipped.skills, max_skill_bytes: 0 } })).toMatch(/skills cap/);
+  });
 });

@@ -413,6 +413,8 @@ export class Studio {
       ...(request.no_model && { no_model: request.no_model }),
       ...(request.thinking && { thinking: request.thinking }),
       ...(request.previews?.length && { previews: request.previews }),
+      ...(request.unreviewed && { unreviewed: request.unreviewed }),
+      ...(request.project_skills?.length && { project_skills: request.project_skills }),
     };
     if (status === "applied" && changed) {
       this.history.record(turn.label, this.doc, { id: turn.id, before: "undone", after: "applied" });
