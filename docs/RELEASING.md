@@ -95,39 +95,45 @@ The tag is `v<version>`. A run stops early if that release is already published.
 ## Building locally
 
 `npm run tauri build` needs no key and makes no updater files. To reproduce a release build,
-export `TAURI_SIGNING_PRIVATE_KEY`, save the public key in `tauri.updater.json` as
-`{ "plugins": { "updater": { "pubkey": "...", "endpoints": [] } } }`, and run:
+export `TAURI_SIGNING_PRIVATE_KEY` (and its password, if it has one) and run:
 
 ```sh
-npx tauri build --config src-tauri/tauri.conf.release.json --config tauri.updater.json
+npx tauri build --config src-tauri/tauri.conf.release.json
 ```
 
-## In-app updates (not wired up yet)
+The key has to belong to the public key in `tauri.conf.json`. To sign with another key, save its
+public key in `tauri.updater.json` as `{ "plugins": { "updater": { "pubkey": "..." } } }` and add
+`--config tauri.updater.json`.
 
-Releases carry signatures and `latest.json`, but the app does not check for updates. To add that:
+## In-app updates
 
-1. `cargo add tauri-plugin-updater -p motion-studio` and `npm install @tauri-apps/plugin-updater`.
-2. Register it in `src-tauri/src/main.rs`:
-   `.plugin(tauri_plugin_updater::Builder::new().build())`
-3. Add `"updater:default"` to `src-tauri/capabilities/default.json`.
-4. Add the public key and endpoint to `src-tauri/tauri.conf.json`:
+The desktop app updates itself with the Tauri updater plugin, starting with 0.8.1. Copies of 0.8.0
+have no updater, so their users install 0.8.1 by hand.
 
-   ```json
-   "plugins": {
-     "updater": {
-       "pubkey": "<contents of motion-studio.key.pub>",
-       "endpoints": [
-         "https://github.com/<owner>/<releases-repo>/releases/latest/download/latest.json"
-       ]
-     }
-   }
-   ```
+- A few seconds after launch the app checks `latest.json`. A failed check is silent.
+- Settings (the gear on the launcher, or **Models, Permissions & MCP**) shows the version and has
+  **Check for updates**.
+- Nothing is downloaded or restarted until the user chooses **Update and restart**. The download is
+  installed only if its signature matches the public key. On Windows the installer closes the app
+  and opens the new one; macOS and the AppImage relaunch after installing.
+- `latest.json` offers Linux users the AppImage. A `.deb` install is told it cannot update itself
+  and is updated by hand.
 
-   The workflow still overrides both from `TAURI_UPDATER_PUBLIC_KEY` and `RELEASES_REPO`.
-5. Call `check()` from `@tauri-apps/plugin-updater`, then `downloadAndInstall()` once the user
-   agrees.
+`src-tauri/tauri.conf.json` holds the Motion Studio public key and the endpoint in
+`brainfish-ai/motion-studio-releases`. A release build overrides both from
+`TAURI_UPDATER_PUBLIC_KEY` and `RELEASES_REPO`. Keep the committed public key in step with the
+variable, so that local builds trust the same releases. The private key never goes in the
+repository.
 
-`latest.json` offers Linux users the AppImage. A `.deb` install is updated by hand.
+### Before the first signed release
+
+| Item | State |
+| --- | --- |
+| `brainfish-ai/motion-studio-releases` | configured |
+| `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | configured |
+| `TAURI_UPDATER_PUBLIC_KEY`, `RELEASES_REPO` | configured |
+| `ORG_GIT_TOKEN` | still to be added |
+| `APPLE_*` (section 4) | still to be added |
 
 ## Licences
 

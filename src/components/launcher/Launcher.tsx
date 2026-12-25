@@ -169,7 +169,7 @@ export function Launcher() {
             Models
             <Icon name="chevronDown" style={{ color: "var(--ink-3)" }} />
           </button>
-          <button className="btn btn-icon" aria-label="Settings" title="Permissions and MCP" onClick={() => set({ modal: "models", modelsSection: "permissions", popover: null })}>
+          <button className="btn btn-icon" aria-label="Settings" title="Permissions, MCP and updates" onClick={() => set({ modal: "models", modelsSection: "permissions", popover: null })}>
             <Icon name="settings" />
           </button>
         </div>

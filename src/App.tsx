@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { scheduleStartupCheck } from "./app/updater";
 import { BotWorkspace } from "./components/bot/BotWorkspace";
 import { ExportDialog, FourViewDialog } from "./components/dialogs/Dialogs";
 import { Launcher } from "./components/launcher/Launcher";
@@ -7,6 +8,7 @@ import { CodeWorkspace } from "./components/nodes/CodeWorkspace";
 import { usePlaybackClock, togglePlayback } from "./components/Playback";
 import { StudioWorkspace } from "./components/studio/StudioWorkspace";
 import { Titlebar } from "./components/Titlebar";
+import { UpdateBanner } from "./components/Updates";
 import { useStudio, type Modal, type Mode, type Tool } from "./store/studio";
 import { isDesktop, transport } from "./transport";
 
@@ -97,6 +99,7 @@ export function App() {
   useShortcuts();
   usePlaybackClock();
   useDeepLink();
+  useEffect(() => scheduleStartupCheck(), []);
 
   useEffect(() => {
     void init();
@@ -112,6 +115,7 @@ export function App() {
         {modal === "models" && <ModelsModal />}
         {modal === "export" && screen === "workspace" && <ExportDialog />}
         {modal === "fourview" && screen === "workspace" && <FourViewDialog />}
+        {modal === null && <UpdateBanner place={screen === "workspace" ? "workspace" : "launcher"} />}
         <Toast />
       </div>
     </div>

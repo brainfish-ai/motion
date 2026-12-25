@@ -6,6 +6,7 @@ import { isDesktop, transport } from "../../transport";
 import type { McpInfo } from "../../transport/types";
 import { Toggle } from "../controls";
 import { Icon } from "../Icon";
+import { UpdateSettings } from "../Updates";
 import { CardNumber, Select, useConnectionTest } from "./fields";
 import { ProviderLogo } from "./ProviderLogo";
 
@@ -341,6 +342,7 @@ export function PermissionsPanel({ routing, onChange }: Props) {
           </div>
         )}
       </div>
+      <UpdateSettings />
     </>
   );
 }

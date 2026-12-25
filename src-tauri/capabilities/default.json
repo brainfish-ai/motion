@@ -1,11 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window may be dragged by its title bar and listen for scene changes. Everything else goes through typed commands.",
+  "description": "The main window may be dragged by its title bar, listen for scene changes, install a signed update and restart into it. Everything else goes through typed commands.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "core:window:allow-toggle-maximize",
-    "core:window:allow-start-dragging"
+    "core:window:allow-start-dragging",
+    "updater:default",
+    "process:allow-restart"
   ]
 }

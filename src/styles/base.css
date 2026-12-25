@@ -614,6 +614,33 @@ button.brand-mark:hover { background: var(--bg-control); }
 
 .scope { display: contents; }
 
+/* ---- Software update ---- */
+.update-banner {
+  position: absolute;
+  z-index: 55;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  color: var(--ink-1);
+}
+.update-banner.launcher { top: 52px; right: 12px; }
+/* Over the viewport, above its readouts, so it covers neither the chat nor the composer. */
+.update-banner.workspace { left: 14px; bottom: 96px; }
+.update-banner strong { font-weight: 600; }
+.update-note { font-size: var(--text-xs); line-height: 1.45; color: var(--ink-2); }
+.update-note.error { color: var(--warning); }
+.update-note.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; }
+.update-actions { display: flex; flex-shrink: 0; justify-content: flex-end; gap: 6px; }
+.update-banner .update-actions { margin-top: 2px; }
+.update-summary { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.update-progress { display: flex; align-items: center; gap: 10px; font-size: var(--text-xs); color: var(--ink-2); }
+
 /* ---- Prompt bar shared by Studio, Nodes and Code ---- */
 .bot-bar { position: relative; flex-shrink: 0; background: var(--bg-panel); }
 .bar-input { flex: 1; min-width: 0; height: 18px; resize: none; overflow: hidden; line-height: 18px; color: var(--ink-1); }
@@ -746,7 +773,8 @@ button.toggle-sw { padding: 0; }
   font-size: var(--text-xs);
 }
 
-.export-progress progress {
+.export-progress progress,
+.update-progress progress {
   flex: 1;
   accent-color: var(--accent);
 }
@@ -754,7 +782,11 @@ button.toggle-sw { padding: 0; }
 /* Plain text and number fields in dialogs */
 .input { width: 100%; min-width: 0; height: 28px; padding: 0 9px; border-radius: 6px; background: var(--bg-control); color: var(--ink-1); font-size: var(--text-sm); }
 
-.export-progress progress { appearance: none; height: 4px; border-radius: 2px; overflow: hidden; background: var(--bg-control-hover); }
-.export-progress progress::-webkit-progress-bar { background: var(--bg-control-hover); }
-.export-progress progress::-webkit-progress-value { background: var(--accent); }
-.export-progress progress::-moz-progress-bar { background: var(--accent); }
+.export-progress progress,
+.update-progress progress { appearance: none; height: 4px; border-radius: 2px; overflow: hidden; background: var(--bg-control-hover); }
+.export-progress progress::-webkit-progress-bar,
+.update-progress progress::-webkit-progress-bar { background: var(--bg-control-hover); }
+.export-progress progress::-webkit-progress-value,
+.update-progress progress::-webkit-progress-value { background: var(--accent); }
+.export-progress progress::-moz-progress-bar,
+.update-progress progress::-moz-progress-bar { background: var(--accent); }

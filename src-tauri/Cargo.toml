@@ -22,3 +22,6 @@ serde_json.workspace = true
 tauri = { version = "2", features = [] }
 tokio.workspace = true
 tauri-plugin-dialog = "2"
+# Minor versions match the npm plugin packages, which the Tauri CLI checks at build time.
+tauri-plugin-process = "~2.3"
+tauri-plugin-updater = "~2.12"
