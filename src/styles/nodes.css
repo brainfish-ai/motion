@@ -406,3 +406,4 @@
 }
 .scope-nodes .sync-pill.failed { color: var(--danger); }
 .scope-nodes .cl.error-line { background: var(--danger-tint-strong); }
+.scope-nodes .cl.error-line .ln { color: var(--ink-2); }

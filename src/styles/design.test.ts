@@ -49,23 +49,84 @@ describe("design tokens", () => {
   });
 });
 
-describe("borderless chrome", () => {
-  // The selection box is drawn over the 3D viewport, not around a piece of interface.
-  it("declares no border outside the viewport selection overlay", () => {
-    const found: string[] = [];
-    for (const [file, css] of sheets) {
-      for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-        if (selector.trim() === ".sel-outline") continue;
-        for (const [, property, value] of body.matchAll(/(?:^|;)\s*(border(?:-[a-z]+)*)\s*:\s*([^;]+)/g)) {
-          if (property.includes("radius") || /^(0|none)$/.test(value.trim())) continue;
-          found.push(`${file}: ${selector.trim()} { ${property}: ${value.trim()} }`);
-        }
-      }
+/** A shadow layer with no blur is a hard edge: a ring, or a hairline along one side. */
+function drawsLine(shadow: string): boolean {
+  const layers = shadow.replace(/[a-z-]+\((?:[^()]|\([^()]*\))*\)/gi, "color").split(",");
+  return layers.some((layer) => {
+    const parts = layer.trim().split(/\s+/);
+    if (parts.includes("inset")) return true;
+    const [x = "0", y = "0", blur = "0", spread = "0"] = parts.filter((part) => /^-?\d*\.?\d+[a-z%]*$/i.test(part));
+    // A viewport-sized spread is the matte outside the export frame, not a ring.
+    if (/v(w|h|min|max)$/.test(spread)) return false;
+    return parseFloat(blur) === 0 && [x, y, spread].some((length) => parseFloat(length) !== 0);
+  });
+}
+
+/**
+ * Every border or line a stylesheet draws on interface chrome.
+ *
+ * Intentional exception: the 2.5px coloured change bars in the code gutter
+ * (`.scope-nodes .cl .gut.add` and `.gut.mod`) are status markers, not chrome
+ * borders. The divider check stops at 1px, so they stay allowed.
+ */
+function lines(css: string): string[] {
+  const found: string[] = [];
+  const hairlines = new Set<string>();
+  const filled = new Set<string>();
+  for (const [, rawSelector, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = rawSelector.trim();
+    const selectors = selector.split(/,(?![^()]*\))/).map((part) => part.trim());
+    const focusOnly = selectors.every((part) => part.replace(/:not\([^()]*\)/g, "").includes(":focus-visible"));
+    for (const [, property, rawValue] of body.matchAll(/(?:^|;)\s*([a-z-]+)\s*:\s*([^;]+)/g)) {
+      const value = rawValue.replace("!important", "").trim();
+      const none = /^(0(px)?|none|transparent)$/.test(value);
+      const border = /^border(-[a-z]+)*$/.test(property) && !property.includes("radius");
+      const outline = /^outline(-width|-style)?$/.test(property);
+      const shadow = /^(-webkit-)?box-shadow$/.test(property);
+      // The selection box is drawn over the 3D viewport, not around a piece of interface.
+      const drawn =
+        (border && !none && selector !== ".sel-outline") ||
+        (outline && !none && !focusOnly) ||
+        (shadow && drawsLine(value));
+      if (drawn) found.push(`${selector} { ${property}: ${value} }`);
+
+      if (/^((min-)?(height|width)|block-size|inline-size|flex-basis)$/.test(property) && /^(0?\.\d+|1)px$/.test(value))
+        selectors.forEach((part) => hairlines.add(part));
+      if (/^background(-color|-image)?$/.test(property) && !none) selectors.forEach((part) => filled.add(part));
     }
-    expect(found).toEqual([]);
+  }
+  for (const selector of hairlines) if (filled.has(selector)) found.push(`${selector} is a filled 1px divider`);
+  return found;
+}
+
+describe("borderless chrome", () => {
+  it("draws no borders or lines in any stylesheet", () => {
+    expect(sheets.flatMap(([file, css]) => lines(css).map((line) => `${file}: ${line}`))).toEqual([]);
   });
 
-  it("draws no inset or ring shadows", () => {
-    for (const [file, css] of sheets) expect(css, file).not.toMatch(/box-shadow:[^;]*(inset|\s0 0 0 \d+px)/);
+  it.each([
+    ["a border", ".a { border: 1px solid #444; }"],
+    ["a resting outline", ".a { outline: 1px solid #444; }"],
+    ["an outline that is not limited to keyboard focus", ".a:focus-visible, .a:hover { outline: 1px solid #444; }"],
+    ["an inset shadow", ".a { box-shadow: inset 0 0 0 1px #444; }"],
+    ["an offset hairline shadow", ".a { box-shadow: 0 1px 0 #444; }"],
+    ["a ring shadow", ".a { box-shadow: 0 0 0 1px #444; }"],
+    ["a ring shadow with no space after the colon", ".a{box-shadow:0 0 0 1px #444}"],
+    ["a ring behind a soft shadow", ".a { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 0 1px #444; }"],
+    ["a filled 1px-high divider", ".a { height: 1px; background: #444; }"],
+    ["a filled 1px-wide divider split across rules", ".a { width: 1px; } .a { background-color: var(--ink-4); }"],
+    ["a divider inside a media query", "@media (min-width: 1px) { .a { height: 1px; background: #444; } }"],
+  ])("catches %s", (_, css) => {
+    expect(lines(css)).toHaveLength(1);
+  });
+
+  it.each([
+    ["a keyboard focus ring", ".a:focus-visible, .b:has(input:focus-visible) { outline: 2px solid var(--focus); }"],
+    ["a removed outline", ".a { outline: none; border: 0; }"],
+    ["a soft floating shadow", ".a { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4); }"],
+    ["the export frame matte", ".a { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45); }"],
+    ["the gutter change bars", ".gut { width: 2.5px; height: 100%; } .gut { background: var(--success); }"],
+  ])("allows %s", (_, css) => {
+    expect(lines(css)).toEqual([]);
   });
 });
