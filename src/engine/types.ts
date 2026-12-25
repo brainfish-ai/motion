@@ -208,6 +208,8 @@ export interface Environment {
   intensity: number;
   rotation: number;
   cyclorama_color?: string;
+  /** Built-in studio reflections and fill. `none` leaves only the scene's own lights. */
+  reflections?: "studio" | "none";
 }
 
 export interface SceneObject {

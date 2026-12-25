@@ -3,13 +3,14 @@
 import { loadSeed, type ProjectId } from "./seeds";
 import type { Seed } from "./types";
 
-export type Template = "empty" | "product" | "architecture" | "turntable";
+export type Template = "empty" | "product" | "architecture" | "turntable" | "storybook";
 
 export const TEMPLATE_LABELS: Record<Template, string> = {
   empty: "Empty Studio",
   product: "Product Cyclorama",
   architecture: "Architecture",
   turntable: "Turntable Rig",
+  storybook: "Storybook 2D to 3D",
 };
 
 export function sampleFor(template: Template, prompt: string): ProjectId {
@@ -22,6 +23,8 @@ export function sampleFor(template: Template, prompt: string): ProjectId {
       return "empty-studio";
     case "architecture":
       return "pavilion-courtyard";
+    case "storybook":
+      return "storybook-kingdom";
     case "turntable":
       return watch ? "chrono-studio-v2" : "rams-speaker-01";
     case "product":

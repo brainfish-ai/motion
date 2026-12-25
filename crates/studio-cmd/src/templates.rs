@@ -2,7 +2,7 @@
 
 use studio_db::seeds::{self, Seed};
 
-pub const TEMPLATES: [&str; 4] = ["empty", "product", "architecture", "turntable"];
+pub const TEMPLATES: [&str; 5] = ["empty", "product", "architecture", "turntable", "storybook"];
 
 fn sample_for(template: &str, prompt: &str) -> Option<&'static str> {
     let prompt = prompt.to_ascii_lowercase();
@@ -12,6 +12,7 @@ fn sample_for(template: &str, prompt: &str) -> Option<&'static str> {
     Some(match template {
         "empty" => "empty-studio",
         "architecture" => "pavilion-courtyard",
+        "storybook" => "storybook-kingdom",
         "turntable" if watch => "chrono-studio-v2",
         "turntable" => "rams-speaker-01",
         "product" if watch => "chrono-studio-v2",

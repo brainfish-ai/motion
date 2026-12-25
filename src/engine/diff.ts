@@ -139,6 +139,7 @@ function structural(out: SceneDiff, before: SceneDocument, after: SceneDocument)
   push(changes, "env.intensity", fmt.num(x.intensity), fmt.num(y.intensity));
   push(changes, "env.rotation", fmt.num(x.rotation), fmt.num(y.rotation));
   push(changes, "env.cyclorama", x.cyclorama_color ?? null, y.cyclorama_color ?? null);
+  push(changes, "env.reflections", x.reflections ?? null, y.reflections ?? null);
   push(changes, "camera.active", before.active_camera ?? null, after.active_camera ?? null);
   emit(out, changes);
 

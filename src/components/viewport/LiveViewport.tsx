@@ -141,7 +141,7 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
   };
 
   const selected = evaluated.objects.find((o) => o.id === snapshot.selection);
-  const box = selected && selected.visible && selected.kind !== "floor" ? outline(evaluated, view, selected) : null;
+  const box = measured && selected && selected.visible && selected.kind !== "floor" ? outline(evaluated, view, selected) : null;
 
   const press = useRef<{ x: number; y: number; moved: boolean; from: FreeCamera; panning: boolean } | null>(null);
   const local = (event: PointerEvent | WheelEvent) => {

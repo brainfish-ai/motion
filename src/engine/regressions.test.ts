@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { deriveGraph } from "../components/nodes/graph";
 import { screenOffset } from "../components/viewport/appearance";
 import { canDrag, dragTransform } from "../components/viewport/drag";
+import { usesLiveViewport } from "../viewport3d/compile";
 import { PreviewTransport } from "../transport/preview";
 import { fixedOnSample } from "./apply";
 import { edit, rejectedLine, Studio } from "./engine";
@@ -72,8 +73,9 @@ describe("viewport drag", () => {
 
 describe("viewport transform tools", () => {
   it("work on the lamp dial alone among the sample pictures", () => {
-    for (const id of PROJECT_IDS.filter((id) => id !== "empty-studio")) {
+    for (const id of PROJECT_IDS) {
       const doc = loadSeed(id)!.document;
+      if (usesLiveViewport(doc)) continue;
       const movable = doc.objects.filter((o) => canDrag(doc, o)).map((o) => o.id);
       expect(movable, id).toEqual(id === "architectural-desk-lamp" ? ["dimmer_dial"] : []);
     }

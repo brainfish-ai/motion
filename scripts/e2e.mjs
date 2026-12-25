@@ -88,14 +88,21 @@ const say = async (field, prompt) => {
 
 async function launcher() {
   await open(page);
-  check("launcher lists four recent projects", (await page.locator(".proj-card").count()) === 4);
+  check("launcher lists five recent projects", (await page.locator(".proj-card").count()) === 5);
   for (const [name, slug] of [
     ["Titanium Chronograph", "chrono-studio-v2"],
     ["Acoustic Speaker", "rams-speaker-01"],
     ["Concrete Pavilion", "pavilion-courtyard"],
+    ["The Lantern Court", "storybook-kingdom"],
   ]) {
     await click(button(`Open ${name}`));
     check(`opens ${name}`, (await text(".project-crumb .proj")) === slug);
+    if (slug === "storybook-kingdom") {
+      // Its first draw holds the main thread for several seconds under software GL.
+      const drawn = page.locator('[data-viewport="live"][data-settled="true"]');
+      const settled = await drawn.waitFor({ timeout: 90000 }).then(() => true, () => false);
+      check(`${name} draws in the live viewport`, settled);
+    }
     await click(button("All projects"));
   }
   await click(button("Open Desk Lamp"));

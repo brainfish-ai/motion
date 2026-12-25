@@ -362,6 +362,12 @@ fn structural(out: &mut SceneDiff, before: &SceneStore, after: &SceneStore) {
     );
     push(
         &mut changes,
+        "env.reflections".into(),
+        x.reflections.map(|r| format!("{r:?}").to_lowercase()),
+        y.reflections.map(|r| format!("{r:?}").to_lowercase()),
+    );
+    push(
+        &mut changes,
         "camera.active".into(),
         a.active_camera.clone(),
         b.active_camera.clone(),

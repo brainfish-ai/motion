@@ -13,6 +13,10 @@ import pavilionScript from "../../crates/studio-db/seeds/pavilion/pavilion.scene
 import pavilion from "../../crates/studio-db/seeds/pavilion/project.json";
 import speaker from "../../crates/studio-db/seeds/speaker/project.json";
 import speakerScript from "../../crates/studio-db/seeds/speaker/speaker.scene.ts?raw";
+import storybook from "../../crates/studio-db/seeds/storybook/project.json";
+import storybookLanterns from "../../crates/studio-db/seeds/storybook/storybook.lanterns.ts?raw";
+import storybookPalette from "../../crates/studio-db/seeds/storybook/storybook.palette.ts?raw";
+import storybookScript from "../../crates/studio-db/seeds/storybook/storybook.scene.ts?raw";
 import type { Seed } from "./types";
 
 export const PROJECT_IDS = [
@@ -20,6 +24,7 @@ export const PROJECT_IDS = [
   "chrono-studio-v2",
   "rams-speaker-01",
   "pavilion-courtyard",
+  "storybook-kingdom",
   "empty-studio",
 ] as const;
 
@@ -38,6 +43,14 @@ const SEEDS: Record<ProjectId, { file: unknown; scripts: Record<string, string> 
   "chrono-studio-v2": { file: chrono, scripts: { "chrono.scene.ts": chronoScript } },
   "rams-speaker-01": { file: speaker, scripts: { "speaker.scene.ts": speakerScript } },
   "pavilion-courtyard": { file: pavilion, scripts: { "pavilion.scene.ts": pavilionScript } },
+  "storybook-kingdom": {
+    file: storybook,
+    scripts: {
+      "storybook.scene.ts": storybookScript,
+      "storybook.palette.ts": storybookPalette,
+      "storybook.lanterns.ts": storybookLanterns,
+    },
+  },
   "empty-studio": { file: empty, scripts: { "empty.scene.ts": emptyScript } },
 };
 

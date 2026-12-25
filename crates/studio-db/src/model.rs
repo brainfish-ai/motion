@@ -702,6 +702,17 @@ pub struct Environment {
     pub rotation: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cyclorama_color: Option<String>,
+    /// Built-in studio reflections and fill; `studio` when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reflections: Option<Reflections>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Reflections {
+    Studio,
+    /// Only the scene's own lights, for night interiors and dusk.
+    None,
 }
 
 impl Default for Environment {
@@ -711,6 +722,7 @@ impl Default for Environment {
             intensity: 1.0,
             rotation: 0.0,
             cyclorama_color: None,
+            reflections: None,
         }
     }
 }

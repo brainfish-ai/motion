@@ -506,7 +506,7 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     materials,
     nodes,
     camera,
-    environment: { background: { solid: clay ? "#2c2e33" : backdrop }, reflections: "studio" },
+    environment: { background: { solid: clay ? "#2c2e33" : backdrop }, reflections: environment?.reflections ?? "studio" },
     lighting: { lights, shadows: { softness: 1.25, strength: 1 } },
     post,
     timeline,
