@@ -208,7 +208,7 @@ describe("routing", () => {
 
   it("adds skill and review caps to v9 configs without replacing the user's choices", () => {
     const shipped = defaultRouting();
-    expect(shipped.version).toBe(10);
+    expect(shipped.version).toBe(11);
     const old = structuredClone(shipped);
     old.version = 9;
     delete (old as Partial<typeof old>).skills;
@@ -224,7 +224,7 @@ describe("routing", () => {
     old.roles.svg_gen.model = "my/own-svg-model";
 
     const migrated = restore(old);
-    expect(migrated.version).toBe(10);
+    expect(migrated.version).toBe(11);
     expect(migrated.skills).toEqual(shipped.skills);
     expect(migrated.render_preview.review_frames).toBe(shipped.render_preview.review_frames);
     expect(migrated.render_preview.inspect_min_spread).toBe(shipped.render_preview.inspect_min_spread);
@@ -235,5 +235,29 @@ describe("routing", () => {
     const custom = { ...old, version: 10, skills: { max_loaded_per_turn: 2 } };
     expect(restore(custom).skills).toEqual({ ...shipped.skills, max_loaded_per_turn: 2 });
     expect(validate({ ...shipped, skills: { ...shipped.skills, max_skill_bytes: 0 } })).toMatch(/skills cap/);
+  });
+
+  const arrow = ["quiverai/arrow-2.5", "quiverai/arrow-2.5-telos"];
+  const savedWithoutTemperature = (version: number, models: string[]) => ({
+    ...defaultRouting(),
+    version,
+    models_without_temperature: models,
+  });
+
+  it.each([4, 5, 6, 7, 8, 9, 10])("adds the shipped temperature exclusions once to a version %i routing", (version) => {
+    const own = ["my/custom", arrow[0], "claude-opus-5-6"];
+    const shipped = defaultRouting().models_without_temperature;
+
+    const migrated = restore(savedWithoutTemperature(version, own));
+
+    expect(migrated.version).toBe(11);
+    expect(migrated.models_without_temperature).toEqual([...own, ...shipped.filter((m) => !own.includes(m))]);
+    expect(migrated.models_without_temperature).toEqual(expect.arrayContaining(arrow));
+  });
+
+  it("keeps an edited temperature list on a version 11 routing", () => {
+    const restored = restore(savedWithoutTemperature(11, ["my/custom", arrow[0]]));
+    expect(restored.version).toBe(11);
+    expect(restored.models_without_temperature).toEqual(["my/custom", arrow[0]]);
   });
 });

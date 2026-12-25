@@ -567,7 +567,7 @@ async fn a_spent_session_budget_stops_before_any_request() {
 #[test]
 fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     let shipped = Routing::default();
-    assert_eq!(shipped.version, 10);
+    assert_eq!(shipped.version, 11);
     let v3 = |mutate: &dyn Fn(&mut Value)| {
         let mut old = serde_json::to_value(&shipped).unwrap();
         old["version"] = 3.into();
@@ -602,7 +602,7 @@ fn a_version_three_routing_gains_gateway_chat_without_losing_choices() {
     };
 
     let migrated = v3(&|_| {});
-    assert_eq!(migrated.version, 10);
+    assert_eq!(migrated.version, 11);
     assert_eq!(migrated.budgets, shipped.budgets);
     for role in [Role::Planner, Role::FastCoder, Role::VisionReviewer] {
         assert_eq!(migrated.roles[&role], shipped.roles[&role], "{role:?}");
@@ -877,7 +877,7 @@ fn a_version_nine_routing_gains_skill_caps_and_keeps_its_choices() {
     let migrated = serde_json::from_value::<Routing>(old.clone())
         .unwrap()
         .migrate();
-    assert_eq!(migrated.version, 10);
+    assert_eq!(migrated.version, 11);
     assert_eq!(migrated.skills, shipped.skills);
     assert_eq!(
         migrated.render_preview.review_frames,

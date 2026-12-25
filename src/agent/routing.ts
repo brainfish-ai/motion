@@ -510,8 +510,15 @@ export function migrate(saved: Routing): Routing {
   if (saved.version < 7) addHarnessOptions(next, current);
   if (saved.version < 8) addProviderModes(next, current);
   if (saved.version < 9) addSvgGeneration(next, current);
+  if (saved.version < 11) addTemperatureExclusions(next, current);
   next.version = current.version;
   return next;
+}
+
+/** Version 11: shipped models that reject `temperature`, added after the user's own. */
+function addTemperatureExclusions(next: Routing, current: Routing) {
+  const mine = next.models_without_temperature ?? [];
+  next.models_without_temperature = [...mine, ...current.models_without_temperature.filter((m) => !mine.includes(m))];
 }
 
 /** Version 9: native SVG generation role and catalog models on shipped endpoints. */
@@ -585,9 +592,6 @@ function addSceneAuthoring(next: Routing, current: Routing) {
   }
   next.pricing = { ...current.pricing, ...next.pricing };
   next.model_labels = { ...current.model_labels, ...next.model_labels };
-  next.models_without_temperature = [
-    ...new Set([...(next.models_without_temperature ?? []), ...current.models_without_temperature]),
-  ];
   for (const [role, old] of Object.entries(defaults.superseded_roles) as [Role, SupersededRole][]) {
     const saved = next.roles[role];
     if (!saved) continue;

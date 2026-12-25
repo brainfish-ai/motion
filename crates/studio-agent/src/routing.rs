@@ -906,8 +906,20 @@ impl Routing {
         if self.version < 9 {
             self.add_svg_generation(&defaults);
         }
+        if self.version < 11 {
+            self.add_temperature_exclusions(&defaults);
+        }
         self.version = defaults.version;
         self
+    }
+
+    /// Version 11: shipped models that reject `temperature`, added after the user's own.
+    fn add_temperature_exclusions(&mut self, defaults: &Self) {
+        for model in &defaults.models_without_temperature {
+            if !self.models_without_temperature.contains(model) {
+                self.models_without_temperature.push(model.clone());
+            }
+        }
     }
 
     /// Version 9: native SVG generation role and catalog models on shipped endpoints.
@@ -1013,11 +1025,6 @@ impl Routing {
             self.model_labels
                 .entry(model.clone())
                 .or_insert_with(|| label.clone());
-        }
-        for model in &defaults.models_without_temperature {
-            if !self.models_without_temperature.contains(model) {
-                self.models_without_temperature.push(model.clone());
-            }
         }
         for (role, old) in superseded_roles() {
             let local = self
@@ -1280,5 +1287,47 @@ mod tests {
             super::role_for("create a 5 second ad for coke"),
             super::Role::Planner
         );
+    }
+
+    const ARROW: [&str; 2] = ["quiverai/arrow-2.5", "quiverai/arrow-2.5-telos"];
+
+    fn saved(version: u32, without_temperature: &[&str]) -> super::Routing {
+        super::Routing {
+            version,
+            models_without_temperature: without_temperature.iter().map(|m| m.to_string()).collect(),
+            ..super::Routing::default()
+        }
+    }
+
+    #[test]
+    fn older_routings_gain_the_shipped_temperature_exclusions_once() {
+        let shipped = super::Routing::default();
+        let own = ["my/custom", ARROW[0], "claude-opus-5-6"];
+        let mut expected: Vec<String> = own.map(String::from).to_vec();
+        expected.extend(
+            shipped
+                .models_without_temperature
+                .iter()
+                .filter(|m| !own.contains(&m.as_str()))
+                .cloned(),
+        );
+
+        for version in 4..=10 {
+            let migrated = saved(version, &own).migrate();
+            assert_eq!(migrated.version, 11, "from version {version}");
+            assert_eq!(
+                migrated.models_without_temperature, expected,
+                "from version {version}"
+            );
+            for model in ARROW {
+                assert_eq!(migrated.temperature(model, 0.3), None, "{model}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_version_eleven_routing_keeps_an_edited_temperature_list() {
+        let current = saved(11, &["my/custom", ARROW[0]]);
+        assert_eq!(current.clone().migrate(), current);
     }
 }
