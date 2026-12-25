@@ -156,6 +156,7 @@ fn build_audio_filter(duration_sec: f64, audio: &AudioOptions) -> String {
     let mut parts = vec![
         format!("atrim=0:{dur:.3}"),
         "asetpts=PTS-STARTPTS".to_string(),
+        format!("apad=whole_dur={dur:.3}"),
     ];
     if (audio.volume - 1.0).abs() > 1e-3 {
         parts.push(format!("volume={:.3}", audio.volume));
@@ -189,6 +190,7 @@ fn ffmpeg_args(
     if let Some(audio) = audio {
         args.push("-i".into());
         args.push(audio.path.as_os_str().into());
+        args.extend(["-map", "0:v:0", "-map", "1:a:0"].iter().map(Into::into));
     }
     args.extend(
         [
@@ -220,7 +222,8 @@ fn ffmpeg_args(
                 "2".to_string(),
                 "-ar".to_string(),
                 "48000".to_string(),
-                "-shortest".to_string(),
+                "-t".to_string(),
+                format!("{duration_sec:.3}"),
             ]
             .into_iter()
             .map(Into::into),
@@ -360,13 +363,192 @@ mod tests {
         assert!(with_audio.contains(&"2".to_string()));
         assert!(with_audio.contains(&"-ar".to_string()));
         assert!(with_audio.contains(&"48000".to_string()));
-        assert!(with_audio.contains(&"-shortest".to_string()));
+        assert!(!with_audio.contains(&"-shortest".to_string()));
+        assert!(with_audio.windows(2).any(|w| w == ["-map", "0:v:0"]));
+        assert!(with_audio.windows(2).any(|w| w == ["-map", "1:a:0"]));
+        assert!(with_audio.windows(2).any(|w| w == ["-t", "10.000"]));
         let af_idx = with_audio.iter().position(|a| a == "-af").unwrap();
         let af = &with_audio[af_idx + 1];
         assert!(af.contains("atrim=0:10.000"), "{af}");
+        assert!(af.contains("apad=whole_dur=10.000"), "{af}");
         assert!(af.contains("volume=0.850"), "{af}");
         assert!(af.contains("afade=t=in:st=0:d=0.500"), "{af}");
         assert!(af.contains("afade=t=out:st=8.500:d=1.500"), "{af}");
+    }
+
+    #[test]
+    fn shorter_audio_pads_and_keeps_all_frames_and_maps_video_stream() {
+        if Command::new("ffmpeg").arg("-version").output().is_err()
+            || Command::new("ffprobe").arg("-version").output().is_err()
+        {
+            return;
+        }
+        let dir = scratch("shortaudio");
+        let frames = dir.join("frames");
+        std::fs::create_dir_all(&frames).unwrap();
+        // 4s render at 24 fps = 96 frames (solid green 16x16 PNGs generated via ffmpeg).
+        let created = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=0x1d5cff:s=16x16:r=24:d=4",
+                "-frames:v",
+                "96",
+                "-start_number",
+                "0",
+            ])
+            .arg(frames.join("frame_%05d.png"))
+            .status()
+            .unwrap();
+        assert!(created.success());
+
+        // 1s WAV audio track (shorter than the 4s video render).
+        let wav = dir.join("short.wav");
+        let wav_gen = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=1",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+            ])
+            .arg(&wav)
+            .status()
+            .unwrap();
+        assert!(wav_gen.success());
+
+        let out = dir.join("padded.mp4");
+        let audio = AudioOptions {
+            path: wav,
+            fade_in_sec: 0.2,
+            fade_out_sec: 0.5,
+            volume: 1.0,
+            beat_markers_sec: vec![],
+        };
+        mux_mp4_with_audio(&frames, 24, &out, Some(&audio)).unwrap();
+
+        let nb_frames = Command::new("ffprobe")
+            .args([
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-count_frames",
+                "-show_entries",
+                "stream=nb_read_frames",
+                "-of",
+                "csv=p=0",
+            ])
+            .arg(&out)
+            .output()
+            .unwrap();
+        let count: u32 = String::from_utf8_lossy(&nb_frames.stdout)
+            .trim()
+            .parse()
+            .unwrap();
+        assert_eq!(count, 96, "expected all 96 frames to be preserved");
+
+        // Audio container with a video stream must NOT replace rendered video.
+        let m4a_with_video = dir.join("trojan.m4a");
+        let trojan = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=0xff0000:s=16x16:r=24:d=1",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=220:duration=1",
+                "-c:v",
+                "libx264",
+                "-c:a",
+                "aac",
+                "-f",
+                "mp4",
+            ])
+            .arg(&m4a_with_video)
+            .status()
+            .unwrap();
+        assert!(trojan.success());
+
+        let out_mapped = dir.join("mapped.mp4");
+        let mapped_audio = AudioOptions {
+            path: m4a_with_video,
+            fade_in_sec: 0.0,
+            fade_out_sec: 0.2,
+            volume: 1.0,
+            beat_markers_sec: vec![],
+        };
+        mux_mp4_with_audio(&frames, 24, &out_mapped, Some(&mapped_audio)).unwrap();
+        // Verify first frame's RGB color is close to rendered blue (#1d5cff), not red (#ff0000).
+        let raw_px = Command::new("ffmpeg")
+            .args(["-loglevel", "error", "-i"])
+            .arg(&out_mapped)
+            .args([
+                "-frames:v",
+                "1",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "pipe:1",
+            ])
+            .output()
+            .unwrap();
+        assert!(raw_px.status.success());
+        let (r, b) = (raw_px.stdout[0], raw_px.stdout[2]);
+        assert!(b > r, "expected rendered blue frame, got r={r} b={b}");
+
+        // Input with no audio stream must fail cleanly.
+        let silent_m4a = dir.join("no_audio.m4a");
+        let no_audio = Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=0x00ff00:s=16x16:r=24:d=1",
+                "-c:v",
+                "libx264",
+                "-f",
+                "mp4",
+            ])
+            .arg(&silent_m4a)
+            .status()
+            .unwrap();
+        assert!(no_audio.success());
+        let err = mux_mp4_with_audio(
+            &frames,
+            24,
+            &dir.join("should_fail.mp4"),
+            Some(&AudioOptions {
+                path: silent_m4a,
+                fade_in_sec: 0.0,
+                fade_out_sec: 0.0,
+                volume: 1.0,
+                beat_markers_sec: vec![],
+            }),
+        )
+        .unwrap_err();
+        assert!(err.contains("ffmpeg could not encode H.264"), "{err}");
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

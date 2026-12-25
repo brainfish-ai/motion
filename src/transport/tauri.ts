@@ -128,14 +128,16 @@ export class TauriTransport implements Transport {
     audio?: ExportAudioOptions,
   ) {
     return invoke<string>("export_video", {
-      job,
-      fps,
-      format,
-      name,
-      video: video && (await blobUrl(video)),
-      audioPath: audio?.audioPath ?? null,
-      fadeOutSec: audio?.fadeOutSec ?? null,
-      beatMarkers: audio?.beatMarkers ?? null,
+      request: {
+        job,
+        fps,
+        format,
+        name,
+        video: video && (await blobUrl(video)),
+        audioPath: audio?.audioPath ?? null,
+        fadeOutSec: audio?.fadeOutSec ?? null,
+        beatMarkers: audio?.beatMarkers ?? null,
+      },
     });
   }
 

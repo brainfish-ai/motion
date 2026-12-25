@@ -594,20 +594,33 @@ pub async fn pick_audio_file(app: AppHandle) -> Result<Option<String>> {
     Ok(picked.map(|p| p.to_string()))
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportVideoRequest {
+    pub job: String,
+    pub fps: u32,
+    pub format: String,
+    pub name: String,
+    pub video: Option<String>,
+    pub audio_path: Option<String>,
+    pub fade_out_sec: Option<f64>,
+    pub beat_markers: Option<Vec<f64>>,
+}
+
 /// Writes `webm` bytes as they are, or encodes the staged frames as H.264 MP4
 /// with an optional stereo AAC audio track and validated beat markers.
 #[tauri::command]
-pub async fn export_video(
-    app: AppHandle,
-    job: String,
-    fps: u32,
-    format: String,
-    name: String,
-    video: Option<String>,
-    audio_path: Option<String>,
-    fade_out_sec: Option<f64>,
-    beat_markers: Option<Vec<f64>>,
-) -> Result<String> {
+pub async fn export_video(app: AppHandle, request: ExportVideoRequest) -> Result<String> {
+    let ExportVideoRequest {
+        job,
+        fps,
+        format,
+        name,
+        video,
+        audio_path,
+        fade_out_sec,
+        beat_markers,
+    } = request;
     let frames = export::job_dir(&export_cache(&app)?, &job)?;
     let dir = downloads(&app)?;
     let slug = studio_cmd::templates::slug(&name);
