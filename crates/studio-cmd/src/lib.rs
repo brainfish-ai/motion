@@ -7,6 +7,7 @@ pub mod diff;
 pub mod engine;
 pub mod format;
 mod modifiers;
+pub mod overlays;
 mod scene;
 pub mod script;
 pub mod templates;

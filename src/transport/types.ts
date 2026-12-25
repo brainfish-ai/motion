@@ -11,6 +11,12 @@ export interface McpInfo {
 
 export type ExportFormat = "ts" | "glb" | "usd" | "mp4";
 
+export interface ExportAudioOptions {
+  audioPath?: string | null;
+  fadeOutSec?: number;
+  beatMarkers?: number[];
+}
+
 export interface Transport {
   kind: "preview" | "tauri";
   openSample(id: string): Promise<Snapshot>;
@@ -47,6 +53,14 @@ export interface Transport {
   /** Stages a PNG frame for an MP4 export. */
   exportVideoFrame(job: string, index: number, image: string): Promise<void>;
   /** Writes the recorded WebM, or with no recording encodes the staged frames to MP4. */
-  exportVideo(job: string, fps: number, format: "webm" | "mp4", name: string, video: Blob | null): Promise<string>;
+  exportVideo(
+    job: string,
+    fps: number,
+    format: "webm" | "mp4",
+    name: string,
+    video: Blob | null,
+    audio?: ExportAudioOptions,
+  ): Promise<string>;
+  pickAudioFile?(): Promise<string | null>;
   onSceneChanged(listener: (snapshot: Snapshot) => void): () => void;
 }

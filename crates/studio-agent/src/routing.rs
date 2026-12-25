@@ -182,6 +182,7 @@ pub enum Role {
     FastCoder,
     VisionReviewer,
     AssetGen,
+    SvgGen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -271,9 +272,173 @@ pub struct LedgerConfig {
     pub constraint_markers: Vec<String>,
 }
 
+/// Vectorization limits and defaults for converting PNG plates into SVG.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VectorizeConfig {
+    pub max_colors_limit: usize,
+    pub default_colors: usize,
+    pub default_filter_speckle: usize,
+    pub default_curve_precision: f64,
+    pub max_source_bytes: usize,
+    pub max_dimension: u32,
+    pub max_png_metadata_bytes: u64,
+    pub max_decode_alloc_bytes: u64,
+    pub default_stroke_color: String,
+    pub default_stroke_width: f64,
+    pub min_stroke_width: f64,
+    pub max_stroke_width: f64,
+}
+
+/// Native SVG generation and editing limits. All caps live in `routing.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SvgGenConfig {
+    pub max_output_bytes: usize,
+    pub max_prompt_chars: usize,
+    pub max_edit_svg_bytes: usize,
+}
+
+/// Asset generation and batching limits. All caps live in `routing.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AssetsConfig {
+    pub max_per_turn: usize,
+    pub max_batch_size: usize,
+    pub max_refs: usize,
+    pub max_prompt_chars: usize,
+    pub max_ref_bytes: usize,
+    pub default_size: u32,
+    pub min_edge: u32,
+    pub max_edge: u32,
+    pub output_format: String,
+    pub vectorize: VectorizeConfig,
+    pub svg_gen: SvgGenConfig,
+}
+
+impl Default for VectorizeConfig {
+    fn default() -> Self {
+        AssetsConfig::default().vectorize
+    }
+}
+
+impl Default for SvgGenConfig {
+    fn default() -> Self {
+        AssetsConfig::default().svg_gen
+    }
+}
+
+impl Default for AssetsConfig {
+    fn default() -> Self {
+        serde_json::from_value(shipped("assets")).expect("default asset limits parse")
+    }
+}
+
+/// A saved assets section may set only some values. The rest stay as shipped.
+fn saved_assets<'de, D: Deserializer<'de>>(deserializer: D) -> Result<AssetsConfig, D::Error> {
+    let mut merged = shipped("assets");
+    overlay(&mut merged, Value::deserialize(deserializer)?);
+    serde_json::from_value(merged).map_err(serde::de::Error::custom)
+}
+
+impl AssetsConfig {
+    fn validate(&self) -> Result<(), String> {
+        let v = &self.vectorize;
+        let checks = [
+            (
+                (1..=100).contains(&self.max_per_turn),
+                "assets.max_per_turn must be between 1 and 100",
+            ),
+            (
+                (1..=64).contains(&self.max_batch_size),
+                "assets.max_batch_size must be between 1 and 64",
+            ),
+            (
+                self.max_refs <= 32,
+                "assets.max_refs must be between 0 and 32",
+            ),
+            (
+                (100..=16_000).contains(&self.max_prompt_chars),
+                "assets.max_prompt_chars must be between 100 and 16000",
+            ),
+            (
+                (65_536..=52_428_800).contains(&self.max_ref_bytes),
+                "assets.max_ref_bytes must be between 64 KB and 50 MB",
+            ),
+            (
+                self.min_edge >= 16 && self.max_edge >= self.min_edge && self.max_edge <= 8192,
+                "assets edge limits must run from at least 16 up to 8192",
+            ),
+            (
+                self.default_size >= self.min_edge && self.default_size <= self.max_edge,
+                "assets.default_size must be within its edge limits",
+            ),
+            (
+                matches!(self.output_format.as_str(), "png" | "jpeg" | "webp"),
+                "assets.output_format must be png, jpeg, or webp",
+            ),
+            (
+                (2..=256).contains(&v.max_colors_limit)
+                    && (2..=v.max_colors_limit).contains(&v.default_colors),
+                "assets.vectorize color limits must be between 2 and 256",
+            ),
+            (
+                v.default_filter_speckle <= 64,
+                "assets.vectorize.default_filter_speckle must be 0 to 64",
+            ),
+            (
+                v.default_curve_precision.is_finite()
+                    && (0.05..=1.0).contains(&v.default_curve_precision),
+                "assets.vectorize.default_curve_precision must be between 0.05 and 1.0",
+            ),
+            (
+                (65_536..=104_857_600).contains(&v.max_source_bytes),
+                "assets.vectorize.max_source_bytes must be between 64 KB and 100 MB",
+            ),
+            (
+                (64..=8192).contains(&v.max_dimension),
+                "assets.vectorize.max_dimension must be between 64 and 8192",
+            ),
+            (
+                (1_024..=10_485_760).contains(&v.max_png_metadata_bytes),
+                "assets.vectorize.max_png_metadata_bytes must be between 1 KB and 10 MB",
+            ),
+            (
+                (1_048_576..=1_073_741_824).contains(&v.max_decode_alloc_bytes),
+                "assets.vectorize.max_decode_alloc_bytes must be between 1 MB and 1 GB",
+            ),
+            (
+                v.min_stroke_width.is_finite()
+                    && v.max_stroke_width.is_finite()
+                    && v.min_stroke_width >= 0.05
+                    && v.max_stroke_width >= v.min_stroke_width
+                    && v.max_stroke_width <= 128.0
+                    && v.default_stroke_width.is_finite()
+                    && (v.min_stroke_width..=v.max_stroke_width).contains(&v.default_stroke_width),
+                "assets.vectorize stroke width limits must be valid (0.05..=128) and contain default_stroke_width",
+            ),
+            (
+                (1_024..=10_485_760).contains(&self.svg_gen.max_output_bytes),
+                "assets.svg_gen.max_output_bytes must be between 1 KB and 10 MB",
+            ),
+            (
+                (100..=32_000).contains(&self.svg_gen.max_prompt_chars),
+                "assets.svg_gen.max_prompt_chars must be between 100 and 32000",
+            ),
+            (
+                (1_024..=5_242_880).contains(&self.svg_gen.max_edit_svg_bytes),
+                "assets.svg_gen.max_edit_svg_bytes must be between 1 KB and 5 MB",
+            ),
+        ];
+        match checks.iter().find(|(ok, _)| !ok) {
+            Some((_, problem)) => Err(problem.to_string()),
+            None => Ok(()),
+        }
+    }
+}
+
 /// Limits of the agent loop and of what it sends.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Harness {
+    pub max_steps: u32,
+    pub max_turn_commands: usize,
     pub history_turns: u32,
     /// Share of a model's context window the prompt may fill.
     pub compaction_ratio: f64,
@@ -383,6 +548,14 @@ impl Harness {
     fn validate(&self) -> Result<(), String> {
         let guard = &self.loop_guard;
         let checks = [
+            (
+                (1..=40).contains(&self.max_steps),
+                "max_steps must be between 1 and 40",
+            ),
+            (
+                (1..=2000).contains(&self.max_turn_commands),
+                "max_turn_commands must be between 1 and 2000",
+            ),
             (self.history_turns >= 1, "history_turns must be at least 1"),
             (
                 self.compaction_ratio > 0.0 && self.compaction_ratio <= 1.0,
@@ -481,6 +654,8 @@ pub struct Routing {
     pub image_aspect_ratios: Vec<String>,
     pub roles: BTreeMap<Role, RoleConfig>,
     pub budgets: Budgets,
+    #[serde(default, deserialize_with = "saved_assets")]
+    pub assets: AssetsConfig,
     #[serde(default, deserialize_with = "saved_preview")]
     pub render_preview: RenderPreview,
     #[serde(default, deserialize_with = "saved_harness")]
@@ -585,7 +760,9 @@ impl Routing {
         let mapped = provider.role_models.get(&role);
         let models: Vec<&String> = match mapped {
             Some(mapped) => mapped.models.iter().collect(),
-            None if role != Role::AssetGen => provider.models.first().into_iter().collect(),
+            None if !matches!(role, Role::AssetGen | Role::SvgGen) => {
+                provider.models.first().into_iter().collect()
+            }
             None => Vec::new(),
         };
         config.provider.clone_from(&provider.id);
@@ -649,8 +826,46 @@ impl Routing {
         if self.version < 8 {
             self.add_provider_modes(&defaults);
         }
+        if self.version < 9 {
+            self.add_svg_generation(&defaults);
+        }
         self.version = defaults.version;
         self
+    }
+
+    /// Version 9: native SVG generation role and catalog models on shipped endpoints.
+    fn add_svg_generation(&mut self, defaults: &Self) {
+        for (model, price) in &defaults.pricing {
+            self.pricing.entry(model.clone()).or_insert(*price);
+        }
+        for (model, label) in &defaults.model_labels {
+            self.model_labels
+                .entry(model.clone())
+                .or_insert_with(|| label.clone());
+        }
+        for provider in &defaults.providers {
+            if let Some(saved) = self
+                .providers
+                .iter_mut()
+                .find(|p| p.id == provider.id && p.base_url == provider.base_url)
+                && let Some(mapping) = provider.role_models.get(&Role::SvgGen)
+            {
+                for model in &mapping.models {
+                    if !saved.models.contains(model) {
+                        saved.models.push(model.clone());
+                    }
+                }
+                saved
+                    .role_models
+                    .entry(Role::SvgGen)
+                    .or_insert_with(|| mapping.clone());
+            }
+        }
+        if let Some(default) = defaults.roles.get(&Role::SvgGen) {
+            self.roles
+                .entry(Role::SvgGen)
+                .or_insert_with(|| default.clone());
+        }
     }
 
     fn add_asset_generation(&mut self, defaults: &Self) {
@@ -968,6 +1183,7 @@ impl Routing {
                 ));
             }
         }
+        self.assets.validate()?;
         self.render_preview.validate()?;
         self.harness.validate()
     }

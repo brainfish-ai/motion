@@ -1,21 +1,32 @@
 //! How a model expresses scene edits and image requests in each tool mode.
 
-use crate::assets::AssetRequest;
+use crate::assets::{AssetBatchRequest, AssetRequest};
 use crate::provider::{ChatResponse, ToolSpec};
-use crate::routing::{RenderPreview, ToolMode};
+use crate::routing::{AssetsConfig, RenderPreview, ToolMode, VectorizeConfig};
+use crate::svg_gen::SvgGenRequest;
+use crate::vectorize::{VectorizePreset, VectorizeRequest};
 use serde_json::{Value, json};
 use studio_cmd::{AssetKind, Command};
 
 pub const TOOL_NAME: &str = "apply_scene_ops";
 pub const ASSET_TOOL_NAME: &str = "generate_asset";
+pub const ASSET_BATCH_TOOL_NAME: &str = "generate_asset_batch";
+pub const SVG_GEN_TOOL_NAME: &str = "generate_svg";
+pub const VECTORIZE_TOOL_NAME: &str = "vectorize_asset";
 pub const INSPECT_TOOL_NAME: &str = "inspect_scene";
 pub const READ_NOTES_TOOL_NAME: &str = "read_notes";
 pub const WRITE_NOTES_TOOL_NAME: &str = "write_notes";
 pub const PREVIEW_TOOL_NAME: &str = "render_preview";
+/// Embedded 48s kinetic 2D launch-promo storyboard guide.
+pub const PROMO_2D_GUIDE: &str = include_str!("../defaults/promo_2d_guide.md");
 /// Edits one tool call may carry.
 pub const MAX_OPS: usize = 64;
 const ASSET_OPEN: &str = "<motion_asset>";
 const ASSET_CLOSE: &str = "</motion_asset>";
+const SVG_GEN_OPEN: &str = "<motion_svg>";
+const SVG_GEN_CLOSE: &str = "</motion_svg>";
+const VECTORIZE_OPEN: &str = "<motion_vectorize>";
+const VECTORIZE_CLOSE: &str = "</motion_vectorize>";
 const INSPECT_OPEN: &str = "<motion_inspect>";
 const INSPECT_CLOSE: &str = "</motion_inspect>";
 const NOTES_OPEN: &str = "<motion_notes>";
@@ -168,9 +179,9 @@ pub fn tool_spec() -> ToolSpec {
     }
 }
 
-pub fn asset_tool_spec() -> ToolSpec {
+pub fn asset_tool_spec_for(limits: &AssetsConfig) -> ToolSpec {
     let text = json!({"type": "string"});
-    let size = json!({"type": "integer", "minimum": 64, "maximum": 4096});
+    let size = json!({"type": "integer", "minimum": limits.min_edge, "maximum": limits.max_edge});
     ToolSpec {
         name: ASSET_TOOL_NAME.into(),
         description: "Create an image asset such as a tileable texture, PBR map, 360 degree sky, \
@@ -188,10 +199,151 @@ pub fn asset_tool_spec() -> ToolSpec {
                 "name": {"type": "string", "description": "Short file name"},
                 "width": size, "height": size,
                 "seed": {"type": "integer", "minimum": 0},
-                "refs": {"type": "array", "items": text, "description": "Existing assets/ paths to use as references"},
+                "refs": {
+                    "type": "array",
+                    "maxItems": limits.max_refs,
+                    "items": text,
+                    "description": "Existing assets/ paths to use as references",
+                },
             }
         }),
     }
+}
+
+pub fn asset_tool_spec() -> ToolSpec {
+    asset_tool_spec_for(&AssetsConfig::default())
+}
+
+pub fn asset_batch_tool_spec(limits: &AssetsConfig) -> ToolSpec {
+    let text = json!({"type": "string"});
+    let size = json!({"type": "integer", "minimum": limits.min_edge, "maximum": limits.max_edge});
+    let item = json!({
+        "type": "object",
+        "required": ["kind", "prompt"],
+        "properties": {
+            "kind": {"type": "string", "enum": AssetKind::ALL.map(AssetKind::id)},
+            "prompt": {"type": "string"},
+            "name": {"type": "string"},
+            "width": size,
+            "height": size,
+            "seed": {"type": "integer", "minimum": 0},
+            "refs": {"type": "array", "maxItems": limits.max_refs, "items": text},
+        }
+    });
+    ToolSpec {
+        name: ASSET_BATCH_TOOL_NAME.into(),
+        description: "Generate a style-consistent batch of image plates. Optionally generate \
+                      `style_seed` first (or pass an existing `seed_ref` under assets/) so that \
+                      path is automatically prepended to every item's `refs` for cohesive art \
+                      direction."
+            .into(),
+        schema: json!({
+            "type": "object",
+            "required": ["items"],
+            "properties": {
+                "style_seed": item,
+                "seed_ref": {"type": "string", "description": "Existing assets/ path to prepend to every item's refs"},
+                "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": limits.max_batch_size,
+                    "items": item,
+                },
+            }
+        }),
+    }
+}
+
+pub fn svg_gen_tool_spec(cfg: &AssetsConfig) -> ToolSpec {
+    ToolSpec {
+        name: SVG_GEN_TOOL_NAME.into(),
+        description: "Generate, edit, or vectorize a sanitized SVG asset saved under assets/. \
+                      Supports text-to-SVG, SVG editing when `source` is an assets/*.svg file, \
+                      and image-to-SVG vectorization when `source` is a raster image under assets/. \
+                      Uses the configured `svg_gen` model chain and automatically falls back to \
+                      local vtracer for raster inputs when no gateway key is configured or `prefer_local` is true."
+            .into(),
+        schema: json!({
+            "type": "object",
+            "required": ["prompt"],
+            "properties": {
+                "prompt": {"type": "string", "maxLength": cfg.svg_gen.max_prompt_chars},
+                "name": {"type": "string", "description": "Optional output slug"},
+                "source": {"type": "string", "description": "Optional assets/ SVG (edit) or raster image (vectorize)"},
+                "refs": {"type": "array", "items": {"type": "string"}, "maxItems": cfg.max_refs},
+                "width": {"type": "integer", "minimum": cfg.min_edge, "maximum": cfg.max_edge},
+                "height": {"type": "integer", "minimum": cfg.min_edge, "maximum": cfg.max_edge},
+                "prefer_local": {"type": "boolean", "description": "Skip gateway and vectorize raster `source` locally with vtracer"},
+                "preset": {
+                    "type": "string",
+                    "enum": [
+                        VectorizePreset::Illustration.id(),
+                        VectorizePreset::Logo.id(),
+                        VectorizePreset::Outline.id(),
+                    ]
+                },
+                "max_colors": {"type": "integer", "minimum": 2, "maximum": cfg.vectorize.max_colors_limit},
+                "filter_speckle": {"type": "integer", "minimum": 0, "maximum": 64},
+                "curve_precision": {"type": "number", "minimum": 0.05, "maximum": 1.0},
+                "stroke_color": {"type": "string", "description": "Hex color (#rrggbb) for outline fallback"},
+                "stroke_width": {"type": "number", "minimum": 0.25, "maximum": 32.0},
+            }
+        }),
+    }
+}
+
+pub fn vectorize_tool_spec(cfg: &VectorizeConfig) -> ToolSpec {
+    ToolSpec {
+        name: VECTORIZE_TOOL_NAME.into(),
+        description: "Convert a raster image under assets/ (PNG, JPEG, WebP) into an editable SVG \
+                      saved under assets/ for outline draw-ons, node overlays, and crisp 800% zoom. \
+                      Returns the saved SVG path, dimensions, and path/shape counts."
+            .into(),
+        schema: json!({
+            "type": "object",
+            "required": ["source"],
+            "properties": {
+                "source": {"type": "string", "description": "Project-relative assets/ image path"},
+                "name": {"type": "string", "description": "Optional output slug"},
+                "preset": {
+                    "type": "string",
+                    "enum": [
+                        VectorizePreset::Illustration.id(),
+                        VectorizePreset::Logo.id(),
+                        VectorizePreset::Outline.id(),
+                    ],
+                    "description": "illustration (flat color), logo (monochrome), or outline (stroke paths for draw-on)",
+                },
+                "max_colors": {"type": "integer", "minimum": 2, "maximum": cfg.max_colors_limit},
+                "filter_speckle": {"type": "integer", "minimum": 0, "maximum": 64},
+                "curve_precision": {"type": "number", "minimum": 0.05, "maximum": 1.0},
+                "layer_difference": {"type": "integer", "minimum": 1, "maximum": 128},
+                "cutout": {"type": "boolean"},
+                "binary_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                "stroke_color": {"type": "string", "description": "Hex color (#rrggbb) for outline preset"},
+                "stroke_width": {"type": "number", "minimum": 0.25, "maximum": 32.0},
+            }
+        }),
+    }
+}
+
+/// True when the prompt asks for a 2D launch promo, montage, or storyboard video.
+pub fn is_promo_prompt(prompt: &str) -> bool {
+    let lower = prompt.to_ascii_lowercase();
+    [
+        "launch video",
+        "promo",
+        "storyboard",
+        "montage",
+        "2d video",
+        "kinetic 2d",
+        "music video",
+        "48s",
+        "beat-sync",
+        "beat sync",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
 }
 
 pub fn inspect_tool_spec() -> ToolSpec {
@@ -321,10 +473,18 @@ pub fn tagged_side_calls(text: &str) -> Vec<SideCall> {
 pub fn asset_instructions(mode: ToolMode) -> String {
     let kinds = AssetKind::ALL.map(AssetKind::id).join(", ");
     let how = match mode {
-        ToolMode::NativeJson => format!("call `{ASSET_TOOL_NAME}`"),
+        ToolMode::NativeJson => format!(
+            "call `{ASSET_TOOL_NAME}` (or `{ASSET_BATCH_TOOL_NAME}` with an optional `style_seed` \
+             or `seed_ref` to generate consistent plates in one step), `{SVG_GEN_TOOL_NAME}` \
+             for native SVG generation, editing, or vectorization (falling back to local vtracer \
+             for raster sources when offline), and `{VECTORIZE_TOOL_NAME}` to convert generated \
+             PNGs into editable SVGs under `assets/`"
+        ),
         ToolMode::XmlFallback | ToolMode::CodePatchOnly => format!(
             "emit {ASSET_OPEN}{{\"kind\": ..., \"prompt\": ...}}{ASSET_CLOSE} with optional name, \
-             width, height, seed and refs"
+             width, height, seed and refs, \
+             {SVG_GEN_OPEN}{{\"prompt\": ..., \"source\": \"assets/...\"}}{SVG_GEN_CLOSE}, or \
+             {VECTORIZE_OPEN}{{\"source\": \"assets/...\", \"preset\": \"illustration|logo|outline\"}}{VECTORIZE_CLOSE}"
         ),
     };
     format!(
@@ -360,9 +520,91 @@ pub fn asset_calls(mode: ToolMode, response: &ChatResponse) -> Result<Vec<AssetR
         .collect()
 }
 
+/// The batch image requests in a response.
+pub fn asset_batch_calls(
+    mode: ToolMode,
+    response: &ChatResponse,
+) -> Result<Vec<(String, AssetBatchRequest)>, String> {
+    if mode != ToolMode::NativeJson {
+        return Ok(Vec::new());
+    }
+    response
+        .tool_calls
+        .iter()
+        .filter(|c| c.name == ASSET_BATCH_TOOL_NAME)
+        .map(|c| {
+            serde_json::from_value(c.arguments.clone())
+                .map(|req| (c.id.clone(), req))
+                .map_err(|e| format!("{ASSET_BATCH_TOOL_NAME}: {e}"))
+        })
+        .collect()
+}
+
+/// The native SVG generation / editing requests in a response, in either tool form.
+pub fn svg_gen_calls(
+    mode: ToolMode,
+    response: &ChatResponse,
+) -> Result<Vec<(Option<String>, SvgGenRequest)>, String> {
+    match mode {
+        ToolMode::NativeJson => response
+            .tool_calls
+            .iter()
+            .filter(|c| c.name == SVG_GEN_TOOL_NAME)
+            .map(|c| {
+                serde_json::from_value(c.arguments.clone())
+                    .map(|req| (Some(c.id.clone()), req))
+                    .map_err(|e| format!("{SVG_GEN_TOOL_NAME}: {e}"))
+            })
+            .collect(),
+        ToolMode::XmlFallback | ToolMode::CodePatchOnly => {
+            tagged(&response.text, SVG_GEN_OPEN, SVG_GEN_CLOSE)
+                .0
+                .into_iter()
+                .map(|raw| {
+                    serde_json::from_str(raw)
+                        .map(|req| (None, req))
+                        .map_err(|e| format!("invalid JSON in {SVG_GEN_OPEN}: {e}"))
+                })
+                .collect()
+        }
+    }
+}
+
+/// The raster-to-SVG requests in a response, in either tool form.
+pub fn vectorize_calls(
+    mode: ToolMode,
+    response: &ChatResponse,
+) -> Result<Vec<(Option<String>, VectorizeRequest)>, String> {
+    match mode {
+        ToolMode::NativeJson => response
+            .tool_calls
+            .iter()
+            .filter(|c| c.name == VECTORIZE_TOOL_NAME)
+            .map(|c| {
+                serde_json::from_value(c.arguments.clone())
+                    .map(|req| (Some(c.id.clone()), req))
+                    .map_err(|e| format!("{VECTORIZE_TOOL_NAME}: {e}"))
+            })
+            .collect(),
+        ToolMode::XmlFallback | ToolMode::CodePatchOnly => {
+            tagged(&response.text, VECTORIZE_OPEN, VECTORIZE_CLOSE)
+                .0
+                .into_iter()
+                .map(|raw| {
+                    serde_json::from_str(raw)
+                        .map(|req| (None, req))
+                        .map_err(|e| format!("invalid JSON in {VECTORIZE_OPEN}: {e}"))
+                })
+                .collect()
+        }
+    }
+}
+
 /// The reply text without any tool tags.
 pub fn prose(response: &ChatResponse) -> String {
     let text = tagged(&response.text, ASSET_OPEN, ASSET_CLOSE).1;
+    let text = tagged(&text, SVG_GEN_OPEN, SVG_GEN_CLOSE).1;
+    let text = tagged(&text, VECTORIZE_OPEN, VECTORIZE_CLOSE).1;
     let text = tagged(&text, INSPECT_OPEN, INSPECT_CLOSE).1;
     tagged(&text, NOTES_OPEN, NOTES_CLOSE).1
 }

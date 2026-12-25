@@ -34,7 +34,7 @@ export function assetIntent(prompt: string): AssetIntent | null {
   if (!asks) return null;
   const kind = KINDS.find(([, phrases]) => phrases.some(has))?.[0];
   if (!kind) return null;
-  const edge = has("4k") ? 4096 : has("2k") || kind === "sky" ? 2048 : 1024;
+  const edge = has("4k") ? 4096 : has("2k") || kind === "sky" ? 2048 : 0;
   return { kind, width: edge, height: kind === "sky" ? edge / 2 : edge };
 }
 
@@ -45,9 +45,9 @@ export interface ChainKey extends ModelRef {
   needsKey: boolean;
 }
 
-/** Key state along the asset fallback chain. Holds no key material, only yes or no. */
-export function assetChain(routing: Routing, keys: Record<string, boolean>): ChainKey[] {
-  return chain(routing, "asset_gen").map((target) => {
+/** Key state along a media role fallback chain (`asset_gen` or `svg_gen`). Holds no key material, only yes or no. */
+export function roleChain(routing: Routing, role: "asset_gen" | "svg_gen", keys: Record<string, boolean>): ChainKey[] {
+  return chain(routing, role).map((target) => {
     const provider = providerOf(routing, target.provider);
     const needsKey = !!provider?.needs_key;
     return {
@@ -57,6 +57,11 @@ export function assetChain(routing: Routing, keys: Record<string, boolean>): Cha
       ready: !!provider && (!needsKey || !!keys[provider.id]),
     };
   });
+}
+
+/** Key state along the asset fallback chain. Holds no key material, only yes or no. */
+export function assetChain(routing: Routing, keys: Record<string, boolean>): ChainKey[] {
+  return roleChain(routing, "asset_gen", keys);
 }
 
 /** The preview cannot hold a key, so an image request ends in an explicit non-result. */

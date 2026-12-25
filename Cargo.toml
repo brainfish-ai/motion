@@ -32,6 +32,7 @@ base64 = "0.22"
 blake3 = "1.8"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 keyring = "4.2"
+quick-xml = "0.42"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json"] }
 rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -44,6 +45,7 @@ thiserror = "2"
 tokio = { version = "1.55", features = ["macros", "rt-multi-thread", "sync", "time", "net", "io-util", "io-std", "signal"] }
 tokio-util = "0.7"
 uuid = { version = "1.30", features = ["v4"] }
+vtracer = "1.0.0"
 
 [profile.release]
 lto = "thin"

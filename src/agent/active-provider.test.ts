@@ -26,7 +26,7 @@ describe("active provider", () => {
     expect(validate(routing)).toBeNull();
     for (const role of ROLES) {
       expect(chain(routing, role).every((t) => t.provider === id)).toBe(true);
-      if (role !== "asset_gen") expect(roleConfig(routing, role).tool_mode).toBe("native_json");
+      if (role !== "asset_gen" && role !== "svg_gen") expect(roleConfig(routing, role).tool_mode).toBe("native_json");
     }
     expect(chain(routing, "planner").map((t) => t.model)).toEqual(planner);
     expect(assetChain(routing, {}).every((t) => t.provider === id)).toBe(true);

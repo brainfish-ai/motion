@@ -138,6 +138,9 @@ export function thinkingLabel(ms: number, briefMs: number): string {
 const TOOL_LABELS: Record<string, string> = {
   apply_scene_ops: "Editing the scene",
   generate_asset: "Generating an image",
+  generate_asset_batch: "Generating asset batch",
+  generate_svg: "Generating SVG",
+  vectorize_asset: "Vectorizing an image",
   inspect_scene: "Reading the scene",
   read_notes: "Reading project notes",
   write_notes: "Saving project notes",

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use studio_agent::assets::{self, AssetDirs, AssetPipeline, AssetRequest};
+use studio_agent::assets::{self, AssetBatchRequest, AssetDirs, AssetPipeline, AssetRequest};
 use studio_agent::routing::ImageEndpoint;
 use studio_agent::{
     MemoryStore, ModelRef, Role, Routing, SceneHost, Secret, SecretStore, ToolMode, propose,
@@ -914,4 +914,222 @@ fn migration_fills_request_options_without_overriding() {
     let mut proxied = saved;
     proxied.providers[index].base_url = "https://proxy.example/v1".into();
     assert_eq!(omit(&proxied.migrate()), None);
+}
+
+#[tokio::test]
+async fn batch_generates_style_seed_first_and_respects_config_caps() {
+    use studio_agent::AssetBatchRequest;
+    let server = mock(vec![
+        chat_image(json!({"type": "image_url", "image_url": {"url": data_url()}})),
+        chat_image(json!({"type": "image_url", "image_url": {"url": data_url()}})),
+        chat_image(json!({"type": "image_url", "image_url": {"url": data_url()}})),
+        chat_image(json!({"type": "image_url", "image_url": {"url": data_url()}})),
+        chat_image(json!({"type": "image_url", "image_url": {"url": data_url()}})),
+    ])
+    .await;
+    let mut routing = gateways(&server.url, &server.url);
+    routing.assets.max_per_turn = 20;
+    routing.assets.max_batch_size = 10;
+    routing.assets.max_refs = 2;
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+
+    let steps = pipeline
+        .generate_batch(
+            &AssetBatchRequest {
+                style_seed: Some(request("editorial ink style seed")),
+                seed_ref: None,
+                items: vec![
+                    AssetRequest {
+                        name: Some("plate-a".into()),
+                        ..request("studio mascot waving")
+                    },
+                    AssetRequest {
+                        name: Some("plate-b".into()),
+                        ..request("studio mascot sketching")
+                    },
+                ],
+            },
+            5.0,
+            routing.assets.max_per_turn,
+        )
+        .await;
+
+    assert_eq!(steps.len(), 3);
+    assert!(
+        steps
+            .iter()
+            .all(|s| s.status == AssetStatus::Generated && s.path.is_some()),
+        "{steps:?}"
+    );
+    // First call had no reference image; subsequent batch items received the seed plate.
+    assert!(
+        server.body(0)["messages"][0]["content"].is_string(),
+        "seed request should be plain text"
+    );
+    for idx in [1, 2] {
+        let body = server.body(idx);
+        let parts = body["messages"][0]["content"]
+            .as_array()
+            .expect("batch item should include seed ref image part");
+        assert!(
+            parts.iter().any(|p| p["type"] == "image_url"),
+            "missing seed ref in request {idx}"
+        );
+    }
+
+    // Reports dropped items beyond remaining_turn_slots cap from config.
+    let limited = pipeline
+        .generate_batch(
+            &AssetBatchRequest {
+                style_seed: None,
+                seed_ref: steps[0].path.clone(),
+                items: vec![request("one"), request("two"), request("three")],
+            },
+            5.0,
+            2,
+        )
+        .await;
+    assert_eq!(limited.len(), 3);
+    assert_eq!(
+        limited
+            .iter()
+            .filter(|s| s.status == AssetStatus::Generated)
+            .count(),
+        2
+    );
+    assert_eq!(limited[2].status, AssetStatus::Failed);
+    assert!(
+        limited[2]
+            .message
+            .as_deref()
+            .is_some_and(|m| m.contains("Dropped")),
+        "{:?}",
+        limited[2].message
+    );
+
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn omitted_size_uses_configured_default_size_not_hardcoded_1024() {
+    let server = mock(vec![image_url_reply()]).await;
+    let mut routing = gateways(&server.url, &server.url);
+    routing.assets.default_size = 512;
+    routing.assets.max_edge = 768;
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+
+    let req: AssetRequest = serde_json::from_value(json!({
+        "prompt": "editorial line art badge",
+        "kind": "albedo"
+    }))
+    .unwrap();
+    assert_eq!((req.width, req.height), (0, 0));
+    let step = pipeline.generate(&req, 1.0).await;
+    assert_eq!(step.status, AssetStatus::Generated, "{:?}", step.message);
+
+    // Direct intent path also emits 0 so routing.assets.default_size (512) applies under max_edge (768).
+    let direct = assets::intent("generate a wood texture").unwrap();
+    assert_eq!((direct.width, direct.height), (0, 0));
+    let direct_step = pipeline.generate(&direct, 1.0).await;
+    assert_eq!(
+        direct_step.status,
+        AssetStatus::Generated,
+        "{:?}",
+        direct_step.message
+    );
+    assert_eq!((direct_step.width, direct_step.height), (512, 512));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[tokio::test]
+async fn batch_fails_fast_when_style_seed_fails_and_keeps_seed_ref_first() {
+    let fail_server = mock(vec![(400, b"bad request".to_vec())]).await;
+    let routing = gateways(&fail_server.url, &fail_server.url);
+    let store = keys(&routing, &["vercel_gateway"]);
+    let root = scratch();
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+    let steps = pipeline
+        .generate_batch(
+            &AssetBatchRequest {
+                style_seed: Some(request("seed")),
+                seed_ref: None,
+                items: vec![request("item-a"), request("item-b")],
+            },
+            5.0,
+            routing.assets.max_per_turn,
+        )
+        .await;
+    assert_eq!(steps.len(), 3);
+    assert!(steps.iter().all(|s| s.status == AssetStatus::Failed));
+    assert!(
+        steps[1]
+            .message
+            .as_deref()
+            .is_some_and(|m| m.contains("style seed failed")),
+        "{:?}",
+        steps[1].message
+    );
+    assert_eq!(
+        fail_server.count(),
+        1,
+        "should not call provider for unseeded items"
+    );
+
+    // Seed ref stays at index 0 even when refs already meet max_refs.
+    let ok_server = mock(vec![image_url_reply()]).await;
+    let mut routing = gateways(&ok_server.url, &ok_server.url);
+    routing.assets.max_refs = 2;
+    let store = keys(&routing, &["vercel_gateway"]);
+    let pipeline = AssetPipeline {
+        routing: &routing,
+        secrets: &store,
+        dirs: dirs(&root),
+    };
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    for name in ["seed.png", "r1.png", "r2.png"] {
+        std::fs::write(root.join("assets").join(name), PNG).unwrap();
+    }
+    let seeded = pipeline
+        .generate_batch(
+            &AssetBatchRequest {
+                style_seed: None,
+                seed_ref: Some("assets/seed.png".into()),
+                items: vec![AssetRequest {
+                    refs: vec!["assets/r1.png".into(), "assets/r2.png".into()],
+                    ..request("seeded item")
+                }],
+            },
+            5.0,
+            2,
+        )
+        .await;
+    assert_eq!(seeded.len(), 1);
+    assert_eq!(
+        seeded[0].status,
+        AssetStatus::Generated,
+        "{:?}",
+        seeded[0].message
+    );
+    let body = ok_server.body(0);
+    let parts = body["messages"][0]["content"]
+        .as_array()
+        .expect("multipart content with refs");
+    assert_eq!(parts.iter().filter(|p| p["type"] == "image_url").count(), 2);
+    let _ = std::fs::remove_dir_all(root);
 }

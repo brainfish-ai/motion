@@ -6,7 +6,7 @@ import { RoleRouting } from "../components/models/RoleRouting";
 import { Studio } from "../engine/engine";
 import { loadSeed } from "../engine/seeds";
 import { PreviewTransport } from "../transport/preview";
-import { assetChain, assetIntent, previewAssetTurn } from "./assets";
+import { assetChain, assetIntent, previewAssetTurn, roleChain } from "./assets";
 import { chain, defaultRouting, modelName, providerOf, restore, validate, type Routing } from "./routing";
 
 const cases: { prompt: string; kind: string | null; width?: number; height?: number }[] = JSON.parse(
@@ -157,5 +157,45 @@ describe("Asset Generation settings", () => {
     routing.roles.asset_gen.model = "acme/imagine-9:batch";
     routing.roles.asset_gen.fallback = [];
     expect(render(routing)).toContain("imagine-9:batch");
+  });
+
+  it("renders the svg_gen chain and SVG empty copy separately from asset_gen", () => {
+    const routing = defaultRouting();
+    const svgEntries = roleChain(routing, "svg_gen", { vercel_gateway: true });
+    expect(svgEntries.map((e) => e.model)).toContain("quiverai/arrow-2.5");
+    expect(svgEntries.every((e) => !e.model.includes("nano-banana"))).toBe(true);
+
+    const markup = renderToStaticMarkup(
+      createElement(RoleRouting, {
+        routing,
+        active: "svg_gen",
+        onActive: () => {},
+        onChange: () => {},
+        onOpenProvider: () => {},
+      }),
+    );
+    const detail = markup.slice(markup.indexOf('class="detail-panel"'));
+    expect(detail).toContain("Arrow 2.5");
+    expect(detail).toContain("Arrow 2.5 Telos");
+    expect(detail).not.toContain("Nano Banana 3");
+    const select = detail.match(/<select aria-label="Model ID">([\s\S]*?)<\/select>/)?.[1] ?? "";
+    expect(select).toContain('value="quiverai/arrow-2.5"');
+    expect(select).toContain('value="quiverai/arrow-2.5-telos"');
+    expect(select).not.toContain("claude-opus");
+    expect(select).not.toContain("nano-banana");
+
+    const empty = defaultRouting();
+    empty.roles.svg_gen = { ...empty.roles.svg_gen, provider: "", model: "", fallback: [] };
+    const emptyMarkup = renderToStaticMarkup(
+      createElement(RoleRouting, {
+        routing: empty,
+        active: "svg_gen",
+        onActive: () => {},
+        onChange: () => {},
+        onOpenProvider: () => {},
+      }),
+    );
+    expect(emptyMarkup).toContain("generate SVGs");
+    expect(emptyMarkup).not.toContain("generate images");
   });
 });

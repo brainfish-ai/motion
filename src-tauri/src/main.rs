@@ -79,6 +79,7 @@ fn main() {
             commands::export_still,
             commands::export_video_frame,
             commands::export_video,
+            commands::pick_audio_file,
             commands::list_assets,
             commands::submit_render,
         ])

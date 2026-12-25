@@ -13,19 +13,11 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 use studio_cmd::{AssetKind, AssetStatus, AssetStep};
 
-pub const MAX_ASSETS_PER_TURN: usize = 6;
-pub const MAX_REFS: usize = 14;
-const MAX_PROMPT_CHARS: usize = 4000;
-const MAX_REF_BYTES: u64 = 10 * 1024 * 1024;
-const OUTPUT_FORMAT: &str = "png";
 const PREFIX: &str = "assets";
-
-fn default_size() -> u32 {
-    1024
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AssetRequest {
@@ -33,15 +25,28 @@ pub struct AssetRequest {
     pub prompt: String,
     #[serde(default)]
     pub name: Option<String>,
-    #[serde(default = "default_size")]
+    /// `0` means use `routing.assets.default_size`.
+    #[serde(default)]
     pub width: u32,
-    #[serde(default = "default_size")]
+    /// `0` means use `routing.assets.default_size`.
+    #[serde(default)]
     pub height: u32,
     #[serde(default)]
     pub seed: Option<u64>,
     /// Project-relative paths of earlier assets to use as references.
     #[serde(default)]
     pub refs: Vec<String>,
+}
+
+/// Batch request: optional style seed plate generated first and shared across all items.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AssetBatchRequest {
+    #[serde(default)]
+    pub style_seed: Option<AssetRequest>,
+    /// Existing project-relative asset path to prepend as a style reference on every item.
+    #[serde(default)]
+    pub seed_ref: Option<String>,
+    pub items: Vec<AssetRequest>,
 }
 
 /// Where a project's generated images live.
@@ -80,7 +85,7 @@ struct Candidate<'a> {
     key: String,
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -125,18 +130,23 @@ fn guidance(kind: AssetKind) -> &'static str {
     }
 }
 
-/// Writes through a temporary file so a reader never sees half an image.
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+/// Writes through a unique temporary file so concurrent writers never collide.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static NEXT_TMP: AtomicU64 = AtomicU64::new(1);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
-    let temporary = path.with_extension(format!("tmp-{}", std::process::id()));
-    fs::write(&temporary, bytes)?;
-    fs::rename(&temporary, path)
+    let id = NEXT_TMP.fetch_add(1, Ordering::Relaxed);
+    let temporary = path.with_extension(format!("tmp-{}-{id}", std::process::id()));
+    let written = fs::write(&temporary, bytes).and_then(|()| fs::rename(&temporary, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    written
 }
 
 /// Resolves `assets/<file>` inside the asset folder and nowhere else.
-fn resolve(dirs: &AssetDirs, path: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolve(dirs: &AssetDirs, path: &str) -> Result<PathBuf, String> {
     let relative = Path::new(path)
         .strip_prefix(PREFIX)
         .ok()
@@ -147,12 +157,31 @@ fn resolve(dirs: &AssetDirs, path: &str) -> Result<PathBuf, String> {
     Ok(dirs.assets.join(relative))
 }
 
-fn read_image(dirs: &AssetDirs, path: &str) -> Result<Image, String> {
+/// Resolves `assets/<file>` and rejects symlinks, non-regular files, and escapes
+/// outside the canonical `assets/` directory.
+pub(crate) fn resolve_regular_file(dirs: &AssetDirs, path: &str) -> Result<PathBuf, String> {
     let file = resolve(dirs, path)?;
-    let size = fs::metadata(&file)
+    let meta = fs::symlink_metadata(&file).map_err(|_| format!("`{path}` does not exist"))?;
+    if !meta.file_type().is_file() {
+        return Err(format!(
+            "`{path}` must be a regular file inside assets/ (symlinks are not allowed)"
+        ));
+    }
+    let root = fs::canonicalize(&dirs.assets)
+        .map_err(|_| "project assets directory does not exist".to_string())?;
+    let canonical = fs::canonicalize(&file).map_err(|_| format!("`{path}` does not exist"))?;
+    if !canonical.starts_with(&root) {
+        return Err(format!("`{path}` escapes the project assets directory"));
+    }
+    Ok(canonical)
+}
+
+pub(crate) fn read_image(dirs: &AssetDirs, path: &str, max_bytes: usize) -> Result<Image, String> {
+    let file = resolve_regular_file(dirs, path)?;
+    let size = fs::symlink_metadata(&file)
         .map_err(|_| format!("`{path}` does not exist"))?
         .len();
-    if size > MAX_REF_BYTES {
+    if size > max_bytes as u64 {
         return Err(format!("`{path}` is too large"));
     }
     let bytes = fs::read(&file).map_err(|e| format!("`{path}`: {e}"))?;
@@ -160,7 +189,7 @@ fn read_image(dirs: &AssetDirs, path: &str) -> Result<Image, String> {
     Ok(Image { bytes, mime })
 }
 
-fn data_url(image: &Image) -> String {
+pub(crate) fn data_url(image: &Image) -> String {
     format!(
         "data:{};base64,{}",
         image.mime,
@@ -254,7 +283,7 @@ impl AssetPipeline<'_> {
         Ok(format!("{PREFIX}/{file}"))
     }
 
-    fn key_for(&self, provider: &ProviderConfig) -> Result<Option<Secret>, String> {
+    pub(crate) fn key_for(&self, provider: &ProviderConfig) -> Result<Option<Secret>, String> {
         if !provider.needs_key {
             return Ok(None);
         }
@@ -269,6 +298,13 @@ impl AssetPipeline<'_> {
     /// first provider in the chain that works. `budget_usd` is what this turn may
     /// still spend. Failures are reported in the step, never as a made-up image.
     pub async fn generate(&self, request: &AssetRequest, budget_usd: f64) -> AssetStep {
+        let mut request = request.clone();
+        if request.width == 0 {
+            request.width = self.routing.assets.default_size;
+        }
+        if request.height == 0 {
+            request.height = self.routing.assets.default_size;
+        }
         let started = Instant::now();
         let chain = self.routing.chain(Role::AssetGen);
         let primary = chain.first().cloned().unwrap_or(ModelRef {
@@ -288,9 +324,116 @@ impl AssetPipeline<'_> {
             latency_ms: 0,
             message: None,
         };
-        self.run(request, budget_usd, chain, &mut step).await;
+        self.run(&request, budget_usd, chain, &mut step).await;
         step.latency_ms = started.elapsed().as_millis() as u64;
         step
+    }
+
+    /// Generates an optional style-seed plate first, then runs each item in the batch
+    /// with the seed path prepended to `refs` (deduplicated and capped to `assets.max_refs`).
+    /// Fails fast if `style_seed` fails so unseeded items are not paid for, and appends
+    /// explicit failure steps if items exceed `max_batch_size` or remaining turn slots.
+    pub async fn generate_batch(
+        &self,
+        batch: &AssetBatchRequest,
+        remaining_budget: f64,
+        remaining_turn_slots: usize,
+    ) -> Vec<AssetStep> {
+        let limits = &self.routing.assets;
+        let max_slots = remaining_turn_slots.min(limits.max_per_turn);
+        let mut budget = remaining_budget;
+        let mut out = Vec::new();
+        let mut seed_path = batch.seed_ref.clone().filter(|s| !s.trim().is_empty());
+
+        if let Some(seed_req) = &batch.style_seed {
+            if out.len() >= max_slots {
+                out.push(AssetStep {
+                    kind: seed_req.kind,
+                    prompt: seed_req.prompt.clone(),
+                    status: AssetStatus::Failed,
+                    provider: String::new(),
+                    model: String::new(),
+                    path: None,
+                    width: seed_req.width,
+                    height: seed_req.height,
+                    cost_usd: Some(0.0),
+                    latency_ms: 0,
+                    message: Some("Skipped style seed: turn asset limit reached".into()),
+                });
+                return out;
+            }
+            let step = self.generate(seed_req, budget).await;
+            budget = (budget - step.cost_usd.unwrap_or(0.0)).max(0.0);
+            let ok = step.path.is_some();
+            if seed_path.is_none() {
+                seed_path = step.path.clone();
+            }
+            out.push(step);
+            if !ok {
+                for item in &batch.items {
+                    out.push(AssetStep {
+                        kind: item.kind,
+                        prompt: item.prompt.clone(),
+                        status: AssetStatus::Failed,
+                        provider: String::new(),
+                        model: String::new(),
+                        path: None,
+                        width: item.width,
+                        height: item.height,
+                        cost_usd: Some(0.0),
+                        latency_ms: 0,
+                        message: Some(
+                            "Skipped because style seed failed; refusing to generate unseeded plates"
+                                .into(),
+                        ),
+                    });
+                }
+                return out;
+            }
+        }
+
+        let item_slots = max_slots.saturating_sub(out.len());
+        let cap = limits.max_batch_size.min(item_slots);
+        for (idx, item) in batch.items.iter().enumerate() {
+            if idx >= cap {
+                let reason = if idx >= limits.max_batch_size {
+                    format!(
+                        "Dropped: batch exceeds assets.max_batch_size ({})",
+                        limits.max_batch_size
+                    )
+                } else {
+                    format!("Dropped: turn exceeds remaining asset slots ({item_slots})")
+                };
+                out.push(AssetStep {
+                    kind: item.kind,
+                    prompt: item.prompt.clone(),
+                    status: AssetStatus::Failed,
+                    provider: String::new(),
+                    model: String::new(),
+                    path: None,
+                    width: item.width,
+                    height: item.height,
+                    cost_usd: Some(0.0),
+                    latency_ms: 0,
+                    message: Some(reason),
+                });
+                continue;
+            }
+            let mut req = item.clone();
+            if let Some(seed) = &seed_path {
+                req.refs.retain(|r| r != seed);
+                req.refs.insert(0, seed.clone());
+            }
+            if limits.max_refs == 0 {
+                req.refs.clear();
+            } else {
+                req.refs.truncate(limits.max_refs);
+            }
+            let step = self.generate(&req, budget).await;
+            budget = (budget - step.cost_usd.unwrap_or(0.0)).max(0.0);
+            out.push(step);
+        }
+        out
     }
 
     async fn run(
@@ -300,26 +443,31 @@ impl AssetPipeline<'_> {
         chain: Vec<ModelRef>,
         step: &mut AssetStep,
     ) {
+        let limits = &self.routing.assets;
         let prompt = normalise(&request.prompt);
-        if prompt.is_empty() || prompt.chars().count() > MAX_PROMPT_CHARS {
+        if prompt.is_empty() || prompt.chars().count() > limits.max_prompt_chars {
             step.message = Some(format!(
-                "The prompt must be 1 to {MAX_PROMPT_CHARS} characters"
+                "The prompt must be 1 to {} characters",
+                limits.max_prompt_chars
             ));
             return;
         }
-        let sizes = 64..=4096;
+        let sizes = limits.min_edge..=limits.max_edge;
         if !sizes.contains(&request.width) || !sizes.contains(&request.height) {
-            step.message = Some("Width and height must be between 64 and 4096".into());
+            step.message = Some(format!(
+                "Width and height must be between {} and {}",
+                limits.min_edge, limits.max_edge
+            ));
             return;
         }
-        if request.refs.len() > MAX_REFS {
-            step.message = Some(format!("At most {MAX_REFS} reference images"));
+        if request.refs.len() > limits.max_refs {
+            step.message = Some(format!("At most {} reference images", limits.max_refs));
             return;
         }
         let references = match request
             .refs
             .iter()
-            .map(|path| read_image(&self.dirs, path))
+            .map(|path| read_image(&self.dirs, path, limits.max_ref_bytes))
             .collect::<Result<Vec<_>, _>>()
         {
             Ok(references) => references,
@@ -361,7 +509,7 @@ impl AssetPipeline<'_> {
                     height: request.height,
                     seed: request.seed,
                     refs: &reference_hashes,
-                    format: OUTPUT_FORMAT,
+                    format: &limits.output_format,
                     fit: panorama.then_some("panorama"),
                 };
                 let key = hex(&serde_json::to_vec(&key).ok()?);
@@ -609,7 +757,7 @@ pub fn intent(prompt: &str) -> Option<AssetRequest> {
     } else if has("2k") || kind == AssetKind::Sky {
         2048
     } else {
-        default_size()
+        0
     };
     Some(AssetRequest {
         kind,

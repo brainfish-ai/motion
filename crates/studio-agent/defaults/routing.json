@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "active_preset": "balanced_hybrid",
   "active_provider": null,
   "providers": [
@@ -9,7 +9,8 @@
         "planner": { "models": ["qwen3.8:27b"], "tool_mode": "xml_fallback", "context_window": 32768 },
         "fast_coder": { "models": ["brainfish/motion-scene-coder-0.5b"], "tool_mode": "xml_fallback" },
         "vision_reviewer": { "models": ["gemma4:12b"], "tool_mode": "xml_fallback", "context_window": 32768 },
-        "asset_gen": { "models": [] }
+        "asset_gen": { "models": [] },
+        "svg_gen": { "models": [] }
       } },
     { "id": "featherless", "label": "Featherless.ai", "short": "Featherless.ai", "kind": "openai_compatible", "base_url": "https://api.featherless.ai/v1", "needs_key": true, "icon": "cloud", "logo": "featherless",
       "models": ["brainfish/motion-scene-coder-0.5b", "Qwen/Qwen3.8-27B"],
@@ -17,7 +18,8 @@
         "planner": { "models": ["Qwen/Qwen3.8-27B"], "tool_mode": "xml_fallback", "context_window": 32768 },
         "fast_coder": { "models": ["brainfish/motion-scene-coder-0.5b"], "tool_mode": "xml_fallback" },
         "vision_reviewer": { "models": [] },
-        "asset_gen": { "models": [] }
+        "asset_gen": { "models": [] },
+        "svg_gen": { "models": [] }
       } },
     { "id": "anthropic", "label": "Anthropic", "short": "Anthropic", "kind": "anthropic", "base_url": "https://api.anthropic.com/v1", "needs_key": true, "icon": "cloud", "logo": "anthropic",
       "models": ["claude-opus-5-6", "claude-sonnet-5-6", "claude-fable-5-2", "claude-haiku-5-5"],
@@ -26,7 +28,8 @@
         "planner": { "models": ["claude-opus-5-6", "claude-sonnet-5-6"], "tool_mode": "native_json" },
         "fast_coder": { "models": ["claude-sonnet-5-6", "claude-haiku-5-5"], "tool_mode": "native_json", "context_window": 200000 },
         "vision_reviewer": { "models": ["claude-sonnet-5-6"], "tool_mode": "native_json" },
-        "asset_gen": { "models": [] }
+        "asset_gen": { "models": [] },
+        "svg_gen": { "models": [] }
       },
       "effort_style": "output_config", "prompt_cache": "content_block" },
     { "id": "openai", "label": "OpenAI", "short": "OpenAI", "kind": "openai_compatible", "base_url": "https://api.openai.com/v1", "needs_key": true, "icon": "cloud", "logo": "openai", "max_completion_tokens": true,
@@ -35,7 +38,8 @@
         "planner": { "models": ["gpt-6.2-sol"], "tool_mode": "native_json" },
         "fast_coder": { "models": ["gpt-6-luna", "gpt-6.2-sol"], "tool_mode": "native_json", "context_window": 200000 },
         "vision_reviewer": { "models": ["gpt-6.2-sol"], "tool_mode": "native_json" },
-        "asset_gen": { "models": [] }
+        "asset_gen": { "models": [] },
+        "svg_gen": { "models": [] }
       }, "effort_style": "reasoning_effort" },
     { "id": "google", "label": "Google Gemini", "short": "Google", "kind": "gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta", "needs_key": true, "icon": "cloud", "logo": "gemini",
       "models": ["gemini-3.8-flash", "gemini-helium", "gemini-4-carbon"],
@@ -44,7 +48,8 @@
         "planner": { "models": ["gemini-4-carbon", "gemini-3.8-flash"], "tool_mode": "native_json" },
         "fast_coder": { "models": ["gemini-3.8-flash"], "tool_mode": "native_json", "context_window": 200000 },
         "vision_reviewer": { "models": ["gemini-3.8-flash"], "tool_mode": "native_json" },
-        "asset_gen": { "models": [] }
+        "asset_gen": { "models": [] },
+        "svg_gen": { "models": [] }
       }, "effort_style": "thinking_level" },
     { "id": "xai", "label": "xAI", "short": "xAI", "kind": "openai_compatible", "base_url": "https://api.x.ai/v1", "needs_key": true, "icon": "cloud", "logo": "xai",
       "models": ["grok-4.7", "grok-4.6"],
@@ -52,7 +57,8 @@
         "planner": { "models": ["grok-4.7", "grok-4.6"], "tool_mode": "native_json" },
         "fast_coder": { "models": ["grok-4.6"], "tool_mode": "native_json", "context_window": 200000 },
         "vision_reviewer": { "models": ["grok-4.7"], "tool_mode": "native_json" },
-        "asset_gen": { "models": [] }
+        "asset_gen": { "models": [] },
+        "svg_gen": { "models": [] }
       }, "effort_style": "reasoning_effort" },
     { "id": "openrouter", "label": "OpenRouter", "short": "OpenRouter", "kind": "openai_compatible", "base_url": "https://openrouter.ai/api/v1", "needs_key": true, "icon": "cloud", "logo": "openrouter",
       "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "openai/gpt-6.2-sol", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3"],
@@ -60,17 +66,19 @@
         "planner": { "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6"], "tool_mode": "native_json" },
         "fast_coder": { "models": ["anthropic/claude-sonnet-5.6"], "tool_mode": "native_json", "context_window": 200000 },
         "vision_reviewer": { "models": ["google/gemini-3.8-flash"], "tool_mode": "native_json" },
-        "asset_gen": { "models": ["google/gemini-nano-banana-3"] }
+        "asset_gen": { "models": ["google/gemini-nano-banana-3"] },
+        "svg_gen": { "models": [] }
       },
       "image_api": { "endpoint": "chat_completions", "sizing": "image_config" }, "key_check_path": "/key",
       "effort_style": "reasoning_object", "prompt_cache": "content_block" },
     { "id": "vercel_gateway", "label": "Vercel AI Gateway", "short": "Vercel", "kind": "openai_compatible", "base_url": "https://ai-gateway.vercel.sh/v1", "needs_key": true, "icon": "cloud", "logo": "vercel",
-      "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3"],
+      "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "google/gemini-3.8-flash", "google/gemini-3.1-pro-preview", "google/gemini-nano-banana-3", "quiverai/arrow-2.5", "quiverai/arrow-2.5-telos"],
       "role_models": {
         "planner": { "models": ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6"], "tool_mode": "native_json" },
         "fast_coder": { "models": ["anthropic/claude-sonnet-5.6"], "tool_mode": "native_json", "context_window": 200000 },
         "vision_reviewer": { "models": ["google/gemini-3.8-flash"], "tool_mode": "native_json" },
-        "asset_gen": { "models": ["google/gemini-nano-banana-3"] }
+        "asset_gen": { "models": ["google/gemini-nano-banana-3"] },
+        "svg_gen": { "models": ["quiverai/arrow-2.5", "quiverai/arrow-2.5-telos"], "tool_mode": "native_json" }
       },
       "image_api": { "endpoint": "chat_completions", "sizing": "google_provider_options", "omit_temperature": true }, "key_check_path": "/credits",
       "effort_style": "reasoning_object", "prompt_cache": "message" }
@@ -87,6 +95,8 @@
     "gemini-4-carbon": [4, 20],
     "grok-4.7": [2, 6],
     "google/gemini-nano-banana-3": [1.5, 7.5],
+    "quiverai/arrow-2.5": [4, 20],
+    "quiverai/arrow-2.5-telos": [6, 30],
     "anthropic/claude-opus-5.6": [4, 20],
     "anthropic/claude-sonnet-5.6": [2, 10],
     "google/gemini-3.8-flash": [0.75, 3.75],
@@ -98,9 +108,13 @@
   },
   "image_aspect_ratios": ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"],
   "model_labels": {
-    "google/gemini-nano-banana-3": "Nano Banana 3"
+    "google/gemini-nano-banana-3": "Nano Banana 3",
+    "quiverai/arrow-2.5": "Arrow 2.5",
+    "quiverai/arrow-2.5-telos": "Arrow 2.5 Telos"
   },
   "model_names": {
+    "quiverai/arrow-2.5": "Arrow 2.5",
+    "quiverai/arrow-2.5-telos": "Arrow 2.5 Telos",
     "claude-opus-5-6": "Opus 5.6",
     "claude-sonnet-5-6": "Sonnet 5.6",
     "claude-fable-5-2": "Fable 5.2",
@@ -164,9 +178,44 @@
       "provider": "vercel_gateway", "model": "google/gemini-nano-banana-3", "tool_mode": "native_json",
       "fallback": [{ "provider": "openrouter", "model": "google/gemini-nano-banana-3" }],
       "temperature": 0.5, "max_tokens": 8192, "context_window": 131072, "turn_budget_usd": 0.5, "verify_retry": false, "max_retries": 0, "effort": "low"
+    },
+    "svg_gen": {
+      "provider": "vercel_gateway", "model": "quiverai/arrow-2.5", "tool_mode": "native_json",
+      "fallback": [{ "provider": "vercel_gateway", "model": "quiverai/arrow-2.5-telos" }],
+      "temperature": 0.3, "max_tokens": 16384, "context_window": 131072, "turn_budget_usd": 0.75, "verify_retry": false, "max_retries": 1, "effort": "low"
     }
   },
   "budgets": { "turn_cap_usd": 1.5, "session_cap_usd": 5 },
+  "assets": {
+    "max_per_turn": 32,
+    "max_batch_size": 16,
+    "max_refs": 14,
+    "max_prompt_chars": 4000,
+    "max_ref_bytes": 10485760,
+    "default_size": 1024,
+    "min_edge": 64,
+    "max_edge": 4096,
+    "output_format": "png",
+    "vectorize": {
+      "max_colors_limit": 256,
+      "default_colors": 16,
+      "default_filter_speckle": 4,
+      "default_curve_precision": 0.75,
+      "max_source_bytes": 20971520,
+      "max_dimension": 4096,
+      "max_png_metadata_bytes": 262144,
+      "max_decode_alloc_bytes": 268435456,
+      "default_stroke_color": "#17181c",
+      "default_stroke_width": 2.0,
+      "min_stroke_width": 0.25,
+      "max_stroke_width": 32.0
+    },
+    "svg_gen": {
+      "max_output_bytes": 2097152,
+      "max_prompt_chars": 8000,
+      "max_edit_svg_bytes": 524288
+    }
+  },
   "render_preview": {
     "enabled": true,
     "width": 960,
@@ -187,6 +236,8 @@
     }
   },
   "harness": {
+    "max_steps": 14,
+    "max_turn_commands": 400,
     "history_turns": 8,
     "compaction_ratio": 0.55,
     "token_ratio_range": [0.5, 3.0],

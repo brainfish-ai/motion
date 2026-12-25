@@ -16,7 +16,7 @@ import {
   type Routing,
   type ToolMode,
 } from "../../agent/routing";
-import { assetChain } from "../../agent/assets";
+import { roleChain } from "../../agent/assets";
 import { useStudio } from "../../store/studio";
 import { isDesktop } from "../../transport";
 import { Icon } from "../Icon";
@@ -30,6 +30,7 @@ const ROLE_NAMES: Record<Role, string> = {
   fast_coder: "Fast Coder / Patcher",
   vision_reviewer: "Vision Reviewer",
   asset_gen: "Asset Generation",
+  svg_gen: "SVG Generation",
 };
 
 const TOOL_MODES: [ToolMode, string][] = [
@@ -75,9 +76,14 @@ function cardTags(role: Role, config: RoleConfig, active: boolean): string[] {
   return [mode, effort];
 }
 
-function assetTags(routing: Routing, keys: Record<string, boolean>, active: boolean): string[] {
-  const entries = assetChain(routing, keys);
-  const fallbacks = entries.length - 1;
+function assetTags(
+  routing: Routing,
+  role: "asset_gen" | "svg_gen",
+  keys: Record<string, boolean>,
+  active: boolean,
+): string[] {
+  const entries = roleChain(routing, role, keys);
+  const fallbacks = Math.max(0, entries.length - 1);
   const state = !isDesktop
     ? "Keys: desktop app"
     : entries.some((e) => e.ready)
@@ -106,13 +112,19 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
       </span>
       <span className="rc-model" style={empty ? { color: "var(--ink-3)" } : undefined}>
         {!empty && provider && <ProviderLogo provider={provider} />}
-        {empty ? (role === "asset_gen" ? "Unassigned · Image assets" : "Unassigned") : cardModel(routing, config)}
+        {empty
+          ? role === "asset_gen"
+            ? "Unassigned · Image assets"
+            : role === "svg_gen"
+              ? "Unassigned · SVG assets"
+              : "Unassigned"
+          : cardModel(routing, config)}
       </span>
       <span className="rc-tags">
         {empty ? (
           <span className="tag">Bring your own endpoint</span>
         ) : (
-          (role === "asset_gen" ? assetTags(routing, keys, active) : cardTags(role, config, active)).map((tag, i) => (
+          (isMediaRole(role) ? assetTags(routing, role as "asset_gen" | "svg_gen", keys, active) : cardTags(role, config, active)).map((tag, i) => (
             <span key={tag} className={`tag${active && i === 0 ? " brass" : ""}`}>
               {tag}
             </span>
@@ -127,10 +139,12 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
  * Only OpenAI-compatible endpoints can serve image generation. With an active provider,
  * a role's models and fallbacks stay on it.
  */
+const isMediaRole = (role: Role) => role === "asset_gen" || role === "svg_gen";
+
 const providersFor = (routing: Routing, role: Role) =>
   routing.providers.filter(
     (p) =>
-      (role !== "asset_gen" || p.kind === "openai_compatible") &&
+      (!isMediaRole(role) || p.kind === "openai_compatible") &&
       (!activeProvider(routing) || p.id === routing.active_provider),
   );
 
@@ -227,10 +241,22 @@ function FallbackChain({
   );
 }
 
-/** Which entries of the asset chain have a key. Only yes or no reaches the page. */
-function AssetKeys({ routing, onOpenProvider }: { routing: Routing; onOpenProvider(id: string): void }) {
+/** Which entries of a media role chain have a key. Only yes or no reaches the page. */
+function AssetKeys({
+  routing,
+  role,
+  onOpenProvider,
+}: {
+  routing: Routing;
+  role: "asset_gen" | "svg_gen";
+  onOpenProvider(id: string): void;
+}) {
   const keys = useStudio((s) => s.keys);
-  const entries = assetChain(routing, keys);
+  const entries = roleChain(routing, role, keys);
+  const emptyCopy =
+    role === "svg_gen"
+      ? "Assign a provider and model to generate SVGs via gateway (local vtracer still works offline for raster sources)."
+      : "Assign a provider and model to generate images.";
   return (
     <div className="field full">
       <span className="f-lbl">API Keys</span>
@@ -249,7 +275,7 @@ function AssetKeys({ routing, onOpenProvider }: { routing: Routing; onOpenProvid
           </button>
         </div>
       ))}
-      {entries.length === 0 && <span className="verify-sub">Assign a provider and model to generate images.</span>}
+      {entries.length === 0 && <span className="verify-sub">{emptyCopy}</span>}
     </div>
   );
 }
@@ -296,12 +322,17 @@ function RoleDetail({
   onUseModel(model: string): void;
   onOpenProvider(id: string): void;
 }) {
-  const images = role === "asset_gen";
+  const images = isMediaRole(role);
   const config = roleConfig(routing, role);
   const routed = activeProvider(routing);
   const provider = providerOf(routing, config.provider);
   const test = useConnectionTest(routing, config.provider);
-  const models = provider ? [...new Set([config.model, ...provider.models])].filter(Boolean) : [];
+  const listedModels = provider
+    ? images
+      ? (provider.role_models?.[role]?.models ?? [])
+      : provider.models
+    : [];
+  const models = [...new Set([config.model, ...listedModels])].filter(Boolean);
 
   return (
     <div className="detail-panel">
@@ -330,10 +361,16 @@ function RoleDetail({
               })),
             ]}
             onChange={(id) => {
-              const listed = providerOf(routing, id)?.models ?? [];
-              // Moving an image model between gateways keeps the model when both serve it.
-              const model = images && listed.includes(config.model) ? config.model : (listed[0] ?? "");
-              onChange({ provider: id, model });
+              const target = providerOf(routing, id);
+              if (images) {
+                // Only select models explicitly mapped for this media role on the target provider.
+                const mapped = target?.role_models?.[role]?.models ?? [];
+                const model = mapped.includes(config.model) ? config.model : (mapped[0] ?? "");
+                onChange({ provider: id, model });
+              } else {
+                const listed = target?.models ?? [];
+                onChange({ provider: id, model: listed[0] ?? "" });
+              }
             }}
           />
         </div>
@@ -375,7 +412,7 @@ function RoleDetail({
           <FallbackChain routing={routing} role={role} onChange={(fallback) => onChange({ fallback })} />
         </div>
 
-        {images && <AssetKeys routing={routing} onOpenProvider={onOpenProvider} />}
+        {images && <AssetKeys routing={routing} role={role as "asset_gen" | "svg_gen"} onOpenProvider={onOpenProvider} />}
 
         <div className="inline-toggles">
           <div className="mini-card">
@@ -505,8 +542,8 @@ export function RoleRouting({
       remap(next, changes);
     } else {
       Object.assign(next.roles[active], changes);
-      // Presets do not cover asset generation, so changing it keeps the active profile.
-      if (active !== "asset_gen" && ("provider" in changes || "model" in changes)) next.active_preset = "custom";
+      // Presets do not cover image or SVG generation, so changing them keeps the active profile.
+      if (!isMediaRole(active) && ("provider" in changes || "model" in changes)) next.active_preset = "custom";
     }
     onChange(next);
   };
