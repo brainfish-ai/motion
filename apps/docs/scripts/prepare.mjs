@@ -115,6 +115,14 @@ for (const demo of demos) {
   // Pointer follow and mood buttons (lib/live.ts): `pointer` and `actions` exports.
   if (mod.pointer && typeof mod.pointer === "object") write(`demos/${demo.id}.pointer.json`, JSON.stringify(mod.pointer))
   if (mod.actions && typeof mod.actions === "object") write(`demos/${demo.id}.actions.json`, JSON.stringify(mod.actions))
+  // Multi-scene demos (e.g. inverted-physics): tabs that load sibling scenes.
+  if (demo.scenes) {
+    if (!mod.scenes || typeof mod.scenes !== "object") throw new Error(`examples/ts/${rel}.ts is a scenes demo but has no \`scenes\` export`)
+    for (const entry of mod.scenes.list ?? []) {
+      if (entry?.scene) assertSceneBudget(`${demo.id}/${entry.id}`, entry.scene)
+    }
+    write(`demos/${demo.id}.scenes.json`, JSON.stringify(mod.scenes))
+  }
   // Lockstep triptych (lib/triptych.ts): the `triptych` export's panels and studio scene.
   if (demo.triptych) {
     if (!mod.triptych || typeof mod.triptych !== "object") throw new Error(`examples/ts/${rel}.ts is a triptych demo but has no \`triptych\` export`)

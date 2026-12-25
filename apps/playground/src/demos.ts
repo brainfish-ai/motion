@@ -26,6 +26,9 @@ import physicsFloodCode from "../../../examples/ts/physics-flood.ts?raw";
 import physicsHandScene from "../../../examples/ts/physics-hand";
 import physicsHandCode from "../../../examples/ts/physics-hand.ts?raw";
 
+import invertedPhysicsScene from "../../../examples/ts/inverted-physics";
+import invertedPhysicsCode from "../../../examples/ts/inverted-physics.ts?raw";
+
 import rigOctopusScene from "../../../examples/ts/rig-octopus";
 import rigOctopusCode from "../../../examples/ts/rig-octopus.ts?raw";
 
@@ -206,6 +209,14 @@ export const DEMOS: readonly DemoEntry[] = [
     "examples/ts/physics-hand.ts",
     physicsHandScene,
     physicsHandCode,
+  ),
+  demo(
+    "inverted-physics",
+    "Inverted physics",
+    "Physics",
+    "examples/ts/inverted-physics.ts",
+    invertedPhysicsScene,
+    invertedPhysicsCode,
   ),
   demo(
     "orbital-booster",
