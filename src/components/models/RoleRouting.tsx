@@ -105,7 +105,7 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
     >
       <span className="rc-top">
         <span className="rc-name" style={empty && !active ? { color: "var(--ink-2)" } : undefined}>
-          {active && <span className="dot-brass" style={{ width: 5.5, height: 5.5 }} />}
+          {active && <span className="dot-accent" style={{ width: 5.5, height: 5.5 }} />}
           {ROLE_NAMES[role]}
         </span>
         {empty ? <span className="rc-cost">Optional</span> : cardCost(routing, role, config)}
@@ -125,7 +125,7 @@ function RoleCard({ routing, role, active, onSelect }: { routing: Routing; role:
           <span className="tag">Bring your own endpoint</span>
         ) : (
           (isMediaRole(role) ? assetTags(routing, role as "asset_gen" | "svg_gen", keys, active) : cardTags(role, config, active)).map((tag, i) => (
-            <span key={tag} className={`tag${active && i === 0 ? " brass" : ""}`}>
+            <span key={tag} className={`tag${active && i === 0 ? " accent" : ""}`}>
               {tag}
             </span>
           ))
@@ -198,7 +198,7 @@ function FallbackChain({
             {chain.length === 0 && <span style={{ color: "var(--ink-3)" }}>No fallback</span>}
             {chain.map((ref, i) => (
               <span key={`${ref.provider}/${ref.model}`}>
-                {i > 0 && <span style={{ color: "var(--ink-4)" }}> → </span>}
+                {i > 0 && <span style={{ color: "var(--ink-3)" }}> → </span>}
                 {name(ref)}
               </span>
             ))}
@@ -338,8 +338,8 @@ function RoleDetail({
     <div className="detail-panel">
       <div className="dp-head">
         <div className="dp-head-left">
-          <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink-1)" }}>{ROLE_NAMES[role]}</span>
-          <span className="tag brass">{config.model ? "Active" : "Unassigned"}</span>
+          <span style={{ fontSize: "var(--text-md)", fontWeight: 600, color: "var(--ink-1)" }}>{ROLE_NAMES[role]}</span>
+          <span className="tag accent">{config.model ? "Active" : "Unassigned"}</span>
         </div>
         {test.button}
       </div>
@@ -418,7 +418,7 @@ function RoleDetail({
           <div className="mini-card">
             <div className="mini-top">
               <span>Temperature</span>
-              <CardNumber brass label="Temperature" value={config.temperature} min={0} max={2} format={(v) => v.toFixed(2)} onChange={(temperature) => onChange({ temperature })} />
+              <CardNumber accent label="Temperature" value={config.temperature} min={0} max={2} format={(v) => v.toFixed(2)} onChange={(temperature) => onChange({ temperature })} />
             </div>
             <span className="mini-sub">{config.temperature <= 0.25 ? "Deterministic edits" : "More varied output"}</span>
           </div>

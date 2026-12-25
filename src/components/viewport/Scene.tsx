@@ -330,8 +330,8 @@ function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; v
   return (
     <>
       <svg className="knob-gizmo" style={{ left: `${x}%`, top: `${y}%` }} viewBox="0 0 160 160" fill="none">
-        <circle cx="80" cy="80" r="30" stroke="#c9a86a" strokeWidth="1" strokeDasharray="3 3" opacity="0.65" />
-        <circle cx="80" cy="80" r="3" fill="#c9a86a" opacity="0.95" />
+        <circle cx="80" cy="80" r="30" style={{ stroke: "var(--accent)" }} strokeWidth="1" strokeDasharray="3 3" opacity="0.65" />
+        <circle cx="80" cy="80" r="3" style={{ fill: "var(--accent)" }} opacity="0.95" />
         {axes === "move" && (
           <>
             <line x1="80" y1="80" x2="128" y2="91" stroke="#c97463" strokeWidth="1.4" strokeLinecap="round" />
@@ -385,9 +385,9 @@ function Gizmo(props: GizmoProps & { at: [number, number]; stageWidth: number; v
 function Reticle({ at }: { at: [number, number] }) {
   return (
     <svg className="sel-reticle" style={{ left: `${at[0]}%`, top: `${at[1]}%` }} viewBox="0 0 80 80" fill="none">
-      <circle cx="40" cy="40" r="27" stroke="#c9a86a" strokeWidth="1.25" opacity="0.88" />
-      <path d="M40 7v6M40 67v6M7 40h6M67 40h6" stroke="#c9a86a" strokeWidth="1" opacity="0.65" />
-      <circle cx="40" cy="40" r="2" fill="#c9a86a" />
+      <circle cx="40" cy="40" r="27" style={{ stroke: "var(--accent)" }} strokeWidth="1.25" opacity="0.88" />
+      <path d="M40 7v6M40 67v6M7 40h6M67 40h6" style={{ stroke: "var(--accent)" }} strokeWidth="1" opacity="0.65" />
+      <circle cx="40" cy="40" r="2" style={{ fill: "var(--accent)" }} />
     </svg>
   );
 }

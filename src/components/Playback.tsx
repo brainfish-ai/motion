@@ -176,7 +176,7 @@ export function PlaybackStrip() {
       <span className="timecode-total">{timecode(timeline.frames, timeline.fps)}</span>
       <div className="strip-meta">
         <span>{timeline.fps} fps</span>
-        <span style={{ color: "var(--ink-4)" }}>·</span>
+        <span style={{ color: "var(--ink-3)" }}>·</span>
         <span>{timeline.frames} f</span>
       </div>
     </div>

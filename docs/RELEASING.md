@@ -131,7 +131,7 @@ Releases carry signatures and `latest.json`, but the app does not check for upda
 
 ## Licences
 
-- The Geist fonts are OFL-1.1.
+- The Geist and JetBrains Mono UI fonts are OFL-1.1.
 - The bundled 2D text fonts in `public/fonts/` (Inter, Space Grotesk, JetBrains Mono and Playfair
   Display) are OFL-1.1.
 - Tauri requires five MPL-2.0 crates: `cssparser`, `cssparser-macros`, `dtoa-short`, `selectors`

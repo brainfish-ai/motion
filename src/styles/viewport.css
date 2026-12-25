@@ -14,23 +14,21 @@ img.vp-layer { display: block; max-width: none; }
   z-index: 6;
   max-width: calc(100% - 24px);
   padding: 4px 8px;
-  border: 1px solid var(--line-2, rgba(255, 255, 255, 0.1));
   border-radius: 5px;
-  background: rgba(18, 19, 21, 0.86);
+  background: var(--bg-veil);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: var(--text-xs);
   pointer-events: none;
 }
-.vp-approx.compact { top: 6px; left: 6px; padding: 2px 6px; font-size: 10px; }
+.vp-approx.compact { top: 6px; left: 6px; padding: 2px 6px; font-size: var(--text-xs); }
 .vp-hit { position: absolute; inset: 0; }
-.vp-empty { position: absolute; inset: 0; background: radial-gradient(ellipse 90% 80% at 54% 44%, #252528 0%, #1c1d20 55%, #151618 100%); }
+.vp-empty { position: absolute; inset: 0; background: radial-gradient(ellipse 90% 80% at 54% 44%, #252525 0%, var(--vp-bg) 55%, var(--vp-edge) 100%); }
 .vp-floor-grid {
   left: 0;
   right: 0;
   bottom: 0;
   height: 46%;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+  background-image: linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
   background-size: 56px 28px;
   mask-image: radial-gradient(ellipse 60% 90% at 50% 70%, #000, transparent);
@@ -50,7 +48,7 @@ img.vp-layer { display: block; max-width: none; }
 /* Live 3D viewport */
 .live-viewport {
   overflow: hidden;
-  background: #16171a;
+  background: var(--vp-bg);
 }
 
 .live-host,
@@ -79,13 +77,13 @@ img.vp-layer { display: block; max-width: none; }
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
   pointer-events: none;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
 }
 
 .sel-outline {
   position: absolute;
-  border: 1px solid rgba(201, 168, 106, 0.75);
+  border: 1px solid var(--accent);
   border-radius: 3px;
   pointer-events: none;
 }
@@ -107,16 +105,15 @@ img.vp-layer { display: block; max-width: none; }
   max-width: 70%;
   padding: 5px 11px;
   border-radius: 6px;
-  background: rgba(16, 17, 20, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--bg-veil);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: var(--text-xs);
   pointer-events: none;
 }
 
 .live-status.failed {
   top: 45%;
-  color: var(--ink);
+  color: var(--ink-1);
   pointer-events: auto;
 }
 

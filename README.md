@@ -275,7 +275,8 @@ cargo run -p studio-mcp -- --http --project /path/to/project   # prints the toke
 ## Licensing
 
 Motion Studio is MIT or Apache-2.0. `npm run licenses` prints the dependencies outside the usual
-permissive set: five MPL-2.0 crates that Tauri itself requires, and the Geist fonts (OFL-1.1).
+permissive set: five MPL-2.0 crates that Tauri itself requires, and the Geist and JetBrains Mono UI
+fonts (OFL-1.1).
 The static `.ttf` fonts under `public/fonts/` used by the 2D text renderer (Inter, Space Grotesk,
 JetBrains Mono and Playfair Display) are also OFL-1.1.
 On Linux the app also links the system's WebKitGTK and GTK, which are LGPL. The AppImage carries

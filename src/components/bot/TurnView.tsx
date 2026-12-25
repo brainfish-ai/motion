@@ -185,7 +185,7 @@ export function TurnView({ turn, latest }: { turn: Turn; latest: boolean }) {
                     ? `${delivered} of ${assets.length} ${assets.length === 1 ? "image" : "images"}`
                     : `${ops} ${ops === 1 ? "op" : "ops"} ${rejected ? "discarded" : "applied"}`}
                 </span>
-                <span style={{ color: "var(--ink-4)" }}>·</span>
+                <span style={{ color: "var(--ink-3)" }}>·</span>
                 <span className="num">{turn.no_model ? "built-in rules" : `${turn.duration_ms} ms`}</span>
               </>
             )}

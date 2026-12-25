@@ -1,4 +1,4 @@
-// Captures the five reference screens and one live edit at 2880×1800, then the two densest
+// Captures the five reference screens and one live edit at 2880×1800, then the densest
 // screens in the smallest supported window.
 //   node scripts/screenshots.mjs [output-dir]
 import { mkdir } from "node:fs/promises";
@@ -26,6 +26,7 @@ const SHOTS = [
     },
   ],
   ["bot-1024x700", `${LAMP}&mode=bot`, null, { width: 1024, height: 700 }],
+  ["studio-1024x700", `${LAMP}&mode=studio`, null, { width: 1024, height: 700 }],
   ["models-1024x700", `${LAMP}&mode=bot&modal=models`, null, { width: 1024, height: 700 }],
 ];
 

@@ -87,7 +87,7 @@ export function McpStatus({ launcher }: { launcher?: boolean }) {
       onClose={close}
       trigger={
         <button className="status-pill" onClick={() => set({ popover: open ? null : "mcp" })}>
-          <span className={info?.running ? "dot-sage" : "dot-muted"} />
+          <span className={info?.running ? "dot-success" : "dot-muted"} />
           MCP :7420{launcher && info?.running ? " Ready" : ""}
         </button>
       }

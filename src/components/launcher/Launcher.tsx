@@ -27,7 +27,7 @@ function ModelPair() {
       align="left"
       trigger={
         <button className="hc-pill" aria-label="Model pair" aria-expanded={open} title={model.title} onClick={() => setOpen(!open)}>
-          <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
+          <span className={model.connected ? "dot-success" : "dot-muted"} style={{ width: 5, height: 5 }} />
           <span>
             {isDesktop && model.local ? (
               <>
@@ -84,8 +84,7 @@ function ProjectCard({ project }: { project: (typeof RECENT)[number] }) {
   const lamp = doc.id === "architectural-desk-lamp";
   return (
     <button
-      className="proj-card"
-      style={lamp ? { borderColor: "rgba(201,168,106,0.28)" } : undefined}
+      className={lamp ? "proj-card current" : "proj-card"}
       onClick={() => void open(doc.id)}
       aria-label={`Open ${doc.name}`}
     >
@@ -95,7 +94,7 @@ function ProjectCard({ project }: { project: (typeof RECENT)[number] }) {
       <span className="proj-body">
         <span className="proj-name-row">
           <span className="proj-name">{doc.name}</span>
-          {lamp && <span className="dot-brass" style={{ width: 5, height: 5 }} />}
+          {lamp && <span className="dot-accent" style={{ width: 5, height: 5 }} />}
         </span>
         <span className="proj-slug">{doc.id}</span>
         <span className="proj-meta">
@@ -103,9 +102,9 @@ function ProjectCard({ project }: { project: (typeof RECENT)[number] }) {
             <Icon name="branch" />
             {project.branch}
           </span>
-          <span style={{ color: "var(--ink-4)" }}>·</span>
+          <span style={{ color: "var(--ink-3)" }}>·</span>
           <span>{doc.updated}</span>
-          <span style={{ color: "var(--ink-4)" }}>·</span>
+          <span style={{ color: "var(--ink-3)" }}>·</span>
           <span>{lineCount(doc)} LOC</span>
         </span>
       </span>
@@ -201,7 +200,7 @@ export function Launcher() {
                   className={`tpl-chip${template === id ? " active" : ""}`}
                   onClick={() => setTemplate(id)}
                 >
-                  {template === id && <span className="dot-brass" style={{ width: 4.5, height: 4.5 }} />}
+                  {template === id && <span className="dot-accent" style={{ width: 4.5, height: 4.5 }} />}
                   {TEMPLATE_LABELS[id]}
                 </button>
               ))}
@@ -231,8 +230,8 @@ export function Launcher() {
                 <Icon name="folder" />
                 Open Folder…
               </button>
-              <span style={{ color: "var(--ink-4)" }}>·</span>
-              <span className="mono" style={{ fontSize: 10, color: "var(--ink-3)" }}>
+              <span style={{ color: "var(--ink-3)" }}>·</span>
+              <span className="mono" style={{ fontSize: "var(--text-xs)", color: "var(--ink-3)" }}>
                 {RECENT.length} projects
               </span>
             </div>

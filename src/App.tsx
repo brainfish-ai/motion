@@ -71,7 +71,7 @@ function Toast() {
   if (!toast) return null;
   return (
     <div className={`toast ${toast.tone}`} role="status">
-      <span className={toast.tone === "error" ? "dot-rust" : "dot-sage"} />
+      <span className={toast.tone === "error" ? "dot-danger" : "dot-success"} />
       {toast.text}
     </div>
   );

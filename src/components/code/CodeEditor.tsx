@@ -162,7 +162,7 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
         <span>
           scene / <strong style={{ color: "var(--ink-1)", fontWeight: 500 }}>{file}</strong>
         </span>
-        {synced && file === doc.main_script && <span style={{ color: "var(--brass)" }}>Synced: {synced}</span>}
+        {synced && file === doc.main_script && <span style={{ color: "var(--accent-text)" }}>Synced: {synced}</span>}
       </div>
 
       <div className="code-body" ref={body}>
@@ -219,10 +219,10 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
       <div className={`ed-statusbar${problem ? " failed" : ""}`}>
         <div className="ed-status-left">
           <span className={`sync-pill${problem ? " failed" : ""}`} role="status" title={problem ? `${status}. The viewport holds the last good state.` : status}>
-            <span className={problem ? "dot-rust" : "dot-sage"} style={{ width: 5, height: 5 }} />
+            <span className={problem ? "dot-danger" : "dot-success"} style={{ width: 5, height: 5 }} />
             <span className="sync-text">{status}</span>
           </span>
-          <span style={{ color: "var(--ink-4)" }}>·</span>
+          <span style={{ color: "var(--ink-3)" }}>·</span>
           <span>
             {count} {count === 1 ? "diagnostic" : "diagnostics"}
           </span>
@@ -231,7 +231,7 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
           <span>
             Ln {cursor.line}, Col {cursor.column}
           </span>
-          <span className="view-state" style={{ color: "var(--ink-4)" }}>·</span>
+          <span className="view-state" style={{ color: "var(--ink-3)" }}>·</span>
           <span className="view-state">
             {problem ? "Viewport holds last good state" : draft === source ? "Synced to viewport" : "Applying…"}
           </span>

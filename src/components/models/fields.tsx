@@ -136,7 +136,7 @@ export function CardNumber({
   min,
   max,
   format,
-  brass,
+  accent,
   onChange,
 }: {
   label: string;
@@ -144,7 +144,7 @@ export function CardNumber({
   min: number;
   max: number;
   format(value: number): string;
-  brass?: boolean;
+  accent?: boolean;
   onChange(value: number): void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -157,7 +157,7 @@ export function CardNumber({
   return (
     <input
       className="bare-input card-number num"
-      style={{ width: `${Math.max(3, shown.length) + 0.5}ch`, color: brass ? "var(--brass-bright)" : undefined }}
+      style={{ width: `${Math.max(3, shown.length) + 0.5}ch`, color: accent ? "var(--accent-text)" : undefined }}
       aria-label={label}
       inputMode="decimal"
       value={shown}
@@ -208,7 +208,7 @@ export function useConnectionTest(routing: Routing, provider: string) {
   const button = (
     <button className={`test-btn${report && !report.ok ? " failed" : ""}`} onClick={run} disabled={testing || !provider}>
       <span
-        className={!report ? "dot-muted" : !report.ok ? "dot-rust" : isDesktop ? "dot-sage" : "dot-muted"}
+        className={!report ? "dot-muted" : !report.ok ? "dot-danger" : isDesktop ? "dot-success" : "dot-muted"}
         style={{ width: 5, height: 5 }}
       />
       {label}

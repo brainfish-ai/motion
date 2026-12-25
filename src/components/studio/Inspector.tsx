@@ -131,7 +131,7 @@ function MaterialSection({ object, material }: { object: SceneObject; material: 
     <div className="insp-sec">
       <div className="insp-sec-head">
         <span>Material</span>
-        <span className="mono" style={{ fontSize: 9.5, color: "var(--brass)" }}>
+        <span className="mono" style={{ fontSize: "var(--text-micro)", color: "var(--accent-text)" }}>
           physically-based
         </span>
       </div>
@@ -341,7 +341,7 @@ function RenderSection({ full }: { full?: boolean }) {
   const ao = post.ao ?? 0;
   const final = render.shading === "path_trace";
   return (
-    <div className="insp-sec" style={{ borderBottom: "none" }}>
+    <div className="insp-sec">
       <div className="insp-sec-head">
         <span>Render Settings</span>
         <button

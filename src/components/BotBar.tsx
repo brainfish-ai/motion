@@ -43,7 +43,7 @@ export function BotBar() {
         </div>
       )}
       <div className="bot-bar-left">
-        <span className="kbd-hint brass">{modKey === "⌘" ? "⌘J" : "Ctrl J"}</span>
+        <span className="kbd-hint accent">{modKey === "⌘" ? "⌘J" : "Ctrl J"}</span>
         <Icon name="bot" size="sm" style={{ color: "var(--ink-3)" }} />
         <textarea
           ref={prompt.ref}
@@ -63,9 +63,9 @@ export function BotBar() {
         />
       </div>
       <div className="bot-bar-right">
-        <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
+        <span className={model.connected ? "dot-success" : "dot-muted"} style={{ width: 5, height: 5 }} />
         <span title={model.title}>{model.local ? model.name : `${model.name} / ${model.hint.replace(/^Fast: /, "")}`}</span>
-        <span style={{ color: "var(--ink-4)" }}>·</span>
+        <span style={{ color: "var(--ink-3)" }}>·</span>
         {busy ? <button onClick={() => void stop()}>Stop</button> : <button onClick={prompt.submit}>Enter ↵</button>}
       </div>
     </footer>

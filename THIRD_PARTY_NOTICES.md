@@ -13,3 +13,13 @@ documentation under CC-BY-4.0.
 ## Software dependencies
 
 Dependencies keep their own licences. `npm run licenses` checks the JavaScript and Rust packages.
+
+## Bundled fonts
+
+The app ships these fonts, both under the SIL Open Font License 1.1. The full licence text comes
+with each package in `node_modules/`.
+
+| Font | Package |
+| --- | --- |
+| Geist | `@fontsource-variable/geist` |
+| JetBrains Mono | `@fontsource-variable/jetbrains-mono` |

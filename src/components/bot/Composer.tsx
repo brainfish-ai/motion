@@ -59,9 +59,9 @@ export function Composer() {
         />
         <div className="composer-foot">
           <button className="model-pill" title={model.title} onClick={() => set({ modal: "models", modelsSection: "roles" })}>
-            <span className={model.connected ? "dot-sage" : "dot-muted"} style={{ width: 5, height: 5 }} />
+            <span className={model.connected ? "dot-success" : "dot-muted"} style={{ width: 5, height: 5 }} />
             <strong>{model.name}</strong>
-            <span style={{ color: "var(--ink-4)" }}>·</span>
+            <span style={{ color: "var(--ink-3)" }}>·</span>
             <span>{model.hint}</span>
             <Icon name="chevronDown" />
           </button>

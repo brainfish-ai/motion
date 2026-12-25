@@ -29,7 +29,7 @@ function RailHeader() {
         align="left"
         trigger={
           <button className="thread-select" title={title} onClick={toggle("thread")}>
-            <span className="dot-brass" style={{ width: 5, height: 5 }} />
+            <span className="dot-accent" style={{ width: 5, height: 5 }} />
             <span className="thread-title">{title}</span>
             <Icon name="chevronDown" />
           </button>

@@ -20,8 +20,8 @@ function overlay() {
       document.body.append(el);
       return el;
     };
-    const cursor = layer("left:-40px;top:-40px;width:18px;height:18px;margin:-9px;border-radius:50%;border:2px solid #fff;background:rgba(201,168,106,.55);box-shadow:0 0 6px #000;transition:transform .12s");
-    const label = layer("left:50%;bottom:90px;transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:#f0d9a8;color:#111;font:600 15px sans-serif;display:none");
+    const cursor = layer("left:-40px;top:-40px;width:18px;height:18px;margin:-9px;border-radius:50%;border:2px solid #fff;background:rgba(43,127,255,.55);box-shadow:0 0 6px #000;transition:transform .12s");
+    const label = layer("left:50%;bottom:90px;transform:translateX(-50%);padding:6px 14px;border-radius:8px;background:#edeef0;color:#0b0c0e;font:600 15px sans-serif;display:none");
     addEventListener("pointermove", (e) => Object.assign(cursor.style, { left: `${e.clientX}px`, top: `${e.clientY}px` }), true);
     addEventListener("pointerdown", () => (cursor.style.transform = "scale(.65)"), true);
     addEventListener("pointerup", () => (cursor.style.transform = "scale(1)"), true);
@@ -355,12 +355,12 @@ async function models() {
   const discard = page.getByRole("alertdialog");
   check("the X button asks before discarding edits", await discard.isVisible());
   const keep = discard.getByRole("button", { name: "Keep editing" });
-  check("Keep editing is the primary action", (await attr(keep, "class")).includes("btn-brass"));
+  check("Keep editing is the primary action", (await attr(keep, "class")).includes("btn-primary"));
   await click(keep);
   await click(dialog.getByRole("button", { name: "Save Routing" }));
   check("save updates the composer pill", (await attr(page.locator(".model-pill"), "title")).includes("Fable 5.2"));
   check("preview labels its fallback", (await text(".model-pill")).includes("Local rules"));
-  check("no green dot without a connection", (await page.locator(".model-pill .dot-sage").count()) === 0);
+  check("no green dot without a connection", (await page.locator(".model-pill .dot-success").count()) === 0);
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   check("stored routing holds no credentials", !/sk-|api[_-]?key"\s*:/i.test(stored));
 
@@ -1006,7 +1006,7 @@ async function desktopTurns() {
     await open(d, "?project=empty-studio&mode=bot");
     await d.locator(".model-pill").waitFor();
     const pill = () => d.locator(".model-pill").textContent();
-    check("no key: no green dot and no model name", (await d.locator(".model-pill .dot-sage").count()) === 0 && (await pill()).includes("Local rules"), await pill());
+    check("no key: no green dot and no model name", (await d.locator(".model-pill .dot-success").count()) === 0 && (await pill()).includes("Local rules"), await pill());
     check("no key: no cost estimate", (await d.locator(".budget-tag").count()) === 0);
     check("no key: the pill says which provider to connect", (await pill()).includes("Connect Vercel"), await pill());
 
@@ -1035,7 +1035,7 @@ async function desktopTurns() {
     await sheet.getByRole("option", { name: /Vercel AI Gateway/ }).click();
     await sheet.getByRole("button", { name: "Save Routing" }).click();
     await d.locator(".budget-tag").waitFor();
-    check("a stored key is not green until it answers", (await d.locator(".model-pill .dot-sage").count()) === 0 && (await pill()).includes("Opus 5.6"), await pill());
+    check("a stored key is not green until it answers", (await d.locator(".model-pill .dot-success").count()) === 0 && (await pill()).includes("Opus 5.6"), await pill());
 
     await say("add a can");
     const block = d.locator(".live-turn .thinking");
@@ -1066,7 +1066,7 @@ async function desktopTurns() {
     await turn.locator(".thinking-head").click();
     check("the reasoning can be reopened", (await turn.locator(".thinking-body").textContent()).includes("lit from the left"));
     check("the preview thumbnail stays in the trace", (await turn.locator(".preview-strip img").count()) === 1);
-    check("an answered provider turns the dot green", (await d.locator(".model-pill .dot-sage").count()) === 1);
+    check("an answered provider turns the dot green", (await d.locator(".model-pill .dot-success").count()) === 1);
     check("no desktop console errors", desk.errors.length === 0, desk.errors.join(" | "));
   } finally {
     await core.close();

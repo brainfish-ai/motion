@@ -262,7 +262,7 @@ export function Dopesheet() {
                   void select(baseId);
                 }}
               >
-                <Icon name={icon} style={{ color: selected ? "var(--brass)" : "var(--ink-3)" }} />
+                <Icon name={icon} style={{ color: selected ? "var(--accent-text)" : "var(--ink-3)" }} />
                 <span className="tl-name">
                   <span>{name}</span>
                   {channel && <b>{channel}</b>}
@@ -294,7 +294,7 @@ export function Dopesheet() {
               {track.keys.map((k) => (
                 <button
                   key={k.frame}
-                  className={`kf${track.object === active && Math.abs(k.frame - frame) < 1 ? " brass" : ""}${k.easing === "hold" ? " hold" : ""}`}
+                  className={`kf${track.object === active && Math.abs(k.frame - frame) < 1 ? " on" : ""}${k.easing === "hold" ? " hold" : ""}`}
                   style={{ left: at(k.frame) }}
                   data-frame={k.frame}
                   data-track={track.id}

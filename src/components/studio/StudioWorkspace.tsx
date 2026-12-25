@@ -36,7 +36,7 @@ function Viewport() {
             }
             onClick={() => dispatch({ type: "SetRenderParam", param: "shading", value: id })}
           >
-            {id === "path_trace" && render.shading === id && <span className="dot-brass" style={{ width: 4.5, height: 4.5 }} />}
+            {id === "path_trace" && render.shading === id && <span className="dot-accent" style={{ width: 4.5, height: 4.5 }} />}
             {SHADING_LABELS[id]}
           </button>
         ))}
@@ -50,21 +50,21 @@ function Viewport() {
         }
       >
         <span>AgX</span>
-        <span style={{ color: "var(--ink-4)" }}>·</span>
-        <span style={{ color: "var(--sage)" }}>{live ? "Live 3D" : "Sample render"}</span>
+        <span style={{ color: "var(--ink-3)" }}>·</span>
+        <span style={{ color: "var(--success)" }}>{live ? "Live 3D" : "Sample render"}</span>
       </div>
       <div className="vp-cam-bottom">
         {camera?.camera && (
           <>
             <span>{camera.name}</span>
-            <span style={{ color: "var(--ink-4)" }}>·</span>
+            <span style={{ color: "var(--ink-3)" }}>·</span>
             <span className="num">
               f/{camera.camera.aperture} · ISO {camera.camera.iso}
             </span>
-            <span style={{ color: "var(--ink-4)" }}>·</span>
+            <span style={{ color: "var(--ink-3)" }}>·</span>
           </>
         )}
-        <span style={{ color: "var(--brass-bright)" }}>Selected: {selected?.name ?? "nothing"}</span>
+        <span style={{ color: "var(--accent-text)" }}>Selected: {selected?.name ?? "nothing"}</span>
       </div>
     </div>
   );

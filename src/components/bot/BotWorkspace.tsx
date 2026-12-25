@@ -79,8 +79,8 @@ export function BotWorkspace() {
             <div className="vp-cam-chip">
               <Icon name="camera" />
               <strong>{camera.name.replace(/_\d+mm$/, "")}</strong>
-              <span style={{ color: "var(--ink-4)" }}>·</span>
-              <span className="num" style={{ fontSize: 10.5 }}>
+              <span style={{ color: "var(--ink-3)" }}>·</span>
+              <span className="num" style={{ fontSize: "var(--text-xs)" }}>
                 {camera.camera.projection === "orthographic"
                   ? `ortho ${(camera.camera.ortho_height ?? 4.5).toFixed(1)}`
                   : `${focal}mm f/${camera.camera.aperture}`}

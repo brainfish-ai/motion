@@ -38,7 +38,7 @@ export function ModelsModal() {
 
   const used = new Set(ROLES.flatMap((r) => chain(draft, r).map((t) => t.provider)));
 
-  const item = (id: Section, icon: ReactNode, label: string, dot?: { tone: "sage" | "brass" | "muted"; title: string }) => (
+  const item = (id: Section, icon: ReactNode, label: string, dot?: { tone: "success" | "warning" | "muted"; title: string }) => (
     <button key={id} className={`nav-item${section === id ? " active" : ""}`} aria-current={section === id} onClick={() => setSection(id)}>
       <span className="left">
         {icon}
@@ -79,9 +79,9 @@ export function ModelsModal() {
                 <span className="nav-lbl">Providers</span>
                 {draft.providers.map((p) => {
                   const dot = connected[connectionKey(draft, p.id)]
-                    ? { tone: "sage" as const, title: "Connected" }
+                    ? { tone: "success" as const, title: "Connected" }
                     : used.has(p.id)
-                      ? { tone: "brass" as const, title: "Used by routing, not connected" }
+                      ? { tone: "warning" as const, title: "Used by routing, not connected" }
                       : isDesktop && keys[p.id]
                         ? { tone: "muted" as const, title: "Key stored, not tested" }
                         : { tone: "muted" as const, title: "Not used" };
@@ -127,7 +127,7 @@ export function ModelsModal() {
           </div>
 
           <footer className="sheet-foot" inert={confirming}>
-            <span className="mono" style={{ fontSize: 10 }}>
+            <span className="mono" style={{ fontSize: "var(--text-xs)" }}>
               project.motion.json stores role profile IDs only · 0 secrets exposed
             </span>
             <div style={{ display: "flex", gap: 8 }}>
@@ -135,7 +135,7 @@ export function ModelsModal() {
                 Cancel
               </button>
               <button
-                className="btn btn-brass"
+                className="btn btn-primary"
                 onClick={async () => {
                   if (!(await save(draft))) return;
                   close();
@@ -153,10 +153,10 @@ export function ModelsModal() {
                 <strong>Discard unsaved routing changes?</strong>
                 <p>Your edits in this sheet have not been saved.</p>
                 <div className="discard-actions">
-                  <button className="btn btn-brass" autoFocus onClick={() => setConfirming(false)}>
+                  <button className="btn btn-primary" autoFocus onClick={() => setConfirming(false)}>
                     Keep editing
                   </button>
-                  <button className="btn" onClick={close}>
+                  <button className="btn btn-danger" onClick={close}>
                     Discard changes
                   </button>
                 </div>

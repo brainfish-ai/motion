@@ -105,7 +105,7 @@ export function VideoExport() {
       {format === "mp4" && (
         <>
           <div className="export-audio" style={{ display: "grid", gap: 8, marginTop: 8 }}>
-            <label style={{ display: "grid", gap: 4, fontSize: 12 }}>
+            <label style={{ display: "grid", gap: 4, fontSize: "var(--text-sm)" }}>
               <span>Audio track (optional, MP3/WAV/M4A/AAC)</span>
               <div style={{ display: "flex", gap: 6 }}>
                 <input
@@ -137,7 +137,7 @@ export function VideoExport() {
               </div>
             </label>
             <div style={{ display: "flex", gap: 8, alignItems: "end" }}>
-              <label style={{ display: "grid", gap: 4, fontSize: 12, flex: 1 }}>
+              <label style={{ display: "grid", gap: 4, fontSize: "var(--text-sm)", flex: 1 }}>
                 <span>Beat markers (seconds, comma-separated)</span>
                 <input
                   className="input"
@@ -161,7 +161,7 @@ export function VideoExport() {
                   Sync timeline
                 </button>
               )}
-              <label style={{ display: "grid", gap: 4, fontSize: 12, width: 88 }}>
+              <label style={{ display: "grid", gap: 4, fontSize: "var(--text-sm)", width: 88 }}>
                 <span>Fade out (s)</span>
                 <input
                   className="input num"
@@ -199,7 +199,7 @@ export function VideoExport() {
           <Icon name="camera" />
           Export Frame
         </button>
-        <button className="btn btn-brass" disabled={busy || (format === "mp4" && !transport.canExportMp4)} onClick={video}>
+        <button className="btn btn-primary" disabled={busy || (format === "mp4" && !transport.canExportMp4)} onClick={video}>
           <Icon name="play" />
           Export Video
         </button>

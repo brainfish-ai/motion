@@ -7,10 +7,10 @@ import { deriveGraph, edgePath, nodeObject, rowLabel, rowValue, type Point } fro
 import { lineCount } from "../../engine/script";
 
 const COLORS: Record<PortKind, string> = {
-  geo: "#8f96a3",
-  mat: "#c9a86a",
-  scene: "#5ea67a",
-  post: "#6d92c4",
+  geo: "var(--kind-geo)",
+  mat: "var(--kind-mat)",
+  scene: "var(--kind-scene)",
+  post: "var(--kind-post)",
 };
 
 /** Node positions the user has dragged, per project, for this session. */
@@ -99,18 +99,18 @@ function Node({ node, at, selected, scale, onSelect, onMove }: NodeProps) {
           <span className={`node-kind k-${node.kind}`} />
           {node.title}
         </span>
-        <span className="node-tag" style={tag === "sync" ? { color: "var(--brass)" } : undefined}>
+        <span className="node-tag" style={tag === "sync" ? { color: "var(--accent-text)" } : undefined}>
           {tag}
         </span>
       </div>
       <div className="node-body">
         {node.rows.map((row) => {
           const value = rowValue(doc, row);
-          const brass = value.hot || (node.highlight && node.id !== "merge" && !!row.target && row.k !== "depth" && row.k !== "anisotropy");
+          const hot = value.hot || (node.highlight && node.id !== "merge" && !!row.target && row.k !== "depth" && row.k !== "anisotropy");
           return (
             <div className="n-row" key={row.k}>
               <span>{rowLabel(row)}</span>
-              <span className={brass ? "brass" : "val"}>{value.text}</span>
+              <span className={hot ? "hot" : "val"}>{value.text}</span>
             </div>
           );
         })}
@@ -168,7 +168,7 @@ export function NodeGraph({ selected, onSelect, graphOnly, onToggleGraphOnly }: 
     <section className="graph-pane" ref={pane}>
       <div className="pane-subbar">
         <span className="subbar-title">
-          <Icon name="nodes" style={{ color: "var(--brass)" }} />
+          <Icon name="nodes" style={{ color: "var(--accent-text)" }} />
           studio-graph · {doc.graph_file}
         </span>
         <span className="subbar-right">
@@ -194,7 +194,7 @@ export function NodeGraph({ selected, onSelect, graphOnly, onToggleGraphOnly }: 
               data-edge={`${edge.from}>${edge.to}`}
               d={d}
               fill="none"
-              stroke={COLORS[edge.kind]}
+              style={{ stroke: COLORS[edge.kind] }}
               strokeOpacity="0.62"
               strokeWidth={edge.width}
               strokeLinecap="round"

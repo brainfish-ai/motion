@@ -47,7 +47,7 @@ export function PresetsPanel({ routing, onChange }: Props) {
               </span>
               <span className="rc-model wrap">{preset.note}</span>
               <span className="rc-tags">
-                <span className={`tag${active ? " brass" : ""}`}>
+                <span className={`tag${active ? " accent" : ""}`}>
                   {preset.turn_cap_usd ? `$${preset.turn_cap_usd.toFixed(2)} / turn cap` : "No cloud spend"}
                 </span>
               </span>
@@ -60,7 +60,7 @@ export function PresetsPanel({ routing, onChange }: Props) {
           <div className="mini-card">
             <div className="mini-top">
               <span>Turn cap</span>
-              <CardNumber brass label="Turn cap" value={routing.budgets.turn_cap_usd} min={0} max={100} format={(v) => `$${v.toFixed(2)}`} onChange={(v) => budget("turn_cap_usd", v)} />
+              <CardNumber accent label="Turn cap" value={routing.budgets.turn_cap_usd} min={0} max={100} format={(v) => `$${v.toFixed(2)}`} onChange={(v) => budget("turn_cap_usd", v)} />
             </div>
             <span className="mini-sub">A turn that would exceed this is stopped</span>
           </div>
@@ -276,7 +276,7 @@ export function CustomEndpointPanel({ routing, onChange, onAdded }: Props & { on
         </div>
         {error && <div className="test-note failed">{error}</div>}
         <div>
-          <button className="btn btn-brass" type="submit">
+          <button className="btn btn-primary" type="submit">
             Add Endpoint
           </button>
         </div>

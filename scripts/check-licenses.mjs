@@ -32,7 +32,7 @@ const EXCEPTIONS = {
   selectors: "MPL-2.0, required by tauri-utils",
   "option-ext": "MPL-2.0, required by Tauri's directory lookup",
   "@fontsource-variable/geist": "OFL-1.1, the Geist font files",
-  "@fontsource-variable/geist-mono": "OFL-1.1, the Geist Mono font files",
+  "@fontsource-variable/jetbrains-mono": "OFL-1.1, the JetBrains Mono font files",
 };
 
 /** True when the SPDX expression can be satisfied using only allowed licenses. */
