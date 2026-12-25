@@ -145,7 +145,9 @@
     "claude-opus-5-6",
     "claude-sonnet-5-6",
     "anthropic/claude-opus-5.6",
-    "anthropic/claude-sonnet-5.6"
+    "anthropic/claude-sonnet-5.6",
+    "quiverai/arrow-2.5",
+    "quiverai/arrow-2.5-telos"
   ],
   "roles": {
     "planner": {

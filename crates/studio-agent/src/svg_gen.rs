@@ -1012,7 +1012,9 @@ async fn run_gateway_candidate(
         system: "You are a vector graphics engine. Return only a single self-contained, valid <svg>...</svg> document with clean paths, explicit viewBox, and no scripts, foreignObject, external links, or event handlers.".into(),
         messages: vec![call.message.clone()],
         model: call.target.model.clone(),
-        temperature: Some(call.config.temperature),
+        temperature: call
+            .routing
+            .temperature(&call.target.model, call.config.temperature),
         max_tokens: call.config.max_tokens,
         tools: Vec::new(),
         effort: None,
@@ -1852,6 +1854,74 @@ mod tests {
             .unwrap();
         assert!(!saved.to_ascii_lowercase().contains("onload"));
         assert!(saved.contains("viewBox=\"0 0 64 64\""));
+    }
+
+    #[derive(Default)]
+    struct TemperatureProbe {
+        sent: std::sync::Mutex<Vec<Option<f64>>>,
+    }
+
+    #[async_trait]
+    impl ModelProvider for TemperatureProbe {
+        async fn complete(
+            &self,
+            request: &ChatRequest,
+            on_delta: crate::provider::DeltaSink<'_>,
+        ) -> Result<ChatResponse, ProviderError> {
+            self.sent.lock().unwrap().push(request.temperature);
+            let reply = "<svg viewBox=\"0 0 8 8\"><path d=\"M0 0 L8 8\"/></svg>".into();
+            StubSvgProvider { reply }.complete(request, on_delta).await
+        }
+
+        async fn ping(&self) -> Result<String, ProviderError> {
+            Ok("ok".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn gateway_candidate_omits_temperature_only_for_listed_models() {
+        let tmp = temp_dirs();
+        let dirs = &tmp.dirs;
+        let routing = Routing::default();
+        let config = routing.role_config(Role::SvgGen).unwrap();
+        let req = SvgGenRequest {
+            prompt: "Icon".into(),
+            name: None,
+            source: None,
+            refs: Vec::new(),
+            width: None,
+            height: None,
+            prefer_local: false,
+            preset: VectorizePreset::Illustration,
+            max_colors: None,
+            filter_speckle: None,
+            curve_precision: None,
+            stroke_color: None,
+            stroke_width: None,
+        };
+        let msg = build_message(dirs, &routing, &req).unwrap();
+        for (model, expected) in [
+            ("quiverai/arrow-2.5", None),
+            ("quiverai/arrow-2.5-telos", None),
+            ("acme/vector-1", Some(config.temperature)),
+        ] {
+            let target = ModelRef {
+                provider: "vercel_gateway".into(),
+                model: model.into(),
+            };
+            let probe = TemperatureProbe::default();
+            let call = GatewayCall {
+                routing: &routing,
+                target: &target,
+                config: &config,
+                message: &msg,
+                request: &req,
+                dirs,
+                started: Instant::now(),
+            };
+            run_gateway_candidate(&call, &probe).await.unwrap();
+            assert_eq!(*probe.sent.lock().unwrap(), [expected], "{model}");
+        }
     }
 
     #[tokio::test]
