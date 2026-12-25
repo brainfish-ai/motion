@@ -757,7 +757,7 @@ pub fn intent(prompt: &str) -> Option<AssetRequest> {
     } else if has("2k") || kind == AssetKind::Sky {
         2048
     } else {
-        1024
+        0
     };
     Some(AssetRequest {
         kind,

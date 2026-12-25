@@ -178,6 +178,11 @@ describe("Asset Generation settings", () => {
     expect(detail).toContain("Arrow 2.5");
     expect(detail).toContain("Arrow 2.5 Telos");
     expect(detail).not.toContain("Nano Banana 3");
+    const select = detail.match(/<select aria-label="Model ID">([\s\S]*?)<\/select>/)?.[1] ?? "";
+    expect(select).toContain('value="quiverai/arrow-2.5"');
+    expect(select).toContain('value="quiverai/arrow-2.5-telos"');
+    expect(select).not.toContain("claude-opus");
+    expect(select).not.toContain("nano-banana");
 
     const empty = defaultRouting();
     empty.roles.svg_gen = { ...empty.roles.svg_gen, provider: "", model: "", fallback: [] };

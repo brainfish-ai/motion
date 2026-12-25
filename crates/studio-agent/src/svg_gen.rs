@@ -17,6 +17,7 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 const PREFIX: &str = "assets";
 
@@ -179,12 +180,27 @@ fn is_allowed_element(local: &str) -> bool {
             | "feblend"
             | "fecolormatrix"
             | "fecomposite"
+            | "fedropshadow"
             | "feflood"
             | "femerge"
             | "femergenode"
             | "marker"
             | "style"
+            | "use"
     )
+}
+
+fn is_local_fragment_id(val: &str) -> bool {
+    val.trim().strip_prefix('#').is_some_and(|id| {
+        !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    })
+}
+
+fn is_allowed_href_element(elem_lower: &str) -> bool {
+    matches!(elem_lower, "use" | "lineargradient" | "radialgradient")
 }
 
 fn is_allowed_attr(name_lower: &str) -> bool {
@@ -300,65 +316,48 @@ fn is_allowed_attr(name_lower: &str) -> bool {
     )
 }
 
-fn strip_css_comments(input: &str) -> String {
-    let bytes = input.as_bytes();
-    let mut out = String::with_capacity(input.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
-            i += 2;
-            while i < bytes.len() {
-                if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
-                    i += 2;
-                    break;
-                }
-                i += 1;
-            }
-            out.push(' ');
-        } else {
-            let ch = input[i..].chars().next().unwrap();
-            out.push(ch);
-            i += ch.len_utf8();
-        }
-    }
-    out
-}
-
-fn decode_css_escapes(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut chars = input.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            out.push(c);
-            continue;
-        }
-        let mut hex = String::new();
-        while hex.len() < 6 {
-            if let Some(&next) = chars.peek()
-                && next.is_ascii_hexdigit()
-            {
-                hex.push(next);
-                chars.next();
-            } else {
-                break;
-            }
-        }
-        if !hex.is_empty() {
-            if let Some(&next) = chars.peek()
-                && next.is_whitespace()
-            {
-                chars.next();
-            }
-            if let Ok(code) = u32::from_str_radix(&hex, 16)
-                && let Some(decoded) = char::from_u32(code)
-            {
-                out.push(decoded);
-            }
-        } else if let Some(escaped) = chars.next() {
-            out.push(escaped);
-        }
-    }
-    out
+fn is_allowed_css_property(prop: &str) -> bool {
+    matches!(
+        prop,
+        "fill"
+            | "fill-opacity"
+            | "fill-rule"
+            | "stroke"
+            | "stroke-width"
+            | "stroke-linecap"
+            | "stroke-linejoin"
+            | "stroke-dasharray"
+            | "stroke-dashoffset"
+            | "stroke-opacity"
+            | "opacity"
+            | "font-family"
+            | "font-size"
+            | "font-weight"
+            | "font-style"
+            | "font-variant"
+            | "text-anchor"
+            | "dominant-baseline"
+            | "alignment-baseline"
+            | "text-decoration"
+            | "letter-spacing"
+            | "word-spacing"
+            | "visibility"
+            | "display"
+            | "clip-path"
+            | "clip-rule"
+            | "mask"
+            | "filter"
+            | "stop-color"
+            | "stop-opacity"
+            | "color"
+            | "transform"
+            | "transform-origin"
+            | "vector-effect"
+            | "paint-order"
+            | "shape-rendering"
+            | "flood-color"
+            | "flood-opacity"
+    )
 }
 
 fn has_only_local_urls(normalized_lower: &str) -> bool {
@@ -372,13 +371,7 @@ fn has_only_local_urls(normalized_lower: &str) -> bool {
             .trim()
             .trim_matches(|c| c == '"' || c == '\'')
             .trim();
-        let valid_id = target.strip_prefix('#').is_some_and(|id| {
-            !id.is_empty()
-                && id
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-        });
-        if !valid_id {
+        if !is_local_fragment_id(target) {
             return false;
         }
         rest = &after[close + 1..];
@@ -386,13 +379,76 @@ fn has_only_local_urls(normalized_lower: &str) -> bool {
     true
 }
 
-fn normalize_for_security(value: &str) -> String {
-    let stripped = strip_css_comments(&decode_css_escapes(value));
-    stripped
+fn has_unsafe_url_or_fn(compact: &str) -> bool {
+    compact.contains("javascript:")
+        || compact.contains("vbscript:")
+        || compact.contains("data:")
+        || compact.contains("file:")
+        || compact.contains("http:")
+        || compact.contains("https:")
+        || compact.contains("//")
+        || compact.contains("expression(")
+        || compact.contains("image-set(")
+        || compact.contains("-webkit-image-set(")
+        || compact.contains("cross-fade(")
+        || compact.contains("element(")
+        || compact.contains("src(")
+        || !has_only_local_urls(compact)
+}
+
+fn normalize_compact(value: &str) -> String {
+    value
         .chars()
         .filter(|c| !c.is_control() && !c.is_whitespace())
         .collect::<String>()
         .to_ascii_lowercase()
+}
+
+fn is_safe_css_declarations(decls: &str) -> bool {
+    for part in decls.split(';') {
+        let trimmed = part.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some((prop, val)) = trimmed.split_once(':') else {
+            return false;
+        };
+        let prop_lower = prop.trim().to_ascii_lowercase();
+        if !is_allowed_css_property(&prop_lower) {
+            return false;
+        }
+        let val_compact = normalize_compact(val);
+        if has_unsafe_url_or_fn(&val_compact) {
+            return false;
+        }
+    }
+    true
+}
+
+fn is_safe_css_stylesheet(css: &str) -> bool {
+    let mut rest = css.trim();
+    if rest.is_empty() {
+        return false;
+    }
+    while !rest.is_empty() {
+        let Some(open) = rest.find('{') else {
+            return false;
+        };
+        let selector = rest[..open].trim();
+        if selector.is_empty() || selector.contains('}') || selector.contains(';') {
+            return false;
+        }
+        let after_open = &rest[open + 1..];
+        let Some(close) = after_open.find('}') else {
+            return false;
+        };
+        let body = &after_open[..close];
+        if body.contains('{') || !is_safe_css_declarations(body) {
+            return false;
+        }
+        rest = after_open[close + 1..].trim();
+    }
+    true
 }
 
 fn is_safe_value(value: &str, is_css: bool) -> bool {
@@ -402,22 +458,20 @@ fn is_safe_value(value: &str, is_css: bool) -> bool {
     {
         return false;
     }
-    let compact = normalize_for_security(value);
-    if is_css && (compact.contains('@') || compact.contains('<') || compact.contains('>')) {
-        return false;
+    if is_css {
+        // Reject CSS escapes, comments, at-rules, and angle brackets before parsing declarations.
+        if value.contains('\\')
+            || value.contains("/*")
+            || value.contains("*/")
+            || value.contains('@')
+            || value.contains('<')
+            || value.contains('>')
+        {
+            return false;
+        }
     }
-    if compact.contains("javascript:")
-        || compact.contains("vbscript:")
-        || compact.contains("data:")
-        || compact.contains("file:")
-        || compact.contains("http:")
-        || compact.contains("https:")
-        || compact.contains("//")
-        || compact.contains("expression(")
-    {
-        return false;
-    }
-    has_only_local_urls(&compact)
+    let compact = normalize_compact(value);
+    !has_unsafe_url_or_fn(&compact)
 }
 
 fn parse_length_number(val: &str) -> Option<u32> {
@@ -456,33 +510,42 @@ fn is_shape_tag(local: &str) -> bool {
 }
 
 fn resolve_general_ref(name: &str) -> Result<char, String> {
-    if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
+    let ch = if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
         let code = u32::from_str_radix(hex, 16)
             .map_err(|_| format!("Invalid hex character reference `&{name};`"))?;
-        return char::from_u32(code).ok_or_else(|| format!("Invalid code point in `&{name};`"));
-    }
-    if let Some(dec) = name.strip_prefix('#') {
+        char::from_u32(code).ok_or_else(|| format!("Invalid code point in `&{name};`"))?
+    } else if let Some(dec) = name.strip_prefix('#') {
         let code = dec
             .parse::<u32>()
             .map_err(|_| format!("Invalid decimal character reference `&{name};`"))?;
-        return char::from_u32(code).ok_or_else(|| format!("Invalid code point in `&{name};`"));
+        char::from_u32(code).ok_or_else(|| format!("Invalid code point in `&{name};`"))?
+    } else {
+        match name {
+            "amp" => '&',
+            "lt" => '<',
+            "gt" => '>',
+            "quot" => '"',
+            "apos" => '\'',
+            _ => return Err(format!("Disallowed XML entity reference `&{name};`")),
+        }
+    };
+    if ch == '\0' {
+        return Err("SVG document must not contain null character references".into());
     }
-    match name {
-        "amp" => Ok('&'),
-        "lt" => Ok('<'),
-        "gt" => Ok('>'),
-        "quot" => Ok('"'),
-        "apos" => Ok('\''),
-        _ => Err(format!("Disallowed XML entity reference `&{name};`")),
-    }
+    Ok(ch)
 }
 
 fn decode_attr_value(
     attr: &quick_xml::events::attributes::Attribute<'_>,
 ) -> Result<String, String> {
-    attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+    let val = attr
+        .normalized_value(quick_xml::XmlVersion::Implicit1_0)
         .map(|s| s.into_owned())
-        .map_err(|e| format!("Invalid SVG attribute encoding: {e}"))
+        .map_err(|e| format!("Invalid SVG attribute encoding: {e}"))?;
+    if val.contains('\0') {
+        return Err("SVG attribute must not contain null bytes".into());
+    }
+    Ok(val)
 }
 
 #[derive(Default)]
@@ -508,6 +571,15 @@ fn build_clean_start(
         let attr = item.map_err(|e| format!("Malformed SVG attribute: {e}"))?;
         let raw_name = attr.key.as_ref();
         let name_lower = raw_name.to_ascii_lowercase();
+        if name_lower == "href" {
+            if is_allowed_href_element(local_lower) {
+                let value = decode_attr_value(&attr)?;
+                if is_local_fragment_id(&value) {
+                    clean.push_attribute(("href", value.trim()));
+                }
+            }
+            continue;
+        }
         if !is_allowed_attr(&name_lower) {
             continue;
         }
@@ -519,7 +591,7 @@ fn build_clean_start(
             continue;
         }
         let is_css = name_lower == "style";
-        if !is_safe_value(&value, is_css) {
+        if !is_safe_value(&value, is_css) || (is_css && !is_safe_css_declarations(&value)) {
             continue;
         }
         if is_root {
@@ -544,6 +616,9 @@ pub fn sanitize_svg(
     fallback_w: Option<u32>,
     fallback_h: Option<u32>,
 ) -> Result<(String, u32, u32, usize, usize), String> {
+    if raw.contains('\0') {
+        return Err("SVG document must not contain null bytes".into());
+    }
     let extracted = extract_svg(raw)?;
     let mut reader = Reader::from_str(&extracted);
     reader.config_mut().trim_text(false);
@@ -600,14 +675,31 @@ pub fn sanitize_svg(
                         .write_event(Event::Start(clean))
                         .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
                     open_stack.push("svg".to_string());
+                } else if root_closed {
+                    return Err("SVG document must contain a single root element".into());
                 } else if raw_name.contains(':') || !is_allowed_element(&local_lower) {
                     skip_depth = 1;
                 } else if local_lower == "style" {
+                    if in_style {
+                        return Err("Nested <style> elements are not allowed".into());
+                    }
                     in_style = true;
                     style_buf.clear();
                     open_stack.push("style".to_string());
+                } else if in_style {
+                    return Err("Elements are not allowed inside <style>".into());
                 } else {
                     let clean = build_clean_start(start, &local_lower, false, &mut root_meta)?;
+                    if local_lower == "use"
+                        && !clean
+                            .attributes()
+                            .flatten()
+                            .any(|a| a.key.as_ref().eq_ignore_ascii_case("href"))
+                    {
+                        skip_depth = 1;
+                        buf.clear();
+                        continue;
+                    }
                     if local_lower == "path" {
                         path_count += 1;
                     }
@@ -645,13 +737,28 @@ pub fn sanitize_svg(
                     writer
                         .write_event(Event::Empty(clean))
                         .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                } else if root_closed {
+                    return Err("SVG document must contain a single root element".into());
+                } else if in_style && local_lower == "style" {
+                    return Err("Nested <style> elements are not allowed".into());
                 } else if raw_name.contains(':')
                     || !is_allowed_element(&local_lower)
                     || local_lower == "style"
                 {
                     // Drop disallowed or empty style elements.
+                } else if in_style {
+                    return Err("Elements are not allowed inside <style>".into());
                 } else {
                     let clean = build_clean_start(start, &local_lower, false, &mut root_meta)?;
+                    if local_lower == "use"
+                        && !clean
+                            .attributes()
+                            .flatten()
+                            .any(|a| a.key.as_ref().eq_ignore_ascii_case("href"))
+                    {
+                        buf.clear();
+                        continue;
+                    }
                     if local_lower == "path" {
                         path_count += 1;
                     }
@@ -672,7 +779,10 @@ pub fn sanitize_svg(
                 if let Some(tag) = open_stack.pop() {
                     if in_style && tag == "style" {
                         in_style = false;
-                        if !style_buf.trim().is_empty() && is_safe_value(&style_buf, true) {
+                        if !style_buf.trim().is_empty()
+                            && is_safe_value(&style_buf, true)
+                            && is_safe_css_stylesheet(&style_buf)
+                        {
                             writer
                                 .write_event(Event::Start(BytesStart::new("style")))
                                 .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
@@ -782,30 +892,57 @@ fn save_svg(dirs: &AssetDirs, request: &SvgGenRequest, svg: &str) -> Result<Stri
     Ok(format!("{PREFIX}/{file}"))
 }
 
-fn fallback_local(
-    dirs: &AssetDirs,
-    routing: &Routing,
-    request: &SvgGenRequest,
-    source: &str,
+struct LocalFallback<'a> {
+    dirs: &'a AssetDirs,
+    routing: &'a Routing,
+    request: &'a SvgGenRequest,
+    source: &'a str,
     started: Instant,
     spent_usd: f64,
     reason: Option<String>,
-) -> Result<SvgGenResult, SvgGenError> {
+    cancel: CancellationToken,
+}
+
+async fn fallback_local(ctx: LocalFallback<'_>) -> Result<SvgGenResult, SvgGenError> {
+    if ctx.cancel.is_cancelled() {
+        return Err(SvgGenError::with_cost(
+            "SVG generation cancelled",
+            ctx.spent_usd,
+        ));
+    }
+    let dirs_owned = ctx.dirs.clone();
+    let vec_cfg = ctx.routing.assets.vectorize.clone();
     let vec_req = VectorizeRequest {
-        source: source.to_string(),
-        name: request.name.clone(),
-        preset: request.preset,
-        max_colors: request.max_colors,
-        filter_speckle: request.filter_speckle,
-        curve_precision: request.curve_precision,
+        source: ctx.source.to_string(),
+        name: ctx.request.name.clone(),
+        preset: ctx.request.preset,
+        max_colors: ctx.request.max_colors,
+        filter_speckle: ctx.request.filter_speckle,
+        curve_precision: ctx.request.curve_precision,
         layer_difference: None,
         cutout: None,
         binary_threshold: None,
-        stroke_color: request.stroke_color.clone(),
-        stroke_width: request.stroke_width,
+        stroke_color: ctx.request.stroke_color.clone(),
+        stroke_width: ctx.request.stroke_width,
     };
-    let res = vectorize::vectorize_asset(dirs, &vec_req, &routing.assets.vectorize)
-        .map_err(|e| SvgGenError::with_cost(e, spent_usd))?;
+    let cancel_bg = ctx.cancel.clone();
+    let res = tokio::select! {
+        () = ctx.cancel.cancelled() => {
+            return Err(SvgGenError::with_cost("SVG generation cancelled", ctx.spent_usd));
+        }
+        joined = tokio::task::spawn_blocking(move || {
+            vectorize::vectorize_asset_cancellable(
+                &dirs_owned,
+                &vec_req,
+                &vec_cfg,
+                &|| cancel_bg.is_cancelled(),
+            )
+        }) => {
+            joined
+                .map_err(|e| SvgGenError::with_cost(format!("Vectorize task failed: {e}"), ctx.spent_usd))?
+                .map_err(|e| SvgGenError::with_cost(e, ctx.spent_usd))?
+        }
+    };
     Ok(SvgGenResult {
         path: res.path,
         backend: "local_vtracer".into(),
@@ -816,9 +953,9 @@ fn fallback_local(
         path_count: res.path_count,
         shape_count: res.shape_count,
         bytes: res.bytes,
-        cost_usd: spent_usd,
-        latency_ms: started.elapsed().as_millis() as u64,
-        fallback_reason: reason,
+        cost_usd: ctx.spent_usd,
+        latency_ms: ctx.started.elapsed().as_millis() as u64,
+        fallback_reason: ctx.reason,
     })
 }
 
@@ -952,8 +1089,33 @@ pub async fn generate_svg(
     request: &SvgGenRequest,
     budget_usd: f64,
 ) -> Result<SvgGenResult, SvgGenError> {
+    generate_svg_cancellable(
+        routing,
+        secrets,
+        dirs,
+        request,
+        budget_usd,
+        CancellationToken::new(),
+    )
+    .await
+}
+
+/// Cancellable variant of [`generate_svg`]. Runs local `vtracer` fallback on
+/// `spawn_blocking` and stops before writing output when `cancel` is triggered.
+pub async fn generate_svg_cancellable(
+    routing: &Routing,
+    secrets: &dyn SecretStore,
+    dirs: &AssetDirs,
+    request: &SvgGenRequest,
+    budget_usd: f64,
+    cancel: CancellationToken,
+) -> Result<SvgGenResult, SvgGenError> {
     let started = Instant::now();
     let raster_source = request.source.as_deref().filter(|s| is_raster_path(s));
+
+    if cancel.is_cancelled() {
+        return Err(SvgGenError::free("SVG generation cancelled"));
+    }
 
     if request.prefer_local {
         let source = raster_source.ok_or_else(|| {
@@ -961,15 +1123,17 @@ pub async fn generate_svg(
                 "Local SVG vectorization requires a raster `source` image under assets/",
             )
         })?;
-        return fallback_local(
+        return fallback_local(LocalFallback {
             dirs,
             routing,
             request,
             source,
             started,
-            0.0,
-            Some("Local vectorization requested".into()),
-        );
+            spent_usd: 0.0,
+            reason: Some("Local vectorization requested".into()),
+            cancel,
+        })
+        .await;
     }
 
     let chain = routing.chain(Role::SvgGen);
@@ -988,6 +1152,12 @@ pub async fn generate_svg(
         } else {
             let message = build_message(dirs, routing, request).map_err(SvgGenError::free)?;
             for target in &chain {
+                if cancel.is_cancelled() {
+                    return Err(SvgGenError::with_cost(
+                        "SVG generation cancelled",
+                        spent_usd,
+                    ));
+                }
                 if spent_usd >= budget_usd {
                     errors.push("SVG generation budget exhausted for this turn".into());
                     break;
@@ -1019,7 +1189,13 @@ pub async fn generate_svg(
                     dirs,
                     started,
                 };
-                match run_gateway_candidate(&call, &http).await {
+                let candidate = tokio::select! {
+                    () = cancel.cancelled() => {
+                        return Err(SvgGenError::with_cost("SVG generation cancelled", spent_usd));
+                    }
+                    res = run_gateway_candidate(&call, &http) => res,
+                };
+                match candidate {
                     Ok(mut result) => {
                         result.cost_usd += spent_usd;
                         return Ok(result);
@@ -1035,17 +1211,26 @@ pub async fn generate_svg(
         errors.push("No model is assigned to SVG Generation".into());
     }
 
+    if cancel.is_cancelled() {
+        return Err(SvgGenError::with_cost(
+            "SVG generation cancelled",
+            spent_usd,
+        ));
+    }
+
     let reason = errors.join("; ");
     if let Some(source) = raster_source {
-        return fallback_local(
+        return fallback_local(LocalFallback {
             dirs,
             routing,
             request,
             source,
             started,
             spent_usd,
-            Some(reason),
-        );
+            reason: Some(reason),
+            cancel,
+        })
+        .await;
     }
     Err(SvgGenError::with_cost(
         format!(
@@ -1368,6 +1553,164 @@ mod tests {
         assert_eq!(shapes, 1);
         assert!(clean.contains("url(#g1)"));
         assert!(clean.contains(".ink { fill: #17181c; }"));
+
+        // Safe local fragment <use>, gradient href, and feDropShadow remain allowed.
+        let local_refs = r##"<svg viewBox="0 0 64 64"><defs><path id="p" d="M0 0 L10 10"/><linearGradient id="base"><stop offset="0" stop-color="#fff"/></linearGradient><linearGradient id="derived" href="#base"/><filter id="sh"><feDropShadow dx="1" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.2"/></filter></defs><use href="#p" filter="url(#sh)" fill="url(#derived)"/></svg>"##;
+        let (clean_local, _, _, _, _) = sanitize_svg(local_refs, &cfg, None, None).unwrap();
+        assert!(clean_local.contains("<use href=\"#p\""));
+        assert!(clean_local.contains("href=\"#base\""));
+        assert!(clean_local.contains("<feDropShadow"));
+    }
+
+    #[test]
+    fn sanitize_blocks_css_comment_escape_imageset_and_xml_edge_cases() {
+        let cfg = SvgGenConfig::default();
+        let css_vectors: &[(&str, &str)] = &[
+            (
+                "attr_comment_in_str",
+                r#"<svg width="10" height="10"><rect width="5" height="5" style="font-family:'/*';background-image:url(https://evil.test/x.png)"/></svg>"#,
+            ),
+            (
+                "attr_comment_end_in_str",
+                r#"<svg width="10" height="10"><rect width="5" height="5" style="font-family:'*/';background-image:url(https://evil.test/x.png)"/></svg>"#,
+            ),
+            (
+                "style_esc_comment",
+                r#"<svg width="10" height="10"><style>\2f *{} svg{background-image:url(https://evil.test/x.png)}</style></svg>"#,
+            ),
+            (
+                "style_esc_url",
+                r#"<svg width="10" height="10"><style>svg{background-image:\75 rl(https://evil.test/x.png)}</style></svg>"#,
+            ),
+            (
+                "style_str_comment_pair",
+                r#"<svg width="10" height="10"><style>rect{font-family:'/*';fill:red;background:url(https://evil.test/x.png);font-family:'*/'}</style></svg>"#,
+            ),
+            (
+                "style_bs_escape_bg",
+                r#"<svg width="10" height="10"><style>rect{b\61 ckground-image:url(https://evil.test/x.png)}</style></svg>"#,
+            ),
+            (
+                "imageset_bs_rel",
+                r#"<svg width="10" height="10"><style>svg{background-image:image-set("\\\\evil.test/x.png" 1x)}</style></svg>"#,
+            ),
+            (
+                "imageset_https",
+                r#"<svg width="10" height="10"><style>rect{background-image:image-set("https://evil.test/x.png" 1x)}</style></svg>"#,
+            ),
+            (
+                "webkit_imageset",
+                r#"<svg width="10" height="10"><style>rect{background-image:-webkit-image-set("https://evil.test/x.png" 1x)}</style></svg>"#,
+            ),
+            (
+                "attr_imageset",
+                r#"<svg width="10" height="10"><rect width="5" height="5" style="fill:image-set('https://evil.test/x.png' 1x)"/></svg>"#,
+            ),
+            (
+                "cross_fade",
+                r#"<svg width="10" height="10"><style>rect{fill:cross-fade(url(https://evil.test/a.png), red, 50%)}</style></svg>"#,
+            ),
+            (
+                "border_image",
+                r#"<svg width="10" height="10"><style>rect{border-image:url(https://evil.test/a.png)}</style></svg>"#,
+            ),
+            (
+                "cursor_url",
+                r#"<svg width="10" height="10"><style>rect{cursor:url(https://evil.test/a.cur),auto}</style></svg>"#,
+            ),
+            (
+                "src_fn",
+                r#"<svg width="10" height="10"><style>rect{fill:src("https://evil.test/a.png")}</style></svg>"#,
+            ),
+        ];
+        for (label, raw) in css_vectors {
+            let (clean, _, _, _, _) = sanitize_svg(raw, &cfg, None, None).unwrap();
+            let lower = clean.to_ascii_lowercase();
+            assert!(
+                !lower.contains("<style"),
+                "`{label}` leaked <style>: {clean}"
+            );
+            assert!(
+                !lower.contains("style="),
+                "`{label}` leaked style attr: {clean}"
+            );
+            assert!(
+                !lower.contains("evil.test"),
+                "`{label}` leaked evil.test: {clean}"
+            );
+            assert!(
+                !lower.contains("image-set"),
+                "`{label}` leaked image-set: {clean}"
+            );
+        }
+
+        // Invalid XML edge cases rejected outright.
+        assert!(
+            sanitize_svg(
+                "<svg width=\"10\" height=\"10\"><style><style>a{fill:red}</style></style></svg>",
+                &cfg,
+                None,
+                None
+            )
+            .is_err()
+        );
+        assert!(
+            sanitize_svg(
+                "<svg width=\"10\" height=\"10\"><text>&#0;</text></svg>",
+                &cfg,
+                None,
+                None
+            )
+            .is_err()
+        );
+        assert!(
+            sanitize_svg("<svg width=\"10\" height=\"10\">\0</svg>", &cfg, None, None).is_err()
+        );
+        assert!(
+            sanitize_svg(
+                "<svg width=\"10\" height=\"10\"></svg><svg width=\"10\" height=\"10\"></svg>",
+                &cfg,
+                None,
+                None
+            )
+            .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn cancelled_local_fallback_writes_nothing() {
+        let tmp = temp_dirs();
+        let dirs = &tmp.dirs;
+        write_sample_png(dirs, "badge.png");
+        let routing = Routing::default();
+        let secrets = MemoryStore::default();
+        let req = SvgGenRequest {
+            prompt: "Vectorize badge".into(),
+            name: Some("cancelled-badge".into()),
+            source: Some("assets/badge.png".into()),
+            refs: Vec::new(),
+            width: None,
+            height: None,
+            prefer_local: true,
+            preset: VectorizePreset::Logo,
+            max_colors: None,
+            filter_speckle: None,
+            curve_precision: None,
+            stroke_color: None,
+            stroke_width: None,
+        };
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let err = generate_svg_cancellable(&routing, &secrets, dirs, &req, 0.5, cancel)
+            .await
+            .unwrap_err();
+        assert!(err.message.contains("cancelled"), "{err}");
+        let svgs: Vec<_> = fs::read_dir(&dirs.assets)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().extension().is_some_and(|x| x == "svg"))
+            .collect();
+        assert!(svgs.is_empty(), "cancelled fallback must not write SVG");
     }
 
     #[tokio::test]

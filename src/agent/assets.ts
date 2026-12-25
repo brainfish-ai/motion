@@ -34,7 +34,7 @@ export function assetIntent(prompt: string): AssetIntent | null {
   if (!asks) return null;
   const kind = KINDS.find(([, phrases]) => phrases.some(has))?.[0];
   if (!kind) return null;
-  const edge = has("4k") ? 4096 : has("2k") || kind === "sky" ? 2048 : 1024;
+  const edge = has("4k") ? 4096 : has("2k") || kind === "sky" ? 2048 : 0;
   return { kind, width: edge, height: kind === "sky" ? edge / 2 : edge };
 }
 

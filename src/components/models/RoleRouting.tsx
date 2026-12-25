@@ -327,7 +327,12 @@ function RoleDetail({
   const routed = activeProvider(routing);
   const provider = providerOf(routing, config.provider);
   const test = useConnectionTest(routing, config.provider);
-  const models = provider ? [...new Set([config.model, ...provider.models])].filter(Boolean) : [];
+  const listedModels = provider
+    ? images
+      ? (provider.role_models?.[role]?.models ?? [])
+      : provider.models
+    : [];
+  const models = [...new Set([config.model, ...listedModels])].filter(Boolean);
 
   return (
     <div className="detail-panel">

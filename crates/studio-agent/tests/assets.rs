@@ -1038,6 +1038,18 @@ async fn omitted_size_uses_configured_default_size_not_hardcoded_1024() {
     assert_eq!((req.width, req.height), (0, 0));
     let step = pipeline.generate(&req, 1.0).await;
     assert_eq!(step.status, AssetStatus::Generated, "{:?}", step.message);
+
+    // Direct intent path also emits 0 so routing.assets.default_size (512) applies under max_edge (768).
+    let direct = assets::intent("generate a wood texture").unwrap();
+    assert_eq!((direct.width, direct.height), (0, 0));
+    let direct_step = pipeline.generate(&direct, 1.0).await;
+    assert_eq!(
+        direct_step.status,
+        AssetStatus::Generated,
+        "{:?}",
+        direct_step.message
+    );
+    assert_eq!((direct_step.width, direct_step.height), (512, 512));
     let _ = std::fs::remove_dir_all(root);
 }
 

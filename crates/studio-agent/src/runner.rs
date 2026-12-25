@@ -1592,7 +1592,14 @@ pub async fn propose(
                                     let cost = made.cost_usd.unwrap_or(0.0);
                                     budget.assets += cost;
                                     host.charge(cost);
-                                    work.assets.push(made.clone());
+                                    let dropped = made.status == AssetStatus::Failed
+                                        && made
+                                            .message
+                                            .as_deref()
+                                            .is_some_and(|m| m.starts_with("Dropped:"));
+                                    if !dropped {
+                                        work.assets.push(made.clone());
+                                    }
                                     created.push(made.clone());
                                 }
                                 let any_ok = steps.iter().any(|s| {
@@ -1650,17 +1657,19 @@ pub async fn propose(
                                 )
                             } else {
                                 let svg_left = budget.for_svg();
+                                let cancel = control.token().clone();
                                 let outcome = tokio::select! {
                                     () = control.token().cancelled() => {
                                         cancelled = true;
                                         break;
                                     }
-                                    res = svg_gen::generate_svg(
+                                    res = svg_gen::generate_svg_cancellable(
                                         routing,
                                         svg_pipe.secrets,
                                         &svg_pipe.dirs,
                                         &req,
                                         svg_left,
+                                        cancel,
                                     ) => res,
                                 };
                                 match outcome {
@@ -1753,13 +1762,19 @@ pub async fn propose(
                             } else {
                                 let dirs_owned = dirs.clone();
                                 let vec_cfg = routing.assets.vectorize.clone();
+                                let cancel = control.token().clone();
                                 let join = tokio::select! {
                                     () = control.token().cancelled() => {
                                         cancelled = true;
                                         break;
                                     }
                                     res = tokio::task::spawn_blocking(move || {
-                                        vectorize::vectorize_asset(&dirs_owned, &req, &vec_cfg)
+                                        vectorize::vectorize_asset_cancellable(
+                                            &dirs_owned,
+                                            &req,
+                                            &vec_cfg,
+                                            &|| cancel.is_cancelled(),
+                                        )
                                     }) => res,
                                 };
                                 let outcome = match join {

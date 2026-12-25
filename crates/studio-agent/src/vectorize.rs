@@ -8,6 +8,7 @@ use crate::routing::VectorizeConfig;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 use vtracer::svg::SvgWriter;
 use vtracer::{Clustering, ColorImage, Config, Hierarchical, Preset};
@@ -159,8 +160,48 @@ fn validate_request(
     Ok((bytes, stroke_color.to_string()))
 }
 
+const MAX_PNG_METADATA_BYTES: u64 = 256 * 1024;
+const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
+
+/// Rejects PNG metadata bombs (oversized compressed text/ICC/EXIF chunks) before decoding.
+fn check_png_chunks(bytes: &[u8]) -> Result<(), String> {
+    const SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
+    if bytes.len() < 8 || &bytes[..8] != SIG {
+        return Ok(());
+    }
+    let mut pos = 8usize;
+    let mut meta_total = 0u64;
+    while pos + 8 <= bytes.len() {
+        let len =
+            u32::from_be_bytes([bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]]) as u64;
+        let kind = &bytes[pos + 4..pos + 8];
+        let next = pos
+            .checked_add(12)
+            .and_then(|base| base.checked_add(len as usize))
+            .ok_or_else(|| "PNG chunk length overflow".to_string())?;
+        if next > bytes.len() {
+            return Err("truncated PNG chunk".into());
+        }
+        if matches!(kind, b"zTXt" | b"iTXt" | b"tEXt" | b"eXIf" | b"iCCP") {
+            meta_total = meta_total.saturating_add(len);
+            if meta_total > MAX_PNG_METADATA_BYTES {
+                return Err(format!(
+                    "PNG metadata chunks exceed {MAX_PNG_METADATA_BYTES} bytes"
+                ));
+            }
+        }
+        pos = next;
+        if kind == b"IEND" {
+            break;
+        }
+    }
+    Ok(())
+}
+
 fn decode_color_image(bytes: &[u8], max_dimension: u32) -> Result<ColorImage, String> {
     use std::io::Cursor;
+
+    check_png_chunks(bytes)?;
 
     // Inspect image dimensions from the header before allocating pixel buffers.
     let reader = image::ImageReader::new(Cursor::new(bytes))
@@ -181,6 +222,12 @@ fn decode_color_image(bytes: &[u8], max_dimension: u32) -> Result<ColorImage, St
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(max_dimension);
     limits.max_image_height = Some(max_dimension);
+    limits.max_alloc = Some(
+        (max_dimension as u64)
+            .saturating_mul(max_dimension as u64)
+            .saturating_mul(8)
+            .min(MAX_DECODE_ALLOC_BYTES),
+    );
     let mut decoder = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| format!("could not read source image header: {e}"))?;
@@ -290,15 +337,38 @@ fn output_filename(request: &VectorizeRequest, hash: &str) -> String {
     format!("svg-{}-{}-{}.svg", request.preset.id(), slug, &hash[..10])
 }
 
+fn ensure_not_cancelled(cancelled: &dyn Fn() -> bool) -> Result<(), String> {
+    if cancelled() {
+        Err("vectorization cancelled".into())
+    } else {
+        Ok(())
+    }
+}
+
 /// Converts a raster asset in `assets/` into an editable SVG saved under `assets/`.
 pub fn vectorize_asset(
     dirs: &AssetDirs,
     request: &VectorizeRequest,
     defaults: &VectorizeConfig,
 ) -> Result<VectorizeResult, String> {
+    let never = AtomicBool::new(false);
+    vectorize_asset_cancellable(dirs, request, defaults, &|| never.load(Ordering::Relaxed))
+}
+
+/// Converts a raster asset in `assets/` into an editable SVG, checking `cancelled`
+/// before decoding, before tracing, and right before writing the output file.
+pub fn vectorize_asset_cancellable(
+    dirs: &AssetDirs,
+    request: &VectorizeRequest,
+    defaults: &VectorizeConfig,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<VectorizeResult, String> {
     let started = Instant::now();
+    ensure_not_cancelled(cancelled)?;
     let (bytes, stroke_color) = validate_request(dirs, request, defaults)?;
+    ensure_not_cancelled(cancelled)?;
     let color_img = decode_color_image(&bytes, defaults.max_dimension)?;
+    ensure_not_cancelled(cancelled)?;
     let width = color_img.width as u32;
     let height = color_img.height as u32;
     let vcfg = build_vtracer_config(request, defaults);
@@ -315,6 +385,7 @@ pub fn vectorize_asset(
     let doc = pipeline
         .run(&color_img)
         .map_err(|e| format!("vectorization failed: {e}"))?;
+    ensure_not_cancelled(cancelled)?;
     let shape_count = doc.shapes.len();
     let raw_svg = pipeline.writer.write(&doc);
     let stroke_width = request
@@ -329,18 +400,21 @@ pub fn vectorize_asset(
     let path_count = count_paths(&svg);
 
     let key_seed = format!(
-        "{}|{}|{}|{stroke_width:.4}|{:?}|{:?}|{:?}|{:?}",
+        "{}|{}|{}|{stroke_width:.4}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
         assets::hex(&bytes),
         request.preset.id(),
         stroke_color,
         request.max_colors,
         request.filter_speckle,
         request.curve_precision,
+        request.layer_difference,
+        request.cutout,
         request.binary_threshold
     );
     let file = output_filename(request, &assets::hex(key_seed.as_bytes()));
     let dest = dirs.assets.join(&file);
     let svg_bytes = svg.into_bytes();
+    ensure_not_cancelled(cancelled)?;
     assets::write_atomic(&dest, &svg_bytes)
         .map_err(|e| format!("could not write SVG `{file}`: {e}"))?;
 
@@ -645,6 +719,114 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("symlink") || err.contains("outside"), "{err}");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn rejects_png_metadata_bomb_and_cancelled_vectorize_skips_write() {
+        let root = scratch("meta-bomb");
+        // Valid PNG signature + IHDR + oversized zTXt metadata chunk (> 256 KiB) + IEND.
+        let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&64u32.to_be_bytes());
+        ihdr.extend_from_slice(&64u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png.extend_from_slice(&(ihdr.len() as u32).to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&ihdr);
+        png.extend_from_slice(&0u32.to_be_bytes());
+        let big = vec![b'a'; (MAX_PNG_METADATA_BYTES as usize) + 16];
+        png.extend_from_slice(&(big.len() as u32).to_be_bytes());
+        png.extend_from_slice(b"zTXt");
+        png.extend_from_slice(&big);
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IEND");
+        png.extend_from_slice(&0xAE42_6082u32.to_be_bytes());
+        fs::write(root.join("assets/meta.png"), &png).unwrap();
+
+        let cfg = VectorizeConfig::default();
+        let err = vectorize_asset(
+            &dirs(&root),
+            &VectorizeRequest {
+                source: "assets/meta.png".into(),
+                name: None,
+                preset: VectorizePreset::Illustration,
+                max_colors: None,
+                filter_speckle: None,
+                curve_precision: None,
+                layer_difference: None,
+                cutout: None,
+                binary_threshold: None,
+                stroke_color: None,
+                stroke_width: None,
+            },
+            &cfg,
+        )
+        .unwrap_err();
+        assert!(err.contains("metadata"), "{err}");
+
+        write_test_png(&root.join("assets/ok.png"));
+        let err = vectorize_asset_cancellable(
+            &dirs(&root),
+            &VectorizeRequest {
+                source: "assets/ok.png".into(),
+                name: Some("should-not-write".into()),
+                preset: VectorizePreset::Logo,
+                max_colors: None,
+                filter_speckle: None,
+                curve_precision: None,
+                layer_difference: None,
+                cutout: None,
+                binary_threshold: None,
+                stroke_color: None,
+                stroke_width: None,
+            },
+            &cfg,
+            &|| true,
+        )
+        .unwrap_err();
+        assert!(err.contains("cancelled"), "{err}");
+        let svgs: Vec<_> = fs::read_dir(root.join("assets"))
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().extension().is_some_and(|x| x == "svg"))
+            .collect();
+        assert!(svgs.is_empty());
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn layer_difference_and_cutout_change_output_filename_hash() {
+        let root = scratch("ld-cutout-hash");
+        write_test_png(&root.join("assets/plate.png"));
+        let cfg = VectorizeConfig::default();
+        let run = |layer_difference, cutout| {
+            vectorize_asset(
+                &dirs(&root),
+                &VectorizeRequest {
+                    source: "assets/plate.png".into(),
+                    name: Some("hash".into()),
+                    preset: VectorizePreset::Illustration,
+                    max_colors: Some(8),
+                    filter_speckle: Some(2),
+                    curve_precision: Some(0.75),
+                    layer_difference,
+                    cutout,
+                    binary_threshold: None,
+                    stroke_color: None,
+                    stroke_width: None,
+                },
+                &cfg,
+            )
+            .unwrap()
+        };
+        let a = run(Some(8), Some(false));
+        let b = run(Some(32), Some(false));
+        let c = run(Some(8), Some(true));
+        assert_ne!(a.path, b.path);
+        assert_ne!(a.path, c.path);
         let _ = fs::remove_dir_all(root);
     }
 }

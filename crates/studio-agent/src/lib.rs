@@ -26,8 +26,13 @@ pub use notes::Notes;
 pub use routing::{ModelRef, ProviderConfig, Role, RoleConfig, Routing, ToolMode};
 pub use runner::{AgentError, FrameRenderer, FrameSpec, Proposal, SceneHost, TurnHost, propose};
 pub use secrets::{KeyringStore, MemoryStore, Secret, SecretStore};
-pub use svg_gen::{SvgGenError, SvgGenRequest, SvgGenResult, generate_svg, sanitize_svg};
-pub use vectorize::{VectorizePreset, VectorizeRequest, VectorizeResult, vectorize_asset};
+pub use svg_gen::{
+    SvgGenError, SvgGenRequest, SvgGenResult, generate_svg, generate_svg_cancellable, sanitize_svg,
+};
+pub use vectorize::{
+    VectorizePreset, VectorizeRequest, VectorizeResult, vectorize_asset,
+    vectorize_asset_cancellable,
+};
 
 use provider::{HttpProvider, ModelProvider};
 use serde::Serialize;
