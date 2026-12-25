@@ -160,11 +160,8 @@ fn validate_request(
     Ok((bytes, stroke_color.to_string()))
 }
 
-const MAX_PNG_METADATA_BYTES: u64 = 256 * 1024;
-const MAX_DECODE_ALLOC_BYTES: u64 = 256 * 1024 * 1024;
-
 /// Rejects PNG metadata bombs (oversized compressed text/ICC/EXIF chunks) before decoding.
-fn check_png_chunks(bytes: &[u8]) -> Result<(), String> {
+fn check_png_chunks(bytes: &[u8], max_metadata_bytes: u64) -> Result<(), String> {
     const SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
     if bytes.len() < 8 || &bytes[..8] != SIG {
         return Ok(());
@@ -184,9 +181,9 @@ fn check_png_chunks(bytes: &[u8]) -> Result<(), String> {
         }
         if matches!(kind, b"zTXt" | b"iTXt" | b"tEXt" | b"eXIf" | b"iCCP") {
             meta_total = meta_total.saturating_add(len);
-            if meta_total > MAX_PNG_METADATA_BYTES {
+            if meta_total > max_metadata_bytes {
                 return Err(format!(
-                    "PNG metadata chunks exceed {MAX_PNG_METADATA_BYTES} bytes"
+                    "PNG metadata chunks exceed {max_metadata_bytes} bytes"
                 ));
             }
         }
@@ -198,10 +195,10 @@ fn check_png_chunks(bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-fn decode_color_image(bytes: &[u8], max_dimension: u32) -> Result<ColorImage, String> {
+fn decode_color_image(bytes: &[u8], defaults: &VectorizeConfig) -> Result<ColorImage, String> {
     use std::io::Cursor;
 
-    check_png_chunks(bytes)?;
+    check_png_chunks(bytes, defaults.max_png_metadata_bytes)?;
 
     // Inspect image dimensions from the header before allocating pixel buffers.
     let reader = image::ImageReader::new(Cursor::new(bytes))
@@ -213,20 +210,21 @@ fn decode_color_image(bytes: &[u8], max_dimension: u32) -> Result<ColorImage, St
     if header_w == 0 || header_h == 0 {
         return Err("source image is empty".into());
     }
-    if header_w > max_dimension || header_h > max_dimension {
+    if header_w > defaults.max_dimension || header_h > defaults.max_dimension {
         return Err(format!(
-            "source image {header_w}x{header_h} exceeds max dimension {max_dimension}"
+            "source image {header_w}x{header_h} exceeds max dimension {}",
+            defaults.max_dimension
         ));
     }
 
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(max_dimension);
-    limits.max_image_height = Some(max_dimension);
+    limits.max_image_width = Some(defaults.max_dimension);
+    limits.max_image_height = Some(defaults.max_dimension);
     limits.max_alloc = Some(
-        (max_dimension as u64)
-            .saturating_mul(max_dimension as u64)
+        (defaults.max_dimension as u64)
+            .saturating_mul(defaults.max_dimension as u64)
             .saturating_mul(8)
-            .min(MAX_DECODE_ALLOC_BYTES),
+            .min(defaults.max_decode_alloc_bytes),
     );
     let mut decoder = image::ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
@@ -367,7 +365,7 @@ pub fn vectorize_asset_cancellable(
     ensure_not_cancelled(cancelled)?;
     let (bytes, stroke_color) = validate_request(dirs, request, defaults)?;
     ensure_not_cancelled(cancelled)?;
-    let color_img = decode_color_image(&bytes, defaults.max_dimension)?;
+    let color_img = decode_color_image(&bytes, defaults)?;
     ensure_not_cancelled(cancelled)?;
     let width = color_img.width as u32;
     let height = color_img.height as u32;
@@ -735,7 +733,8 @@ mod tests {
         png.extend_from_slice(b"IHDR");
         png.extend_from_slice(&ihdr);
         png.extend_from_slice(&0u32.to_be_bytes());
-        let big = vec![b'a'; (MAX_PNG_METADATA_BYTES as usize) + 16];
+        let cfg = VectorizeConfig::default();
+        let big = vec![b'a'; (cfg.max_png_metadata_bytes as usize) + 16];
         png.extend_from_slice(&(big.len() as u32).to_be_bytes());
         png.extend_from_slice(b"zTXt");
         png.extend_from_slice(&big);
@@ -745,7 +744,6 @@ mod tests {
         png.extend_from_slice(&0xAE42_6082u32.to_be_bytes());
         fs::write(root.join("assets/meta.png"), &png).unwrap();
 
-        let cfg = VectorizeConfig::default();
         let err = vectorize_asset(
             &dirs(&root),
             &VectorizeRequest {

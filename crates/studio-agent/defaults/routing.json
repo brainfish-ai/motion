@@ -203,6 +203,8 @@
       "default_curve_precision": 0.75,
       "max_source_bytes": 20971520,
       "max_dimension": 4096,
+      "max_png_metadata_bytes": 262144,
+      "max_decode_alloc_bytes": 268435456,
       "default_stroke_color": "#17181c",
       "default_stroke_width": 2.0,
       "min_stroke_width": 0.25,

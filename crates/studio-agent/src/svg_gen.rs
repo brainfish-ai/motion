@@ -186,12 +186,12 @@ fn is_allowed_element(local: &str) -> bool {
             | "femergenode"
             | "marker"
             | "style"
-            | "use"
     )
 }
 
 fn is_local_fragment_id(val: &str) -> bool {
-    val.trim().strip_prefix('#').is_some_and(|id| {
+    // Use trim_ascii so non-ASCII whitespace (like U+00A0 NBSP) is rejected rather than stripped.
+    val.trim_ascii().strip_prefix('#').is_some_and(|id| {
         !id.is_empty()
             && id
                 .chars()
@@ -200,7 +200,7 @@ fn is_local_fragment_id(val: &str) -> bool {
 }
 
 fn is_allowed_href_element(elem_lower: &str) -> bool {
-    matches!(elem_lower, "use" | "lineargradient" | "radialgradient")
+    matches!(elem_lower, "lineargradient" | "radialgradient")
 }
 
 fn is_allowed_attr(name_lower: &str) -> bool {
@@ -368,9 +368,9 @@ fn has_only_local_urls(normalized_lower: &str) -> bool {
             return false;
         };
         let target = after[..close]
-            .trim()
+            .trim_ascii()
             .trim_matches(|c| c == '"' || c == '\'')
-            .trim();
+            .trim_ascii();
         if !is_local_fragment_id(target) {
             return false;
         }
@@ -399,7 +399,7 @@ fn has_unsafe_url_or_fn(compact: &str) -> bool {
 fn normalize_compact(value: &str) -> String {
     value
         .chars()
-        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .filter(|c| !c.is_control() && !c.is_ascii_whitespace())
         .collect::<String>()
         .to_ascii_lowercase()
 }
@@ -458,17 +458,12 @@ fn is_safe_value(value: &str, is_css: bool) -> bool {
     {
         return false;
     }
-    if is_css {
-        // Reject CSS escapes, comments, at-rules, and angle brackets before parsing declarations.
-        if value.contains('\\')
-            || value.contains("/*")
-            || value.contains("*/")
-            || value.contains('@')
-            || value.contains('<')
-            || value.contains('>')
-        {
-            return false;
-        }
+    // Browsers parse mask/fill/clip-path/marker-end/etc. as CSS, so block escapes and comments everywhere.
+    if value.contains('\\') || value.contains("/*") || value.contains("*/") {
+        return false;
+    }
+    if is_css && (value.contains('@') || value.contains('<') || value.contains('>')) {
+        return false;
     }
     let compact = normalize_compact(value);
     !has_unsafe_url_or_fn(&compact)
@@ -690,16 +685,6 @@ pub fn sanitize_svg(
                     return Err("Elements are not allowed inside <style>".into());
                 } else {
                     let clean = build_clean_start(start, &local_lower, false, &mut root_meta)?;
-                    if local_lower == "use"
-                        && !clean
-                            .attributes()
-                            .flatten()
-                            .any(|a| a.key.as_ref().eq_ignore_ascii_case("href"))
-                    {
-                        skip_depth = 1;
-                        buf.clear();
-                        continue;
-                    }
                     if local_lower == "path" {
                         path_count += 1;
                     }
@@ -750,15 +735,6 @@ pub fn sanitize_svg(
                     return Err("Elements are not allowed inside <style>".into());
                 } else {
                     let clean = build_clean_start(start, &local_lower, false, &mut root_meta)?;
-                    if local_lower == "use"
-                        && !clean
-                            .attributes()
-                            .flatten()
-                            .any(|a| a.key.as_ref().eq_ignore_ascii_case("href"))
-                    {
-                        buf.clear();
-                        continue;
-                    }
                     if local_lower == "path" {
                         path_count += 1;
                     }
@@ -1554,12 +1530,53 @@ mod tests {
         assert!(clean.contains("url(#g1)"));
         assert!(clean.contains(".ink { fill: #17181c; }"));
 
-        // Safe local fragment <use>, gradient href, and feDropShadow remain allowed.
-        let local_refs = r##"<svg viewBox="0 0 64 64"><defs><path id="p" d="M0 0 L10 10"/><linearGradient id="base"><stop offset="0" stop-color="#fff"/></linearGradient><linearGradient id="derived" href="#base"/><filter id="sh"><feDropShadow dx="1" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.2"/></filter></defs><use href="#p" filter="url(#sh)" fill="url(#derived)"/></svg>"##;
+        // Safe local gradient href and feDropShadow remain allowed, while <use> is stripped.
+        let local_refs = r##"<svg viewBox="0 0 64 64"><defs><path id="p" d="M0 0 L10 10"/><linearGradient id="base"><stop offset="0" stop-color="#fff"/></linearGradient><linearGradient id="derived" href="#base"/><filter id="sh"><feDropShadow dx="1" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.2"/></filter></defs><rect width="10" height="10" filter="url(#sh)" fill="url(#derived)"/><use href="#p"/></svg>"##;
         let (clean_local, _, _, _, _) = sanitize_svg(local_refs, &cfg, None, None).unwrap();
-        assert!(clean_local.contains("<use href=\"#p\""));
-        assert!(clean_local.contains("href=\"#base\""));
-        assert!(clean_local.contains("<feDropShadow"));
+        assert!(!clean_local.contains("<use"), "{clean_local}");
+        assert!(clean_local.contains("href=\"#base\""), "{clean_local}");
+        assert!(clean_local.contains("<feDropShadow"), "{clean_local}");
+    }
+
+    #[test]
+    fn sanitize_blocks_nested_use_and_attr_css_escape_bypasses() {
+        let cfg = SvgGenConfig::default();
+        let nested_use = r##"<svg viewBox="0 0 10 10"><defs><g id="g0"><circle r="1"/></g><g id="g1"><use href="#g0"/><use href="#g0"/><use href="#g0"/><use href="#g0"/></g><g id="g2"><use href="#g1"/><use href="#g1"/><use href="#g1"/><use href="#g1"/></g><g id="g3"><use href="#g2"/><use href="#g2"/><use href="#g2"/><use href="#g2"/></g></defs><use href="#g3"/></svg>"##;
+        let (clean_use, _, _, _, _) = sanitize_svg(nested_use, &cfg, None, None).unwrap();
+        assert!(
+            !clean_use.to_ascii_lowercase().contains("<use"),
+            "nested <use> bomb must be stripped: {clean_use}"
+        );
+
+        let attr_vectors: &[(&str, &str)] = &[
+            (
+                "mask_css_escape",
+                r#"<svg viewBox="0 0 9 9"><rect width="9" height="9" mask="\75rl(\68ttps:\2f\2f evil.test/x.png)"/></svg>"#,
+            ),
+            (
+                "fill_css_escape",
+                r#"<svg viewBox="0 0 9 9"><rect width="9" height="9" fill="\75rl(\68ttps:\2f\2f evil.test/x.svg#a)"/></svg>"#,
+            ),
+            (
+                "mask_imageset_escape",
+                r#"<svg viewBox="0 0 9 9"><rect width="9" height="9" mask="image-s\65t(&quot;\2f\2f evil.test/x.png&quot; 1x)"/></svg>"#,
+            ),
+            (
+                "style_nbsp_url",
+                "<svg viewBox=\"0 0 9 9\"><rect width=\"9\" height=\"9\" style=\"mask:url(\u{00A0}#a)\"/></svg>",
+            ),
+        ];
+        for (label, raw) in attr_vectors {
+            let (clean, _, _, _, _) = sanitize_svg(raw, &cfg, None, None).unwrap();
+            let lower = clean.to_ascii_lowercase();
+            assert!(!lower.contains("mask="), "`{label}` leaked mask: {clean}");
+            assert!(!lower.contains("fill="), "`{label}` leaked fill: {clean}");
+            assert!(!lower.contains("style="), "`{label}` leaked style: {clean}");
+            assert!(
+                !lower.contains("evil.test"),
+                "`{label}` leaked evil.test: {clean}"
+            );
+        }
     }
 
     #[test]

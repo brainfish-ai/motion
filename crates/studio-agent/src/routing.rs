@@ -281,6 +281,8 @@ pub struct VectorizeConfig {
     pub default_curve_precision: f64,
     pub max_source_bytes: usize,
     pub max_dimension: u32,
+    pub max_png_metadata_bytes: u64,
+    pub max_decode_alloc_bytes: u64,
     pub default_stroke_color: String,
     pub default_stroke_width: f64,
     pub min_stroke_width: f64,
@@ -393,6 +395,14 @@ impl AssetsConfig {
             (
                 (64..=8192).contains(&v.max_dimension),
                 "assets.vectorize.max_dimension must be between 64 and 8192",
+            ),
+            (
+                (1_024..=10_485_760).contains(&v.max_png_metadata_bytes),
+                "assets.vectorize.max_png_metadata_bytes must be between 1 KB and 10 MB",
+            ),
+            (
+                (1_048_576..=1_073_741_824).contains(&v.max_decode_alloc_bytes),
+                "assets.vectorize.max_decode_alloc_bytes must be between 1 MB and 1 GB",
             ),
             (
                 v.min_stroke_width.is_finite()

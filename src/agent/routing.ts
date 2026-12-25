@@ -88,6 +88,8 @@ export interface VectorizeConfig {
   default_curve_precision: number;
   max_source_bytes: number;
   max_dimension: number;
+  max_png_metadata_bytes: number;
+  max_decode_alloc_bytes: number;
   default_stroke_color: string;
   default_stroke_width: number;
   min_stroke_width: number;
@@ -351,6 +353,14 @@ function validateAssets(a: AssetsConfig): string | null {
     ],
     [v.max_source_bytes >= 65_536 && v.max_source_bytes <= 104_857_600, "assets.vectorize.max_source_bytes must be between 64 KB and 100 MB"],
     [v.max_dimension >= 64 && v.max_dimension <= 8192, "assets.vectorize.max_dimension must be between 64 and 8192"],
+    [
+      v.max_png_metadata_bytes >= 1_024 && v.max_png_metadata_bytes <= 10_485_760,
+      "assets.vectorize.max_png_metadata_bytes must be between 1 KB and 10 MB",
+    ],
+    [
+      v.max_decode_alloc_bytes >= 1_048_576 && v.max_decode_alloc_bytes <= 1_073_741_824,
+      "assets.vectorize.max_decode_alloc_bytes must be between 1 MB and 1 GB",
+    ],
     [
       Number.isFinite(v.min_stroke_width) &&
         Number.isFinite(v.max_stroke_width) &&
