@@ -4,7 +4,7 @@ use crate::export;
 use crate::mcp::{Mcp, McpInfo};
 use crate::session::{Result, Session, lock};
 use async_trait::async_trait;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
