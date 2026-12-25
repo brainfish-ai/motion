@@ -32,10 +32,6 @@ use studio_cmd::{
 };
 use studio_db::{Document, SceneStore};
 
-/// Model requests one turn may spend on tool calls, on top of retries.
-pub const MAX_STEPS: u32 = 8;
-/// Scene edits one turn may make across all its steps.
-pub const MAX_TURN_COMMANDS: usize = 200;
 const REVIEW_SYSTEM: &str = "You review one rendered frame of a 3D studio scene against the \
                              request. Reply exactly PASS if it matches and reads as a clean \
                              product render. Otherwise list at most three concrete fixes.";
@@ -401,13 +397,15 @@ struct Budget {
     turn_cap: f64,
     session_left: f64,
     asset_cap: f64,
+    svg_cap: f64,
     chat: f64,
     assets: f64,
+    svg: f64,
 }
 
 impl Budget {
     fn total(&self) -> f64 {
-        self.chat + self.assets
+        self.chat + self.assets + self.svg
     }
 
     /// What a chat request may still cost.
@@ -427,6 +425,13 @@ impl Budget {
         (self.asset_cap - self.assets)
             .min(self.turn_cap - self.total())
             .min(self.session_left - self.total())
+    }
+
+    fn for_svg(&self) -> f64 {
+        (self.svg_cap - self.svg)
+            .min(self.turn_cap - self.total())
+            .min(self.session_left - self.total())
+            .max(0.0)
     }
 }
 
@@ -1230,9 +1235,16 @@ pub async fn propose(
             .get(&Role::AssetGen)
             .map_or(0.0, |c| c.turn_budget_usd)
             .min(routing.budgets.turn_cap_usd),
+        svg_cap: routing
+            .roles
+            .get(&Role::SvgGen)
+            .map_or(0.0, |c| c.turn_budget_usd)
+            .min(routing.budgets.turn_cap_usd),
         chat: 0.0,
         assets: 0.0,
+        svg: 0.0,
     };
+    let mut turn_media_calls: usize = 0;
     let (script_name, _) = host.main_script();
     let mode = config.tool_mode;
     let native = mode == ToolMode::NativeJson;
@@ -1500,7 +1512,7 @@ pub async fn propose(
                                     format!("Already requested: {}", assets::describe(step)),
                                     false,
                                 )
-                            } else if work.assets.len() >= max_assets_per_turn {
+                            } else if work.assets.len() + turn_media_calls >= max_assets_per_turn {
                                 let limit = format!(
                                     "Not generated: at most {max_assets_per_turn} images a turn."
                                 );
@@ -1550,8 +1562,8 @@ pub async fn propose(
                     match tooling::asset_batch_calls(mode, &response) {
                         Ok(batch_calls) => {
                             for (id, batch) in batch_calls {
-                                let remaining_slots =
-                                    max_assets_per_turn.saturating_sub(work.assets.len());
+                                let remaining_slots = max_assets_per_turn
+                                    .saturating_sub(work.assets.len() + turn_media_calls);
                                 if remaining_slots == 0 {
                                     let answer = Answer::new(
                                         format!(
@@ -1627,48 +1639,72 @@ pub async fn propose(
                 match tooling::svg_gen_calls(mode, &response) {
                     Ok(svg_calls) => {
                         for (call_id, req) in svg_calls {
-                            let svg_left = routing
-                                .roles
-                                .get(&Role::SvgGen)
-                                .map_or(0.0, |c| c.turn_budget_usd)
-                                .min(routing.budgets.turn_cap_usd)
-                                .min(budget.session_left);
-                            let answer = match svg_gen::generate_svg(
-                                routing,
-                                svg_pipe.secrets,
-                                &svg_pipe.dirs,
-                                &req,
-                                svg_left,
-                            )
-                            .await
+                            let answer = if work.assets.len() + turn_media_calls
+                                >= max_assets_per_turn
                             {
-                                Ok(res) => {
-                                    asked_assets += 1;
-                                    budget.assets += res.cost_usd;
-                                    let note = res
-                                        .fallback_reason
-                                        .as_deref()
-                                        .map(|r| format!(" Fallback: {r}."))
-                                        .unwrap_or_default();
-                                    Answer::new(
-                                        format!(
-                                            "Saved SVG `{}` via {} ({}/{}, {}x{}, {} paths, {} shapes, {} bytes, ${:.4}).{note}",
-                                            res.path,
-                                            res.backend,
-                                            res.provider,
-                                            res.model,
-                                            res.width,
-                                            res.height,
-                                            res.path_count,
-                                            res.shape_count,
-                                            res.bytes,
-                                            res.cost_usd
-                                        ),
-                                        false,
-                                    )
-                                }
-                                Err(err) => {
-                                    Answer::new(format!("SVG generation failed: {err}"), true)
+                                Answer::new(
+                                    format!(
+                                        "Not generated: at most {max_assets_per_turn} assets per turn."
+                                    ),
+                                    true,
+                                )
+                            } else {
+                                let svg_left = budget.for_svg();
+                                let outcome = tokio::select! {
+                                    () = control.token().cancelled() => {
+                                        cancelled = true;
+                                        break;
+                                    }
+                                    res = svg_gen::generate_svg(
+                                        routing,
+                                        svg_pipe.secrets,
+                                        &svg_pipe.dirs,
+                                        &req,
+                                        svg_left,
+                                    ) => res,
+                                };
+                                match outcome {
+                                    Ok(res) => {
+                                        asked_assets += 1;
+                                        turn_media_calls += 1;
+                                        budget.svg += res.cost_usd;
+                                        if res.cost_usd > 0.0 {
+                                            host.charge(res.cost_usd);
+                                        }
+                                        let note = res
+                                            .fallback_reason
+                                            .as_deref()
+                                            .map(|r| format!(" Fallback: {r}."))
+                                            .unwrap_or_default();
+                                        Answer::new(
+                                            format!(
+                                                "Saved SVG `{}` via {} ({}/{}, {}x{}, {} paths, {} shapes, {} bytes, ${:.4}).{note}",
+                                                res.path,
+                                                res.backend,
+                                                res.provider,
+                                                res.model,
+                                                res.width,
+                                                res.height,
+                                                res.path_count,
+                                                res.shape_count,
+                                                res.bytes,
+                                                res.cost_usd
+                                            ),
+                                            false,
+                                        )
+                                    }
+                                    Err(err) => {
+                                        asked_assets += 1;
+                                        turn_media_calls += 1;
+                                        budget.svg += err.cost_usd;
+                                        if err.cost_usd > 0.0 {
+                                            host.charge(err.cost_usd);
+                                        }
+                                        Answer::new(
+                                            format!("SVG generation failed: {}", err.message),
+                                            true,
+                                        )
+                                    }
                                 }
                             };
                             finished_tool(
@@ -1705,28 +1741,53 @@ pub async fn propose(
                 match tooling::vectorize_calls(mode, &response) {
                     Ok(vec_calls) => {
                         for (call_id, req) in vec_calls {
-                            let answer = match vectorize::vectorize_asset(
-                                dirs,
-                                &req,
-                                &routing.assets.vectorize,
-                            ) {
-                                Ok(res) => {
-                                    asked_assets += 1;
-                                    Answer::new(
-                                        format!(
-                                            "Vectorized `{}` -> `{}` ({}x{}, {} paths, {} shapes, {} bytes).",
-                                            res.source,
-                                            res.path,
-                                            res.width,
-                                            res.height,
-                                            res.path_count,
-                                            res.shape_count,
-                                            res.bytes
-                                        ),
-                                        false,
-                                    )
+                            let answer = if work.assets.len() + turn_media_calls
+                                >= max_assets_per_turn
+                            {
+                                Answer::new(
+                                    format!(
+                                        "Not vectorized: at most {max_assets_per_turn} assets per turn."
+                                    ),
+                                    true,
+                                )
+                            } else {
+                                let dirs_owned = dirs.clone();
+                                let vec_cfg = routing.assets.vectorize.clone();
+                                let join = tokio::select! {
+                                    () = control.token().cancelled() => {
+                                        cancelled = true;
+                                        break;
+                                    }
+                                    res = tokio::task::spawn_blocking(move || {
+                                        vectorize::vectorize_asset(&dirs_owned, &req, &vec_cfg)
+                                    }) => res,
+                                };
+                                let outcome = match join {
+                                    Ok(res) => res,
+                                    Err(err) => Err(format!("Vectorize task failed: {err}")),
+                                };
+                                match outcome {
+                                    Ok(res) => {
+                                        asked_assets += 1;
+                                        turn_media_calls += 1;
+                                        Answer::new(
+                                            format!(
+                                                "Vectorized `{}` -> `{}` ({}x{}, {} paths, {} shapes, {} bytes).",
+                                                res.source,
+                                                res.path,
+                                                res.width,
+                                                res.height,
+                                                res.path_count,
+                                                res.shape_count,
+                                                res.bytes
+                                            ),
+                                            false,
+                                        )
+                                    }
+                                    Err(err) => {
+                                        Answer::new(format!("Vectorize failed: {err}"), true)
+                                    }
                                 }
-                                Err(err) => Answer::new(format!("Vectorize failed: {err}"), true),
                             };
                             finished_tool(
                                 &observed,
@@ -2118,5 +2179,45 @@ pub async fn propose(
         Err(AgentError::Unavailable(unavailable.join("; ")))
     } else {
         Err(AgentError::Failed(failures.join("; ")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn budget_for_svg_subtracts_prior_svg_turn_and_session_spend() {
+        let mut budget = Budget {
+            role_cap: 1.0,
+            turn_cap: 0.20,
+            session_left: 0.12,
+            asset_cap: 0.50,
+            svg_cap: 0.05,
+            chat: 0.01,
+            assets: 0.02,
+            svg: 0.0,
+        };
+        assert!((budget.for_svg() - 0.05).abs() < 1e-9);
+        budget.svg += 0.03;
+        assert!((budget.for_svg() - 0.02).abs() < 1e-9);
+        budget.svg += 0.02;
+        assert_eq!(budget.for_svg(), 0.0);
+
+        // Session cap tighter than role cap clamps remaining SVG budget.
+        let mut tight = Budget {
+            role_cap: 1.0,
+            turn_cap: 0.20,
+            session_left: 0.06,
+            asset_cap: 0.50,
+            svg_cap: 0.50,
+            chat: 0.02,
+            assets: 0.03,
+            svg: 0.0,
+        };
+        assert!((tight.for_svg() - 0.01).abs() < 1e-9);
+        tight.svg += 0.02;
+        assert_eq!(tight.for_svg(), 0.0);
+        assert!((tight.total() - 0.07).abs() < 1e-9);
     }
 }

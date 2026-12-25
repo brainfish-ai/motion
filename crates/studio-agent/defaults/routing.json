@@ -204,7 +204,9 @@
       "max_source_bytes": 20971520,
       "max_dimension": 4096,
       "default_stroke_color": "#17181c",
-      "default_stroke_width": 2.0
+      "default_stroke_width": 2.0,
+      "min_stroke_width": 0.25,
+      "max_stroke_width": 32.0
     },
     "svg_gen": {
       "max_output_bytes": 2097152,

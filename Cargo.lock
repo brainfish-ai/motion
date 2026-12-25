@@ -4149,6 +4149,7 @@ dependencies = [
  "base64 0.22.1",
  "image",
  "keyring",
+ "quick-xml",
  "reqwest",
  "rustls",
  "serde",

@@ -9,7 +9,11 @@ use crate::provider::{ChatRequest, HttpProvider, Message, ModelProvider};
 use crate::routing::{ModelRef, Role, RoleConfig, Routing, SvgGenConfig};
 use crate::secrets::SecretStore;
 use crate::vectorize::{self, VectorizePreset, VectorizeRequest};
+use quick_xml::Reader;
+use quick_xml::Writer;
+use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
@@ -96,6 +100,36 @@ fn is_svg_path(path: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct SvgGenError {
+    pub message: String,
+    pub cost_usd: f64,
+}
+
+impl SvgGenError {
+    fn free(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            cost_usd: 0.0,
+        }
+    }
+
+    fn with_cost(message: impl Into<String>, cost_usd: f64) -> Self {
+        Self {
+            message: message.into(),
+            cost_usd,
+        }
+    }
+}
+
+impl fmt::Display for SvgGenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for SvgGenError {}
+
 /// Extracts the first `<svg ...>...</svg>` document from raw text or a markdown fence.
 pub fn extract_svg(raw: &str) -> Result<String, String> {
     let trimmed = raw.trim();
@@ -115,261 +149,280 @@ pub fn extract_svg(raw: &str) -> Result<String, String> {
     Ok(trimmed[start..end].to_string())
 }
 
-fn strip_ci_declarations(mut input: String, prefix: &str, allow_brackets: bool) -> String {
-    let prefix_lower = prefix.to_ascii_lowercase();
-    loop {
-        let lower = input.to_ascii_lowercase();
-        let Some(pos) = lower.find(&prefix_lower) else {
-            break;
-        };
-        let bytes = input.as_bytes();
-        let mut depth = 0usize;
-        let mut i = pos + prefix.len();
-        let mut end = None;
-        while i < bytes.len() {
-            match bytes[i] {
-                b'[' if allow_brackets => depth += 1,
-                b']' if allow_brackets && depth > 0 => depth -= 1,
-                b'>' if depth == 0 => {
-                    end = Some(i + 1);
-                    break;
-                }
-                _ => {}
-            }
-            i += 1;
-        }
-        match end {
-            Some(stop) => input.replace_range(pos..stop, ""),
-            None => {
-                input.truncate(pos);
-                break;
-            }
-        }
-    }
-    input
-}
-
-fn tag_boundary(byte: Option<u8>) -> bool {
+fn is_allowed_element(local: &str) -> bool {
     matches!(
-        byte,
-        None | Some(b' ' | b'\t' | b'\r' | b'\n' | b'>' | b'/')
+        local,
+        "svg"
+            | "g"
+            | "defs"
+            | "symbol"
+            | "title"
+            | "desc"
+            | "path"
+            | "rect"
+            | "circle"
+            | "ellipse"
+            | "line"
+            | "polyline"
+            | "polygon"
+            | "text"
+            | "tspan"
+            | "lineargradient"
+            | "radialgradient"
+            | "stop"
+            | "clippath"
+            | "mask"
+            | "pattern"
+            | "filter"
+            | "fegaussianblur"
+            | "feoffset"
+            | "feblend"
+            | "fecolormatrix"
+            | "fecomposite"
+            | "feflood"
+            | "femerge"
+            | "femergenode"
+            | "marker"
+            | "style"
     )
 }
 
-fn strip_element(mut input: String, tag: &str) -> String {
-    let open = format!("<{}", tag.to_ascii_lowercase());
-    let close = format!("</{}>", tag.to_ascii_lowercase());
-    loop {
-        let lower = input.to_ascii_lowercase();
-        let mut search_from = 0;
-        let found = loop {
-            let Some(rel) = lower[search_from..].find(&open) else {
-                break None;
-            };
-            let pos = search_from + rel;
-            if tag_boundary(lower.as_bytes().get(pos + open.len()).copied()) {
-                break Some(pos);
-            }
-            search_from = pos + open.len();
-        };
-        let Some(start) = found else {
-            break;
-        };
-        let Some(gt_rel) = lower[start..].find('>') else {
-            input.truncate(start);
-            break;
-        };
-        let open_end = start + gt_rel + 1;
-        let self_closing = input[start..open_end - 1].trim_end().ends_with('/');
-        if self_closing {
-            input.replace_range(start..open_end, "");
-            continue;
-        }
-        if let Some(close_rel) = lower[open_end..].find(&close) {
-            let stop = open_end + close_rel + close.len();
-            input.replace_range(start..stop, "");
-        } else {
-            input.replace_range(start..open_end, "");
-        }
+fn is_allowed_attr(name_lower: &str) -> bool {
+    if name_lower.starts_with("on") || name_lower.contains(':') {
+        return false;
     }
-    input
+    matches!(
+        name_lower,
+        "xmlns"
+            | "version"
+            | "id"
+            | "class"
+            | "style"
+            | "role"
+            | "aria-label"
+            | "viewbox"
+            | "preserveaspectratio"
+            | "width"
+            | "height"
+            | "x"
+            | "y"
+            | "x1"
+            | "y1"
+            | "x2"
+            | "y2"
+            | "cx"
+            | "cy"
+            | "r"
+            | "rx"
+            | "ry"
+            | "dx"
+            | "dy"
+            | "d"
+            | "points"
+            | "pathlength"
+            | "transform"
+            | "transform-origin"
+            | "fill"
+            | "fill-opacity"
+            | "fill-rule"
+            | "stroke"
+            | "stroke-width"
+            | "stroke-linecap"
+            | "stroke-linejoin"
+            | "stroke-miterlimit"
+            | "stroke-dasharray"
+            | "stroke-dashoffset"
+            | "stroke-opacity"
+            | "opacity"
+            | "color"
+            | "display"
+            | "visibility"
+            | "clip-path"
+            | "clip-rule"
+            | "mask"
+            | "maskunits"
+            | "maskcontentunits"
+            | "clippathunits"
+            | "filter"
+            | "filterunits"
+            | "primitiveunits"
+            | "gradientunits"
+            | "gradienttransform"
+            | "spreadmethod"
+            | "fx"
+            | "fy"
+            | "fr"
+            | "offset"
+            | "stop-color"
+            | "stop-opacity"
+            | "patternunits"
+            | "patterncontentunits"
+            | "patterntransform"
+            | "marker-start"
+            | "marker-mid"
+            | "marker-end"
+            | "markerunits"
+            | "markerwidth"
+            | "markerheight"
+            | "refx"
+            | "refy"
+            | "orient"
+            | "font-family"
+            | "font-size"
+            | "font-weight"
+            | "font-style"
+            | "font-variant"
+            | "letter-spacing"
+            | "word-spacing"
+            | "text-anchor"
+            | "dominant-baseline"
+            | "alignment-baseline"
+            | "text-decoration"
+            | "paint-order"
+            | "vector-effect"
+            | "shape-rendering"
+            | "stddeviation"
+            | "in"
+            | "in2"
+            | "result"
+            | "mode"
+            | "type"
+            | "values"
+            | "operator"
+            | "k1"
+            | "k2"
+            | "k3"
+            | "k4"
+            | "flood-color"
+            | "flood-opacity"
+            | "edgecolor"
+            | "edge"
+    )
 }
 
-fn is_unsafe_url(value: &str) -> bool {
-    let compact: String = value
-        .chars()
-        .filter(|c| !c.is_control() && !c.is_whitespace())
-        .collect::<String>()
-        .to_ascii_lowercase();
-    compact.starts_with("javascript:")
-        || compact.starts_with("vbscript:")
-        || compact.starts_with("data:text/html")
-        || compact.starts_with("file:")
-}
-
-fn is_unsafe_style(value: &str) -> bool {
-    let lower = value.to_ascii_lowercase();
-    lower.contains("javascript:")
-        || lower.contains("vbscript:")
-        || lower.contains("data:text/html")
-        || lower.contains("expression(")
-}
-
-fn sanitize_start_tag(tag: &str) -> String {
-    let Some(name_end) = tag
-        .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
-        .filter(|&i| i > 1)
-    else {
-        return tag.to_string();
-    };
-    let head = &tag[..name_end];
-    let tail = &tag[name_end..];
-    let self_close = tail.trim_end().ends_with("/>");
-    let inner = tail
-        .strip_suffix('>')
-        .unwrap_or(tail)
-        .trim_end()
-        .strip_suffix('/')
-        .unwrap_or(tail.strip_suffix('>').unwrap_or(tail));
-
-    let bytes = inner.as_bytes();
-    let mut i = 0;
-    let mut kept = Vec::new();
-    while i < bytes.len() {
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() {
-            break;
-        }
-        let name_start = i;
-        while i < bytes.len() && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' {
-            i += 1;
-        }
-        let attr_name = &inner[name_start..i];
-        let mut ws_end = i;
-        while ws_end < bytes.len() && bytes[ws_end].is_ascii_whitespace() {
-            ws_end += 1;
-        }
-        let (attr_value, next_i) = if ws_end < bytes.len() && bytes[ws_end] == b'=' {
-            let mut val_start = ws_end + 1;
-            while val_start < bytes.len() && bytes[val_start].is_ascii_whitespace() {
-                val_start += 1;
-            }
-            if val_start < bytes.len() && (bytes[val_start] == b'"' || bytes[val_start] == b'\'') {
-                let quote = bytes[val_start];
-                let q_start = val_start + 1;
-                let mut q_end = q_start;
-                while q_end < bytes.len() && bytes[q_end] != quote {
-                    q_end += 1;
-                }
-                let next = (q_end + 1).min(bytes.len());
-                (Some((&inner[q_start..q_end], Some(quote as char))), next)
-            } else {
-                let mut u_end = val_start;
-                while u_end < bytes.len() && !bytes[u_end].is_ascii_whitespace() {
-                    u_end += 1;
-                }
-                (Some((&inner[val_start..u_end], None)), u_end)
-            }
-        } else {
-            (None, i)
-        };
-        i = next_i;
-
-        let lower_name = attr_name.to_ascii_lowercase();
-        if lower_name.starts_with("on") {
-            continue;
-        }
-        if let Some((val, _)) = attr_value {
-            if matches!(
-                lower_name.as_str(),
-                "href" | "xlink:href" | "formaction" | "action"
-            ) && is_unsafe_url(val)
-            {
-                continue;
-            }
-            if lower_name == "style" && is_unsafe_style(val) {
-                continue;
-            }
-        }
-        match attr_value {
-            Some((val, Some(q))) => kept.push(format!("{attr_name}={q}{val}{q}")),
-            Some((val, None)) => kept.push(format!("{attr_name}=\"{val}\"")),
-            None => kept.push(attr_name.to_string()),
-        }
-    }
-
-    let suffix = if self_close { " />" } else { ">" };
-    if kept.is_empty() {
-        format!("{head}{}", suffix.trim_start())
-    } else {
-        format!("{head} {}{suffix}", kept.join(" "))
-    }
-}
-
-fn sanitize_attributes(input: &str) -> String {
+fn strip_css_comments(input: &str) -> String {
+    let bytes = input.as_bytes();
     let mut out = String::with_capacity(input.len());
-    let mut pos = 0;
-    while let Some(rel) = input[pos..].find('<') {
-        let start = pos + rel;
-        out.push_str(&input[pos..start]);
-        if input[start..].starts_with("<!--") {
-            if let Some(end_rel) = input[start..].find("-->") {
-                let stop = start + end_rel + 3;
-                out.push_str(&input[start..stop]);
-                pos = stop;
-            } else {
-                break;
-            }
-            continue;
-        }
-        let bytes = input.as_bytes();
-        let mut i = start + 1;
-        let mut quote: Option<u8> = None;
-        let mut end = None;
-        while i < bytes.len() {
-            let b = bytes[i];
-            match quote {
-                Some(q) if b == q => quote = None,
-                Some(_) => {}
-                None if b == b'"' || b == b'\'' => quote = Some(b),
-                None if b == b'>' => {
-                    end = Some(i + 1);
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'/' && bytes.get(i + 1) == Some(&b'*') {
+            i += 2;
+            while i < bytes.len() {
+                if bytes[i] == b'*' && bytes.get(i + 1) == Some(&b'/') {
+                    i += 2;
                     break;
                 }
-                _ => {}
+                i += 1;
             }
-            i += 1;
-        }
-        let Some(stop) = end else {
-            break;
-        };
-        let tag = &input[start..stop];
-        if tag.starts_with("</") || tag.starts_with("<?") || tag.starts_with("<!") {
-            out.push_str(tag);
+            out.push(' ');
         } else {
-            out.push_str(&sanitize_start_tag(tag));
+            let ch = input[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
         }
-        pos = stop;
     }
-    out.push_str(&input[pos..]);
     out
 }
 
-fn parse_attr_number(tag: &str, name: &str) -> Option<u32> {
-    let lower = tag.to_ascii_lowercase();
-    let needle = format!("{name}=");
-    let idx = lower.find(&needle)?;
-    let rest = tag[idx + needle.len()..].trim_start();
-    let val = if let Some(stripped) = rest.strip_prefix('"') {
-        stripped.split('"').next()?
-    } else if let Some(stripped) = rest.strip_prefix('\'') {
-        stripped.split('\'').next()?
-    } else {
-        rest.split_whitespace().next()?
-    };
+fn decode_css_escapes(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let mut hex = String::new();
+        while hex.len() < 6 {
+            if let Some(&next) = chars.peek()
+                && next.is_ascii_hexdigit()
+            {
+                hex.push(next);
+                chars.next();
+            } else {
+                break;
+            }
+        }
+        if !hex.is_empty() {
+            if let Some(&next) = chars.peek()
+                && next.is_whitespace()
+            {
+                chars.next();
+            }
+            if let Ok(code) = u32::from_str_radix(&hex, 16)
+                && let Some(decoded) = char::from_u32(code)
+            {
+                out.push(decoded);
+            }
+        } else if let Some(escaped) = chars.next() {
+            out.push(escaped);
+        }
+    }
+    out
+}
+
+fn has_only_local_urls(normalized_lower: &str) -> bool {
+    let mut rest = normalized_lower;
+    while let Some(idx) = rest.find("url(") {
+        let after = &rest[idx + 4..];
+        let Some(close) = after.find(')') else {
+            return false;
+        };
+        let target = after[..close]
+            .trim()
+            .trim_matches(|c| c == '"' || c == '\'')
+            .trim();
+        let valid_id = target.strip_prefix('#').is_some_and(|id| {
+            !id.is_empty()
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        });
+        if !valid_id {
+            return false;
+        }
+        rest = &after[close + 1..];
+    }
+    true
+}
+
+fn normalize_for_security(value: &str) -> String {
+    let stripped = strip_css_comments(&decode_css_escapes(value));
+    stripped
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase()
+}
+
+fn is_safe_value(value: &str, is_css: bool) -> bool {
+    if value
+        .chars()
+        .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+    {
+        return false;
+    }
+    let compact = normalize_for_security(value);
+    if is_css && (compact.contains('@') || compact.contains('<') || compact.contains('>')) {
+        return false;
+    }
+    if compact.contains("javascript:")
+        || compact.contains("vbscript:")
+        || compact.contains("data:")
+        || compact.contains("file:")
+        || compact.contains("http:")
+        || compact.contains("https:")
+        || compact.contains("//")
+        || compact.contains("expression(")
+    {
+        return false;
+    }
+    has_only_local_urls(&compact)
+}
+
+fn parse_length_number(val: &str) -> Option<u32> {
     let num: String = val
+        .trim()
         .chars()
         .take_while(|c| c.is_ascii_digit() || *c == '.')
         .collect();
@@ -377,116 +430,336 @@ fn parse_attr_number(tag: &str, name: &str) -> Option<u32> {
     (parsed.is_finite() && parsed > 0.0).then_some(parsed.round() as u32)
 }
 
-fn svg_dimensions(svg: &str, fallback_w: Option<u32>, fallback_h: Option<u32>) -> (u32, u32) {
-    let root_end = svg.find('>').unwrap_or(svg.len());
-    let root = &svg[..root_end];
-    let lower = root.to_ascii_lowercase();
-    if let Some(vb_idx) = lower.find("viewbox=") {
-        let rest = root[vb_idx + "viewbox=".len()..].trim_start();
-        let val = rest
-            .strip_prefix('"')
-            .and_then(|s| s.split('"').next())
-            .or_else(|| rest.strip_prefix('\'').and_then(|s| s.split('\'').next()));
-        if let Some(val) = val {
-            let nums: Vec<f64> = val
-                .split(|c: char| c.is_whitespace() || c == ',')
-                .filter(|s| !s.is_empty())
-                .filter_map(|s| s.parse::<f64>().ok())
-                .collect();
-            if nums.len() == 4 && nums[2] > 0.0 && nums[3] > 0.0 {
-                return (nums[2].round() as u32, nums[3].round() as u32);
+fn parse_viewbox_dims(val: &str) -> Option<(u32, u32)> {
+    let nums: Vec<f64> = val
+        .split(|c: char| c.is_whitespace() || c == ',')
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse::<f64>().ok())
+        .collect();
+    if nums.len() == 4
+        && nums[2].is_finite()
+        && nums[3].is_finite()
+        && nums[2] > 0.0
+        && nums[3] > 0.0
+    {
+        Some((nums[2].round() as u32, nums[3].round() as u32))
+    } else {
+        None
+    }
+}
+
+fn is_shape_tag(local: &str) -> bool {
+    matches!(
+        local,
+        "path" | "rect" | "circle" | "ellipse" | "polygon" | "polyline" | "line"
+    )
+}
+
+fn resolve_general_ref(name: &str) -> Result<char, String> {
+    if let Some(hex) = name.strip_prefix("#x").or_else(|| name.strip_prefix("#X")) {
+        let code = u32::from_str_radix(hex, 16)
+            .map_err(|_| format!("Invalid hex character reference `&{name};`"))?;
+        return char::from_u32(code).ok_or_else(|| format!("Invalid code point in `&{name};`"));
+    }
+    if let Some(dec) = name.strip_prefix('#') {
+        let code = dec
+            .parse::<u32>()
+            .map_err(|_| format!("Invalid decimal character reference `&{name};`"))?;
+        return char::from_u32(code).ok_or_else(|| format!("Invalid code point in `&{name};`"));
+    }
+    match name {
+        "amp" => Ok('&'),
+        "lt" => Ok('<'),
+        "gt" => Ok('>'),
+        "quot" => Ok('"'),
+        "apos" => Ok('\''),
+        _ => Err(format!("Disallowed XML entity reference `&{name};`")),
+    }
+}
+
+fn decode_attr_value(
+    attr: &quick_xml::events::attributes::Attribute<'_>,
+) -> Result<String, String> {
+    attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+        .map(|s| s.into_owned())
+        .map_err(|e| format!("Invalid SVG attribute encoding: {e}"))
+}
+
+#[derive(Default)]
+struct RootMeta {
+    has_viewbox: bool,
+    viewbox_dims: Option<(u32, u32)>,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+fn build_clean_start(
+    start: &BytesStart<'_>,
+    local_lower: &str,
+    is_root: bool,
+    root_meta: &mut RootMeta,
+) -> Result<BytesStart<'static>, String> {
+    let mut clean = BytesStart::new(if local_lower == "svg" {
+        "svg".to_string()
+    } else {
+        start.name().as_ref().to_string()
+    });
+    for item in start.attributes() {
+        let attr = item.map_err(|e| format!("Malformed SVG attribute: {e}"))?;
+        let raw_name = attr.key.as_ref();
+        let name_lower = raw_name.to_ascii_lowercase();
+        if !is_allowed_attr(&name_lower) {
+            continue;
+        }
+        let value = decode_attr_value(&attr)?;
+        if name_lower == "xmlns" {
+            if value.trim() == "http://www.w3.org/2000/svg" {
+                clean.push_attribute(("xmlns", "http://www.w3.org/2000/svg"));
+            }
+            continue;
+        }
+        let is_css = name_lower == "style";
+        if !is_safe_value(&value, is_css) {
+            continue;
+        }
+        if is_root {
+            if name_lower == "viewbox" {
+                root_meta.has_viewbox = true;
+                root_meta.viewbox_dims = parse_viewbox_dims(&value);
+            } else if name_lower == "width" {
+                root_meta.width = parse_length_number(&value);
+            } else if name_lower == "height" {
+                root_meta.height = parse_length_number(&value);
             }
         }
+        clean.push_attribute((raw_name, value.as_str()));
     }
-    let w = parse_attr_number(root, "width")
-        .or(fallback_w)
-        .unwrap_or(512);
-    let h = parse_attr_number(root, "height")
-        .or(fallback_h)
-        .unwrap_or(512);
-    (w, h)
+    Ok(clean)
 }
 
-fn ensure_viewbox(svg: String, width: u32, height: u32) -> String {
-    let Some(gt) = svg.find('>') else {
-        return svg;
-    };
-    let root = &svg[..gt];
-    if root.to_ascii_lowercase().contains("viewbox=") {
-        return svg;
-    }
-    let insert_at = if root.trim_end().ends_with('/') {
-        root.rfind('/').unwrap_or(gt)
-    } else {
-        gt
-    };
-    let mut out = svg;
-    out.insert_str(insert_at, &format!(" viewBox=\"0 0 {width} {height}\""));
-    out
-}
-
-fn count_tag(svg: &str, tag: &str) -> usize {
-    let lower = svg.to_ascii_lowercase();
-    let needle = format!("<{tag}");
-    let mut count = 0;
-    let mut pos = 0;
-    while let Some(rel) = lower[pos..].find(&needle) {
-        let idx = pos + rel;
-        if tag_boundary(lower.as_bytes().get(idx + needle.len()).copied()) {
-            count += 1;
-        }
-        pos = idx + needle.len();
-    }
-    count
-}
-
-fn count_geometry(svg: &str) -> (usize, usize) {
-    let paths = count_tag(svg, "path");
-    let shapes = paths
-        + count_tag(svg, "rect")
-        + count_tag(svg, "circle")
-        + count_tag(svg, "ellipse")
-        + count_tag(svg, "polygon")
-        + count_tag(svg, "polyline")
-        + count_tag(svg, "line");
-    (paths, shapes)
-}
-
-/// Extracts and sanitizes an SVG document before saving to disk or rendering.
+/// Extracts and strictly allowlist-sanitizes an SVG document via `quick-xml`.
 pub fn sanitize_svg(
     raw: &str,
     cfg: &SvgGenConfig,
     fallback_w: Option<u32>,
     fallback_h: Option<u32>,
 ) -> Result<(String, u32, u32, usize, usize), String> {
-    let mut svg = extract_svg(raw)?;
-    svg = strip_ci_declarations(svg, "<!doctype", true);
-    svg = strip_ci_declarations(svg, "<!entity", true);
-    svg = strip_ci_declarations(svg, "<?xml-stylesheet", false);
-    for tag in [
-        "script",
-        "foreignobject",
-        "iframe",
-        "object",
-        "embed",
-        "link",
-    ] {
-        svg = strip_element(svg, tag);
+    let extracted = extract_svg(raw)?;
+    let mut reader = Reader::from_str(&extracted);
+    reader.config_mut().trim_text(false);
+    reader.config_mut().check_end_names = true;
+
+    let mut writer = Writer::new(Vec::new());
+    let mut buf = Vec::new();
+    let mut skip_depth: usize = 0;
+    let mut saw_root = false;
+    let mut root_closed = false;
+    let mut root_meta = RootMeta::default();
+    let mut in_style = false;
+    let mut style_buf = String::new();
+    let mut open_stack: Vec<String> = Vec::new();
+    let mut path_count = 0usize;
+    let mut shape_count = 0usize;
+
+    loop {
+        let event = reader
+            .read_event_into(&mut buf)
+            .map_err(|e| format!("Malformed SVG XML: {e}"))?;
+        match event {
+            Event::Eof => break,
+            Event::DocType(_) => {
+                return Err("SVG document must not contain DOCTYPE declarations".into());
+            }
+            Event::PI(_) => {
+                return Err("SVG document must not contain processing instructions".into());
+            }
+            Event::Decl(_) | Event::Comment(_) => {}
+            Event::Start(ref start) => {
+                if skip_depth > 0 {
+                    skip_depth += 1;
+                    buf.clear();
+                    continue;
+                }
+                let name = start.name();
+                let raw_name = name.as_ref();
+                let local_lower = raw_name.to_ascii_lowercase();
+                if !saw_root {
+                    if local_lower != "svg" || raw_name.contains(':') {
+                        return Err("SVG root element must be unprefixed <svg>".into());
+                    }
+                    saw_root = true;
+                    let mut clean = build_clean_start(start, &local_lower, true, &mut root_meta)?;
+                    if !root_meta.has_viewbox {
+                        let w = root_meta.width.or(fallback_w).unwrap_or(512);
+                        let h = root_meta.height.or(fallback_h).unwrap_or(512);
+                        clean.push_attribute(("viewBox", format!("0 0 {w} {h}").as_str()));
+                        root_meta.has_viewbox = true;
+                        root_meta.viewbox_dims = Some((w, h));
+                    }
+                    writer
+                        .write_event(Event::Start(clean))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                    open_stack.push("svg".to_string());
+                } else if raw_name.contains(':') || !is_allowed_element(&local_lower) {
+                    skip_depth = 1;
+                } else if local_lower == "style" {
+                    in_style = true;
+                    style_buf.clear();
+                    open_stack.push("style".to_string());
+                } else {
+                    let clean = build_clean_start(start, &local_lower, false, &mut root_meta)?;
+                    if local_lower == "path" {
+                        path_count += 1;
+                    }
+                    if is_shape_tag(&local_lower) {
+                        shape_count += 1;
+                    }
+                    writer
+                        .write_event(Event::Start(clean))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                    open_stack.push(raw_name.to_string());
+                }
+            }
+            Event::Empty(ref start) => {
+                if skip_depth > 0 {
+                    buf.clear();
+                    continue;
+                }
+                let name = start.name();
+                let raw_name = name.as_ref();
+                let local_lower = raw_name.to_ascii_lowercase();
+                if !saw_root {
+                    if local_lower != "svg" || raw_name.contains(':') {
+                        return Err("SVG root element must be unprefixed <svg>".into());
+                    }
+                    saw_root = true;
+                    root_closed = true;
+                    let mut clean = build_clean_start(start, &local_lower, true, &mut root_meta)?;
+                    if !root_meta.has_viewbox {
+                        let w = root_meta.width.or(fallback_w).unwrap_or(512);
+                        let h = root_meta.height.or(fallback_h).unwrap_or(512);
+                        clean.push_attribute(("viewBox", format!("0 0 {w} {h}").as_str()));
+                        root_meta.has_viewbox = true;
+                        root_meta.viewbox_dims = Some((w, h));
+                    }
+                    writer
+                        .write_event(Event::Empty(clean))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                } else if raw_name.contains(':')
+                    || !is_allowed_element(&local_lower)
+                    || local_lower == "style"
+                {
+                    // Drop disallowed or empty style elements.
+                } else {
+                    let clean = build_clean_start(start, &local_lower, false, &mut root_meta)?;
+                    if local_lower == "path" {
+                        path_count += 1;
+                    }
+                    if is_shape_tag(&local_lower) {
+                        shape_count += 1;
+                    }
+                    writer
+                        .write_event(Event::Empty(clean))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                }
+            }
+            Event::End(_) => {
+                if skip_depth > 0 {
+                    skip_depth -= 1;
+                    buf.clear();
+                    continue;
+                }
+                if let Some(tag) = open_stack.pop() {
+                    if in_style && tag == "style" {
+                        in_style = false;
+                        if !style_buf.trim().is_empty() && is_safe_value(&style_buf, true) {
+                            writer
+                                .write_event(Event::Start(BytesStart::new("style")))
+                                .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                            writer
+                                .write_event(Event::Text(BytesText::new(&style_buf)))
+                                .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                            writer
+                                .write_event(Event::End(BytesEnd::new("style")))
+                                .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                        }
+                        style_buf.clear();
+                    } else {
+                        if open_stack.is_empty() && tag == "svg" {
+                            root_closed = true;
+                        }
+                        writer
+                            .write_event(Event::End(BytesEnd::new(tag)))
+                            .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                    }
+                }
+            }
+            Event::Text(ref text) => {
+                if skip_depth > 0 {
+                    buf.clear();
+                    continue;
+                }
+                let raw_text = text.as_ref();
+                if in_style {
+                    style_buf.push_str(raw_text);
+                } else if saw_root && !root_closed {
+                    writer
+                        .write_event(Event::Text(BytesText::new(raw_text)))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                }
+            }
+            Event::CData(ref cdata) => {
+                if skip_depth > 0 {
+                    buf.clear();
+                    continue;
+                }
+                let raw_text = cdata.as_ref();
+                if in_style {
+                    style_buf.push_str(raw_text);
+                } else if saw_root && !root_closed {
+                    writer
+                        .write_event(Event::Text(BytesText::new(raw_text)))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                }
+            }
+            Event::GeneralRef(ref gref) => {
+                if skip_depth > 0 {
+                    buf.clear();
+                    continue;
+                }
+                let name = gref.as_ref();
+                let resolved = resolve_general_ref(name)?;
+                if in_style {
+                    style_buf.push(resolved);
+                } else if saw_root && !root_closed {
+                    let s = resolved.to_string();
+                    writer
+                        .write_event(Event::Text(BytesText::new(&s)))
+                        .map_err(|e| format!("Could not write sanitized SVG: {e}"))?;
+                }
+            }
+        }
+        buf.clear();
     }
-    svg = sanitize_attributes(&svg);
-    if !svg.to_ascii_lowercase().starts_with("<svg") || !svg.to_ascii_lowercase().contains("</svg>")
-    {
+
+    if !saw_root || !root_closed {
         return Err("Sanitized output is not a valid SVG document".into());
     }
-    let (width, height) = svg_dimensions(&svg, fallback_w, fallback_h);
-    svg = ensure_viewbox(svg, width, height);
+
+    let svg = String::from_utf8(writer.into_inner())
+        .map_err(|e| format!("Sanitized SVG is not valid UTF-8: {e}"))?;
     if svg.len() > cfg.max_output_bytes {
         return Err(format!(
             "Generated SVG exceeds max output size of {} bytes",
             cfg.max_output_bytes
         ));
     }
-    let (path_count, shape_count) = count_geometry(&svg);
+    let (width, height) = root_meta.viewbox_dims.unwrap_or_else(|| {
+        (
+            root_meta.width.or(fallback_w).unwrap_or(512),
+            root_meta.height.or(fallback_h).unwrap_or(512),
+        )
+    });
     Ok((svg, width, height, path_count, shape_count))
 }
 
@@ -515,8 +788,9 @@ fn fallback_local(
     request: &SvgGenRequest,
     source: &str,
     started: Instant,
+    spent_usd: f64,
     reason: Option<String>,
-) -> Result<SvgGenResult, String> {
+) -> Result<SvgGenResult, SvgGenError> {
     let vec_req = VectorizeRequest {
         source: source.to_string(),
         name: request.name.clone(),
@@ -530,7 +804,8 @@ fn fallback_local(
         stroke_color: request.stroke_color.clone(),
         stroke_width: request.stroke_width,
     };
-    let res = vectorize::vectorize_asset(dirs, &vec_req, &routing.assets.vectorize)?;
+    let res = vectorize::vectorize_asset(dirs, &vec_req, &routing.assets.vectorize)
+        .map_err(|e| SvgGenError::with_cost(e, spent_usd))?;
     Ok(SvgGenResult {
         path: res.path,
         backend: "local_vtracer".into(),
@@ -541,7 +816,7 @@ fn fallback_local(
         path_count: res.path_count,
         shape_count: res.shape_count,
         bytes: res.bytes,
-        cost_usd: 0.0,
+        cost_usd: spent_usd,
         latency_ms: started.elapsed().as_millis() as u64,
         fallback_reason: reason,
     })
@@ -570,12 +845,9 @@ fn build_message(
     let mut images = Vec::new();
     if let Some(source) = &request.source {
         if is_svg_path(source) {
-            let file = assets::resolve(dirs, source)?;
+            let file = assets::resolve_regular_file(dirs, source)?;
             let meta =
                 fs::symlink_metadata(&file).map_err(|_| format!("`{source}` does not exist"))?;
-            if !meta.file_type().is_file() {
-                return Err(format!("`{source}` is not a regular file"));
-            }
             if meta.len() > cfg.max_edit_svg_bytes as u64 {
                 return Err(format!(
                     "`{source}` exceeds max editable SVG size of {} bytes",
@@ -622,7 +894,7 @@ struct GatewayCall<'a> {
 async fn run_gateway_candidate(
     call: &GatewayCall<'_>,
     provider: &dyn ModelProvider,
-) -> Result<SvgGenResult, String> {
+) -> Result<SvgGenResult, SvgGenError> {
     let chat = ChatRequest {
         system: "You are a vector graphics engine. Return only a single self-contained, valid <svg>...</svg> document with clean paths, explicit viewBox, and no scripts, foreignObject, external links, or event handlers.".into(),
         messages: vec![call.message.clone()],
@@ -635,21 +907,26 @@ async fn run_gateway_candidate(
         stable_prefix: None,
         hide_thinking: true,
     };
-    let reply = provider
-        .complete(&chat, &|_| {})
-        .await
-        .map_err(|e| format!("{}/{}: {e}", call.target.provider, call.target.model))?;
+    let reply = provider.complete(&chat, &|_| {}).await.map_err(|e| {
+        SvgGenError::free(format!(
+            "{}/{}: {e}",
+            call.target.provider, call.target.model
+        ))
+    })?;
+    // Charge as soon as the provider responds so rejected or failed outputs still count.
+    let cost_usd = call
+        .routing
+        .cost(call.target, reply.input_tokens, reply.output_tokens);
     let (svg, width, height, path_count, shape_count) = sanitize_svg(
         &reply.text,
         &call.routing.assets.svg_gen,
         call.request.width,
         call.request.height,
-    )?;
+    )
+    .map_err(|e| SvgGenError::with_cost(e, cost_usd))?;
     let bytes = svg.len();
-    let path = save_svg(call.dirs, call.request, &svg)?;
-    let cost_usd = call
-        .routing
-        .cost(call.target, reply.input_tokens, reply.output_tokens);
+    let path =
+        save_svg(call.dirs, call.request, &svg).map_err(|e| SvgGenError::with_cost(e, cost_usd))?;
     Ok(SvgGenResult {
         path,
         backend: "gateway".into(),
@@ -674,13 +951,15 @@ pub async fn generate_svg(
     dirs: &AssetDirs,
     request: &SvgGenRequest,
     budget_usd: f64,
-) -> Result<SvgGenResult, String> {
+) -> Result<SvgGenResult, SvgGenError> {
     let started = Instant::now();
     let raster_source = request.source.as_deref().filter(|s| is_raster_path(s));
 
     if request.prefer_local {
         let source = raster_source.ok_or_else(|| {
-            "Local SVG vectorization requires a raster `source` image under assets/".to_string()
+            SvgGenError::free(
+                "Local SVG vectorization requires a raster `source` image under assets/",
+            )
         })?;
         return fallback_local(
             dirs,
@@ -688,6 +967,7 @@ pub async fn generate_svg(
             request,
             source,
             started,
+            0.0,
             Some("Local vectorization requested".into()),
         );
     }
@@ -701,12 +981,17 @@ pub async fn generate_svg(
     };
 
     let mut errors = Vec::new();
+    let mut spent_usd = 0.0;
     if let (Some(config), false) = (config, chain.is_empty()) {
         if budget_usd <= 0.0 {
             errors.push("SVG generation budget exhausted for this turn".into());
         } else {
-            let message = build_message(dirs, routing, request)?;
+            let message = build_message(dirs, routing, request).map_err(SvgGenError::free)?;
             for target in &chain {
+                if spent_usd >= budget_usd {
+                    errors.push("SVG generation budget exhausted for this turn".into());
+                    break;
+                }
                 let Some(provider_cfg) = routing.provider(&target.provider) else {
                     errors.push(format!("Unknown provider `{}`", target.provider));
                     continue;
@@ -735,8 +1020,14 @@ pub async fn generate_svg(
                     started,
                 };
                 match run_gateway_candidate(&call, &http).await {
-                    Ok(result) => return Ok(result),
-                    Err(err) => errors.push(err),
+                    Ok(mut result) => {
+                        result.cost_usd += spent_usd;
+                        return Ok(result);
+                    }
+                    Err(err) => {
+                        spent_usd += err.cost_usd;
+                        errors.push(err.message);
+                    }
                 }
             }
         }
@@ -746,10 +1037,21 @@ pub async fn generate_svg(
 
     let reason = errors.join("; ");
     if let Some(source) = raster_source {
-        return fallback_local(dirs, routing, request, source, started, Some(reason));
+        return fallback_local(
+            dirs,
+            routing,
+            request,
+            source,
+            started,
+            spent_usd,
+            Some(reason),
+        );
     }
-    Err(format!(
-        "SVG generation failed ({reason}). Add a gateway API key for SVG Generation or supply a raster `source` image to use local vtracer."
+    Err(SvgGenError::with_cost(
+        format!(
+            "SVG generation failed ({reason}). Add a gateway API key for SVG Generation or supply a raster `source` image to use local vtracer."
+        ),
+        spent_usd,
     ))
 }
 
@@ -890,12 +1192,13 @@ mod tests {
         let (clean, w, h, paths, shapes) = sanitize_svg(dirty, &cfg, None, None).unwrap();
         assert_eq!((w, h), (120, 80));
         assert_eq!(paths, 1);
-        assert_eq!(shapes, 3);
+        assert_eq!(shapes, 2);
         assert!(clean.contains("viewBox=\"0 0 120 80\""));
         let lower = clean.to_ascii_lowercase();
         assert!(!lower.contains("<script"));
         assert!(!lower.contains("<foreignobject"));
         assert!(!lower.contains("<iframe"));
+        assert!(!lower.contains("<a "));
         assert!(!lower.contains("<!doctype"));
         assert!(!lower.contains("<!entity"));
         assert!(!lower.contains("onload"));
@@ -903,7 +1206,238 @@ mod tests {
         assert!(!lower.contains("javascript:"));
         assert!(!lower.contains("expression("));
         assert!(clean.contains("<path d=\"M10 10 L110 70\""));
-        assert!(clean.contains("<rect width=\"120\" height=\"80\""));
+        assert!(clean.contains("<circle cx=\"60\" cy=\"40\" r=\"20\" fill=\"#ffffff\""));
+    }
+
+    #[test]
+    fn sanitize_blocks_all_hostile_svg_vectors() {
+        let cfg = SvgGenConfig::default();
+        let vectors: &[(&str, &str)] = &[
+            (
+                "nested_splice",
+                r#"<svg width="10" height="10"><scr<foreignObject/>ipt>alert(1)</script></svg>"#,
+            ),
+            (
+                "ns_script",
+                r#"<svg width="10" height="10" xmlns:svg="http://www.w3.org/2000/svg"><svg:script>alert(1)</svg:script></svg>"#,
+            ),
+            (
+                "ns_foreign",
+                r#"<svg width="10" height="10" xmlns:svg="http://www.w3.org/2000/svg"><svg:foreignObject><div/></svg:foreignObject></svg>"#,
+            ),
+            (
+                "svg_slash_onload",
+                r#"<svg/onload="alert(1)" width="10" height="10"><rect width="5" height="5"/></svg>"#,
+            ),
+            (
+                "entity_js_href",
+                r#"<svg width="10" height="10"><a href="&#106;avascript:alert(1)"><rect width="5" height="5"/></a></svg>"#,
+            ),
+            (
+                "entity_js_hex",
+                r#"<svg width="10" height="10"><a href="&#x6a;avascript:alert(1)"><rect width="5" height="5"/></a></svg>"#,
+            ),
+            (
+                "set_href",
+                r#"<svg width="10" height="10"><set attributeName="href" to="javascript:alert(1)"/></svg>"#,
+            ),
+            (
+                "animate_href",
+                r#"<svg width="10" height="10"><animate attributeName="xlink:href" values="https://evil.test/x"/></svg>"#,
+            ),
+            (
+                "animate_transform",
+                r#"<svg width="10" height="10"><animateTransform attributeName="transform" type="rotate" from="0" to="360"/></svg>"#,
+            ),
+            (
+                "animate_motion",
+                r#"<svg width="10" height="10"><animateMotion path="M0 0 L10 10"/></svg>"#,
+            ),
+            (
+                "style_import",
+                r#"<svg width="10" height="10"><style>@import url("https://evil.test/x.css");</style></svg>"#,
+            ),
+            (
+                "style_escaped_import",
+                r#"<svg width="10" height="10"><style>\69 mport url("https://evil.test/x.css");</style></svg>"#,
+            ),
+            (
+                "style_comment_url",
+                r#"<svg width="10" height="10"><style>rect { fill: /*x*/ url(https://evil.test/a.svg#b); }</style></svg>"#,
+            ),
+            (
+                "style_attr_ext_url",
+                r#"<svg width="10" height="10"><rect width="5" height="5" style="fill:url(https://evil.test/a.png)"/></svg>"#,
+            ),
+            (
+                "style_attr_import",
+                r#"<svg width="10" height="10"><rect width="5" height="5" style="@import 'https://evil.test/a.css'"/></svg>"#,
+            ),
+            (
+                "style_attr_expr",
+                r#"<svg width="10" height="10"><rect width="5" height="5" style="width:expression(alert(1))"/></svg>"#,
+            ),
+            (
+                "ext_image",
+                r#"<svg width="10" height="10"><image href="https://evil.test/a.png" width="5" height="5"/></svg>"#,
+            ),
+            (
+                "ext_use",
+                r#"<svg width="10" height="10"><use href="https://evil.test/a.svg#icon"/></svg>"#,
+            ),
+            (
+                "ext_feimage",
+                r#"<svg width="10" height="10"><filter id="f"><feImage href="https://evil.test/a.png"/></filter></svg>"#,
+            ),
+            (
+                "fill_ext_url",
+                r#"<svg width="10" height="10"><rect width="5" height="5" fill="url(https://evil.test/grad#g)"/></svg>"#,
+            ),
+            (
+                "data_url_fill",
+                r#"<svg width="10" height="10"><rect width="5" height="5" fill="url(data:image/svg+xml;base64,AAAA)"/></svg>"#,
+            ),
+            (
+                "proto_rel_url",
+                r#"<svg width="10" height="10"><rect width="5" height="5" filter="url(//evil.test/f.svg#x)"/></svg>"#,
+            ),
+            (
+                "xml_pi",
+                r#"<svg width="10" height="10"><?xml-stylesheet type="text/xsl" href="https://evil.test/x.xsl"?><rect width="5" height="5"/></svg>"#,
+            ),
+            (
+                "xxe_entity",
+                r#"<svg width="10" height="10"><text>&xxe;</text></svg>"#,
+            ),
+            (
+                "doctype_inside",
+                r#"<svg width="10" height="10"><!DOCTYPE svg><rect width="5" height="5"/></svg>"#,
+            ),
+            (
+                "vbscript_handler",
+                r#"<svg width="10" height="10"><rect width="5" height="5" ONMOUSEOVER="vbscript:msgbox(1)"/></svg>"#,
+            ),
+        ];
+        for (label, raw) in vectors {
+            match sanitize_svg(raw, &cfg, None, None) {
+                Err(_) => {}
+                Ok((clean, _, _, _, _)) => {
+                    let lower = clean.to_ascii_lowercase();
+                    for banned in [
+                        "script",
+                        "foreignobject",
+                        "onload",
+                        "onmouseover",
+                        "onclick",
+                        "javascript:",
+                        "vbscript:",
+                        "@import",
+                        "expression(",
+                        "https://",
+                        "http://",
+                        "//evil",
+                        "<set",
+                        "<animate",
+                        "<image",
+                        "<use",
+                        "<feimage",
+                        "xlink:",
+                        "href=",
+                        "xml-stylesheet",
+                        "<!doctype",
+                        "&xxe;",
+                        "data:image",
+                    ] {
+                        assert!(
+                            !lower.contains(banned),
+                            "vector `{label}` leaked `{banned}` in: {clean}"
+                        );
+                    }
+                    assert!(
+                        !lower.contains("<style"),
+                        "vector `{label}` leaked `<style>` in: {clean}"
+                    );
+                }
+            }
+        }
+
+        // Local fragment URLs for gradients/filters remain allowed.
+        let benign = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g1"><stop offset="0" stop-color="#1d5cff"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs><rect width="64" height="64" fill="url(#g1)"/><style>.ink { fill: #17181c; }</style></svg>"##;
+        let (clean, w, h, _, shapes) = sanitize_svg(benign, &cfg, None, None).unwrap();
+        assert_eq!((w, h), (64, 64));
+        assert_eq!(shapes, 1);
+        assert!(clean.contains("url(#g1)"));
+        assert!(clean.contains(".ink { fill: #17181c; }"));
+    }
+
+    #[tokio::test]
+    async fn rejected_gateway_reply_still_reports_cost() {
+        let tmp = temp_dirs();
+        let dirs = &tmp.dirs;
+        let routing = Routing::default();
+        let target = routing.chain(Role::SvgGen)[0].clone();
+        let config = routing.role_config(Role::SvgGen).unwrap();
+        let req = SvgGenRequest {
+            prompt: "Icon".into(),
+            name: None,
+            source: None,
+            refs: Vec::new(),
+            width: Some(64),
+            height: Some(64),
+            prefer_local: false,
+            preset: VectorizePreset::Illustration,
+            max_colors: None,
+            filter_speckle: None,
+            curve_precision: None,
+            stroke_color: None,
+            stroke_width: None,
+        };
+        let msg = build_message(dirs, &routing, &req).unwrap();
+        let stub = StubSvgProvider {
+            reply: "not an svg at all".into(),
+        };
+        let call = GatewayCall {
+            routing: &routing,
+            target: &target,
+            config: &config,
+            message: &msg,
+            request: &req,
+            dirs,
+            started: Instant::now(),
+        };
+        let err = run_gateway_candidate(&call, &stub).await.unwrap_err();
+        assert!(
+            (err.cost_usd - 0.014).abs() < 1e-6,
+            "expected 0.014 cost on rejected reply, got {}",
+            err.cost_usd
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn build_message_rejects_symlink_svg_escape() {
+        let tmp = temp_dirs();
+        let outside = tmp.root.join("secret.svg");
+        fs::write(&outside, "<svg viewBox=\"0 0 10 10\"/>").unwrap();
+        std::os::unix::fs::symlink(&outside, tmp.dirs.assets.join("link.svg")).unwrap();
+        let routing = Routing::default();
+        let req = SvgGenRequest {
+            prompt: "Edit".into(),
+            name: None,
+            source: Some("assets/link.svg".into()),
+            refs: Vec::new(),
+            width: None,
+            height: None,
+            prefer_local: false,
+            preset: VectorizePreset::Illustration,
+            max_colors: None,
+            filter_speckle: None,
+            curve_precision: None,
+            stroke_color: None,
+            stroke_width: None,
+        };
+        let err = build_message(&tmp.dirs, &routing, &req).unwrap_err();
+        assert!(err.contains("symlink") || err.contains("outside"));
     }
 
     #[test]
@@ -1022,6 +1556,6 @@ mod tests {
         let err = generate_svg(&routing, &secrets, dirs, &req, 0.5)
             .await
             .unwrap_err();
-        assert!(err.contains("no API key") || err.contains("local vtracer"));
+        assert!(err.message.contains("no API key") || err.message.contains("local vtracer"));
     }
 }

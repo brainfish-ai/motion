@@ -99,7 +99,7 @@ fn validate_request(
     request: &VectorizeRequest,
     cfg: &VectorizeConfig,
 ) -> Result<(Vec<u8>, String), String> {
-    let file = assets::resolve(dirs, &request.source)?;
+    let file = assets::resolve_regular_file(dirs, &request.source)?;
     if !is_raster_ext(&file) {
         return Err(format!(
             "`{}` must be a PNG, JPEG, or WebP image under assets/",
@@ -141,9 +141,12 @@ fn validate_request(
         return Err("layer_difference must be between 1 and 128".into());
     }
     if let Some(width) = request.stroke_width
-        && (!width.is_finite() || !(0.25..=32.0).contains(&width))
+        && (!width.is_finite() || !(cfg.min_stroke_width..=cfg.max_stroke_width).contains(&width))
     {
-        return Err("stroke_width must be between 0.25 and 32".into());
+        return Err(format!(
+            "stroke_width must be between {} and {}",
+            cfg.min_stroke_width, cfg.max_stroke_width
+        ));
     }
     let stroke_color = request
         .stroke_color
@@ -157,18 +160,36 @@ fn validate_request(
 }
 
 fn decode_color_image(bytes: &[u8], max_dimension: u32) -> Result<ColorImage, String> {
-    let img = image::load_from_memory(bytes)
+    use std::io::Cursor;
+
+    // Inspect image dimensions from the header before allocating pixel buffers.
+    let reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("could not read source image header: {e}"))?;
+    let (header_w, header_h) = reader
+        .into_dimensions()
+        .map_err(|e| format!("could not read source image dimensions: {e}"))?;
+    if header_w == 0 || header_h == 0 {
+        return Err("source image is empty".into());
+    }
+    if header_w > max_dimension || header_h > max_dimension {
+        return Err(format!(
+            "source image {header_w}x{header_h} exceeds max dimension {max_dimension}"
+        ));
+    }
+
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(max_dimension);
+    limits.max_image_height = Some(max_dimension);
+    let mut decoder = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| format!("could not read source image header: {e}"))?;
+    decoder.limits(limits);
+    let img = decoder
+        .decode()
         .map_err(|e| format!("could not decode source image: {e}"))?
         .to_rgba8();
     let (width, height) = (img.width(), img.height());
-    if width == 0 || height == 0 {
-        return Err("source image is empty".into());
-    }
-    if width > max_dimension || height > max_dimension {
-        return Err(format!(
-            "source image {width}x{height} exceeds max dimension {max_dimension}"
-        ));
-    }
     Ok(ColorImage {
         pixels: img.into_raw(),
         width: width as usize,
@@ -308,7 +329,7 @@ pub fn vectorize_asset(
     let path_count = count_paths(&svg);
 
     let key_seed = format!(
-        "{}|{}|{}|{:?}|{:?}|{:?}|{:?}",
+        "{}|{}|{}|{stroke_width:.4}|{:?}|{:?}|{:?}|{:?}",
         assets::hex(&bytes),
         request.preset.id(),
         stroke_color,
@@ -516,6 +537,114 @@ mod tests {
         .unwrap_err();
         assert!(err.contains("stroke_color"), "{err}");
 
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn rejects_oversized_png_from_header_before_decoding_pixels() {
+        let root = scratch("header-dim");
+        let path = root.join("assets/bomb.png");
+        // Minimal valid PNG signature + IHDR declaring 21000x21000 (no pixel data needed).
+        let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&21_000u32.to_be_bytes());
+        ihdr.extend_from_slice(&21_000u32.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png.extend_from_slice(&(ihdr.len() as u32).to_be_bytes());
+        png.extend_from_slice(b"IHDR");
+        png.extend_from_slice(&ihdr);
+        png.extend_from_slice(&0x5097_22f0u32.to_be_bytes());
+        // Empty IDAT chunk (length 0 + standard CRC32 0x35AF061E) + IEND, zero pixel data.
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IDAT");
+        png.extend_from_slice(&0x35AF_061Eu32.to_be_bytes());
+        png.extend_from_slice(&0u32.to_be_bytes());
+        png.extend_from_slice(b"IEND");
+        png.extend_from_slice(&0xAE42_6082u32.to_be_bytes());
+        fs::write(&path, &png).unwrap();
+
+        let cfg = VectorizeConfig::default();
+        let err = vectorize_asset(
+            &dirs(&root),
+            &VectorizeRequest {
+                source: "assets/bomb.png".into(),
+                name: None,
+                preset: VectorizePreset::Illustration,
+                max_colors: None,
+                filter_speckle: None,
+                curve_precision: None,
+                layer_difference: None,
+                cutout: None,
+                binary_threshold: None,
+                stroke_color: None,
+                stroke_width: None,
+            },
+            &cfg,
+        )
+        .unwrap_err();
+        assert!(err.contains("21000x21000"), "{err}");
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn stroke_width_changes_output_filename_hash() {
+        let root = scratch("stroke-hash");
+        write_test_png(&root.join("assets/plate.png"));
+        let cfg = VectorizeConfig::default();
+        let run = |stroke_width| {
+            vectorize_asset(
+                &dirs(&root),
+                &VectorizeRequest {
+                    source: "assets/plate.png".into(),
+                    name: Some("outline".into()),
+                    preset: VectorizePreset::Outline,
+                    max_colors: None,
+                    filter_speckle: Some(2),
+                    curve_precision: Some(0.75),
+                    layer_difference: None,
+                    cutout: None,
+                    binary_threshold: Some(160),
+                    stroke_color: Some("#17181c".into()),
+                    stroke_width: Some(stroke_width),
+                },
+                &cfg,
+            )
+            .unwrap()
+        };
+        let thin = run(1.0);
+        let thick = run(4.0);
+        assert_ne!(thin.path, thick.path);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_source_outside_assets_root() {
+        let root = scratch("symlink-escape");
+        let outside = root.join("outside.png");
+        write_test_png(&outside);
+        std::os::unix::fs::symlink(&outside, root.join("assets/link.png")).unwrap();
+        let cfg = VectorizeConfig::default();
+        let err = vectorize_asset(
+            &dirs(&root),
+            &VectorizeRequest {
+                source: "assets/link.png".into(),
+                name: None,
+                preset: VectorizePreset::Illustration,
+                max_colors: None,
+                filter_speckle: None,
+                curve_precision: None,
+                layer_difference: None,
+                cutout: None,
+                binary_threshold: None,
+                stroke_color: None,
+                stroke_width: None,
+            },
+            &cfg,
+        )
+        .unwrap_err();
+        assert!(err.contains("symlink") || err.contains("outside"), "{err}");
         let _ = fs::remove_dir_all(root);
     }
 }

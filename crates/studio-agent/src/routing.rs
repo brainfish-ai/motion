@@ -283,6 +283,8 @@ pub struct VectorizeConfig {
     pub max_dimension: u32,
     pub default_stroke_color: String,
     pub default_stroke_width: f64,
+    pub min_stroke_width: f64,
+    pub max_stroke_width: f64,
 }
 
 /// Native SVG generation and editing limits. All caps live in `routing.json`.
@@ -393,9 +395,14 @@ impl AssetsConfig {
                 "assets.vectorize.max_dimension must be between 64 and 8192",
             ),
             (
-                v.default_stroke_width.is_finite()
-                    && (0.25..=32.0).contains(&v.default_stroke_width),
-                "assets.vectorize.default_stroke_width must be between 0.25 and 32",
+                v.min_stroke_width.is_finite()
+                    && v.max_stroke_width.is_finite()
+                    && v.min_stroke_width >= 0.05
+                    && v.max_stroke_width >= v.min_stroke_width
+                    && v.max_stroke_width <= 128.0
+                    && v.default_stroke_width.is_finite()
+                    && (v.min_stroke_width..=v.max_stroke_width).contains(&v.default_stroke_width),
+                "assets.vectorize stroke width limits must be valid (0.05..=128) and contain default_stroke_width",
             ),
             (
                 (1_024..=10_485_760).contains(&self.svg_gen.max_output_bytes),
