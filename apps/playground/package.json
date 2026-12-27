@@ -13,6 +13,6 @@
     "playwright": "^1.65.2"
   },
   "devDependencies": {
-    "iwer": "^2.9.2"
+    "iwer": "^2.10.0"
   }
 }
