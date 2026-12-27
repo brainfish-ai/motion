@@ -166,7 +166,7 @@ export function Segmented({ label, options, value, disabled, onChange }: Segment
             key={option}
             role="radio"
             aria-checked={i === value}
-            tabIndex={i === value ? 0 : -1}
+            tabIndex={i === Math.max(value, 0) ? 0 : -1}
             disabled={disabled}
             className={`seg-btn${i === value ? " active" : ""}`}
             onClick={() => i !== value && onChange(i)}

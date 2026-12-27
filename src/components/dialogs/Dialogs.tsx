@@ -8,13 +8,21 @@ import { useModalLayer } from "../useModalLayer";
 import { assetUrl } from "../viewport/appearance";
 import { VideoExport } from "./VideoExport";
 
-function Dialog({ title, wide, children }: { title: string; wide?: boolean; children: ReactNode }) {
+interface DialogProps {
+  title: string;
+  wide?: boolean;
+  /** A stray click outside must not throw away long-running work. */
+  keep?: boolean;
+  children: ReactNode;
+}
+
+function Dialog({ title, wide, keep, children }: DialogProps) {
   const set = useStudio((s) => s.set);
   const ref = useRef<HTMLDivElement>(null);
   const close = () => set({ modal: null });
   useModalLayer(ref, close);
   return (
-    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="scrim" onPointerDown={(e) => !keep && e.target === e.currentTarget && close()}>
       <div className={`dialog${wide ? " wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <div className="dialog-head">
           {title}
@@ -39,6 +47,7 @@ export function ExportDialog() {
   const notify = useStudio((s) => s.notify);
   const set = useStudio((s) => s.set);
   const [busy, setBusy] = useState(false);
+  const [rendering, setRendering] = useState(false);
 
   const run = async (format: ExportFormat) => {
     setBusy(true);
@@ -52,7 +61,7 @@ export function ExportDialog() {
   };
 
   return (
-    <Dialog title={`Export ${snapshot.document.id}`}>
+    <Dialog title={`Export ${snapshot.document.id}`} keep={rendering}>
       {FORMATS.map((f) => (
         <button key={f.id} className="export-row" disabled={!f.ready || busy} onClick={() => run(f.id)}>
           <Icon name={f.id === "ts" ? "fileCode" : "cube"} />
@@ -63,7 +72,7 @@ export function ExportDialog() {
           <span className="tag">{f.ready ? "Export" : "Not in this build"}</span>
         </button>
       ))}
-      <VideoExport />
+      <VideoExport onRendering={setRendering} />
       <p className="dialog-note">GLB and USD are not in this build. Exports never contain API keys.</p>
     </Dialog>
   );

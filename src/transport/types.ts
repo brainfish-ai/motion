@@ -17,6 +17,47 @@ export interface ExportAudioOptions {
   beatMarkers?: number[];
 }
 
+export interface FilmSettings {
+  samples: number;
+  bounces: number;
+  denoiser: "auto" | "atrous" | "off";
+  device: "auto" | "gpu" | "cpu";
+  /** Lens radius in scene units; 0 keeps everything sharp. */
+  aperture: number;
+  /** `null` focuses on the camera target. */
+  focusDistance: number | null;
+  /** `null` leaves volumetrics off. */
+  fogDensity: number | null;
+  /** Stops. */
+  exposure: number;
+  toneMapping: "agx" | "aces" | "neutral";
+}
+
+export interface FilmFrameRequest {
+  job: string;
+  /** The compiled scene as JSON. */
+  scene: string;
+  /** Seconds on the scene timeline. */
+  time: number;
+  width: number;
+  height: number;
+  settings: FilmSettings;
+}
+
+export interface FilmFrame {
+  /** A PNG data URL. */
+  image: string;
+  /** What traced it, for example `CPU`. */
+  device: string;
+  denoiser: string;
+}
+
+export interface FilmBackend {
+  render(request: FilmFrameRequest, onSample: (done: number, total: number) => void): Promise<FilmFrame>;
+  /** Stops the job's render and discards its staged frames. */
+  cancel(job: string): Promise<void>;
+}
+
 export interface Transport {
   kind: "preview" | "tauri";
   openSample(id: string): Promise<Snapshot>;
@@ -62,5 +103,7 @@ export interface Transport {
     audio?: ExportAudioOptions,
   ): Promise<string>;
   pickAudioFile?(): Promise<string | null>;
+  /** The path tracer, which needs the desktop app. */
+  readonly film?: FilmBackend;
   onSceneChanged(listener: (snapshot: Snapshot) => void): () => void;
 }

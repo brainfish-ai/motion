@@ -10,7 +10,7 @@ import type { Template } from "../engine/templates";
 import type { Command, Snapshot } from "../engine/types";
 import { createFrameSource } from "../viewport3d/frames";
 import { bundledAsset } from "../viewport3d/bundled";
-import type { ExportAudioOptions, ExportFormat, McpInfo, Transport } from "./types";
+import type { ExportAudioOptions, ExportFormat, FilmBackend, FilmFrame, McpInfo, Transport } from "./types";
 
 interface RenderRequest {
   id: number;
@@ -119,6 +119,19 @@ export class TauriTransport implements Transport {
   exportVideoFrame = (job: string, index: number, image: string) =>
     invoke<void>("export_video_frame", { job, index, image });
   pickAudioFile = () => invoke<string | null>("pick_audio_file");
+  readonly film: FilmBackend = {
+    render: async (request, onSample) => {
+      const stop = await listen<{ job: string; done: number; total: number }>("film-progress", ({ payload }) => {
+        if (payload.job === request.job) onSample(payload.done, payload.total);
+      });
+      try {
+        return await invoke<FilmFrame>("render_film_frame", { request });
+      } finally {
+        stop();
+      }
+    },
+    cancel: (job) => invoke<void>("cancel_film_render", { job }),
+  };
   async exportVideo(
     job: string,
     fps: number,

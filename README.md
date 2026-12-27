@@ -51,6 +51,7 @@ cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS key
 | Viewport | Scenes with real geometry, including every new Empty Studio project, render live in 3D with `@motion-sdk/core` (WebGL 2). The four older samples are **pre-rendered images** with live adjustments |
 | Four-view sheet | A reference image that is not re-rendered after edits. The checklist beside it is computed from the scene data |
 | Frame and video export | PNG frames and WebM video; H.264 MP4 in the desktop app when `ffmpeg` is installed |
+| Film (path-traced) export | Real in the desktop app, on the GPU or the CPU; needs no model or key |
 | GLB and USD export | Not implemented. TypeScript bundle export works |
 
 When no model can be used, prompts are handled by a small set of built-in rules, and the reply
@@ -181,7 +182,8 @@ that provide the names the sample scripts import, which the published 0.8.0 pack
 
 ## Limits of the 3D viewport
 
-The renderer is `@motion-sdk/core` on WebGL 2. It rasterises; it does not trace rays.
+The viewport and Fast export use `@motion-sdk/core` on WebGL 2. They rasterise; they do not trace
+rays. [Film export](#film-export) does.
 
 | Mode | What runs |
 | --- | --- |
@@ -208,6 +210,32 @@ reads none of those four, and the interface no longer offers them.
 - The sky image is drawn as a dome and tints the fill light. Reflections use the built-in studio.
 - Modifiers (bevel, knurl and the rest) apply to the sample parts only, not to 3D geometry.
 - Export takes seconds per frame without a GPU.
+
+## Film export
+
+The Export dialog's **Render mode** switches between Fast (WebGL) and Film (Path-Traced). Film
+path traces each frame with the Motion SDK's `motion-sdk-render` crate, for PNG stills and for
+video, with progress per sample and Cancel.
+
+- **Quality**: Preview (32 samples, 4 bounces), Production (128, 8), Film (512, 12), or your own.
+- **Denoiser**: Auto runs Intel Open Image Denoise when `oidnDenoise` is installed and the
+  built-in A-Trous filter otherwise. It can also be A-Trous only, or off.
+- **Device**: Auto uses a hardware GPU (Metal, Vulkan or DX12) and otherwise every CPU core. A
+  software adapter counts as no GPU. If the GPU cannot take a scene, Auto falls back to the CPU.
+- **Camera and atmosphere**: aperture, focus distance, exposure (an offset from the document's),
+  tone mapping and fog.
+
+Limits:
+
+- Film needs the desktop app. The browser preview shows the controls and keeps Fast.
+- Text, image textures and the sky image are not drawn, and decal sheets are left out. The dialog
+  says so when the document uses them.
+- The picture will not match the viewport pixel for pixel: shadows, reflections and glass are
+  traced, and the raster effects (bloom, colour grade) are not applied.
+- On the CPU it is slow. On four cores, a 1280×720 frame of The Lantern Court took about two
+  minutes at 32 samples, so use a GPU for video.
+
+The SDK's Rust crates are not on crates.io, so `Cargo.toml` pins them to the `v0.9.0` git tag.
 
 ## Limits of the sample viewport
 
@@ -237,6 +265,7 @@ src/viewport3d/     scene compiler, renderer, timeline, picking and export for t
 src-tauri/          desktop shell: IPC, project folders, keychain, MCP lifecycle
 crates/studio-db    scene model, history, project files, sample projects
 crates/studio-cmd   typed commands, transactional turns, script sync, scene checks
+crates/studio-film  Film export: converts a compiled scene and path traces it
 crates/studio-agent providers, role routing, budgets, keychain, agent loop and session memory
 crates/studio-mcp   MCP server (also a headless binary)
 fixtures/           scenarios that both engines must agree on

@@ -3,6 +3,7 @@
 
 mod commands;
 mod export;
+mod film;
 mod mcp;
 mod session;
 
@@ -38,6 +39,7 @@ fn main() {
             app.manage(commands::Spend::default());
             app.manage(commands::Renders::default());
             app.manage(commands::Running::default());
+            app.manage(film::Films::default());
             app.manage(mcp::Mcp::default());
 
             let handle = app.handle().clone();
@@ -82,6 +84,8 @@ fn main() {
             commands::export_video_frame,
             commands::export_video,
             commands::pick_audio_file,
+            film::render_film_frame,
+            film::cancel_film_render,
             commands::list_assets,
             commands::submit_render,
         ])

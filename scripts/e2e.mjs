@@ -1081,6 +1081,78 @@ async function desktopTurns() {
   }
 }
 
+/** Film export: the dialog against the preview, then the desktop transport against a scripted core. */
+async function filmExport() {
+  await open(page, "?project=empty-studio&mode=studio");
+  await click(button("Export"));
+  const preview = page.getByRole("dialog", { name: /^Export/ });
+  check("Fast is the default render mode", (await attr(preview.getByRole("radio", { name: "Fast (WebGL)" }), "aria-checked")) === "true" && (await preview.locator(".film-panel").count()) === 0);
+  await click(preview.getByRole("radio", { name: "Film (Path-Traced)" }));
+  check("the preview says Film needs the desktop app", (await preview.textContent()).includes("needs the desktop app"));
+  check("and disables both Film exports", (await preview.getByRole("button", { name: "Export Frame" }).isDisabled()) && (await preview.getByRole("button", { name: "Export Video" }).isDisabled()));
+  await page.keyboard.press("Escape");
+
+  const desk = await newPage(browser);
+  const core = await desktopCore(desk.page);
+  const d = desk.page;
+  d.setDefaultTimeout(8000);
+  try {
+    await open(d, "?project=empty-studio&mode=studio");
+    await d.getByRole("button", { name: "Export" }).click();
+    const dialog = d.getByRole("dialog", { name: /^Export/ });
+    const radio = (name) => dialog.getByRole("radio", { name, exact: true });
+    const checked = async (name) => (await attr(radio(name), "aria-checked")) === "true";
+    await radio("Film (Path-Traced)").click();
+    const samples = dialog.getByLabel("Samples", { exact: true });
+    check("Film starts on the Production preset", (await checked("Production")) && (await samples.inputValue()) === "128");
+    await radio("Preview").click();
+    check("a preset sets samples and bounces", (await samples.inputValue()) === "32" && (await dialog.getByLabel("Bounces", { exact: true }).inputValue()) === "4");
+    await samples.fill("24");
+    await samples.press("Enter");
+    check("custom samples leave no preset selected", (await dialog.locator(".film-panel").getByRole("radio", { name: /^(Preview|Production|Film)$/, checked: true }).count()) === 0);
+    check("fog density waits for volumetrics", (await dialog.getByRole("slider", { name: "Fog density" }).count()) === 0);
+    await dialog.getByRole("switch", { name: "Volumetrics" }).click();
+    check("volumetrics reveals fog density", await dialog.getByRole("slider", { name: "Fog density" }).isVisible());
+    await radio("CPU").click();
+    await radio("A-Trous").click();
+    await radio("ACES").click();
+
+    await dialog.getByRole("button", { name: "Export Frame" }).click();
+    await d.locator(".toast").filter({ hasText: "traced on CPU" }).waitFor();
+    const [still] = core.films;
+    const sent = JSON.parse(still.scene);
+    check("a Film still sends the chosen settings", still.width === 1280 && still.settings.samples === 24 && still.settings.bounces === 4 && still.settings.device === "cpu" && still.settings.denoiser === "atrous" && still.settings.toneMapping === "aces" && still.settings.fogDensity === 0.03, JSON.stringify(still.settings));
+    check("the traced scene leaves post to the tracer", !sent.post && Object.keys(sent.nodes).length > 0 && Number.isFinite(still.settings.exposure));
+
+    await d.getByRole("button", { name: "Export" }).click();
+    await radio("Film (Path-Traced)").click();
+    core.holdFilm = true;
+    await dialog.getByRole("button", { name: "Export Video" }).click();
+    const status = dialog.locator(".export-progress");
+    await status.filter({ hasText: "sample 64 of 128" }).waitFor();
+    check("video progress names the frame and sample", /Frame 1 of \d+, sample 64 of 128/.test(await status.textContent()), await status.textContent());
+    await d.locator(".scrim").click({ position: { x: 8, y: 8 } });
+    check("a click outside keeps a running Film export", await dialog.isVisible());
+    await status.getByRole("button", { name: "Cancel" }).click();
+    await d.locator(".toast").filter({ hasText: "Export cancelled" }).waitFor();
+    check("Cancel stops the render at once", core.cancelled.includes(core.films.at(-1).job) && !core.calls.includes("export_video"));
+    check("and leaves the dialog ready again", await dialog.getByRole("button", { name: "Export Video" }).isEnabled());
+    core.gates.shift()?.open();
+
+    await dialog.getByRole("button", { name: "Export Video" }).click();
+    await status.waitFor();
+    const job = core.films.at(-1).job;
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await d.waitForTimeout(200);
+    check("closing the dialog cancels the render", core.cancelled.includes(job) && !core.calls.includes("export_video"));
+    core.gates.shift()?.open();
+    check("no desktop console errors", desk.errors.length === 0, desk.errors.join(" | "));
+  } finally {
+    await core.close();
+    await desk.context.close();
+  }
+}
+
 try {
   for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, labelOrientation, routingUpgrade]) {
     try {
@@ -1089,7 +1161,7 @@ try {
       check(`${step.name} completed`, false, error.message.split("\n").slice(0, 4).join(" | "));
     }
   }
-  for (const step of [activeProvider, desktopTurns]) {
+  for (const step of [activeProvider, desktopTurns, filmExport]) {
     await step().catch((error) => check(`${step.name} completed`, false, error.message.split("\n").slice(0, 4).join(" | ")));
   }
   check("no console errors", errors.length === 0, errors.join(" | "));

@@ -3,13 +3,16 @@
 
 import type { SceneDocument } from "../engine/types";
 import type { Transport } from "../transport/types";
-import { createFrameSource, type FrameSize } from "./frames";
+import { createFrameSource, type FrameSize, type FrameSource } from "./frames";
 import type { AssetLoader } from "./textures";
 
 export const RESOLUTIONS: (FrameSize & { label: string })[] = [
   { label: "1280 × 720", width: 1280, height: 720 },
   { label: "1920 × 1080", width: 1920, height: 1080 },
 ];
+
+/** Opens whatever draws the frames of one export, named by `job`. */
+export type OpenFrames = (doc: SceneDocument, load: AssetLoader, size: FrameSize, job: string) => Promise<FrameSource>;
 
 export interface VideoOptions extends FrameSize {
   fps: number;
@@ -53,8 +56,16 @@ function check(source: { missing: string[]; errors: string[] }) {
   if (source.errors.length) throw new Error(`The renderer failed: ${source.errors[0]}`);
 }
 
-export async function renderStill(doc: SceneDocument, frame: number, size: FrameSize, load: AssetLoader): Promise<string> {
-  const source = await createFrameSource(doc, load, size);
+const jobId = () => `export-${Date.now().toString(36)}`;
+
+export async function renderStill(
+  doc: SceneDocument,
+  frame: number,
+  size: FrameSize,
+  load: AssetLoader,
+  open: OpenFrames = createFrameSource,
+): Promise<string> {
+  const source = await open(doc, load, size, jobId());
   try {
     const image = await source.render(frame);
     check(source);
@@ -103,10 +114,11 @@ export async function exportVideo(
   load: AssetLoader,
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
+  open: OpenFrames = createFrameSource,
 ): Promise<string> {
   const timeline = exportFrames(doc, options.fps);
-  const job = `export-${Date.now().toString(36)}`;
-  const source = await createFrameSource(doc, load, options);
+  const job = jobId();
+  const source = await open(doc, load, options, job);
   const recorded: Blob[] = [];
   try {
     for (let i = 0; i < timeline.length; i++) {
@@ -120,6 +132,7 @@ export async function exportVideo(
   } finally {
     source.dispose();
   }
+  if (signal.aborted) throw new Error("Export cancelled");
   if (options.format === "mp4") {
     return transport.exportVideo(job, options.fps, "mp4", name, null, {
       audioPath: options.audioPath,

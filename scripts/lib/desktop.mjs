@@ -59,6 +59,9 @@ export async function desktopCore(page) {
     keys: { anthropic: false, vercel_gateway: false, openrouter: false, google: false },
     gates: [],
     calls: [],
+    films: [],
+    cancelled: [],
+    holdFilm: false,
     close: () => vite.close(),
   };
 
@@ -144,6 +147,23 @@ export async function desktopCore(page) {
       case "cancel_turn":
       case "steer_turn":
         return false;
+      case "render_film_frame": {
+        const { job, settings } = args.request;
+        core.films.push(args.request);
+        const half = { job, done: Math.ceil(settings.samples / 2), total: settings.samples };
+        await page.evaluate(([payload]) => window.__emit("film-progress", payload), [half]);
+        if (core.holdFilm) {
+          const hold = gate();
+          core.gates.push(hold);
+          await hold.promise;
+        }
+        return { image: PIXEL, device: "CPU", denoiser: "atrous" };
+      }
+      case "cancel_film_render":
+        core.cancelled.push(args.job);
+        return null;
+      case "export_still":
+        return "Saved frame.png";
       case "list_assets":
         return [];
       case "mcp_info":
