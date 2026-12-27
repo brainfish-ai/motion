@@ -2,6 +2,28 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## 0.9.0 (2026-12-27)
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.9.0 on npm (plus `@motion-sdk/shader` 0.9.0 and the private `@motion-sdk/mesh-gen` 0.9.0 in the workspace). A minor release for film-quality stills and frames: a cross-platform GPU path tracer with macro depth of field, refractive glass, weathered metals and volumetric fog, a deterministic CPU fallback, and a denoiser that needs nothing installed. The new renderer is native only, in CLI builds with `--features path-trace`: there are no spec changes, the browser bundles do not include it, and no `size-limit.json` or `size-budget.json` cap was raised.
+
+### Added: cross-platform GPU path tracer and denoiser (#280)
+
+- **GPU path tracer:** a portable WGSL compute shader (`path_trace_film.wgsl`) on `wgpu`, for Metal, Vulkan and DX12. It walks the stackless PLOC BVH from `motion-sdk-accel` and needs no ray-query extension. Samples accumulate progressively from a fixed seed.
+- **Camera:** thin-lens depth of field with 7-blade iris bokeh for macro shots (`--pt-aperture`, `--pt-focus-distance`; focus defaults to the camera target).
+- **Materials:** GGX metals with brushed grain and weathering, clearcoat, sheen, and dielectric glass with Fresnel reflection, refraction, total internal reflection and tinted absorption. Existing presets such as `brushed_metal`, `gold`, `weathered_paint` and `glass` map onto them. Texture maps are not sampled yet.
+- **Light and atmosphere:** directional, point and spot lights, an analytical sky with a sun disc and haze, and volumetric height fog with light shafts (`--pt-volumetrics`, `--pt-fog-density`).
+- **Tone mapping:** AgX (default), ACES or neutral, with exposure in stops (`--pt-tone-mapping`, `--pt-exposure`).
+- **CPU fallback:** the same integrator in Rust, with rows on every core and pixels that do not depend on the thread count. For single stills, `--pt-device auto` uses it when there is no GPU adapter, and `gpu` or `cpu` forces one. Multi-frame exports still need an adapter.
+- **Denoiser:** a pure-Rust edge-stopping A-Trous wavelet filter guided by albedo and normal buffers, on by default. With `--pt-denoiser auto`, Intel Open Image Denoise is used instead when its `oidnDenoise` program is on `PATH` or named by `MOTION_OIDN_PATH`; it is never bundled or linked.
+- **CLI:** `motion-sdk render scene.json --render-mode pathtrace -o still.png` (or `--path-trace`). Every `--pt-*` flag is listed in `apps/docs/content/docs/reference/cli.mdx`.
+- **TypeScript (`@motion-sdk/core/path-trace`):** `PathTraceOptions` gains `renderMode`, `denoise`, `denoiser`, `aperture`, `focusDistance`, `volumetrics`, `fogDensity`, `exposure`, `toneMapping`, `device` and `binary`. In Node, the new `renderPathTracedNativePng` runs a `motion-sdk` binary built with `--features path-trace`, and `renderPathTracedPng` tries it when one of these options is set. If that fails, it falls back to the wasm tracer, which ignores them, unless `device` is `"gpu"` or `binary` is set. `buildPathTraceCliArgs` returns the matching CLI arguments.
+- **Example and credits:** `examples/ts/path-trace-showcase.ts`. The techniques adapted from the MIT-licensed `mechanical-evolution` project are credited in `THIRD_PARTY.md`.
+
+### Fixed: native path-trace builds (#280)
+
+- **`--features path-trace` builds** of the CLI and export crates compile. In 0.8.1 they called a renderer method that did not exist. `--path-trace` now runs the new tracer.
+- **Emissive materials** in the earlier GPU path tracer are read from the right offset in the material buffer.
+
 ## 0.8.1 (2026-12-25)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.8.1 on npm (plus `@motion-sdk/shader` 0.8.1 and the private `@motion-sdk/mesh-gen` 0.8.1 in the workspace). A patch release: clipped SVG groups and 2D shapes stay clipped when they are batched, and the opt-in `path-trace` bundle is 88.8 kB smaller. There are no spec or API changes, and no `size-limit.json` or `size-budget.json` cap was raised.
