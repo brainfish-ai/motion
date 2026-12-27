@@ -147,8 +147,18 @@ Give only `--width` or only `--height` and the other side keeps the shape the ta
 | `--motion-blur <SAMPLES>` | off | Subframes averaged per frame, 2 to 64. |
 | `--shutter <FRACTION>` | `0.5` | Shutter as a fraction of the frame interval. Used with `--motion-blur`. |
 | `--path-trace` | off | Use progressive path tracing for physically accurate global illumination (native/CLI only). |
-| `--pt-samples <N>` | `256` | Path tracer samples per pixel, 1 to 8192. Used with `--path-trace`. |
-| `--pt-bounces <N>` | `8` | Maximum light bounces per ray, 1 to 32. Used with `--path-trace`. |
+| `--render-mode <MODE>` | `raster` | Render backend mode: `raster` or `pathtrace` (alias for `--path-trace`). |
+| `--pt-samples <N>` | `256` | Path tracer samples per pixel, 1 to 8192. Used with `--path-trace` or `--render-mode pathtrace`. |
+| `--pt-bounces <N>` | `8` | Maximum light bounces per ray, 1 to 32. Used with `--path-trace` or `--render-mode pathtrace`. |
+| `--pt-denoise <BOOL>` | `true` | Enable AOV-guided denoising (albedo and normal guides) for path-traced frames. |
+| `--pt-denoiser <BACKEND>` | `auto` | Denoiser backend: `auto` (OIDN when installed, else built-in A-Trous wavelet), `oidn`, `atrous`, or `none`. |
+| `--pt-aperture <RADIUS>` | `0` | Thin-lens aperture radius in scene units for depth-of-field bokeh (`0` is pinhole). |
+| `--pt-focus-distance <DIST>` | camera target | Focus distance in scene units. Defaults to the distance from the camera to its target. |
+| `--pt-volumetrics <BOOL>` | `true` | Enable volumetric height-fog scattering and directional light shafts. |
+| `--pt-fog-density <DENSITY>` | scene fog | Override fog density for volumetric path tracing. |
+| `--pt-exposure <STOPS>` | `0` | Exposure adjustment in EV stops for path-traced output. |
+| `--pt-tone-mapping <CURVE>` | `agx` | Filmic tone mapping curve for path-traced output: `agx`, `aces`, or `neutral`. |
+| `--pt-device <DEVICE>` | `auto` | Compute device for path tracing: `auto` (GPU first, CPU fallback), `gpu`, or `cpu`. |
 | `--encoder <ENCODER>` | `auto` | MP4 encoder. `auto` and `openh264` use the built-in OpenH264. `ffmpeg` uses libx264 from `ffmpeg` on your `PATH`. |
 | `--dither <DITHER>` | `ordered` | GIF dithering. `ordered`, `fs` (Floyd-Steinberg) or `none`. |
 | `--gif-colors <N>` | from quality | GIF palette size, 2 to 255. |
