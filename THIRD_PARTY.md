@@ -301,3 +301,47 @@ Apache-2.0), paired with the shipped [Quaternius](https://quaternius.com) CC0
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## mechanical-evolution
+
+The cross-platform film path tracer (`crates/motion-sdk-render/src/path_trace_film.rs`,
+`crates/motion-sdk-render/src/shaders/path_trace_film.wgsl`,
+`crates/motion-sdk-render/src/denoise.rs`) adapts sampling, 7-blade polygonal
+iris depth-of-field bokeh, GGX visible-normal microfacet BRDF, analytical sky
+scattering, height-fog ray marching, AgX tone mapping, and the AOV-guided
+denoising workflow from
+[pradeepxkapoor/mechanical-evolution](https://github.com/pradeepxkapoor/mechanical-evolution)
+(MIT License). The implementation is rewritten in pure Rust and portable WGSL
+compute shaders over Motion SDK's `wgpu` renderer and stackless PLOC BVH.
+
+> MIT License
+>
+> Copyright (c) 2026 pradeepxkapoor
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## Intel Open Image Denoise (optional external tool)
+
+When `oidnDenoise` is installed on the host (or configured via
+`MOTION_OIDN_PATH`), `crates/motion-sdk-render/src/denoise.rs` invokes
+[Intel Open Image Denoise](https://github.com/RenderKit/oidn) (Apache-2.0) as a
+separate executable over temporary PFM HDR beauty, albedo, and normal AOV
+buffers. It is not bundled or linked into any Motion SDK binary or browser
+bundle. Without it, denoising uses the built-in pure-Rust edge-stopping A-Trous
+wavelet filter.
+

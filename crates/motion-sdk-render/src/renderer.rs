@@ -870,6 +870,8 @@ pub struct Renderer {
     last_cam_pos: glam::Vec3,
     #[cfg(feature = "controlnet")]
     last_cam_target: glam::Vec3,
+    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+    pt_scene: Scene,
 }
 
 /// The triangle mesh a physics collider needs for model `$src`, when a body
@@ -1038,6 +1040,8 @@ impl Renderer {
             last_cam_pos: glam::Vec3::ZERO,
             #[cfg(feature = "controlnet")]
             last_cam_target: glam::Vec3::ZERO,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+            pt_scene: scene.clone(),
             gpu,
         }
         .with_focus(scene)
@@ -1497,6 +1501,10 @@ impl Renderer {
         let changes = &*changes.for_expanded(scene);
         let scene = &*scene.expanded();
         self.evaluator.sync(scene, changes);
+        #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+        {
+            self.pt_scene = scene.clone();
+        }
         if changes.dirty.contains(Dirty::ENVIRONMENT) {
             self.settings.environment = scene.environment.clone();
             self.settings.post = scene.post.clone();
@@ -2848,6 +2856,43 @@ impl Renderer {
         self.prepare(t, opts);
         self.encode();
         self.read_back()
+    }
+
+    /// Render one frame at `t` seconds with the cross-platform film path
+    /// tracer and denoiser using default film settings.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+    pub fn render_path_traced(
+        &mut self,
+        t: f64,
+        opts: RenderOptions,
+        samples: u32,
+        max_bounces: u32,
+    ) -> Result<Image, RenderError> {
+        let cfg = crate::PathTraceConfig {
+            samples,
+            max_bounces,
+            ..crate::PathTraceConfig::default()
+        };
+        self.render_path_traced_with_config(t, opts, &cfg)
+    }
+
+    /// Render one frame at `t` seconds using an explicit [`crate::PathTraceConfig`].
+    #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+    pub fn render_path_traced_with_config(
+        &mut self,
+        t: f64,
+        opts: RenderOptions,
+        cfg: &crate::PathTraceConfig,
+    ) -> Result<Image, RenderError> {
+        crate::path_trace_config::render_scene_with_gpu(
+            &self.pt_scene,
+            t as f32,
+            opts.width,
+            opts.height,
+            cfg,
+            Some(&self.gpu),
+        )
+        .map_err(RenderError::PathTrace)
     }
 }
 

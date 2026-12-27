@@ -97,12 +97,7 @@ impl<'a> FrameRenderer<'a> {
         #[cfg(feature = "path-trace")]
         if let Some(pt) = &self.path_trace {
             if let [t] = times {
-                return Ok(self.renderer.render_path_traced(
-                    *t,
-                    opts,
-                    pt.samples,
-                    pt.max_bounces,
-                )?);
+                return Ok(self.renderer.render_path_traced_with_config(*t, opts, pt)?);
             } else {
                 return Err(ExportError::Invalid(
                     "path tracing with motion blur not yet supported".into(),

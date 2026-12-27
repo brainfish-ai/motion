@@ -87,6 +87,8 @@ mod clip;
 pub mod controlnet;
 #[cfg(feature = "shader-graph")]
 mod custom_post;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod denoise;
 mod dof;
 #[cfg(any(feature = "text3d", feature = "motion-graphics"))]
 mod fill;
@@ -109,6 +111,8 @@ pub mod path_trace;
 pub mod path_trace_config;
 #[cfg(feature = "path-trace-cpu")]
 pub mod path_trace_cpu;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod path_trace_film;
 #[cfg(feature = "path-trace-cpu")]
 pub mod path_trace_scene;
 mod renderer;
@@ -131,12 +135,16 @@ pub mod text;
 pub mod text3d;
 pub mod texture;
 
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub use denoise::DenoiserBackend;
 pub use gpu::{Gpu, RenderError};
 pub use image::{Diff, Image};
 pub use mesh_pass::Frustum;
 pub use motion_sdk_core as core;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
-pub use path_trace_config::PathTraceConfig;
+pub use path_trace_config::{PathTraceConfig, PathTraceDevice};
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub use path_trace_film::FilmToneMapping;
 pub use renderer::{FrameStats, Output, RenderOptions, Renderer};
 pub use wgpu;
 
