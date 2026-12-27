@@ -135,7 +135,7 @@ enum Command {
     #[command(subcommand)]
     Film(film::FilmCommand),
     /// Render headless: a whole export (MP4, GIF, PNG sequence) or one PNG frame.
-    Render(RenderArgs),
+    Render(Box<RenderArgs>),
     /// A 2x2 inspection sheet of the scene at one time: front, right and
     /// top orthographic views and a 3/4 perspective, framed on its bounds
     /// and clay-lit. One GPU pass, or the software renderer without a GPU.
@@ -233,14 +233,59 @@ struct RenderArgs {
     #[cfg(feature = "path-trace")]
     #[arg(long)]
     path_trace: bool,
-    /// Path trace samples per pixel (with --path-trace).
+    /// Render backend mode: raster (default) or pathtrace.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "MODE", default_value = "raster")]
+    render_mode: String,
+    /// Path trace samples per pixel (with --path-trace or --render-mode pathtrace).
     #[cfg(feature = "path-trace")]
     #[arg(long, value_name = "SAMPLES", default_value_t = 256)]
     pt_samples: u32,
-    /// Path trace max light bounces (with --path-trace).
+    /// Path trace max light bounces.
     #[cfg(feature = "path-trace")]
     #[arg(long, value_name = "BOUNCES", default_value_t = 8)]
     pt_bounces: u32,
+    /// Enable AOV-guided denoising for path-traced frames.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pt_denoise: bool,
+    /// Denoiser backend: auto (OIDN if available, else A-Trous), oidn, atrous, or none.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "BACKEND", default_value = "auto")]
+    pt_denoiser: String,
+    /// Thin-lens aperture radius in scene units (0 = pinhole).
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "RADIUS", default_value_t = 0.0)]
+    pt_aperture: f32,
+    /// Focus distance in scene units (defaults to camera target distance).
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "DIST")]
+    pt_focus_distance: Option<f32>,
+    /// Enable volumetric height-fog scattering and light shafts.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+    pt_volumetrics: bool,
+    /// Override fog density for volumetric path tracing.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "DENSITY")]
+    pt_fog_density: Option<f32>,
+    /// Exposure adjustment in EV stops for path-traced output.
+    #[cfg(feature = "path-trace")]
+    #[arg(
+        long,
+        value_name = "STOPS",
+        default_value_t = 0.0,
+        allow_hyphen_values = true
+    )]
+    pt_exposure: f32,
+    /// Filmic tone mapping curve for path-traced output: agx, aces, or neutral.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "CURVE", default_value = "agx")]
+    pt_tone_mapping: String,
+    /// Compute device for path tracing: auto, gpu, or cpu.
+    #[cfg(feature = "path-trace")]
+    #[arg(long, value_name = "DEVICE", default_value = "auto")]
+    pt_device: String,
     /// MP4 encoder: auto (built-in OpenH264), openh264, ffmpeg (libx264 on PATH).
     #[arg(long, default_value = "auto")]
     encoder: VideoEncoder,
@@ -429,7 +474,7 @@ fn run(cli: Cli) -> Result<ExitCode, BoxError> {
             })
         }
         Command::Film(cmd) => film::run(cmd),
-        Command::Render(args) => render(args),
+        Command::Render(args) => render(*args),
         Command::Studio(args) => inspect::studio(args),
         Command::Glb(args) => inspect::glb(args),
         Command::Lipsync(args) => lipsync::run(args),
@@ -769,14 +814,39 @@ fn target(scene: &Scene, args: &RenderArgs) -> TargetResult {
         });
     }
     #[cfg(feature = "path-trace")]
-    let path_trace_cfg = if args.path_trace {
-        Some(motion_sdk_render::PathTraceConfig {
-            samples: args.pt_samples.clamp(1, 8192),
-            max_bounces: args.pt_bounces.clamp(1, 32),
-            denoise: false,
-        })
-    } else {
-        None
+    let path_trace_cfg = {
+        let mode = args.render_mode.trim().to_ascii_lowercase();
+        let enable_pt = match mode.as_str() {
+            "raster" => args.path_trace,
+            "pathtrace" | "path-trace" | "path_trace" => true,
+            other => {
+                return Err(format!(
+                    "unknown --render-mode '{other}' (expected raster or pathtrace)"
+                )
+                .into());
+            }
+        };
+        if enable_pt {
+            let denoiser: motion_sdk_render::DenoiserBackend = args.pt_denoiser.parse()?;
+            let device: motion_sdk_render::PathTraceDevice = args.pt_device.parse()?;
+            let tone_mapping: motion_sdk_render::FilmToneMapping = args.pt_tone_mapping.parse()?;
+            Some(motion_sdk_render::PathTraceConfig {
+                samples: args.pt_samples.clamp(1, 8192),
+                max_bounces: args.pt_bounces.clamp(1, 32),
+                denoise: args.pt_denoise,
+                denoiser,
+                device,
+                aperture: args.pt_aperture.max(0.0),
+                focus_distance: args.pt_focus_distance,
+                volumetrics: args.pt_volumetrics,
+                fog_density: args.pt_fog_density,
+                exposure: args.pt_exposure,
+                tone_mapping,
+                ..motion_sdk_render::PathTraceConfig::default()
+            })
+        } else {
+            None
+        }
     };
     #[cfg(feature = "path-trace")]
     return Ok((t, name, path_trace_cfg));
@@ -841,6 +911,36 @@ fn render(args: RenderArgs) -> Result<ExitCode, BoxError> {
         );
 
     let start = Instant::now();
+    #[cfg(feature = "path-trace")]
+    if let Some(pt) = path_trace_cfg {
+        if still
+            && !args.contact_sheet
+            && args.controlnet.is_none()
+            && (!named || matches!(resolved.format, ExportFormat::Png))
+        {
+            let output = args
+                .output
+                .clone()
+                .unwrap_or_else(|| PathBuf::from("out.png"));
+            let time = args.t.or(target.frame_time).unwrap_or(resolved.start);
+            let image =
+                motion_sdk_render::path_trace_config::render_scene(scene, time as f32, w, h, &pt)?;
+            image.save_png(&output)?;
+            eprintln!(
+                "{} -> {} ({w}x{h}, t={time}s) path-traced ({} spp, {} bounces, device={}, denoise={}, denoiser={}, tm={}) | total {:.0} ms",
+                path.display(),
+                output.display(),
+                pt.samples,
+                pt.max_bounces,
+                pt.device,
+                pt.denoise,
+                pt.denoiser,
+                pt.tone_mapping,
+                start.elapsed().as_secs_f64() * 1000.0
+            );
+            return Ok(ExitCode::SUCCESS);
+        }
+    }
     let mut renderer = Renderer::new(scene)?;
     let base = args.scene.parent().unwrap_or(Path::new("."));
     for err in renderer.load_textures(scene, base) {
