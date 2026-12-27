@@ -236,3 +236,765 @@ fn apply_preset(mat: &mut PathTraceMaterial, preset: motion_sdk_spec::MaterialPr
         _ => {}
     }
 }
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub use film::*;
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+mod film {
+    use glam::{Mat3, Mat4, Vec3};
+    use motion_sdk_core::{CameraState, Evaluator, FrameState};
+    use motion_sdk_spec::{Background, Geometry, Light, MaterialPreset, Scene};
+
+    use crate::geometry;
+
+    /// A world-space triangle carrying interpolated vertex normals and UVs
+    /// for the film path tracer.
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmTriangle {
+        pub v0: Vec3,
+        pub v1: Vec3,
+        pub v2: Vec3,
+        pub n0: Vec3,
+        pub n1: Vec3,
+        pub n2: Vec3,
+        pub uv0: [f32; 2],
+        pub uv1: [f32; 2],
+        pub uv2: [f32; 2],
+        pub material_index: u32,
+    }
+
+    /// Rich PBR material descriptor in linear light space.
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmMaterial {
+        pub base_color: [f32; 3],
+        pub metallic: f32,
+        pub roughness: f32,
+        pub transmission: f32,
+        pub ior: f32,
+        pub clearcoat: f32,
+        pub clearcoat_roughness: f32,
+        pub sheen: f32,
+        pub specular: f32,
+        pub emissive: [f32; 3],
+        /// Procedural brushed-metal grain intensity (`0..1`).
+        pub brushed: f32,
+        /// Procedural surface weathering/patina variation (`0..1`).
+        pub weathering: f32,
+        /// Glass/water Beer-Lambert absorption tint in linear RGB.
+        pub absorption: [f32; 3],
+    }
+
+    impl Default for FilmMaterial {
+        fn default() -> Self {
+            Self {
+                base_color: [0.75, 0.75, 0.75],
+                metallic: 0.0,
+                roughness: 0.5,
+                transmission: 0.0,
+                ior: 1.5,
+                clearcoat: 0.0,
+                clearcoat_roughness: 0.05,
+                sheen: 0.0,
+                specular: 0.5,
+                emissive: [0.0; 3],
+                brushed: 0.0,
+                weathering: 0.0,
+                absorption: [0.0; 3],
+            }
+        }
+    }
+
+    /// Analytic light source for next-event estimation (NEE).
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmLight {
+        /// 0 = directional, 1 = point/sphere, 2 = spot.
+        pub kind: u32,
+        /// World position (point/spot) or normalized direction TO the light (directional).
+        pub pos_or_dir: [f32; 3],
+        /// Sphere radius for soft area shadows (point/spot) or angular sin radius (directional).
+        pub radius: f32,
+        /// Linear radiance/intensity RGB.
+        pub color: [f32; 3],
+        /// Maximum influence range (0 = infinite).
+        pub range: f32,
+        /// Normalized forward direction for spot lights.
+        pub spot_dir: [f32; 3],
+        /// Cosine of the spot outer half-angle.
+        pub spot_cos: f32,
+        /// Spot penumbra softness (0..1).
+        pub penumbra: f32,
+    }
+
+    /// Analytical atmospheric sky dome adapted from `mechanical-evolution`
+    /// (MIT License, Copyright (c) 2026 pradeepxkapoor).
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmSky {
+        pub zenith: [f32; 3],
+        pub horizon: [f32; 3],
+        pub ground: [f32; 3],
+        pub sun_dir: [f32; 3],
+        pub sun_color: [f32; 3],
+        /// Sun half-angle in radians.
+        pub sun_size: f32,
+        pub haze: f32,
+        pub haze_g: f32,
+        /// 0 = solid/flat background radiance, 1 = procedural atmospheric sky.
+        pub is_sky: bool,
+        pub env_intensity: f32,
+    }
+
+    impl Default for FilmSky {
+        fn default() -> Self {
+            Self {
+                zenith: [0.12, 0.22, 0.42],
+                horizon: [0.6, 0.6, 0.6],
+                ground: [0.1, 0.09, 0.08],
+                sun_dir: Vec3::new(0.4, 0.6, 0.5).normalize().into(),
+                sun_color: [0.0; 3],
+                sun_size: 0.015,
+                haze: 0.0,
+                haze_g: 0.82,
+                is_sky: false,
+                env_intensity: 1.0,
+            }
+        }
+    }
+
+    /// Participating height-fog medium for volumetric scattering / god rays.
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmFog {
+        pub enabled: bool,
+        pub color: [f32; 3],
+        pub density: f32,
+        pub base_y: f32,
+        pub height_falloff: f32,
+        pub anisotropy: f32,
+        pub ambient: [f32; 3],
+        pub max_dist: f32,
+        pub steps: u32,
+    }
+
+    impl Default for FilmFog {
+        fn default() -> Self {
+            Self {
+                enabled: false,
+                color: [0.75, 0.72, 0.68],
+                density: 0.0,
+                base_y: 0.0,
+                height_falloff: 6.0,
+                anisotropy: 0.68,
+                ambient: [0.18, 0.2, 0.24],
+                max_dist: 40.0,
+                steps: 14,
+            }
+        }
+    }
+
+    /// Physical thin-lens camera basis.
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmCamera {
+        pub position: Vec3,
+        pub right: Vec3,
+        pub up: Vec3,
+        pub forward: Vec3,
+        pub tan_half_x: f32,
+        pub tan_half_y: f32,
+        pub aperture: f32,
+        pub focus_distance: f32,
+    }
+
+    impl FilmCamera {
+        pub fn from_state(
+            cam: &CameraState,
+            width: u32,
+            height: u32,
+            aperture: f32,
+            focus_override: Option<f32>,
+        ) -> Self {
+            let forward = (cam.target - cam.position).normalize_or(Vec3::NEG_Z);
+            let world_up = if forward.y.abs() > 0.99 {
+                Vec3::Z
+            } else {
+                Vec3::Y
+            };
+            let right = forward.cross(world_up).normalize_or(Vec3::X);
+            let up = right.cross(forward).normalize_or(Vec3::Y);
+            let aspect = width.max(1) as f32 / height.max(1) as f32;
+            let tan_half_y = (cam.fov.clamp(1.0, 179.0).to_radians() * 0.5).tan();
+            let focus_distance = focus_override
+                .unwrap_or_else(|| (cam.target - cam.position).length())
+                .max(0.05);
+            Self {
+                position: cam.position,
+                right,
+                up,
+                forward,
+                tan_half_x: tan_half_y * aspect,
+                tan_half_y,
+                aperture: aperture.max(0.0),
+                focus_distance,
+            }
+        }
+    }
+
+    /// Fully extracted scene ready for GPU or CPU film path tracing.
+    pub struct FilmScene {
+        pub triangles: Vec<FilmTriangle>,
+        pub materials: Vec<FilmMaterial>,
+        pub lights: Vec<FilmLight>,
+        pub sky: FilmSky,
+        pub fog: FilmFog,
+        pub camera: FilmCamera,
+    }
+
+    /// Extract a complete [`FilmScene`] from an evaluated frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn extract_film_scene(
+        eval: &Evaluator,
+        state: &FrameState,
+        scene: &Scene,
+        width: u32,
+        height: u32,
+        aperture: f32,
+        focus_distance: Option<f32>,
+        volumetrics: bool,
+        fog_density_override: Option<f32>,
+    ) -> FilmScene {
+        let (materials, names) = extract_film_materials(&scene.materials);
+        let triangles = extract_film_triangles(eval, state, scene, &names);
+        let lights = extract_film_lights(eval, state, scene);
+        let sky = extract_film_sky(&scene.environment, &lights);
+        let fog = extract_film_fog(scene, &sky, volumetrics, fog_density_override);
+
+        let cam_state = state
+            .camera
+            .unwrap_or_else(|| CameraState::from_spec(&scene.camera));
+        let camera = FilmCamera::from_state(&cam_state, width, height, aperture, focus_distance);
+
+        FilmScene {
+            triangles,
+            materials,
+            lights,
+            sky,
+            fog,
+            camera,
+        }
+    }
+
+    fn extract_film_triangles(
+        eval: &Evaluator,
+        state: &FrameState,
+        scene: &Scene,
+        material_names: &[String],
+    ) -> Vec<FilmTriangle> {
+        let mut triangles = Vec::new();
+        let mut copies = Vec::new();
+        let graph = eval.graph();
+
+        for (node, id) in graph.ids.iter().enumerate() {
+            let Some(node_spec) = scene.nodes.get(id) else {
+                continue;
+            };
+            let Some(mesh_spec) = &node_spec.mesh else {
+                continue;
+            };
+            if !state.world_visible.get(node).copied().unwrap_or(true) {
+                continue;
+            }
+            let world = state.world[node];
+            let mat_idx = mesh_spec
+                .material
+                .as_ref()
+                .and_then(|n| material_names.iter().position(|m| m == n))
+                .map(|i| i as u32)
+                .unwrap_or(0);
+
+            let mesh_data = geometry::build(&mesh_spec.geometry);
+            let Some(inst) = &mesh_spec.instances else {
+                push_mesh_triangles(&mesh_data, world, mat_idx, &mut triangles);
+                continue;
+            };
+            let terrain = |tid: &str| match scene.nodes.get(tid)?.mesh.as_ref()?.geometry {
+                Geometry::Terrain(ref t) => Some(t),
+                _ => None,
+            };
+            inst.expand_with(scene.seed, terrain, &mut copies);
+            let moving = state.path_instances(node as u32);
+            for (k, it) in copies.iter().enumerate() {
+                let local = moving.and_then(|m| m.get(k)).copied().unwrap_or_else(|| {
+                    motion_sdk_core::graph::trs(
+                        it.position.into(),
+                        it.rotation.into(),
+                        it.scale.into(),
+                    )
+                });
+                push_mesh_triangles(&mesh_data, world * local, mat_idx, &mut triangles);
+            }
+        }
+        triangles
+    }
+
+    fn push_mesh_triangles(
+        mesh: &geometry::MeshData,
+        world: Mat4,
+        material_index: u32,
+        out: &mut Vec<FilmTriangle>,
+    ) {
+        let m3 = Mat3::from_mat4(world);
+        let det = m3.determinant();
+        let normal_mat = if det.abs() > 1e-8 {
+            m3.inverse().transpose()
+        } else {
+            Mat3::IDENTITY
+        };
+
+        for tri in mesh.indices.chunks(3) {
+            if tri.len() < 3 {
+                continue;
+            }
+            let a = &mesh.vertices[tri[0] as usize];
+            let b = &mesh.vertices[tri[1] as usize];
+            let c = &mesh.vertices[tri[2] as usize];
+
+            let v0 = world.transform_point3(Vec3::from(a.position));
+            let v1 = world.transform_point3(Vec3::from(b.position));
+            let v2 = world.transform_point3(Vec3::from(c.position));
+            let face_n = (v1 - v0).cross(v2 - v0).normalize_or_zero();
+            if face_n.length_squared() < 1e-8 {
+                continue;
+            }
+
+            let xform_n = |n: [f32; 3]| {
+                let v = normal_mat * Vec3::from(n);
+                if v.length_squared() > 1e-8 {
+                    v.normalize()
+                } else {
+                    face_n
+                }
+            };
+
+            out.push(FilmTriangle {
+                v0,
+                v1,
+                v2,
+                n0: xform_n(a.normal),
+                n1: xform_n(b.normal),
+                n2: xform_n(c.normal),
+                uv0: a.uv,
+                uv1: b.uv,
+                uv2: c.uv,
+                material_index,
+            });
+        }
+    }
+
+    fn linear_rgb(c: motion_sdk_spec::Color) -> [f32; 3] {
+        let l = crate::linear(c);
+        [l[0], l[1], l[2]]
+    }
+
+    fn extract_film_materials(
+        materials_map: &std::collections::BTreeMap<String, motion_sdk_spec::Material>,
+    ) -> (Vec<FilmMaterial>, Vec<String>) {
+        let mut materials = Vec::new();
+        let mut names = Vec::new();
+
+        for (name, spec) in materials_map {
+            let mut m = FilmMaterial::default();
+            if let Some(preset) = spec.preset {
+                apply_film_preset(&mut m, preset);
+            }
+            if let Some(c) = spec.color {
+                let lin = linear_rgb(c);
+                if m.transmission > 0.25 {
+                    // For refractive glass, `color` tints volume absorption while
+                    // keeping the interface clear and reflective.
+                    m.base_color = [
+                        0.85 + 0.15 * lin[0],
+                        0.85 + 0.15 * lin[1],
+                        0.85 + 0.15 * lin[2],
+                    ];
+                    m.absorption = [
+                        (1.0 - lin[0]).max(0.0) * 1.4,
+                        (1.0 - lin[1]).max(0.0) * 1.4,
+                        (1.0 - lin[2]).max(0.0) * 1.4,
+                    ];
+                } else {
+                    m.base_color = lin;
+                }
+            }
+            if let Some(metal) = spec.metalness {
+                m.metallic = metal.clamp(0.0, 1.0);
+            }
+            if let Some(r) = spec.roughness {
+                m.roughness = r.clamp(0.02, 1.0);
+            }
+            if let Some(e) = spec.emissive {
+                let lin = linear_rgb(e);
+                let intensity = spec.emissive_intensity.unwrap_or(1.0);
+                m.emissive = [lin[0] * intensity, lin[1] * intensity, lin[2] * intensity];
+            }
+            if let Some(t) = spec.transmission {
+                m.transmission = t.clamp(0.0, 1.0);
+            }
+            if let Some(ior) = spec.ior {
+                m.ior = ior.clamp(1.0, 3.0);
+            }
+            if let Some(cc) = spec.clearcoat {
+                m.clearcoat = cc.clamp(0.0, 1.0);
+            }
+            if let Some(ccr) = spec.clearcoat_roughness {
+                m.clearcoat_roughness = ccr.clamp(0.02, 1.0);
+            }
+            if let Some(s) = spec.sheen {
+                m.sheen = s.clamp(0.0, 1.0);
+            }
+            if let Some(sp) = spec.specular {
+                m.specular = sp.clamp(0.0, 1.0);
+            }
+            materials.push(m);
+            names.push(name.clone());
+        }
+
+        if materials.is_empty() {
+            materials.push(FilmMaterial::default());
+            names.push("default".into());
+        }
+        (materials, names)
+    }
+
+    fn apply_film_preset(m: &mut FilmMaterial, preset: MaterialPreset) {
+        use MaterialPreset::*;
+        match preset {
+            MatteClay => {
+                m.roughness = 0.92;
+                m.metallic = 0.0;
+                m.specular = 0.25;
+                m.weathering = 0.15;
+            }
+            GlossyPlastic => {
+                m.roughness = 0.18;
+                m.metallic = 0.0;
+                m.clearcoat = 0.35;
+                m.clearcoat_roughness = 0.06;
+                m.specular = 1.0;
+            }
+            Chrome => {
+                m.base_color = [0.88, 0.88, 0.9];
+                m.metallic = 1.0;
+                m.roughness = 0.04;
+            }
+            BrushedMetal => {
+                m.base_color = [0.76, 0.72, 0.66];
+                m.metallic = 1.0;
+                m.roughness = 0.26;
+                m.brushed = 0.85;
+                m.weathering = 0.45;
+            }
+            Gold => {
+                m.base_color = [1.0, 0.72, 0.28];
+                m.metallic = 1.0;
+                m.roughness = 0.16;
+                m.brushed = 0.35;
+                m.weathering = 0.25;
+            }
+            Glass => {
+                m.base_color = [0.98, 0.99, 1.0];
+                m.metallic = 0.0;
+                m.roughness = 0.02;
+                m.transmission = 1.0;
+                m.ior = 1.52;
+                m.absorption = [0.06, 0.02, 0.01];
+            }
+            FrostedGlass => {
+                m.base_color = [0.95, 0.97, 0.99];
+                m.metallic = 0.0;
+                m.roughness = 0.22;
+                m.transmission = 0.92;
+                m.ior = 1.5;
+            }
+            Ceramic => {
+                m.roughness = 0.28;
+                m.metallic = 0.0;
+                m.clearcoat = 0.75;
+                m.clearcoat_roughness = 0.08;
+                m.specular = 1.0;
+            }
+            Velvet => {
+                m.roughness = 0.92;
+                m.metallic = 0.0;
+                m.sheen = 0.85;
+                m.specular = 0.1;
+            }
+            Neon => {
+                m.emissive = [5.0, 5.0, 5.0];
+                m.roughness = 0.3;
+            }
+            WeatheredPaint => {
+                m.roughness = 0.58;
+                m.metallic = 0.1;
+                m.weathering = 0.85;
+                m.clearcoat = 0.18;
+                m.clearcoat_roughness = 0.35;
+            }
+            Rock | Gravel | Stucco => {
+                m.roughness = 0.88;
+                m.metallic = 0.0;
+                m.weathering = 0.7;
+                m.specular = 0.2;
+            }
+            _ => {}
+        }
+    }
+
+    fn extract_film_lights(eval: &Evaluator, state: &FrameState, scene: &Scene) -> Vec<FilmLight> {
+        let mut out = Vec::new();
+        let graph = eval.graph();
+        let parent_world = |parent: &Option<String>| {
+            parent
+                .as_deref()
+                .and_then(|id| graph.index_of(id))
+                .and_then(|i| state.world.get(i as usize).copied())
+                .unwrap_or(Mat4::IDENTITY)
+        };
+
+        for light in scene.lighting.all_lights() {
+            match light {
+                Light::Ambient { .. } => {}
+                Light::Directional {
+                    color,
+                    intensity,
+                    direction,
+                    ..
+                } => {
+                    let lin = linear_rgb(color);
+                    let to_light = (-Vec3::from(direction)).normalize_or(Vec3::Y);
+                    out.push(FilmLight {
+                        kind: 0,
+                        pos_or_dir: to_light.into(),
+                        radius: 0.025,
+                        color: [
+                            lin[0] * intensity * 2.4,
+                            lin[1] * intensity * 2.4,
+                            lin[2] * intensity * 2.4,
+                        ],
+                        range: 0.0,
+                        spot_dir: [0.0, -1.0, 0.0],
+                        spot_cos: -1.0,
+                        penumbra: 0.0,
+                    });
+                }
+                Light::Point {
+                    color,
+                    intensity,
+                    position,
+                    range,
+                    parent,
+                } => {
+                    let lin = linear_rgb(color);
+                    let pos = parent_world(&parent).transform_point3(Vec3::from(position));
+                    out.push(FilmLight {
+                        kind: 1,
+                        pos_or_dir: pos.into(),
+                        radius: 0.18,
+                        color: [
+                            lin[0] * intensity * 6.0,
+                            lin[1] * intensity * 6.0,
+                            lin[2] * intensity * 6.0,
+                        ],
+                        range,
+                        spot_dir: [0.0, -1.0, 0.0],
+                        spot_cos: -1.0,
+                        penumbra: 0.0,
+                    });
+                }
+                Light::Spot {
+                    color,
+                    intensity,
+                    position,
+                    target,
+                    angle,
+                    penumbra,
+                    parent,
+                    ..
+                } => {
+                    let lin = linear_rgb(color);
+                    let m = parent_world(&parent);
+                    let pos = m.transform_point3(Vec3::from(position));
+                    let tgt = m.transform_point3(Vec3::from(target));
+                    let dir = (tgt - pos).normalize_or(Vec3::NEG_Y);
+                    out.push(FilmLight {
+                        kind: 2,
+                        pos_or_dir: pos.into(),
+                        radius: 0.12,
+                        color: [
+                            lin[0] * intensity * 8.0,
+                            lin[1] * intensity * 8.0,
+                            lin[2] * intensity * 8.0,
+                        ],
+                        range: 0.0,
+                        spot_dir: dir.into(),
+                        spot_cos: angle.clamp(1.0, 89.0).to_radians().cos(),
+                        penumbra: penumbra.clamp(0.0, 1.0),
+                    });
+                }
+                Light::Hemisphere { .. } => {}
+            }
+        }
+        out
+    }
+
+    fn extract_film_sky(env: &motion_sdk_spec::Environment, lights: &[FilmLight]) -> FilmSky {
+        match &env.background {
+            Background::Sky(s) => {
+                let (sun_dir, sun_color, sun_size) = if let Some(sun) = &s.sun {
+                    let dir = Vec3::from(sun.direction()).normalize_or(Vec3::Y);
+                    let col = linear_rgb(sun.color);
+                    let boost = sun.intensity.max(0.0) * 1.6;
+                    (
+                        dir.into(),
+                        [col[0] * boost, col[1] * boost, col[2] * boost],
+                        (sun.size.clamp(0.2, 20.0) * 0.5).to_radians(),
+                    )
+                } else {
+                    ([0.3, 0.7, 0.5], [0.0; 3], 0.015)
+                };
+                FilmSky {
+                    zenith: linear_rgb(s.zenith),
+                    horizon: linear_rgb(s.horizon),
+                    ground: linear_rgb(s.ground),
+                    sun_dir,
+                    sun_color,
+                    sun_size,
+                    haze: s.haze.clamp(0.0, 1.0) * 0.35 + 0.04,
+                    haze_g: 0.84,
+                    is_sky: true,
+                    env_intensity: 1.0,
+                }
+            }
+            Background::LinearGradient { from, to, .. } => {
+                let a = linear_rgb(*from);
+                let b = linear_rgb(*to);
+                let sun = lights.iter().find(|l| l.kind == 0);
+                FilmSky {
+                    zenith: b,
+                    horizon: [
+                        (a[0] + b[0]) * 0.5,
+                        (a[1] + b[1]) * 0.5,
+                        (a[2] + b[2]) * 0.5,
+                    ],
+                    ground: [a[0] * 0.5, a[1] * 0.5, a[2] * 0.5],
+                    sun_dir: sun.map(|l| l.pos_or_dir).unwrap_or([0.4, 0.7, 0.5]),
+                    sun_color: sun.map(|l| l.color).unwrap_or([0.0; 3]),
+                    sun_size: 0.025,
+                    haze: if sun.is_some() { 0.08 } else { 0.0 },
+                    haze_g: 0.8,
+                    is_sky: true,
+                    env_intensity: 1.2,
+                }
+            }
+            Background::RadialGradient { inner, outer } => {
+                let a = linear_rgb(*inner);
+                let b = linear_rgb(*outer);
+                FilmSky {
+                    zenith: b,
+                    horizon: a,
+                    ground: [b[0] * 0.4, b[1] * 0.4, b[2] * 0.4],
+                    sun_dir: [0.3, 0.7, 0.6],
+                    sun_color: [0.0; 3],
+                    sun_size: 0.02,
+                    haze: 0.04,
+                    haze_g: 0.78,
+                    is_sky: true,
+                    env_intensity: 1.15,
+                }
+            }
+            Background::Solid(c) => {
+                let lin = linear_rgb(*c);
+                let sun = lights.iter().find(|l| l.kind == 0);
+                FilmSky {
+                    zenith: lin,
+                    horizon: lin,
+                    ground: [lin[0] * 0.8, lin[1] * 0.8, lin[2] * 0.8],
+                    sun_dir: sun.map(|l| l.pos_or_dir).unwrap_or([0.4, 0.7, 0.5]),
+                    sun_color: [0.0; 3],
+                    sun_size: 0.02,
+                    haze: 0.0,
+                    haze_g: 0.8,
+                    is_sky: false,
+                    env_intensity: 1.15,
+                }
+            }
+            Background::Transparent => FilmSky {
+                zenith: [0.22, 0.30, 0.44],
+                horizon: [0.48, 0.52, 0.58],
+                ground: [0.12, 0.12, 0.14],
+                sun_dir: [0.4, 0.7, 0.5],
+                sun_color: [0.0; 3],
+                sun_size: 0.02,
+                haze: 0.0,
+                haze_g: 0.8,
+                is_sky: false,
+                env_intensity: 1.0,
+            },
+        }
+    }
+
+    fn extract_film_fog(
+        scene: &Scene,
+        sky: &FilmSky,
+        volumetrics: bool,
+        density_override: Option<f32>,
+    ) -> FilmFog {
+        let Some(f) = &scene.environment.fog else {
+            if let Some(d) = density_override.filter(|&d| d > 0.0) {
+                return FilmFog {
+                    enabled: volumetrics,
+                    color: sky.horizon,
+                    density: d,
+                    ambient: [
+                        sky.horizon[0] * 0.35,
+                        sky.horizon[1] * 0.35,
+                        sky.horizon[2] * 0.35,
+                    ],
+                    ..FilmFog::default()
+                };
+            }
+            return FilmFog::default();
+        };
+        let density = density_override.unwrap_or(f.density).max(0.0);
+        let enabled = volumetrics && density > 0.0;
+        let color = f.color.map(linear_rgb).unwrap_or(sky.horizon);
+        #[cfg(feature = "print")]
+        let (base_y, height_falloff) = (
+            f.height.unwrap_or(0.0),
+            if f.height_falloff > 0.0 {
+                f.height_falloff
+            } else {
+                12.0
+            },
+        );
+        #[cfg(not(feature = "print"))]
+        let (base_y, height_falloff) = (0.0, 12.0);
+        #[cfg(feature = "print")]
+        let anisotropy = f.anisotropy.clamp(-0.9, 0.95);
+        #[cfg(not(feature = "print"))]
+        let anisotropy = 0.68;
+        FilmFog {
+            enabled,
+            color,
+            density,
+            base_y,
+            height_falloff,
+            anisotropy,
+            ambient: [
+                color[0] * 0.32 + sky.zenith[0] * 0.14,
+                color[1] * 0.32 + sky.zenith[1] * 0.14,
+                color[2] * 0.32 + sky.zenith[2] * 0.14,
+            ],
+            max_dist: 42.0,
+            steps: 14,
+        }
+    }
+}

@@ -52,8 +52,9 @@ const _: () = assert!(std::mem::size_of::<PathTraceUniforms>() == 144);
 struct MaterialGpu {
     base: [f32; 4],
     pbr: [f32; 4],
+    extra: [f32; 4],
     emissive: [f32; 4],
-    _padding: [[f32; 4]; 5],
+    _padding: [[f32; 4]; 4],
 }
 
 #[repr(C)]
@@ -122,8 +123,9 @@ impl PathTracer {
             .map(|m| MaterialGpu {
                 base: [m.base_color[0], m.base_color[1], m.base_color[2], 1.0],
                 pbr: [m.metallic, m.roughness, m.transmission, m.ior],
+                extra: [0.0; 4],
                 emissive: [m.emissive[0], m.emissive[1], m.emissive[2], 1.0],
-                _padding: [[0.0; 4]; 5],
+                _padding: [[0.0; 4]; 4],
             })
             .collect();
 
