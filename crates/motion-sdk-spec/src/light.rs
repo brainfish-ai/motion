@@ -635,8 +635,8 @@ pub struct Fog {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shaft_color: Option<Color>,
     /// Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,
-    /// default 0.65). Print builds.
-    #[cfg(feature = "print")]
+    /// default 0.65). Film and print builds.
+    #[cfg(any(feature = "film", feature = "print"))]
     #[serde(
         default = "default_anisotropy",
         skip_serializing_if = "is_default_anisotropy"
@@ -854,11 +854,11 @@ fn is_zero(v: &f32) -> bool {
 fn is_one(v: &f32) -> bool {
     *v == 1.0
 }
-#[cfg(feature = "print")]
+#[cfg(any(feature = "film", feature = "print"))]
 fn default_anisotropy() -> f32 {
     0.65
 }
-#[cfg(feature = "print")]
+#[cfg(any(feature = "film", feature = "print"))]
 fn is_default_anisotropy(v: &f32) -> bool {
     (*v - 0.65).abs() < 1e-6
 }

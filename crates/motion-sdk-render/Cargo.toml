@@ -111,7 +111,7 @@ shader-graph = ["motion-sdk-spec/shader-graph"]
 # Progressive path tracing for physically accurate offline rendering with
 # global illumination, refraction, and realistic materials. Native/CLI only;
 # never included in browser bundles due to size and compute requirements.
-path-trace = ["models", "path-trace-cpu"]
+path-trace = ["models", "path-trace-cpu", "motion-sdk-spec/film"]
 # The same path tracer on the CPU (`path_trace_cpu`), on every target: rows
 # on every core natively, in order on wasm32. Only the opt-in `path-trace`
 # npm bundle (`motion-sdk-path-trace-wasm`) and native tools enable it; no
@@ -182,3 +182,7 @@ required-features = ["path-trace"]
 [[example]]
 name = "skinning_bench"
 required-features = ["gpu-skin"]
+
+[[example]]
+name = "film_v2_proof"
+required-features = ["path-trace"]

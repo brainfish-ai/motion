@@ -2312,7 +2312,7 @@ export interface FloodSource {
 export interface Fog {
   /**
    * Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,
-   * default 0.65). Print builds.
+   * default 0.65). Film and print builds.
    *
    * Range: min -0.9, max 0.95.
    */

@@ -264,6 +264,23 @@ mod film {
         pub material_index: u32,
     }
 
+    /// World-space procedural microstructure mode for the film path tracer.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+    #[repr(u32)]
+    pub enum FilmSurfaceKind {
+        #[default]
+        Standard = 0,
+        Rock = 1,
+        Sand = 2,
+        WetBeach = 3,
+        Metal = 4,
+        Ceramic = 5,
+        Panel = 6,
+        Coral = 7,
+        Kelp = 8,
+        Water = 9,
+    }
+
     /// Rich PBR material descriptor in linear light space.
     #[derive(Debug, Clone, Copy)]
     pub struct FilmMaterial {
@@ -283,6 +300,18 @@ mod film {
         pub weathering: f32,
         /// Glass/water Beer-Lambert absorption tint in linear RGB.
         pub absorption: [f32; 3],
+        /// World-space procedural surface microstructure mode.
+        pub surface_kind: FilmSurfaceKind,
+        /// Spatial frequency multiplier for procedural microstructure.
+        pub pattern_scale: f32,
+        /// Normal-perturbation bump strength for procedural microstructure.
+        pub bump_strength: f32,
+        /// Waterline elevation (world Y) used by `WetBeach` wetness/foam.
+        pub waterline_y: f32,
+        /// Optional image texture slot indices (`u32::MAX` = none).
+        pub albedo_tex: u32,
+        pub normal_tex: u32,
+        pub roughness_tex: u32,
     }
 
     impl Default for FilmMaterial {
@@ -301,6 +330,13 @@ mod film {
                 brushed: 0.0,
                 weathering: 0.0,
                 absorption: [0.0; 3],
+                surface_kind: FilmSurfaceKind::Standard,
+                pattern_scale: 1.0,
+                bump_strength: 0.0,
+                waterline_y: 0.0,
+                albedo_tex: u32::MAX,
+                normal_tex: u32::MAX,
+                roughness_tex: u32::MAX,
             }
         }
     }
@@ -326,22 +362,35 @@ mod film {
         pub penumbra: f32,
     }
 
-    /// Analytical atmospheric sky dome adapted from `mechanical-evolution`
-    /// (MIT License, Copyright (c) 2026 pradeepxkapoor).
+    /// Physical Rayleigh + Mie atmospheric sky dome with energy-conserving sun
+    /// disc and optional procedural layered clouds.
     #[derive(Debug, Clone, Copy)]
     pub struct FilmSky {
         pub zenith: [f32; 3],
         pub horizon: [f32; 3],
         pub ground: [f32; 3],
         pub sun_dir: [f32; 3],
+        /// Integrated sun irradiance tint in linear RGB (divided by disc solid
+        /// angle when evaluating the visible disc so energy is conserved).
         pub sun_color: [f32; 3],
         /// Sun half-angle in radians.
         pub sun_size: f32,
         pub haze: f32,
         pub haze_g: f32,
-        /// 0 = solid/flat background radiance, 1 = procedural atmospheric sky.
+        /// `false` = solid/flat background radiance, `true` = atmospheric sky.
         pub is_sky: bool,
         pub env_intensity: f32,
+        /// `true` when `sun_dir`/`sun_color` came from a scene directional light
+        /// fallback so NEE avoids double-counting the light's direct energy.
+        pub sun_from_light: bool,
+        /// Procedural cloud coverage (`0..1`, `0` disables clouds).
+        pub cloud_coverage: f32,
+        /// Cloud dome coordinate frequency scale.
+        pub cloud_scale: f32,
+        /// Lit cloud top tint in linear RGB.
+        pub cloud_color: [f32; 3],
+        /// Shadowed cloud underside tint in linear RGB.
+        pub cloud_shade: [f32; 3],
     }
 
     impl Default for FilmSky {
@@ -357,6 +406,11 @@ mod film {
                 haze_g: 0.82,
                 is_sky: false,
                 env_intensity: 1.0,
+                sun_from_light: false,
+                cloud_coverage: 0.0,
+                cloud_scale: 1.0,
+                cloud_color: [0.95, 0.9, 0.84],
+                cloud_shade: [0.28, 0.32, 0.42],
             }
         }
     }
@@ -373,6 +427,10 @@ mod film {
         pub ambient: [f32; 3],
         pub max_dist: f32,
         pub steps: u32,
+        /// 3D noise density modulation strength (`0..1`).
+        pub noise: f32,
+        /// 3D noise spatial frequency multiplier.
+        pub noise_scale: f32,
     }
 
     impl Default for FilmFog {
@@ -385,8 +443,70 @@ mod film {
                 height_falloff: 6.0,
                 anisotropy: 0.68,
                 ambient: [0.18, 0.2, 0.24],
-                max_dist: 40.0,
-                steps: 14,
+                max_dist: 120.0,
+                steps: 24,
+                noise: 0.45,
+                noise_scale: 0.16,
+            }
+        }
+    }
+
+    /// Volumetric ellipsoid puff (`dust` kick-up, mist bank, thruster `plume`)
+    /// rendered with Henyey-Greenstein scattering and chord self-shadowing.
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmPuff {
+        pub center: [f32; 3],
+        pub radii: [f32; 3],
+        pub color: [f32; 3],
+        pub density: f32,
+        pub anisotropy: f32,
+        pub emission: [f32; 3],
+        pub noise: f32,
+        pub noise_scale: f32,
+        pub falloff: f32,
+    }
+
+    impl Default for FilmPuff {
+        fn default() -> Self {
+            Self {
+                center: [0.0; 3],
+                radii: [1.0; 3],
+                color: [0.85, 0.76, 0.62],
+                density: 0.6,
+                anisotropy: 0.62,
+                emission: [0.0; 3],
+                noise: 0.75,
+                noise_scale: 1.4,
+                falloff: 1.8,
+            }
+        }
+    }
+
+    /// Optional underwater optical model: RGB Beer-Lambert depth absorption,
+    /// Snell's window refraction + TIR, and projected animated wave caustics.
+    #[derive(Debug, Clone, Copy)]
+    pub struct FilmUnderwater {
+        pub enabled: bool,
+        pub water_y: f32,
+        pub water_abs: [f32; 3],
+        pub scatter_color: [f32; 3],
+        pub scatter_density: f32,
+        pub caustic_strength: f32,
+        pub caustic_scale: f32,
+        pub ior: f32,
+    }
+
+    impl Default for FilmUnderwater {
+        fn default() -> Self {
+            Self {
+                enabled: false,
+                water_y: 0.0,
+                water_abs: [0.42, 0.11, 0.05],
+                scatter_color: [0.03, 0.14, 0.22],
+                scatter_density: 0.06,
+                caustic_strength: 1.1,
+                caustic_scale: 0.9,
+                ior: 1.33,
             }
         }
     }
@@ -445,7 +565,11 @@ mod film {
         pub lights: Vec<FilmLight>,
         pub sky: FilmSky,
         pub fog: FilmFog,
+        pub puffs: Vec<FilmPuff>,
+        pub underwater: FilmUnderwater,
         pub camera: FilmCamera,
+        /// Scene time in seconds for animated water waves and caustics.
+        pub time: f32,
     }
 
     /// Extract a complete [`FilmScene`] from an evaluated frame.
@@ -478,7 +602,10 @@ mod film {
             lights,
             sky,
             fog,
+            puffs: Vec::new(),
+            underwater: FilmUnderwater::default(),
             camera,
+            time: 0.0,
         }
     }
 
@@ -653,6 +780,52 @@ mod film {
             if let Some(sp) = spec.specular {
                 m.specular = sp.clamp(0.0, 1.0);
             }
+            if let Some(surf) = &spec.surface {
+                use motion_sdk_spec::SurfacePattern::*;
+                m.surface_kind = match surf.pattern {
+                    Rock | Gravel | Stucco => FilmSurfaceKind::Rock,
+                    Rust => {
+                        if m.metallic > 0.45 {
+                            FilmSurfaceKind::Metal
+                        } else {
+                            FilmSurfaceKind::Panel
+                        }
+                    }
+                    Noise => m.surface_kind,
+                };
+                if let Some(s) = surf.scale {
+                    m.pattern_scale = (1.0 / s.max(0.05)).clamp(0.1, 20.0);
+                }
+                if m.bump_strength <= 0.0 {
+                    m.bump_strength = surf.bump.clamp(0.0, 2.0) * 0.7;
+                }
+            }
+            if spec.water.is_some() {
+                m.surface_kind = FilmSurfaceKind::Water;
+                m.transmission = m.transmission.max(0.92);
+                m.ior = 1.33;
+                m.roughness = m.roughness.min(0.06);
+                m.bump_strength = m.bump_strength.max(0.45);
+                if m.absorption == [0.0; 3] {
+                    m.absorption = [0.42, 0.11, 0.05];
+                }
+            }
+            #[cfg(feature = "film")]
+            if let Some(finish) = &spec.finish {
+                match finish {
+                    motion_sdk_spec::Finish::Stone { .. } => {
+                        m.surface_kind = FilmSurfaceKind::Rock;
+                        m.bump_strength = m.bump_strength.max(0.65);
+                    }
+                    motion_sdk_spec::Finish::Water { .. } => {
+                        m.surface_kind = FilmSurfaceKind::Water;
+                        m.transmission = m.transmission.max(0.92);
+                        m.ior = 1.33;
+                        m.bump_strength = m.bump_strength.max(0.45);
+                    }
+                    _ => {}
+                }
+            }
             materials.push(m);
             names.push(name.clone());
         }
@@ -684,6 +857,9 @@ mod film {
                 m.base_color = [0.88, 0.88, 0.9];
                 m.metallic = 1.0;
                 m.roughness = 0.04;
+                m.surface_kind = FilmSurfaceKind::Metal;
+                m.brushed = 0.08;
+                m.bump_strength = 0.06;
             }
             BrushedMetal => {
                 m.base_color = [0.76, 0.72, 0.66];
@@ -691,6 +867,8 @@ mod film {
                 m.roughness = 0.26;
                 m.brushed = 0.85;
                 m.weathering = 0.45;
+                m.surface_kind = FilmSurfaceKind::Metal;
+                m.bump_strength = 0.35;
             }
             Gold => {
                 m.base_color = [1.0, 0.72, 0.28];
@@ -698,6 +876,8 @@ mod film {
                 m.roughness = 0.16;
                 m.brushed = 0.35;
                 m.weathering = 0.25;
+                m.surface_kind = FilmSurfaceKind::Metal;
+                m.bump_strength = 0.22;
             }
             Glass => {
                 m.base_color = [0.98, 0.99, 1.0];
@@ -720,6 +900,8 @@ mod film {
                 m.clearcoat = 0.75;
                 m.clearcoat_roughness = 0.08;
                 m.specular = 1.0;
+                m.surface_kind = FilmSurfaceKind::Ceramic;
+                m.bump_strength = 0.18;
             }
             Velvet => {
                 m.roughness = 0.92;
@@ -737,12 +919,25 @@ mod film {
                 m.weathering = 0.85;
                 m.clearcoat = 0.18;
                 m.clearcoat_roughness = 0.35;
+                m.surface_kind = FilmSurfaceKind::Panel;
+                m.bump_strength = 0.32;
             }
-            Rock | Gravel | Stucco => {
+            Rock | Gravel => {
                 m.roughness = 0.88;
                 m.metallic = 0.0;
                 m.weathering = 0.7;
                 m.specular = 0.2;
+                m.surface_kind = FilmSurfaceKind::Rock;
+                m.bump_strength = 0.85;
+            }
+            Stucco => {
+                m.roughness = 0.9;
+                m.metallic = 0.0;
+                m.weathering = 0.45;
+                m.specular = 0.18;
+                m.surface_kind = FilmSurfaceKind::Rock;
+                m.pattern_scale = 2.4;
+                m.bump_strength = 0.38;
             }
             _ => {}
         }
@@ -846,9 +1041,10 @@ mod film {
     }
 
     fn extract_film_sky(env: &motion_sdk_spec::Environment, lights: &[FilmLight]) -> FilmSky {
+        let primary_dir = lights.iter().find(|l| l.kind == 0);
         match &env.background {
             Background::Sky(s) => {
-                let (sun_dir, sun_color, sun_size) = if let Some(sun) = &s.sun {
+                let (sun_dir, sun_color, sun_size, sun_from_light) = if let Some(sun) = &s.sun {
                     let dir = Vec3::from(sun.direction()).normalize_or(Vec3::Y);
                     let col = linear_rgb(sun.color);
                     let boost = sun.intensity.max(0.0) * 1.6;
@@ -856,10 +1052,29 @@ mod film {
                         dir.into(),
                         [col[0] * boost, col[1] * boost, col[2] * boost],
                         (sun.size.clamp(0.2, 20.0) * 0.5).to_radians(),
+                        false,
+                    )
+                } else if let Some(l) = primary_dir {
+                    (
+                        Vec3::from(l.pos_or_dir).normalize_or(Vec3::Y).into(),
+                        l.color,
+                        l.radius.clamp(0.004, 0.25).asin(),
+                        true,
                     )
                 } else {
-                    ([0.3, 0.7, 0.5], [0.0; 3], 0.015)
+                    ([0.3, 0.7, 0.5], [0.0; 3], 0.015, false)
                 };
+                let (cloud_coverage, cloud_scale, cloud_color, cloud_shade) =
+                    if let Some(c) = &s.clouds {
+                        (
+                            c.coverage.clamp(0.0, 1.0),
+                            c.scale.clamp(0.1, 10.0),
+                            linear_rgb(c.color),
+                            linear_rgb(c.shade),
+                        )
+                    } else {
+                        (0.0, 1.0, [0.95, 0.9, 0.84], [0.28, 0.32, 0.42])
+                    };
                 FilmSky {
                     zenith: linear_rgb(s.zenith),
                     horizon: linear_rgb(s.horizon),
@@ -867,16 +1082,20 @@ mod film {
                     sun_dir,
                     sun_color,
                     sun_size,
-                    haze: s.haze.clamp(0.0, 1.0) * 0.35 + 0.04,
-                    haze_g: 0.84,
+                    haze: s.haze.clamp(0.0, 1.0) * 0.45 + 0.06,
+                    haze_g: 0.82,
                     is_sky: true,
                     env_intensity: 1.0,
+                    sun_from_light,
+                    cloud_coverage,
+                    cloud_scale,
+                    cloud_color,
+                    cloud_shade,
                 }
             }
             Background::LinearGradient { from, to, .. } => {
                 let a = linear_rgb(*from);
                 let b = linear_rgb(*to);
-                let sun = lights.iter().find(|l| l.kind == 0);
                 FilmSky {
                     zenith: b,
                     horizon: [
@@ -885,13 +1104,17 @@ mod film {
                         (a[2] + b[2]) * 0.5,
                     ],
                     ground: [a[0] * 0.5, a[1] * 0.5, a[2] * 0.5],
-                    sun_dir: sun.map(|l| l.pos_or_dir).unwrap_or([0.4, 0.7, 0.5]),
-                    sun_color: sun.map(|l| l.color).unwrap_or([0.0; 3]),
-                    sun_size: 0.025,
-                    haze: if sun.is_some() { 0.08 } else { 0.0 },
+                    sun_dir: primary_dir.map(|l| l.pos_or_dir).unwrap_or([0.4, 0.7, 0.5]),
+                    sun_color: primary_dir.map(|l| l.color).unwrap_or([0.0; 3]),
+                    sun_size: primary_dir
+                        .map(|l| l.radius.clamp(0.004, 0.25).asin())
+                        .unwrap_or(0.025),
+                    haze: if primary_dir.is_some() { 0.12 } else { 0.0 },
                     haze_g: 0.8,
                     is_sky: true,
                     env_intensity: 1.2,
+                    sun_from_light: primary_dir.is_some(),
+                    ..FilmSky::default()
                 }
             }
             Background::RadialGradient { inner, outer } => {
@@ -901,29 +1124,32 @@ mod film {
                     zenith: b,
                     horizon: a,
                     ground: [b[0] * 0.4, b[1] * 0.4, b[2] * 0.4],
-                    sun_dir: [0.3, 0.7, 0.6],
-                    sun_color: [0.0; 3],
+                    sun_dir: primary_dir.map(|l| l.pos_or_dir).unwrap_or([0.3, 0.7, 0.6]),
+                    sun_color: primary_dir.map(|l| l.color).unwrap_or([0.0; 3]),
                     sun_size: 0.02,
                     haze: 0.04,
                     haze_g: 0.78,
                     is_sky: true,
                     env_intensity: 1.15,
+                    sun_from_light: primary_dir.is_some(),
+                    ..FilmSky::default()
                 }
             }
             Background::Solid(c) => {
                 let lin = linear_rgb(*c);
-                let sun = lights.iter().find(|l| l.kind == 0);
                 FilmSky {
                     zenith: lin,
                     horizon: lin,
                     ground: [lin[0] * 0.8, lin[1] * 0.8, lin[2] * 0.8],
-                    sun_dir: sun.map(|l| l.pos_or_dir).unwrap_or([0.4, 0.7, 0.5]),
+                    sun_dir: primary_dir.map(|l| l.pos_or_dir).unwrap_or([0.4, 0.7, 0.5]),
                     sun_color: [0.0; 3],
                     sun_size: 0.02,
                     haze: 0.0,
                     haze_g: 0.8,
                     is_sky: false,
                     env_intensity: 1.15,
+                    sun_from_light: false,
+                    ..FilmSky::default()
                 }
             }
             Background::Transparent => FilmSky {
@@ -937,6 +1163,8 @@ mod film {
                 haze_g: 0.8,
                 is_sky: false,
                 env_intensity: 1.0,
+                sun_from_light: false,
+                ..FilmSky::default()
             },
         }
     }
@@ -966,21 +1194,13 @@ mod film {
         let density = density_override.unwrap_or(f.density).max(0.0);
         let enabled = volumetrics && density > 0.0;
         let color = f.color.map(linear_rgb).unwrap_or(sky.horizon);
-        #[cfg(feature = "print")]
-        let (base_y, height_falloff) = (
-            f.height.unwrap_or(0.0),
-            if f.height_falloff > 0.0 {
-                f.height_falloff
-            } else {
-                12.0
-            },
-        );
-        #[cfg(not(feature = "print"))]
-        let (base_y, height_falloff) = (0.0, 12.0);
-        #[cfg(feature = "print")]
+        let base_y = f.height.unwrap_or(0.0);
+        let height_falloff = if f.height_falloff > 0.0 {
+            f.height_falloff
+        } else {
+            12.0
+        };
         let anisotropy = f.anisotropy.clamp(-0.9, 0.95);
-        #[cfg(not(feature = "print"))]
-        let anisotropy = 0.68;
         FilmFog {
             enabled,
             color,
@@ -993,8 +1213,10 @@ mod film {
                 color[1] * 0.32 + sky.zenith[1] * 0.14,
                 color[2] * 0.32 + sky.zenith[2] * 0.14,
             ],
-            max_dist: 42.0,
-            steps: 14,
+            max_dist: 120.0,
+            steps: 24,
+            noise: 0.45,
+            noise_scale: 0.16,
         }
     }
 }

@@ -78,6 +78,10 @@ pub struct DenoiseConfig {
     pub phi_normal: f32,
     /// Albedo edge-stopping sensitivity (smaller preserves sharper texture edges).
     pub phi_albedo: f32,
+    /// Relative depth edge-stopping sensitivity (smaller preserves sharper silhouettes).
+    pub phi_depth: f32,
+    /// Use the per-pixel variance AOV (when present) to adapt color edge-stopping.
+    pub use_variance: bool,
 }
 
 impl Default for DenoiseConfig {
@@ -88,6 +92,8 @@ impl Default for DenoiseConfig {
             phi_color: 1.5,
             phi_normal: 0.25,
             phi_albedo: 0.18,
+            phi_depth: 0.08,
+            use_variance: true,
         }
     }
 }
@@ -104,10 +110,16 @@ pub struct AovBuffers {
     pub albedo: Vec<[f32; 3]>,
     /// World-space surface normal guide; `[0, 0, 0]` marks sky/background.
     pub normal: Vec<[f32; 3]>,
+    /// Optional linear camera-space hit distance (`width * height`); empty skips
+    /// depth edge-stopping. Large values (e.g. `1e5`) mark sky/background.
+    pub depth: Vec<f32>,
+    /// Optional per-pixel luminance variance (`width * height`); empty uses
+    /// standard fixed-width color edge-stopping.
+    pub variance: Vec<f32>,
 }
 
 impl AovBuffers {
-    /// Allocate zeroed buffers for a `width x height` frame.
+    /// Allocate zeroed beauty/albedo/normal buffers for a `width x height` frame.
     pub fn new(width: u32, height: u32) -> Self {
         let len = width as usize * height as usize;
         Self {
@@ -116,10 +128,12 @@ impl AovBuffers {
             beauty: vec![[0.0; 3]; len],
             albedo: vec![[0.0; 3]; len],
             normal: vec![[0.0; 3]; len],
+            depth: Vec::new(),
+            variance: Vec::new(),
         }
     }
 
-    /// Check that all buffers have length `width * height`.
+    /// Check that all populated buffers have length `width * height`.
     pub fn validate(&self) -> Result<(), String> {
         let expected = self.width as usize * self.height as usize;
         if self.width == 0 || self.height == 0 {
@@ -134,6 +148,18 @@ impl AovBuffers {
                 self.beauty.len(),
                 self.albedo.len(),
                 self.normal.len()
+            ));
+        }
+        if !self.depth.is_empty() && self.depth.len() != expected {
+            return Err(format!(
+                "AOV depth length mismatch: expected {expected}, got {}",
+                self.depth.len()
+            ));
+        }
+        if !self.variance.is_empty() && self.variance.len() != expected {
+            return Err(format!(
+                "AOV variance length mismatch: expected {expected}, got {}",
+                self.variance.len()
             ));
         }
         Ok(())
@@ -192,32 +218,70 @@ fn find_oidn_binary() -> Option<PathBuf> {
     None
 }
 
-/// Pure-Rust edge-stopping A-Trous wavelet denoiser guided by albedo and normal
-/// AOV buffers. Deterministic across thread counts.
+/// Pure-Rust edge-stopping A-Trous wavelet denoiser guided by albedo, normal,
+/// optional linear depth, and optional per-pixel luminance variance AOVs.
+/// Deterministic across thread counts.
 pub fn denoise_atrous(aovs: &AovBuffers, cfg: &DenoiseConfig) -> Vec<[f32; 3]> {
     let w = aovs.width as usize;
     let h = aovs.height as usize;
     let passes = cfg.passes.clamp(1, 8);
+    let len = w * h;
 
     let mut current: Vec<[f32; 3]> = aovs.beauty.iter().copied().map(sanitize_rgb).collect();
-    let mut next = vec![[0.0f32; 3]; current.len()];
+    let mut next = vec![[0.0f32; 3]; len];
 
     // 5-tap B3 cubic wavelet weights: [1/16, 1/4, 3/8, 1/4, 1/16].
     const KERNEL: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
     let inv_phi_n2 = 1.0 / (cfg.phi_normal.max(1e-4) * cfg.phi_normal.max(1e-4));
     let inv_phi_a2 = 1.0 / (cfg.phi_albedo.max(1e-4) * cfg.phi_albedo.max(1e-4));
+    let inv_phi_z2 = 1.0 / (cfg.phi_depth.max(1e-4) * cfg.phi_depth.max(1e-4));
+    let has_depth = aovs.depth.len() == len;
+    let has_var = cfg.use_variance && aovs.variance.len() == len;
 
-    // Estimate local luminance spread per pixel on the raw image so flat bright
-    // patches smooth well without smearing real contrast edges.
+    // Pre-smooth the variance estimate with a 3x3 Gaussian so isolated firefly
+    // samples do not punch holes in the edge-stopping weights.
+    let mut var_cur: Vec<f32> = if has_var {
+        aovs.variance
+            .iter()
+            .map(|&v| if v.is_finite() && v > 0.0 { v } else { 0.0 })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut var_next: Vec<f32> = if has_var { vec![0.0; len] } else { Vec::new() };
+    if has_var {
+        const G3: [f32; 3] = [0.25, 0.5, 0.25];
+        let v_src = &var_cur;
+        var_next.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+            let yi = y as isize;
+            for (x, out_v) in row.iter_mut().enumerate() {
+                let xi = x as isize;
+                let mut s = 0.0f32;
+                for (ky, &wy) in G3.iter().enumerate() {
+                    let sy = (yi + ky as isize - 1).clamp(0, h as isize - 1) as usize;
+                    for (kx, &wx) in G3.iter().enumerate() {
+                        let sx = (xi + kx as isize - 1).clamp(0, w as isize - 1) as usize;
+                        s += v_src[sy * w + sx] * (wx * wy);
+                    }
+                }
+                *out_v = s;
+            }
+        });
+        std::mem::swap(&mut var_cur, &mut var_next);
+    }
+
     let base_phi_c = cfg.phi_color.max(1e-3);
 
     for pass in 0..passes {
         let step = 1isize << pass;
         let phi_c = base_phi_c * 0.5f32.powi(pass as i32);
         let inv_phi_c2 = 1.0 / (phi_c * phi_c);
+        let var_scale = (base_phi_c * 1.15).max(0.1) * 0.72f32.powi(pass as i32);
         let src = &current;
         let albedo = &aovs.albedo;
         let normal = &aovs.normal;
+        let depth = &aovs.depth;
+        let var_ref = &var_cur;
 
         next.par_chunks_mut(w).enumerate().for_each(|(y, row_out)| {
             let yi = y as isize;
@@ -228,11 +292,30 @@ pub fn denoise_atrous(aovs: &AovBuffers, cfg: &DenoiseConfig) -> Vec<[f32; 3]> {
                 let a0 = albedo[idx];
                 let n0 = normal[idx];
                 let sky0 = normal_is_zero(n0);
+                let d0 = if has_depth {
+                    let d = depth[idx];
+                    if d.is_finite() && d > 0.0 {
+                        d
+                    } else {
+                        1e5
+                    }
+                } else {
+                    0.0
+                };
 
                 // Compress HDR range during distance evaluation so highlights
                 // retain edge sharpness without creating NaN/Inf weights.
                 let c0_tm = tonemap_weight(c0);
                 let lum0 = luma(c0_tm);
+                let sigma_l = if has_var {
+                    let v0 = var_ref[idx].max(0.0);
+                    // Compress variance with the same HDR mapping scale as c0_tm.
+                    let hdr_m = c0[0].max(c0[1]).max(c0[2]);
+                    let s = 1.0 / (1.0 + hdr_m);
+                    ((v0.sqrt() * s) * var_scale).max(0.008)
+                } else {
+                    0.0
+                };
 
                 let mut sum = [0.0f32; 3];
                 let mut w_sum = 0.0f32;
@@ -255,8 +338,14 @@ pub fn denoise_atrous(aovs: &AovBuffers, cfg: &DenoiseConfig) -> Vec<[f32; 3]> {
                         let k = wx * wy;
                         let cq_tm = tonemap_weight(cq);
                         let lum_d = lum0 - luma(cq_tm);
-                        let cd = sq_dist3(c0_tm, cq_tm) * 0.5 + lum_d * lum_d * 0.5;
-                        let w_c = (-cd * inv_phi_c2).exp();
+                        let w_c = if has_var {
+                            let w_lum = (-lum_d.abs() / sigma_l).exp();
+                            let w_chr = (-sq_dist3(c0_tm, cq_tm) * 0.5 * inv_phi_c2).exp();
+                            w_lum * w_chr
+                        } else {
+                            let cd = sq_dist3(c0_tm, cq_tm) * 0.5 + lum_d * lum_d * 0.5;
+                            (-cd * inv_phi_c2).exp()
+                        };
 
                         let w_n = if sky0 {
                             1.0
@@ -268,7 +357,20 @@ pub fn denoise_atrous(aovs: &AovBuffers, cfg: &DenoiseConfig) -> Vec<[f32; 3]> {
                         let ad = sq_dist3(a0, aq);
                         let w_a = (-ad * inv_phi_a2).exp();
 
-                        let weight = k * w_c * w_n * w_a;
+                        let w_z = if has_depth && !sky0 {
+                            let dq_raw = depth[q];
+                            let dq = if dq_raw.is_finite() && dq_raw > 0.0 {
+                                dq_raw
+                            } else {
+                                1e5
+                            };
+                            let rel = (d0 - dq).abs() / d0.max(dq).max(0.05);
+                            (-(rel * rel) * inv_phi_z2).exp()
+                        } else {
+                            1.0
+                        };
+
+                        let weight = k * w_c * w_n * w_a * w_z;
                         sum[0] += cq[0] * weight;
                         sum[1] += cq[1] * weight;
                         sum[2] += cq[2] * weight;
@@ -286,6 +388,31 @@ pub fn denoise_atrous(aovs: &AovBuffers, cfg: &DenoiseConfig) -> Vec<[f32; 3]> {
         });
 
         std::mem::swap(&mut current, &mut next);
+
+        // Down-propagate variance proportional to squared kernel contraction.
+        if has_var && pass + 1 < passes {
+            let v_src = &var_cur;
+            var_next.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+                let yi = y as isize;
+                for (x, out_v) in row.iter_mut().enumerate() {
+                    let xi = x as isize;
+                    let mut vs = 0.0f32;
+                    let mut ws = 0.0f32;
+                    for (ky, &wy) in KERNEL.iter().enumerate() {
+                        let sy = (yi + (ky as isize - 2) * step).clamp(0, h as isize - 1) as usize;
+                        for (kx, &wx) in KERNEL.iter().enumerate() {
+                            let sx =
+                                (xi + (kx as isize - 2) * step).clamp(0, w as isize - 1) as usize;
+                            let k = wx * wy;
+                            vs += v_src[sy * w + sx] * k * k;
+                            ws += k;
+                        }
+                    }
+                    *out_v = if ws > 1e-6 { vs / (ws * ws) } else { 0.0 };
+                }
+            });
+            std::mem::swap(&mut var_cur, &mut var_next);
+        }
     }
 
     current
@@ -571,6 +698,36 @@ mod tests {
         assert!(
             mean_r - mean_l > 1.3,
             "edge between left ({mean_l}) and right ({mean_r}) should remain sharp"
+        );
+    }
+
+    #[test]
+    fn atrous_preserves_depth_discontinuity_with_identical_guides() {
+        let (w, h) = (24u32, 24u32);
+        let mut aovs = AovBuffers::new(w, h);
+        aovs.depth = vec![0.0; (w * h) as usize];
+        aovs.variance = vec![0.0; (w * h) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                let near = x < w / 2;
+                aovs.beauty[i] = if near {
+                    [0.2, 0.2, 0.22]
+                } else {
+                    [1.6, 1.6, 1.65]
+                };
+                aovs.albedo[i] = [0.5, 0.5, 0.5];
+                aovs.normal[i] = [0.0, 0.0, 1.0];
+                aovs.depth[i] = if near { 2.0 } else { 12.0 };
+                aovs.variance[i] = 0.001;
+            }
+        }
+        let out = denoise_atrous(&aovs, &DenoiseConfig::default());
+        let near_edge = out[(12 * w + 11) as usize][0];
+        let far_edge = out[(12 * w + 12) as usize][0];
+        assert!(
+            far_edge - near_edge > 1.2,
+            "depth edge blurred: near={near_edge} far={far_edge}"
         );
     }
 

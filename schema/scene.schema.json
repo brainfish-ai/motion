@@ -3389,7 +3389,7 @@
       "description": "Squared-exponential distance fog that starts at the camera's target\ndistance: the subject stays crisp while the background and horizon fade\ninto `color`.",
       "properties": {
         "anisotropy": {
-          "description": "Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,\ndefault 0.65). Print builds.",
+          "description": "Henyey-Greenstein Mie forward-scattering anisotropy (-0.9..0.95,\ndefault 0.65). Film and print builds.",
           "format": "float",
           "maximum": 0.95,
           "minimum": -0.9,
