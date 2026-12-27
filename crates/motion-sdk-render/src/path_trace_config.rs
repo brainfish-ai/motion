@@ -9,6 +9,7 @@ use crate::denoise::DenoiserBackend;
 use crate::gpu::Gpu;
 use crate::image::Image;
 use crate::path_trace_film::{render_cpu, FilmPathTracer, FilmRenderOptions, FilmToneMapping};
+use crate::path_trace_grade::FilmGrade;
 use crate::path_trace_scene::extract_film_scene;
 
 /// Compute device selection for offline path tracing.
@@ -80,6 +81,8 @@ pub struct PathTraceConfig {
     pub clamp: f32,
     /// Deterministic RNG seed.
     pub seed: u32,
+    /// Post-tone-mapping film look grade (bloom, halation, split toning, grain).
+    pub grade: FilmGrade,
 }
 
 impl Default for PathTraceConfig {
@@ -98,6 +101,7 @@ impl Default for PathTraceConfig {
             tone_mapping: FilmToneMapping::Agx,
             clamp: 10.0,
             seed: 1,
+            grade: FilmGrade::default(),
         }
     }
 }
@@ -120,6 +124,7 @@ impl PathTraceConfig {
             clamp: self.clamp.max(0.0),
             seed: self.seed,
             batch_size,
+            grade: self.grade,
         }
     }
 }
@@ -153,7 +158,7 @@ pub fn render_scene_with_gpu(
     let mut eval = Evaluator::new(scene);
     let state = eval.evaluate(t as f64);
 
-    let film_scene = extract_film_scene(
+    let mut film_scene = extract_film_scene(
         &eval,
         &state,
         scene,
@@ -164,6 +169,7 @@ pub fn render_scene_with_gpu(
         cfg.volumetrics,
         cfg.fog_density,
     );
+    film_scene.time = t;
     let opts = cfg.film_options();
 
     let data = match (cfg.device, gpu) {

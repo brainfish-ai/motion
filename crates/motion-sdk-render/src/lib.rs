@@ -113,6 +113,10 @@ pub mod path_trace_config;
 pub mod path_trace_cpu;
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub mod path_trace_film;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod path_trace_grade;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub mod path_trace_noise;
 #[cfg(feature = "path-trace-cpu")]
 pub mod path_trace_scene;
 mod renderer;
@@ -145,6 +149,8 @@ pub use motion_sdk_core as core;
 pub use path_trace_config::{PathTraceConfig, PathTraceDevice};
 #[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
 pub use path_trace_film::FilmToneMapping;
+#[cfg(all(not(target_arch = "wasm32"), feature = "path-trace"))]
+pub use path_trace_grade::FilmGrade;
 pub use renderer::{FrameStats, Output, RenderOptions, Renderer};
 pub use wgpu;
 
