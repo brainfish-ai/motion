@@ -2,6 +2,21 @@
 
 Notable changes to Motion SDK. Versions follow semver; while we are on 0.x, a change to how existing scenes look is a minor release.
 
+## [0.10.0] - 2026-12-28
+
+`@motion-sdk/scene` and `@motion-sdk/core` 0.10.0 on npm (plus `@motion-sdk/shader` 0.10.0 and the private `@motion-sdk/mesh-gen` 0.10.0 in the workspace). A minor release for cinema realism in the Film path tracer: a physical sky, procedural surface detail, volumetric fog and puffs, underwater optics, a film look grade and a sharper denoiser, on both the GPU and CPU paths. Path-traced renders of existing scenes look different; raster renders do not change. The tracer is still native only, in CLI builds with `--features path-trace`: the browser bundles do not include it, there are no new spec fields, and no `size-limit.json` or `size-budget.json` cap was raised.
+
+### Added: cinema realism in the Film path tracer (#283)
+
+- **Physical sky:** analytical Rayleigh and Mie scattering, plus an energy-conserving sun disc with limb darkening and a soft edge. When a sky has no `sun`, the first directional light drives the disc, halo and sun scattering without being counted twice. Sky `clouds` now render too.
+- **Procedural surfaces:** a baked 64^3 periodic 3D noise volume drives world-space microstructure (normal bump, roughness and albedo variation) for rock, sand, wet beach, metal, ceramic, panel, coral, kelp and water. Existing presets, `surface` patterns, `water` and the stone and water finishes map onto the rock, metal, ceramic, panel and water modes. Sand, wet beach, coral and kelp are set from Rust with `FilmSurfaceKind`.
+- **Volumetric fog:** `fog.height`, `fog.height_falloff` and `fog.anisotropy` now apply in every `path-trace` build instead of only with `print`. Fog density is modulated by 3D noise and marched to 120 units in 24 steps (was 42 units in 14).
+- **`FilmPuff` participating media:** ellipsoids of dust, mist or plume with Henyey-Greenstein scattering, noise erosion, optional emission and chord self-shadowing. They work without global fog.
+- **`FilmUnderwater` optics:** RGB Beer-Lambert absorption by depth, refraction through Snell's window with total internal reflection, and projected animated caustics.
+- **`FilmGrade` look:** HDR bloom and red halation before tone mapping, then contrast, lift and gain, split toning, saturation, vignette and deterministic grain. Off by default; `FilmGrade::cinema()` is a preset tuned for AgX.
+- **Denoiser:** the built-in A-Trous filter is also guided by depth and per-pixel variance, for cleaner silhouettes and less blur where the image has already converged. No extra GPU buffers.
+- **Rust API only for now:** `FilmPuff`, `FilmUnderwater` and `FilmGrade` have no scene JSON fields or CLI flags yet. `crates/motion-sdk-render/examples/film_v2_proof.rs` shows the sky, surfaces, puffs, grade and denoiser together.
+
 ## 0.9.0 (2026-12-27)
 
 `@motion-sdk/scene` and `@motion-sdk/core` 0.9.0 on npm (plus `@motion-sdk/shader` 0.9.0 and the private `@motion-sdk/mesh-gen` 0.9.0 in the workspace). A minor release for film-quality stills and frames: a cross-platform GPU path tracer with macro depth of field, refractive glass, weathered metals and volumetric fog, a deterministic CPU fallback, and a denoiser that needs nothing installed. The new renderer is native only, in CLI builds with `--features path-trace`: there are no spec changes, the browser bundles do not include it, and no `size-limit.json` or `size-budget.json` cap was raised.
