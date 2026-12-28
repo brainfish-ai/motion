@@ -7,11 +7,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use glam::Vec3;
 use motion_sdk_render::denoise::{self, AovBuffers, DenoiseConfig};
-use motion_sdk_render::path_trace_film::{
-    FilmPathTracer, FilmRenderOptions, render_aovs_cpu, tone_map_aovs,
-};
+use motion_sdk_render::path_trace_film::{FilmPathTracer, FilmRenderOptions, render_aovs_cpu};
+use motion_sdk_render::path_trace_grade::{FilmGrade, tone_map_and_grade};
 use motion_sdk_render::path_trace_scene::FilmScene;
 use motion_sdk_render::{DenoiserBackend, FilmToneMapping, Gpu, Image, wgpu};
 use serde::Deserialize;
@@ -68,6 +66,13 @@ pub struct Settings {
     /// Total exposure in stops.
     pub exposure: f32,
     pub tone_mapping: ToneMapping,
+    /// Apply the cinema look grade (bloom, halation, split toning, vignette, grain).
+    #[serde(default = "default_grade")]
+    pub grade: bool,
+}
+
+fn default_grade() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -82,6 +87,7 @@ impl Default for Settings {
             fog_density: None,
             exposure: 0.0,
             tone_mapping: ToneMapping::Agx,
+            grade: true,
         }
     }
 }
@@ -133,9 +139,9 @@ pub fn render(
         aperture: settings.aperture.max(0.0),
         focus_distance: settings.focus_distance,
         fog_density: settings.fog_density.filter(|d| *d > 0.0),
+        time: frame.time as f32,
     };
-    let (film, fill) =
-        scene::build(frame.scene, frame.time, width, height, &lens).map_err(Error::Scene)?;
+    let film = scene::build(frame.scene, frame.time, width, height, &lens).map_err(Error::Scene)?;
     let options = FilmRenderOptions {
         samples: settings.samples.clamp(1, MAX_SAMPLES),
         max_bounces: settings.bounces.clamp(1, MAX_BOUNCES),
@@ -174,6 +180,7 @@ pub fn render(
     if let Some(backend) = denoiser {
         let config = DenoiseConfig {
             backend,
+            use_variance: !aovs.variance.is_empty(),
             ..DenoiseConfig::default()
         };
         let (beauty, ran) = denoise::denoise(&aovs, &config).map_err(Error::Denoise)?;
@@ -181,25 +188,20 @@ pub fn render(
         used = format!("{ran:?}").to_lowercase();
     }
 
-    let surfaces = aovs.albedo.iter().zip(&aovs.normal);
-    for (pixel, (albedo, normal)) in aovs.beauty.iter_mut().zip(surfaces) {
-        let normal = Vec3::from(*normal);
-        // A zero normal marks the background.
-        if normal.length_squared() > 0.25 {
-            let lit = Vec3::from(*pixel) + Vec3::from(*albedo) * fill.at(normal.normalize());
-            *pixel = lit.into();
-        }
-    }
-
     let tone = match settings.tone_mapping {
         ToneMapping::Agx => FilmToneMapping::Agx,
         ToneMapping::Aces => FilmToneMapping::Aces,
         ToneMapping::Neutral => FilmToneMapping::Neutral,
     };
+    let grade = if settings.grade {
+        FilmGrade::cinema()
+    } else {
+        FilmGrade::default()
+    };
     let image = Image {
         width,
         height,
-        data: tone_map_aovs(&aovs, settings.exposure, tone),
+        data: tone_map_and_grade(&aovs, settings.exposure, tone, &grade),
     };
     Ok(Rendered {
         png: image.encode_png(),
@@ -284,12 +286,20 @@ fn accumulate(
                 *pixel = pixel.map(|c| c * weight);
             }
         }
+        for pixel in traced.depth.iter_mut() {
+            *pixel *= weight;
+        }
+        for pixel in traced.variance.iter_mut() {
+            *pixel *= weight;
+        }
         match &mut sum {
             None => sum = Some(traced),
             Some(sum) => {
                 add(&mut sum.beauty, &traced.beauty);
                 add(&mut sum.albedo, &traced.albedo);
                 add(&mut sum.normal, &traced.normal);
+                add_scalar(&mut sum.depth, &traced.depth);
+                add_scalar(&mut sum.variance, &traced.variance);
             }
         }
         done += samples;
@@ -306,5 +316,11 @@ fn add(into: &mut [[f32; 3]], from: &[[f32; 3]]) {
         for (a, b) in into.iter_mut().zip(from) {
             *a += b;
         }
+    }
+}
+
+fn add_scalar(into: &mut [f32], from: &[f32]) {
+    for (into, from) in into.iter_mut().zip(from) {
+        *into += *from;
     }
 }

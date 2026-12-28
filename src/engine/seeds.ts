@@ -17,6 +17,9 @@ import storybook from "../../crates/studio-db/seeds/storybook/project.json";
 import storybookLanterns from "../../crates/studio-db/seeds/storybook/storybook.lanterns.ts?raw";
 import storybookPalette from "../../crates/studio-db/seeds/storybook/storybook.palette.ts?raw";
 import storybookScript from "../../crates/studio-db/seeds/storybook/storybook.scene.ts?raw";
+import wayfarer from "../../crates/studio-db/seeds/wayfarer/project.json";
+import wayfarerPalette from "../../crates/studio-db/seeds/wayfarer/wayfarer.palette.ts?raw";
+import wayfarerScript from "../../crates/studio-db/seeds/wayfarer/wayfarer.scene.ts?raw";
 import type { Seed } from "./types";
 
 export const PROJECT_IDS = [
@@ -25,6 +28,7 @@ export const PROJECT_IDS = [
   "rams-speaker-01",
   "pavilion-courtyard",
   "storybook-kingdom",
+  "wayfarer-evolution",
   "empty-studio",
 ] as const;
 
@@ -50,6 +54,10 @@ const SEEDS: Record<ProjectId, { file: unknown; scripts: Record<string, string> 
       "storybook.palette.ts": storybookPalette,
       "storybook.lanterns.ts": storybookLanterns,
     },
+  },
+  "wayfarer-evolution": {
+    file: wayfarer,
+    scripts: { "wayfarer.scene.ts": wayfarerScript, "wayfarer.palette.ts": wayfarerPalette },
   },
   "empty-studio": { file: empty, scripts: { "empty.scene.ts": emptyScript } },
 };

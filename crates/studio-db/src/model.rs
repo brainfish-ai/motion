@@ -157,6 +157,10 @@ fn lathe_segments() -> u32 {
     64
 }
 
+fn field_segments() -> u32 {
+    96
+}
+
 fn cyc_width() -> f64 {
     12.0
 }
@@ -286,6 +290,66 @@ pub enum Geometry {
     },
     /// A 2D vector shape in the XY plane.
     Shape(Box<Shape2d>),
+    /// A sheet over `[width, depth]` raised by waves and noise, such as dunes, a beach or water.
+    Heightfield {
+        #[serde(default = "unit_plane")]
+        size: [f64; 2],
+        /// Grid cells along the longer side.
+        #[serde(default = "field_segments")]
+        segments: u32,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        waves: Vec<Wave>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        noise: Option<FieldNoise>,
+        /// Rise per metre along x and z.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        slope: Option<[f64; 2]>,
+    },
+    /// An outline in the XY plane pushed along Z and centred, such as a gear or a feather.
+    Extrude {
+        points: Vec<[f64; 2]>,
+        #[serde(default = "quarter")]
+        depth: f64,
+        /// Radius that rounds both rims, in metres.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bevel: Option<f64>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        holes: Vec<Vec<[f64; 2]>>,
+    },
+    /// Merged procedural scatter of many instances stored as `[x, y, z, rx, ry, rz, sx, sy, sz, seed]`.
+    Scatter {
+        shape: String,
+        #[serde(default)]
+        items: Vec<[f64; 10]>,
+    },
+}
+
+/// One train of parallel crests across a height field.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Wave {
+    /// Direction of travel in degrees from +x toward +z.
+    pub angle: f64,
+    pub length: f64,
+    pub amplitude: f64,
+    /// 0 is a sine; towards 1 the lee side steepens into a dune crest.
+    #[serde(default)]
+    pub sharpness: f64,
+    /// In wavelengths.
+    #[serde(default)]
+    pub phase: f64,
+}
+
+/// Seeded value noise over a height field.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct FieldNoise {
+    pub amplitude: f64,
+    /// Size of the largest features, in metres.
+    pub scale: f64,
+    #[serde(default)]
+    pub seed: u32,
+    /// How far the noise bends wave crests, in metres.
+    #[serde(default)]
+    pub warp: f64,
 }
 
 impl Geometry {
@@ -301,6 +365,9 @@ impl Geometry {
             Self::Lathe { .. } => "lathe",
             Self::Cyclorama { .. } => "cyclorama",
             Self::Shape(_) => "shape",
+            Self::Heightfield { .. } => "heightfield",
+            Self::Extrude { .. } => "extrude",
+            Self::Scatter { .. } => "scatter",
         }
     }
 }
@@ -615,6 +682,18 @@ pub struct Material {
     /// Renders flat without scene lighting. Ideal for 2D vector, text and SVG graphics.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unlit: Option<bool>,
+    /// Surface detail the engine adds under these values, such as brushing or weathering.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<Finish>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Finish {
+    BrushedMetal,
+    Gold,
+    Ceramic,
+    Rock,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -705,6 +784,38 @@ pub struct Environment {
     /// Built-in studio reflections and fill; `studio` when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reflections: Option<Reflections>,
+    /// A gradient sky in place of the backdrop colour; it also lights the scene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<SkyColors>,
+    /// Distance haze, which the Film renderer scatters light through.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haze: Option<Haze>,
+    /// Weather changes on the timeline, each holding from its frame until the next.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cues: Vec<SkyCue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SkyColors {
+    pub zenith: String,
+    pub horizon: String,
+    pub ground: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Haze {
+    pub color: String,
+    /// Extinction per metre, 0..1.
+    pub density: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct SkyCue {
+    pub frame: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sky: Option<SkyColors>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haze: Option<Haze>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -723,6 +834,9 @@ impl Default for Environment {
             rotation: 0.0,
             cyclorama_color: None,
             reflections: None,
+            sky: None,
+            haze: None,
+            cues: Vec::new(),
         }
     }
 }

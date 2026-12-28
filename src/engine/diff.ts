@@ -2,7 +2,7 @@
 
 import * as fmt from "./format";
 import { TEXTURE_SLOTS } from "./scene";
-import type { DiffLine, Material, Modifier, SceneDocument, SceneObject, TextureSet, Track, Vec3 } from "./types";
+import type { DiffLine, Haze, Material, Modifier, SceneDocument, SceneObject, SkyColors, TextureSet, Track, Vec3 } from "./types";
 
 export interface SceneDiff {
   lines: DiffLine[];
@@ -64,6 +64,7 @@ function materialExtras(changes: Change[], prefix: string, old: Material, next: 
   push(changes, `${prefix}.textures`, textures(old.textures), textures(next.textures));
   const rect = (r: number[] | undefined) => (r ? r.map((v) => fmt.num(v)).join(" ") : null);
   push(changes, `${prefix}.decalRect`, rect(old.decal_rect), rect(next.decal_rect));
+  push(changes, `${prefix}.preset`, old.preset?.replace("_", "") ?? null, next.preset?.replace("_", "") ?? null);
 }
 
 const objectKind = (o: SceneObject) =>
@@ -109,6 +110,9 @@ const sameGeometry = (a: SceneObject["geometry"], b: SceneObject["geometry"]) =>
 
 const keys = (track: Track) => track.keys.map((k) => `${fmt.num(k.frame)}:${fmt.num(k.value)}`).join(" ");
 
+const skyText = (s: SkyColors) => `${s.zenith} ${s.horizon} ${s.ground}`;
+const hazeText = (h: Haze) => `${h.color} ${fmt.num(h.density)}`;
+
 function structural(out: SceneDiff, before: SceneDocument, after: SceneDocument) {
   let changes: Change[] = [];
   for (const material of after.materials) {
@@ -140,6 +144,9 @@ function structural(out: SceneDiff, before: SceneDocument, after: SceneDocument)
   push(changes, "env.rotation", fmt.num(x.rotation), fmt.num(y.rotation));
   push(changes, "env.cyclorama", x.cyclorama_color ?? null, y.cyclorama_color ?? null);
   push(changes, "env.reflections", x.reflections ?? null, y.reflections ?? null);
+  push(changes, "env.gradient", x.sky ? skyText(x.sky) : null, y.sky ? skyText(y.sky) : null);
+  push(changes, "env.haze", x.haze ? hazeText(x.haze) : null, y.haze ? hazeText(y.haze) : null);
+  push(changes, "env.cues", x.cues?.length ? String(x.cues.length) : null, y.cues?.length ? String(y.cues.length) : null);
   push(changes, "camera.active", before.active_camera ?? null, after.active_camera ?? null);
   emit(out, changes);
 

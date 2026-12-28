@@ -30,6 +30,7 @@ export function defaultFilmSettings(doc: SceneDocument): FilmSettings {
     fogDensity: null,
     exposure: 0,
     toneMapping: doc.post.tonemap === "agx" ? "agx" : "neutral",
+    grade: true,
   };
 }
 
@@ -49,6 +50,7 @@ export function filmScene(doc: SceneDocument, frame: number, aspect: number, lib
     outputAspect: aspect,
     quality: "final",
     library: { ...library, materials: new Map() },
+    film: true,
   }) as unknown as {
     nodes: Record<string, { text?: unknown; mesh?: { material?: string } }>;
     materials: Record<string, unknown>;

@@ -31,6 +31,8 @@ export interface FilmSettings {
   /** Stops. */
   exposure: number;
   toneMapping: "agx" | "aces" | "neutral";
+  /** Apply the cinema look grade (bloom, halation, split toning, vignette, grain). */
+  grade?: boolean;
 }
 
 export interface FilmFrameRequest {

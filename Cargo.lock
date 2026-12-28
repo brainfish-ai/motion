@@ -2953,8 +2953,8 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-accel"
-version = "0.9.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.9.0#fed4173192b97415460e0976eb08b7675839eb18"
+version = "0.10.0"
+source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2964,8 +2964,8 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-core"
-version = "0.9.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.9.0#fed4173192b97415460e0976eb08b7675839eb18"
+version = "0.10.0"
+source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "glam",
  "motion-sdk-spec",
@@ -2973,8 +2973,8 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-render"
-version = "0.9.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.9.0#fed4173192b97415460e0976eb08b7675839eb18"
+version = "0.10.0"
+source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -2993,8 +2993,8 @@ dependencies = [
 
 [[package]]
 name = "motion-sdk-spec"
-version = "0.9.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.9.0#fed4173192b97415460e0976eb08b7675839eb18"
+version = "0.10.0"
+source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "schemars 1.2.3",
  "serde",

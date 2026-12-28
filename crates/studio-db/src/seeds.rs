@@ -24,12 +24,13 @@ pub struct Seed {
     pub turns: Vec<serde_json::Value>,
 }
 
-pub const PROJECT_IDS: [&str; 6] = [
+pub const PROJECT_IDS: [&str; 7] = [
     "architectural-desk-lamp",
     "chrono-studio-v2",
     "rams-speaker-01",
     "pavilion-courtyard",
     "storybook-kingdom",
+    "wayfarer-evolution",
     "empty-studio",
 ];
 
@@ -73,6 +74,13 @@ fn raw(id: &str) -> Option<Raw> {
                 file!("storybook", "storybook.scene.ts"),
                 file!("storybook", "storybook.palette.ts"),
                 file!("storybook", "storybook.lanterns.ts"),
+            ],
+        },
+        "wayfarer-evolution" => Raw {
+            json: include_str!("../seeds/wayfarer/project.json"),
+            scripts: &[
+                file!("wayfarer", "wayfarer.scene.ts"),
+                file!("wayfarer", "wayfarer.palette.ts"),
             ],
         },
         "empty-studio" => Raw {

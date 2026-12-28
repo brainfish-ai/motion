@@ -53,7 +53,7 @@ describe("film scene", () => {
     const doc = document();
     doc.post.exposure_ev = 1.5;
     const { scene, exposure } = filmScene(doc, 0, 16 / 9, emptyLibrary());
-    expect(exposure).toBe(1);
+    expect(exposure).toBe(1.5);
     expect(scene).not.toHaveProperty("post");
   });
 
@@ -100,7 +100,7 @@ describe("film frames", () => {
     expect(await source.render(12)).toBe("data:");
     const [request] = render.mock.calls[0];
     expect(request).toMatchObject({ job: "export-a", time: 0.5, width: 64, height: 36 });
-    expect(request.settings.exposure).toBeCloseTo(document().post.exposure_ev - 0.5 + 1);
+    expect(request.settings.exposure).toBeCloseTo(document().post.exposure_ev + 1);
   });
 
   it("rejects the pending frame and cancels the job as soon as it is aborted", async () => {

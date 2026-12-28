@@ -113,5 +113,18 @@
       { "op": "dispatch", "command": { "type": "SetRenderParam", "param": "shading", "value": "path_trace" } },
       { "op": "undo" }
     ]
+  },
+  {
+    "name": "height fields and extruded outlines",
+    "project": "empty-studio",
+    "steps": [
+      { "op": "dispatch", "command": { "type": "AddObject", "id": "dunes", "geometry": { "type": "heightfield", "size": [8, 6], "waves": [{ "angle": 30, "length": 2, "amplitude": 0.4 }], "noise": { "amplitude": 0.1, "scale": 3 }, "slope": [0, 0.02] } } },
+      { "op": "dispatch", "command": { "type": "AddObject", "id": "washer", "geometry": { "type": "extrude", "points": [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], "holes": [[[-0.2, -0.2], [0.2, -0.2], [0, 0.2]]] } } },
+      { "op": "dispatch", "command": { "type": "SetGeometry", "id": "dunes", "geometry": { "type": "heightfield", "size": [8, 6], "segments": 1000 } } },
+      { "op": "dispatch", "command": { "type": "SetGeometry", "id": "dunes", "geometry": { "type": "heightfield", "size": [8, 6], "waves": [{ "angle": 0, "length": 0, "amplitude": 1 }] } } },
+      { "op": "dispatch", "command": { "type": "SetGeometry", "id": "washer", "geometry": { "type": "extrude", "points": [[0, 0], [1, 0]] } } },
+      { "op": "dispatch", "command": { "type": "SetGeometry", "id": "washer", "geometry": { "type": "extrude", "points": [[0, 0], [1, 0], [0, 1]], "depth": 0.1, "bevel": 0.02 } } },
+      { "op": "undo" }
+    ]
   }
 ]

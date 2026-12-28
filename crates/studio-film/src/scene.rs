@@ -13,64 +13,224 @@ use motion_sdk_render::geometry::{self, MeshData};
 use motion_sdk_render::linear;
 use motion_sdk_render::model::Model;
 use motion_sdk_render::path_trace_scene::{
-    FilmLight, FilmMaterial, FilmScene, FilmTriangle, extract_film_scene,
+    FilmLight, FilmMaterial, FilmPuff, FilmScene, FilmSurfaceKind, FilmTriangle, FilmUnderwater,
+    extract_film_scene,
 };
-use motion_sdk_spec::{Color, EnvironmentMap, Geometry, Light, Node, Scene};
+use motion_sdk_spec::{Color, Geometry, Light, Node, Scene};
+use serde::Deserialize;
 
 /// Anything more transparent than this is left out, as the tracer has no alpha blending.
 const OPAQUE_ENOUGH: f32 = 0.5;
-/// The raster renderer's weight on ambient lights and on environment irradiance.
-const AMBIENT_SCALE: f32 = 0.5;
-const ENVIRONMENT_SCALE: f32 = 0.6;
 
 pub struct Lens {
     pub aperture: f32,
     pub focus_distance: Option<f32>,
     pub fog_density: Option<f32>,
+    pub time: f32,
 }
 
-/// The diffuse fill the raster renderer adds from ambient lights and the environment map.
-/// The tracer has neither, so shadows would fall to black without it.
-pub struct Fill {
-    ambient: Vec3,
-    low: Vec3,
-    high: Vec3,
-    edges: (f32, f32),
+#[derive(Debug, Default, Deserialize)]
+struct FilmMaterialExtra {
+    surface_kind: Option<String>,
+    pattern_scale: Option<f32>,
+    bump_strength: Option<f32>,
+    waterline_y: Option<f32>,
+    brushed: Option<f32>,
+    weathering: Option<f32>,
+    absorption: Option<[f32; 3]>,
 }
 
-impl Fill {
-    pub fn at(&self, normal: Vec3) -> Vec3 {
-        let (from, to) = self.edges;
-        let t = ((normal.y - from) / (to - from)).clamp(0.0, 1.0);
-        let t = t * t * (3.0 - 2.0 * t);
-        self.ambient + self.low.lerp(self.high, t) * ENVIRONMENT_SCALE
+#[derive(Debug, Default, Deserialize)]
+struct FilmPuffExtra {
+    center: [f32; 3],
+    radii: [f32; 3],
+    color: [f32; 3],
+    density: f32,
+    #[serde(default = "default_anisotropy")]
+    anisotropy: f32,
+    #[serde(default)]
+    emission: [f32; 3],
+    #[serde(default = "default_noise")]
+    noise: f32,
+    #[serde(default = "default_noise_scale")]
+    noise_scale: f32,
+    #[serde(default = "default_falloff")]
+    falloff: f32,
+}
+
+fn default_anisotropy() -> f32 {
+    0.62
+}
+fn default_noise() -> f32 {
+    0.75
+}
+fn default_noise_scale() -> f32 {
+    1.4
+}
+fn default_falloff() -> f32 {
+    1.8
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct FilmUnderwaterExtra {
+    #[serde(default)]
+    enabled: bool,
+    #[serde(default)]
+    water_y: f32,
+    water_abs: Option<[f32; 3]>,
+    scatter_color: Option<[f32; 3]>,
+    scatter_density: Option<f32>,
+    caustic_strength: Option<f32>,
+    caustic_scale: Option<f32>,
+    ior: Option<f32>,
+}
+
+struct FilmExtras {
+    materials: HashMap<String, FilmMaterialExtra>,
+    puffs: Vec<FilmPuffExtra>,
+    underwater: Option<FilmUnderwaterExtra>,
+}
+
+fn parse_surface_kind(name: &str) -> Option<FilmSurfaceKind> {
+    match name {
+        "standard" => Some(FilmSurfaceKind::Standard),
+        "rock" | "gravel" | "stucco" => Some(FilmSurfaceKind::Rock),
+        "sand" => Some(FilmSurfaceKind::Sand),
+        "wet_beach" => Some(FilmSurfaceKind::WetBeach),
+        "metal" | "brushed_metal" | "gold" | "chrome" => Some(FilmSurfaceKind::Metal),
+        "ceramic" => Some(FilmSurfaceKind::Ceramic),
+        "panel" | "weathered_paint" => Some(FilmSurfaceKind::Panel),
+        "coral" => Some(FilmSurfaceKind::Coral),
+        "kelp" => Some(FilmSurfaceKind::Kelp),
+        "water" => Some(FilmSurfaceKind::Water),
+        _ => None,
+    }
+}
+
+fn strip_film_extras(json: &str) -> Result<(String, FilmExtras), String> {
+    let mut root: serde_json::Value =
+        serde_json::from_str(json).map_err(|error| error.to_string())?;
+    let mut materials = HashMap::new();
+    let mut puffs = Vec::new();
+    let mut underwater = None;
+
+    if let Some(mats) = root.get_mut("materials").and_then(|v| v.as_object_mut()) {
+        for (name, mat) in mats.iter_mut() {
+            let Some(obj) = mat.as_object_mut() else {
+                continue;
+            };
+            let mut extra = FilmMaterialExtra::default();
+            let mut found = false;
+            if let Some(film_val) = obj.remove("film") {
+                if let Ok(parsed) = serde_json::from_value::<FilmMaterialExtra>(film_val) {
+                    extra = parsed;
+                    found = true;
+                }
+            }
+            if let Some(preset_str) = obj
+                .get("preset")
+                .and_then(|v| v.as_str())
+                .map(str::to_string)
+            {
+                if extra.surface_kind.is_none() && parse_surface_kind(&preset_str).is_some() {
+                    extra.surface_kind = Some(preset_str.clone());
+                    found = true;
+                }
+                // Remove presets not yet present in motion-sdk-spec so Scene::from_json succeeds.
+                if !matches!(
+                    preset_str.as_str(),
+                    "matte_clay"
+                        | "glossy_plastic"
+                        | "chrome"
+                        | "brushed_metal"
+                        | "gold"
+                        | "glass"
+                        | "frosted_glass"
+                        | "ceramic"
+                        | "velvet"
+                        | "neon"
+                        | "weathered_paint"
+                        | "rock"
+                        | "gravel"
+                        | "stucco"
+                ) {
+                    obj.remove("preset");
+                }
+            }
+            if found {
+                materials.insert(name.clone(), extra);
+            }
+        }
     }
 
-    fn of(scene: &Scene) -> Self {
-        let ambient = scene
-            .lighting
-            .all_lights()
-            .into_iter()
-            .filter_map(|light| match light {
-                Light::Ambient { color, intensity } => Some(rgb(color) * intensity),
-                _ => None,
-            })
-            .sum::<Vec3>()
-            * AMBIENT_SCALE;
-        // The diffuse gradients of the raster renderer's environment maps.
-        let (low, high, edges) = match scene.environment.reflections {
-            EnvironmentMap::Studio => ([0.10, 0.10, 0.11], [0.55, 0.57, 0.62], (-0.4, 0.8)),
-            EnvironmentMap::Sunset => ([0.08, 0.05, 0.06], [0.50, 0.25, 0.30], (-0.15, 0.7)),
-            EnvironmentMap::City => ([0.12, 0.12, 0.14], [0.45, 0.52, 0.62], (-0.2, 0.6)),
-            EnvironmentMap::Night => ([0.01, 0.01, 0.02], [0.03, 0.035, 0.08], (-0.3, 0.8)),
-            EnvironmentMap::None | EnvironmentMap::Sky => ([0.0; 3], [0.0; 3], (0.0, 1.0)),
-        };
-        Self {
-            ambient,
-            low: low.into(),
-            high: high.into(),
-            edges,
+    if let Some(env) = root.get_mut("environment").and_then(|v| v.as_object_mut()) {
+        if let Some(puffs_val) = env.remove("puffs") {
+            puffs = serde_json::from_value::<Vec<FilmPuffExtra>>(puffs_val)
+                .map_err(|error| format!("invalid environment.puffs: {error}"))?;
         }
+        if let Some(uw_val) = env.remove("underwater") {
+            underwater = Some(
+                serde_json::from_value::<FilmUnderwaterExtra>(uw_val)
+                    .map_err(|error| format!("invalid environment.underwater: {error}"))?,
+            );
+        }
+    }
+
+    let cleaned = serde_json::to_string(&root).map_err(|error| error.to_string())?;
+    Ok((
+        cleaned,
+        FilmExtras {
+            materials,
+            puffs,
+            underwater,
+        },
+    ))
+}
+
+fn apply_material_extra(mat: &mut FilmMaterial, extra: &FilmMaterialExtra) {
+    if let Some(kind_name) = extra.surface_kind.as_deref() {
+        if let Some(kind) = parse_surface_kind(kind_name) {
+            mat.surface_kind = kind;
+            // Sensible defaults when a caller assigns a surface kind without explicit bump/scale.
+            if mat.bump_strength == 0.0 {
+                mat.bump_strength = match kind {
+                    FilmSurfaceKind::Rock => 0.78,
+                    FilmSurfaceKind::Sand => 0.42,
+                    FilmSurfaceKind::WetBeach => 0.36,
+                    FilmSurfaceKind::Metal => 0.28,
+                    FilmSurfaceKind::Ceramic => 0.18,
+                    FilmSurfaceKind::Panel => 0.32,
+                    FilmSurfaceKind::Coral => 0.65,
+                    FilmSurfaceKind::Kelp => 0.28,
+                    FilmSurfaceKind::Water => 0.22,
+                    FilmSurfaceKind::Standard => 0.0,
+                };
+            }
+            if kind == FilmSurfaceKind::Metal && mat.brushed == 0.0 {
+                mat.brushed = 0.65;
+            }
+            if kind == FilmSurfaceKind::WetBeach || kind == FilmSurfaceKind::Rock {
+                mat.weathering = mat.weathering.max(0.5);
+            }
+        }
+    }
+    if let Some(s) = extra.pattern_scale {
+        mat.pattern_scale = s.max(0.05);
+    }
+    if let Some(b) = extra.bump_strength {
+        mat.bump_strength = b.clamp(0.0, 4.0);
+    }
+    if let Some(wy) = extra.waterline_y {
+        mat.waterline_y = wy;
+    }
+    if let Some(br) = extra.brushed {
+        mat.brushed = br.clamp(0.0, 1.0);
+    }
+    if let Some(w) = extra.weathering {
+        mat.weathering = w.clamp(0.0, 1.0);
+    }
+    if let Some(abs) = extra.absorption {
+        mat.absorption = abs;
     }
 }
 
@@ -85,8 +245,9 @@ pub fn build(
     width: u32,
     height: u32,
     lens: &Lens,
-) -> Result<(FilmScene, Fill), String> {
-    let scene = Scene::from_json(json)
+) -> Result<FilmScene, String> {
+    let (cleaned, extras) = strip_film_extras(json)?;
+    let scene = Scene::from_json(&cleaned)
         .map_err(|error| error.to_string())?
         .expanded()
         .into_owned();
@@ -109,8 +270,50 @@ pub fn build(
         true,
         lens.fog_density,
     );
+    film.time = lens.time;
 
     let names: Vec<&String> = scene.materials.keys().collect();
+    for (idx, name) in names.iter().enumerate() {
+        if let (Some(mat), Some(extra)) = (film.materials.get_mut(idx), extras.materials.get(*name))
+        {
+            apply_material_extra(mat, extra);
+        }
+    }
+
+    film.puffs = extras
+        .puffs
+        .into_iter()
+        .map(|p| FilmPuff {
+            center: p.center,
+            radii: p.radii,
+            color: p.color,
+            density: p.density.max(0.0),
+            anisotropy: p.anisotropy.clamp(-0.9, 0.95),
+            emission: p.emission,
+            noise: p.noise.clamp(0.0, 2.0),
+            noise_scale: p.noise_scale.max(0.05),
+            falloff: p.falloff.max(0.25),
+        })
+        .collect();
+
+    if let Some(uw) = extras.underwater {
+        let def = FilmUnderwater::default();
+        film.underwater = FilmUnderwater {
+            enabled: uw.enabled,
+            water_y: uw.water_y,
+            water_abs: uw.water_abs.unwrap_or(def.water_abs),
+            scatter_color: uw.scatter_color.unwrap_or(def.scatter_color),
+            scatter_density: uw.scatter_density.unwrap_or(def.scatter_density).max(0.0),
+            caustic_strength: uw.caustic_strength.unwrap_or(def.caustic_strength).max(0.0),
+            caustic_scale: uw.caustic_scale.unwrap_or(def.caustic_scale).max(0.05),
+            ior: uw.ior.unwrap_or(def.ior).clamp(1.0, 2.0),
+        };
+    }
+
+    if film.fog.density > 0.0 {
+        film.fog.enabled = true;
+    }
+
     let mut models = HashMap::new();
     let mut variants = HashMap::new();
     for (index, id) in eval.graph().ids.iter().enumerate() {
@@ -171,7 +374,7 @@ pub fn build(
     }
 
     match_raster_light(&mut film.lights, &scene);
-    Ok((film, Fill::of(&scene)))
+    Ok(film)
 }
 
 fn color_key(node: &Node) -> Option<[u32; 3]> {
@@ -260,9 +463,10 @@ mod tests {
         aperture: 0.0,
         focus_distance: None,
         fog_density: None,
+        time: 0.0,
     };
 
-    fn fixture(edit: impl FnOnce(&mut serde_json::Value)) -> (FilmScene, Fill) {
+    fn fixture(edit: impl FnOnce(&mut serde_json::Value)) -> FilmScene {
         let mut json = serde_json::from_str(FIXTURE).unwrap();
         edit(&mut json);
         build(&json.to_string(), 0.0, 64, 36, &SHARP).unwrap()
@@ -274,23 +478,23 @@ mod tests {
 
     #[test]
     fn lathed_and_backdrop_models_become_triangles() {
-        let (all, _) = fixture(|_| {});
-        let (without_bottle, _) = fixture(|json| remove_node(json, "bottle"));
-        let (without_backdrop, _) = fixture(|json| remove_node(json, "cyclorama_floor"));
+        let all = fixture(|_| {});
+        let without_bottle = fixture(|json| remove_node(json, "bottle"));
+        let without_backdrop = fixture(|json| remove_node(json, "cyclorama_floor"));
         assert!(without_bottle.triangles.len() < all.triangles.len());
         assert!(without_backdrop.triangles.len() < all.triangles.len());
     }
 
     #[test]
     fn see_through_objects_are_left_out() {
-        let (all, _) = fixture(|_| {});
-        let (without_bubble, _) = fixture(|json| remove_node(json, "bubble"));
+        let all = fixture(|_| {});
+        let without_bubble = fixture(|json| remove_node(json, "bubble"));
         assert_eq!(all.triangles.len(), without_bubble.triangles.len());
     }
 
     #[test]
     fn node_colour_and_unlit_materials_are_honoured() {
-        let (film, _) = fixture(|json| {
+        let film = fixture(|json| {
             json["nodes"]["bottle"]["color"] = "#ff0000".into();
             json["materials"]["m_cyclorama__open"]["unlit"] = true.into();
         });
@@ -308,7 +512,7 @@ mod tests {
 
     #[test]
     fn a_sun_keeps_the_raster_intensity() {
-        let (film, _) = fixture(|json| {
+        let film = fixture(|json| {
             json["lighting"]["lights"] = serde_json::json!({
                 "sun": { "directional": { "color": "#ffffff", "intensity": 2.0, "direction": [0, -1, 0] } }
             });
@@ -322,11 +526,37 @@ mod tests {
     }
 
     #[test]
-    fn ambient_and_environment_fill_the_shadows() {
-        let (_, fill) = fixture(|_| {});
-        let up = fill.at(Vec3::Y);
-        assert!(up.x > fill.at(-Vec3::Y).x);
-        assert!(fill.at(-Vec3::Y).x > 0.0);
+    fn film_extras_configure_surface_kind_puffs_and_underwater() {
+        let film = fixture(|json| {
+            json["materials"]["m_brass"]["film"] = serde_json::json!({
+                "surface_kind": "wet_beach",
+                "pattern_scale": 1.8,
+                "bump_strength": 0.4,
+                "waterline_y": -0.14
+            });
+            json["environment"]["puffs"] = serde_json::json!([
+                {
+                    "center": [0.0, 1.0, 0.0],
+                    "radii": [0.5, 0.8, 0.5],
+                    "color": [0.9, 0.7, 0.5],
+                    "density": 0.8,
+                    "emission": [1.5, 0.8, 0.2]
+                }
+            ]);
+            json["environment"]["underwater"] = serde_json::json!({
+                "enabled": true,
+                "water_y": 2.8,
+                "water_abs": [0.42, 0.11, 0.05]
+            });
+        });
+        assert!(film.materials.iter().any(|m| {
+            m.surface_kind == FilmSurfaceKind::WetBeach
+                && (m.pattern_scale - 1.8).abs() < 1e-4
+                && (m.waterline_y - (-0.14)).abs() < 1e-4
+        }));
+        assert_eq!(film.puffs.len(), 1);
+        assert!(film.underwater.enabled);
+        assert!((film.underwater.water_y - 2.8).abs() < 1e-4);
     }
 
     #[test]

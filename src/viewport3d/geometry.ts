@@ -1,8 +1,10 @@
 // Meshes the engine's primitives don't cover: UV-mapped surfaces of revolution (bottles,
-// cans, glasses), floors and the studio cyclorama.
+// cans, glasses), floors, the studio cyclorama, height fields and extruded outlines.
 
-import { box, deform, modelGeometry, subdivide, toMesh, type Mesh } from "@motion-sdk/scene/model";
+import { box, deform, extrude, modelGeometry, subdivide, toMesh, type Mesh } from "@motion-sdk/scene/model";
 import type { Geometry, Vec3 } from "../engine/types";
+import { fieldCells, fieldMesh, fieldRange } from "./heightfield";
+import { scatterMesh, scatterRange, scatterTriangles } from "./scatter";
 
 /** Edges sharper than this stay hard. */
 const CREASE_COS = Math.cos((40 * Math.PI) / 180);
@@ -207,6 +209,8 @@ export interface Built {
 }
 
 const cache = new Map<string, Built>();
+/** Above a document's 500 objects: any smaller and a full scene rebuilds its meshes on every compile. */
+const CACHE_LIMIT = 600;
 
 function build(shape: Geometry): Built {
   const model = (mesh: Mesh, name: string, open = false): Built => ({
@@ -244,17 +248,24 @@ function build(shape: Geometry): Built {
       const { type: _, ...rest } = shape;
       return { geometry: { shape: rest }, open: true };
     }
+    case "heightfield":
+      return model(fieldMesh(shape), "heightfield", true);
+    case "extrude": {
+      const outline = { outer: shape.points, holes: shape.holes ?? [] };
+      const solid = extrude(outline, shape.depth, { bevel: shape.bevel ?? 0, bevelSegments: 2, center: true });
+      return model(toMesh(solid, { crease: 40, uv: "box" }), "extrude");
+    }
+    case "scatter":
+      return model(scatterMesh(shape.shape, shape.items), `scatter_${shape.shape}`, shape.shape === "kelp");
   }
 }
 
 export function engineGeometry(shape: Geometry): Built {
   const key = JSON.stringify(shape);
-  let found = cache.get(key);
-  if (!found) {
-    found = build(shape);
-    cache.set(key, found);
-    if (cache.size > 200) cache.delete(cache.keys().next().value!);
-  }
+  const found = cache.get(key) ?? build(shape);
+  cache.delete(key);
+  cache.set(key, found);
+  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   return found;
 }
 
@@ -307,6 +318,23 @@ export function extent(shape: Geometry): [[number, number, number], [number, num
       }
       return sym(0.5, 0.5, 0.02);
     }
+    case "heightfield": {
+      const [low, high] = fieldRange(shape);
+      return [
+        [-shape.size[0] / 2, low, -shape.size[1] / 2],
+        [shape.size[0] / 2, high, shape.size[1] / 2],
+      ];
+    }
+    case "extrude": {
+      const xs = shape.points.map((p) => p[0]);
+      const ys = shape.points.map((p) => p[1]);
+      return [
+        [Math.min(...xs), Math.min(...ys), -shape.depth / 2],
+        [Math.max(...xs), Math.max(...ys), shape.depth / 2],
+      ];
+    }
+    case "scatter":
+      return scatterRange(shape.items);
   }
 }
 
@@ -332,5 +360,13 @@ export function triangles(shape: Geometry): number {
       return 52 * CYCLORAMA_COLUMNS * 2;
     case "shape":
       return shape.rect ? 2 : shape.circle != null || shape.ellipse ? 64 : 32;
+    case "heightfield": {
+      const [nx, nz] = fieldCells(shape);
+      return nx * nz * 2;
+    }
+    case "extrude":
+      return (shape.points.length + (shape.holes ?? []).flat().length) * (shape.bevel ? 12 : 4);
+    case "scatter":
+      return scatterTriangles(shape.shape, shape.items.length);
   }
 }

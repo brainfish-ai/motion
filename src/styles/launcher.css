@@ -190,7 +190,7 @@
 
 .scope-launcher .proj-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 16px;
 }
 
@@ -298,9 +298,8 @@
 .scope-launcher .proj-body { flex-direction: column; }
 .scope-launcher .recent-actions button:hover { color: var(--ink-1); }
 
-/* Narrow cards give the branch its own line so that the line count is never cut off. */
-@media (max-width: 1150px) {
-  .scope-launcher .proj-meta { flex-wrap: wrap; row-gap: 2px; }
-  .scope-launcher .proj-branch { width: 100%; }
-  .scope-launcher .proj-branch + span { display: none; }
-}
+/* Six cards to a row are narrow: the branch takes its own line so that the line count is never cut off. */
+.scope-launcher .proj-meta { flex-wrap: wrap; row-gap: 2px; }
+.scope-launcher .proj-branch { display: block; width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.scope-launcher .proj-branch svg { margin-right: 4px; vertical-align: -0.15em; }
+.scope-launcher .proj-branch + span { display: none; }

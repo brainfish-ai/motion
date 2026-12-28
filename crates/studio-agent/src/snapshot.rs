@@ -143,8 +143,17 @@ fn half_size(object: &SceneObject) -> Option<[f64; 3]> {
             let height = points.iter().map(|p| p[1].abs()).fold(0.0, f64::max);
             [radius, height, radius]
         }
-        // The backdrop would swallow the bounds of everything on it.
-        Some(Geometry::Cyclorama { .. }) => return None,
+        // The backdrop or the ground would swallow the bounds of everything on it.
+        Some(
+            Geometry::Cyclorama { .. } | Geometry::Heightfield { .. } | Geometry::Scatter { .. },
+        ) => {
+            return None;
+        }
+        Some(Geometry::Extrude { points, depth, .. }) => {
+            let x = points.iter().map(|p| p[0].abs()).fold(0.0, f64::max);
+            let y = points.iter().map(|p| p[1].abs()).fold(0.0, f64::max);
+            [x, y, depth / 2.0]
+        }
         Some(Geometry::Shape(shape)) => {
             if let Some([w, h]) = shape.rect {
                 [w / 2.0, h / 2.0, 0.05]

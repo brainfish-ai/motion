@@ -4,6 +4,7 @@ import { checkTransform, CommandError, editable, range, unit, type Applied } fro
 import * as fmt from "./format";
 import type {
   ClipRect,
+  FieldNoise,
   Geometry,
   GeometryInput,
   Keyframe,
@@ -14,6 +15,8 @@ import type {
   SceneCommand,
   SceneDocument,
   SceneObject,
+  ScatterItem,
+  ScatterShape,
   Shape2d,
   Shot,
   ShotCamera,
@@ -24,6 +27,7 @@ import type {
   Track,
   Vec2,
   Vec3,
+  Wave,
 } from "./types";
 
 const MAX_OBJECTS = 500;
@@ -32,6 +36,10 @@ const MAX_TRACKS = 200;
 const MAX_KEYS = 500;
 export const MAX_FRAMES = 3600;
 const MAX_LATHE_POINTS = 128;
+const MAX_FIELD_SEGMENTS = 320;
+const MAX_WAVES = 8;
+const MAX_OUTLINE_POINTS = 256;
+const MAX_HOLES = 16;
 const MAX_EXTENT = 100;
 const ROOT_ID = "scene_root";
 export const TEXTURE_SLOTS: TextureSlot[] = ["albedo", "normal", "roughness", "metallic", "decal"];
@@ -665,6 +673,29 @@ export function normalizeGeometry(input: GeometryInput): Geometry {
         height: n("height", 6),
         radius: n("radius", 1.6),
       };
+    case "heightfield": {
+      const shape: Geometry = {
+        type: "heightfield",
+        size: (g.size as [number, number] | undefined) ?? [1, 1],
+        segments: n("segments", 96),
+      };
+      if (g.waves) shape.waves = (g.waves as Wave[]).map((w) => ({ sharpness: 0, phase: 0, ...w }));
+      if (g.noise) shape.noise = { seed: 0, warp: 0, ...(g.noise as FieldNoise) };
+      if (g.slope) shape.slope = g.slope as [number, number];
+      return shape;
+    }
+    case "extrude": {
+      const shape: Geometry = { type: "extrude", points: (g.points as [number, number][]) ?? [], depth: n("depth", 0.25) };
+      if (g.bevel != null) shape.bevel = g.bevel as number;
+      if ((g.holes as unknown[] | undefined)?.length) shape.holes = g.holes as [number, number][][];
+      return shape;
+    }
+    case "scatter":
+      return {
+        type: "scatter",
+        shape: (g.shape as ScatterShape) ?? "pebble",
+        items: (g.items as ScatterItem[]) ?? [],
+      };
     case "shape": {
       const out: Shape2d = { type: "shape" };
       for (const key of [
@@ -743,6 +774,41 @@ function checkGeometry(g: Geometry) {
       return;
     case "shape":
       checkShape(g);
+      return;
+    case "heightfield":
+      g.size.forEach((v) => size("heightfield size", v));
+      range("segments", g.segments, 2, MAX_FIELD_SEGMENTS);
+      if ((g.waves?.length ?? 0) > MAX_WAVES) throw invalid(`a height field takes at most ${MAX_WAVES} waves`);
+      for (const wave of g.waves ?? []) {
+        range("wave angle", wave.angle, -360, 360);
+        range("wave length", wave.length, 0.01, MAX_EXTENT);
+        range("wave amplitude", wave.amplitude, 0, MAX_EXTENT);
+        range("wave sharpness", wave.sharpness ?? 0, 0, 1);
+        range("wave phase", wave.phase ?? 0, -1, 1);
+      }
+      if (g.noise) {
+        range("noise amplitude", g.noise.amplitude, 0, MAX_EXTENT);
+        range("noise scale", g.noise.scale, 0.01, MAX_EXTENT);
+        range("noise warp", g.noise.warp ?? 0, 0, MAX_EXTENT);
+      }
+      g.slope?.forEach((v) => range("slope", v, -10, 10));
+      return;
+    case "extrude":
+      size("depth", g.depth);
+      if (g.bevel !== undefined) range("bevel", g.bevel, 0, MAX_EXTENT);
+      if ((g.holes?.length ?? 0) > MAX_HOLES) throw invalid(`an outline takes at most ${MAX_HOLES} holes`);
+      for (const outline of [g.points, ...(g.holes ?? [])]) {
+        if (outline.length < 3 || outline.length > MAX_OUTLINE_POINTS) {
+          throw invalid(`an outline needs 3 to ${MAX_OUTLINE_POINTS} points`);
+        }
+        outline.flat().forEach((c) => range("outline point", c, -MAX_EXTENT, MAX_EXTENT));
+      }
+      return;
+    case "scatter":
+      if (!["pebble", "rock", "strata", "coral", "kelp", "fish", "fastener"].includes(g.shape)) {
+        throw invalid(`unknown scatter shape '${g.shape}'`);
+      }
+      if (!g.items.length || g.items.length > 8000) throw invalid("scatter needs 1 to 8000 items");
   }
 }
 

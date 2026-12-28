@@ -28,32 +28,41 @@ interface Loop {
 
 type SceneRecord = Record<string, unknown>;
 
+/** Equality as JSON would see it. Shared values, such as cached mesh data, are not walked. */
+function same(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [left, right] = [a as SceneRecord, b as SceneRecord];
+  const keys = (o: SceneRecord) => Object.keys(o).filter((key) => o[key] !== undefined);
+  const own = keys(left);
+  return own.length === keys(right).length && own.every((key) => same(left[key], right[key]));
+}
+
 const SECTIONS = ["materials", "nodes"] as const;
 
 /** RFC 6902 operations that turn `before` into `after`. Textures are named by content. */
 export function diffScene(before: SceneRecord, after: SceneRecord): PatchOp[] {
   const ops: PatchOp[] = [];
   const escape = (key: string) => key.replace(/~/g, "~0").replace(/\//g, "~1");
-  const compare = (path: string, a: Record<string, unknown>, b: Record<string, unknown>, same: (x: unknown, y: unknown) => boolean) => {
+  const compare = (path: string, a: Record<string, unknown>, b: Record<string, unknown>, equal: (x: unknown, y: unknown) => boolean) => {
     for (const key of Object.keys(a)) if (!(key in b)) ops.push({ op: "remove", path: `${path}/${escape(key)}` });
     for (const [key, value] of Object.entries(b)) {
       if (!(key in a)) ops.push({ op: "add", path: `${path}/${escape(key)}`, value } as PatchOp);
-      else if (!same(a[key], value)) ops.push({ op: "replace", path: `${path}/${escape(key)}`, value } as PatchOp);
+      else if (!equal(a[key], value)) ops.push({ op: "replace", path: `${path}/${escape(key)}`, value } as PatchOp);
     }
   };
-  const json = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
   compare("/textures", (before.textures ?? {}) as SceneRecord, (after.textures ?? {}) as SceneRecord, () => true);
   for (const section of SECTIONS) {
-    compare(`/${section}`, (before[section] ?? {}) as SceneRecord, (after[section] ?? {}) as SceneRecord, json);
+    compare(`/${section}`, (before[section] ?? {}) as SceneRecord, (after[section] ?? {}) as SceneRecord, same);
   }
   for (const key of ["camera", "environment", "lighting", "post", "timeline"] as const) {
-    if (!json(before[key], after[key])) {
+    if (!same(before[key], after[key])) {
       if (after[key] === undefined) ops.push({ op: "remove", path: `/${key}` });
       else if (before[key] === undefined) ops.push({ op: "add", path: `/${key}`, value: after[key] } as PatchOp);
       else ops.push({ op: "replace", path: `/${key}`, value: after[key] } as PatchOp);
     }
   }
-  if (!json(before.shots, after.shots)) {
+  if (!same(before.shots, after.shots)) {
     if (after.shots === undefined) ops.push({ op: "remove", path: "/shots" });
     else if (before.shots === undefined) ops.push({ op: "add", path: "/shots", value: after.shots } as PatchOp);
     else ops.push({ op: "replace", path: "/shots", value: after.shots } as PatchOp);

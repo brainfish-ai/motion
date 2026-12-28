@@ -88,23 +88,29 @@ const say = async (field, prompt) => {
 
 async function launcher() {
   await open(page);
-  check("launcher lists five recent projects", (await page.locator(".proj-card").count()) === 5);
+  check("launcher lists six recent projects", (await page.locator(".proj-card").count()) === 6);
+  const clipped = await page.locator(".proj-meta").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length);
+  check("1440×900 shows every launcher line count", clipped === 0, String(clipped));
   for (const [name, slug] of [
     ["Titanium Chronograph", "chrono-studio-v2"],
     ["Acoustic Speaker", "rams-speaker-01"],
     ["Concrete Pavilion", "pavilion-courtyard"],
     ["The Lantern Court", "storybook-kingdom"],
+    ["Wayfarer: A Mechanical Evolution", "wayfarer-evolution"],
   ]) {
+    // Large scenes hold the main thread well past the default timeout on their first draws under software GL.
+    const heavy = slug === "storybook-kingdom" || slug === "wayfarer-evolution";
+    page.setDefaultTimeout(heavy ? 60000 : 5000);
     await click(button(`Open ${name}`));
     check(`opens ${name}`, (await text(".project-crumb .proj")) === slug);
-    if (slug === "storybook-kingdom") {
-      // Its first draw holds the main thread for several seconds under software GL.
+    if (heavy) {
       const drawn = page.locator('[data-viewport="live"][data-settled="true"]');
       const settled = await drawn.waitFor({ timeout: 90000 }).then(() => true, () => false);
       check(`${name} draws in the live viewport`, settled);
     }
     await click(button("All projects"));
   }
+  page.setDefaultTimeout(5000);
   await click(button("Open Desk Lamp"));
   check("opens Desk Lamp", (await text(".project-crumb .proj")) === "architectural-desk-lamp");
 }

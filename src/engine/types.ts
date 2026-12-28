@@ -166,6 +166,28 @@ export interface Shot {
   motion_blur?: MotionBlur;
 }
 
+/** One train of parallel crests across a height field. */
+export interface Wave {
+  /** Direction of travel in degrees from +x toward +z. */
+  angle: number;
+  length: number;
+  amplitude: number;
+  /** 0 is a sine; towards 1 the lee side steepens into a dune crest. */
+  sharpness?: number;
+  /** In wavelengths. */
+  phase?: number;
+}
+
+/** Seeded value noise over a height field. */
+export interface FieldNoise {
+  amplitude: number;
+  /** Size of the largest features, in metres. */
+  scale: number;
+  seed?: number;
+  /** How far the noise bends wave crests, in metres. */
+  warp?: number;
+}
+
 /** Mirrors `studio_db::Geometry`. Sizes are metres. */
 export type Geometry =
   /** `bevel` rounds the edges (metres); `irregularity` 0..1 makes a faceted block shaped by `seed`. */
@@ -178,7 +200,14 @@ export type Geometry =
   | { type: "capsule"; radius: number; length: number }
   | { type: "lathe"; points: [number, number][]; segments: number }
   | { type: "cyclorama"; width: number; depth: number; height: number; radius: number }
+  | { type: "heightfield"; size: [number, number]; segments: number; waves?: Wave[]; noise?: FieldNoise; slope?: [number, number] }
+  | { type: "extrude"; points: [number, number][]; depth: number; bevel?: number; holes?: [number, number][][] }
+  | { type: "scatter"; shape: ScatterShape; items: ScatterItem[] }
   | Shape2d;
+
+export type ScatterShape = "pebble" | "rock" | "strata" | "coral" | "kelp" | "fish" | "fastener";
+/** `[x, y, z, rx, ry, rz, sx, sy, sz, seed]` with rotations in degrees. */
+export type ScatterItem = [number, number, number, number, number, number, number, number, number, number];
 
 export type TextureSlot = "albedo" | "normal" | "roughness" | "metallic" | "decal";
 export type TextureSet = Partial<Record<TextureSlot, string>>;
@@ -210,6 +239,70 @@ export interface Environment {
   cyclorama_color?: string;
   /** Built-in studio reflections and fill. `none` leaves only the scene's own lights. */
   reflections?: "studio" | "none";
+  /** A gradient sky in place of the backdrop colour; it also lights the scene. */
+  sky?: SkyColors;
+  /** Distance haze, which the Film renderer scatters light through. */
+  haze?: Haze;
+  /** Volumetric dust/plume puffs rendered by the Film path tracer. */
+  puffs?: FilmPuff[];
+  /** Underwater optics for the Film path tracer. */
+  underwater?: FilmUnderwater;
+  /** Weather changes on the timeline, each holding from its frame until the next. */
+  cues?: SkyCue[];
+}
+
+export interface SkySun {
+  azimuth: number;
+  elevation: number;
+  color: string;
+  size: number;
+  glow: number;
+  intensity: number;
+}
+
+export interface SkyColors {
+  zenith: string;
+  horizon: string;
+  ground: string;
+  sun?: SkySun | null;
+  haze?: number;
+}
+
+export interface FilmPuff {
+  center: Vec3;
+  radii: Vec3;
+  color: string | Vec3;
+  density: number;
+  anisotropy?: number;
+  emission?: Vec3;
+  noise?: number;
+  noise_scale?: number;
+  falloff?: number;
+}
+
+export interface FilmUnderwater {
+  enabled: boolean;
+  water_y: number;
+  water_abs?: Vec3;
+  scatter_color?: Vec3;
+  scatter_density?: number;
+  caustic_strength?: number;
+  caustic_scale?: number;
+  ior?: number;
+}
+
+export interface Haze {
+  color: string;
+  /** Extinction per metre, 0..1. */
+  density: number;
+}
+
+export interface SkyCue {
+  frame: number;
+  sky?: SkyColors;
+  haze?: Haze;
+  puffs?: FilmPuff[];
+  underwater?: FilmUnderwater;
 }
 
 export interface SceneObject {
@@ -263,6 +356,30 @@ export interface Material {
   /** `[u0, v0, u1, v1]` region the decal covers, v from the top. */
   decal_rect?: [number, number, number, number];
   unlit?: boolean;
+  /** Surface detail the engine adds under these values, such as brushing or weathering. */
+  preset?: "brushed_metal" | "gold" | "ceramic" | "rock";
+  /** Film path tracer procedural surface metadata. */
+  film?: FilmMaterialSpec;
+}
+
+export interface FilmMaterialSpec {
+  surface_kind?:
+    | "standard"
+    | "rock"
+    | "sand"
+    | "wet_beach"
+    | "metal"
+    | "ceramic"
+    | "panel"
+    | "coral"
+    | "kelp"
+    | "water";
+  pattern_scale?: number;
+  bump_strength?: number;
+  waterline_y?: number;
+  brushed?: number;
+  weathering?: number;
+  absorption?: Vec3;
 }
 
 export interface PostSettings {

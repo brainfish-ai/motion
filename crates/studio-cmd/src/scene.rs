@@ -15,6 +15,10 @@ const MAX_TRACKS: usize = 200;
 const MAX_KEYS: usize = 500;
 pub(crate) const MAX_FRAMES: f64 = 3600.0;
 const MAX_LATHE_POINTS: usize = 128;
+const MAX_FIELD_SEGMENTS: f64 = 320.0;
+const MAX_WAVES: usize = 8;
+const MAX_OUTLINE_POINTS: usize = 256;
+const MAX_HOLES: usize = 16;
 const MAX_EXTENT: f64 = 100.0;
 const ROOT_ID: &str = "scene_root";
 
@@ -1041,6 +1045,77 @@ pub(crate) fn geometry(g: &Geometry) -> Result<(), CommandError> {
             size("radius", *radius)
         }
         Geometry::Shape(shape) => validate_shape(shape),
+        Geometry::Heightfield {
+            size: s,
+            segments,
+            waves,
+            noise,
+            slope,
+        } => {
+            s.iter().try_for_each(|v| size("heightfield size", *v))?;
+            range("segments", f64::from(*segments), 2.0, MAX_FIELD_SEGMENTS)?;
+            if waves.len() > MAX_WAVES {
+                return Err(invalid(format!(
+                    "a height field takes at most {MAX_WAVES} waves"
+                )));
+            }
+            for wave in waves {
+                range("wave angle", wave.angle, -360.0, 360.0)?;
+                range("wave length", wave.length, 0.01, MAX_EXTENT)?;
+                range("wave amplitude", wave.amplitude, 0.0, MAX_EXTENT)?;
+                range("wave sharpness", wave.sharpness, 0.0, 1.0)?;
+                range("wave phase", wave.phase, -1.0, 1.0)?;
+            }
+            if let Some(n) = noise {
+                range("noise amplitude", n.amplitude, 0.0, MAX_EXTENT)?;
+                range("noise scale", n.scale, 0.01, MAX_EXTENT)?;
+                range("noise warp", n.warp, 0.0, MAX_EXTENT)?;
+            }
+            if let Some(s) = slope {
+                s.iter()
+                    .try_for_each(|v| range("slope", *v, -10.0, 10.0).map(|_| ()))?;
+            }
+            Ok(())
+        }
+        Geometry::Extrude {
+            points,
+            depth,
+            bevel,
+            holes,
+        } => {
+            size("depth", *depth)?;
+            if let Some(v) = bevel {
+                range("bevel", *v, 0.0, MAX_EXTENT)?;
+            }
+            if holes.len() > MAX_HOLES {
+                return Err(invalid(format!(
+                    "an outline takes at most {MAX_HOLES} holes"
+                )));
+            }
+            for outline in std::iter::once(points).chain(holes) {
+                if outline.len() < 3 || outline.len() > MAX_OUTLINE_POINTS {
+                    return Err(invalid(format!(
+                        "an outline needs 3 to {MAX_OUTLINE_POINTS} points"
+                    )));
+                }
+                for c in outline.iter().flatten() {
+                    range("outline point", *c, -MAX_EXTENT, MAX_EXTENT)?;
+                }
+            }
+            Ok(())
+        }
+        Geometry::Scatter { shape, items } => {
+            if !matches!(
+                shape.as_str(),
+                "pebble" | "rock" | "strata" | "coral" | "kelp" | "fish" | "fastener"
+            ) {
+                return Err(invalid(format!("unknown scatter shape '{shape}'")));
+            }
+            if items.is_empty() || items.len() > 8000 {
+                return Err(invalid("scatter needs 1 to 8000 items"));
+            }
+            Ok(())
+        }
     }
 }
 
@@ -1351,6 +1426,7 @@ fn new_material(id: &str, label: Option<&str>) -> Result<Material, CommandError>
         textures: None,
         decal_rect: None,
         unlit: None,
+        preset: None,
     })
 }
 

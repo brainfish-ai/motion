@@ -100,6 +100,8 @@ const SIZE_FIELDS: Partial<Record<Geometry["type"], [string, string][]>> = {
   capsule: [["radius", "Radius"], ["length", "Length"]],
   cyclorama: [["width", "Width"], ["depth", "Depth"], ["height", "Height"], ["radius", "Cove"]],
   lathe: [["segments", "Segments"]],
+  heightfield: [["segments", "Segments"]],
+  extrude: [["depth", "Depth"], ["bevel", "Bevel"]],
 };
 
 export function GeometrySection({ object }: { object: SceneObject }) {
@@ -161,7 +163,7 @@ export function GeometrySection({ object }: { object: SceneObject }) {
           <span className="insp-number">
             <NumberBox
               label={label}
-              value={record[field]}
+              value={record[field] ?? 0}
               decimals={field === "segments" ? 0 : 3}
               step={field === "segments" ? 8 : 0.01}
               disabled={object.locked}

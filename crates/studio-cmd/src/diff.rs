@@ -2,7 +2,9 @@
 
 use crate::format;
 use serde::{Deserialize, Serialize};
-use studio_db::{Material, Modifier, SceneObject, SceneStore, TextureSet, Track};
+use studio_db::{
+    Haze, Material, Modifier, SceneObject, SceneStore, SkyColors, SkyCue, TextureSet, Track,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiffField {
@@ -136,6 +138,12 @@ fn material_extras(changes: &mut Vec<Change>, prefix: &str, old: &Material, new:
         format!("{prefix}.unlit"),
         old.unlit.map(|v| v.to_string()),
         new.unlit.map(|v| v.to_string()),
+    );
+    push(
+        changes,
+        format!("{prefix}.preset"),
+        old.preset.map(|v| format!("{v:?}").to_lowercase()),
+        new.preset.map(|v| format!("{v:?}").to_lowercase()),
     );
 }
 
@@ -365,6 +373,17 @@ fn structural(out: &mut SceneDiff, before: &SceneStore, after: &SceneStore) {
         "env.reflections".into(),
         x.reflections.map(|r| format!("{r:?}").to_lowercase()),
         y.reflections.map(|r| format!("{r:?}").to_lowercase()),
+    );
+    let sky = |s: Option<SkyColors>| s.map(|s| format!("{} {} {}", s.zenith, s.horizon, s.ground));
+    push(&mut changes, "env.gradient".into(), sky(x.sky), sky(y.sky));
+    let haze = |h: Option<Haze>| h.map(|h| format!("{} {}", h.color, format::num(h.density, 0)));
+    push(&mut changes, "env.haze".into(), haze(x.haze), haze(y.haze));
+    let cues = |c: &[SkyCue]| (!c.is_empty()).then(|| c.len().to_string());
+    push(
+        &mut changes,
+        "env.cues".into(),
+        cues(&x.cues),
+        cues(&y.cues),
     );
     push(
         &mut changes,

@@ -77,9 +77,12 @@ pub fn tool_spec() -> ToolSpec {
     let flag = json!({"type": "boolean"});
     let pts2 = json!({"type": "array", "items": vector});
     let geometry = json!({"type": "object", "required": ["type"], "properties": {
-        "type": {"type": "string", "enum": ["box", "sphere", "cylinder", "cone", "torus", "plane", "capsule", "lathe", "cyclorama", "shape"]},
+        "type": {"type": "string", "enum": ["box", "sphere", "cylinder", "cone", "torus", "plane", "capsule", "lathe", "cyclorama", "shape", "heightfield", "extrude"]},
         "size": vector, "radius": number, "height": number, "tube": number, "length": number,
-        "points": {"type": "array", "items": vector, "description": "Lathe profile [radius, height] bottom to top"},
+        "points": {"type": "array", "items": vector, "description": "Lathe profile [radius, height] bottom to top, or an extrude outline [x, y]"},
+        "waves": {"type": "array", "items": {"type": "object"}, "description": "Heightfield crests {angle, length, amplitude, sharpness, phase}"},
+        "noise": {"type": "object", "description": "Heightfield {amplitude, scale, seed, warp}"},
+        "slope": vector, "bevel": number, "holes": {"type": "array", "items": pts2},
         "segments": number, "width": number, "depth": number,
         "rect": vector, "circle": number, "ellipse": vector,
         "polygon": pts2, "bezier": pts2, "line": pts2,
@@ -669,14 +672,16 @@ Maps multiply the scalar, so set metallic 1 with a metallic map.
 - AddObject: id, label, parent, material_id, layer (-1000..1000), clip {rect [w,h], radius, \
 offset [x,y]}, opacity (0..1), color (#rrggbb), with {partId: {...}}, transform {position, \
 rotation (degrees), scale}, and one of: geometry {type: box|sphere|cylinder|cone|torus|plane|\
-capsule|lathe|cyclorama|shape, ...}, svg {src (inline <svg>...</svg> or assets/*.svg), width, \
+capsule|lathe|cyclorama|shape|heightfield|extrude, ...}, svg {src (inline <svg>...</svg> or assets/*.svg), width, \
 anchor, material, bones, morph {partId: [targetPartId]}}, or text {content, font \
 inter|inter_bold|space_grotesk|jetbrains_mono|playfair_display|display_black, size, max_width, \
 align left|center|right, depth, letter_spacing, material, stroke {color, width}, animate_in \
 {preset typewriter|fade_up|pop_in|blur_in|split_flip|flip_in|drop_in|spin_in|tumble_in, start, \
 stagger}, dynamic {counter|scramble|swap}}. For shape geometry supply one of rect, circle, \
 ellipse, polygon, bezier or line, plus optional radius, smooth, stroke, round, trim [start, end], \
-contours, evenodd, morph, taper, pressure, wobble, seed. Note: html nodes are not supported by \
+contours, evenodd, morph, taper, pressure, wobble, seed. heightfield takes size [w,d], \
+segments, waves, noise and slope (terrain, dunes, water); extrude takes points, depth, bevel and \
+holes (gears, feathers, petals). Note: html nodes are not supported by \
 the installed 0.8.0 runtime. SetGeometry, SetSvg, SetText, SetNode2d, DeleteObject, \
 AssignMaterial {object_id, material_id}.
 - AddLight: id, kind directional|spot|point|area, position, target, kelvin or color, intensity 0..10. \

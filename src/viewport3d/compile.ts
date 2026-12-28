@@ -45,6 +45,8 @@ export interface CompileOptions {
   /** A free viewport camera in place of the scene's. */
   camera?: { position: Vec3; target: Vec3 } | null;
   library?: TextureLibrary;
+  /** Compiling for the path tracer: keeps exact exposure, sky sun/haze, and drops flat ambient wash. */
+  film?: boolean;
 }
 
 const DEFAULT_FLOOR: Geometry = { type: "cyclorama", width: 12, depth: 9, height: 6, radius: 1.6 };
@@ -248,6 +250,8 @@ function compileMaterial(material: Material, maps: MaterialMaps | undefined, ope
     out.emissive_intensity = material.emissive_intensity ?? 1;
   }
   if (material.unlit) out.unlit = true;
+  if (material.preset) out.preset = material.preset;
+  if (material.film) out.film = material.film;
   if (open) out.double_sided = true;
   if (maps?.map) out.map = { texture: maps.map };
   if (maps?.normal) {
@@ -416,7 +420,8 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
   const intensity = environment?.intensity ?? 1;
   const backdrop = backdropColor(doc);
   const sky = !clay && environment?.sky_asset ? library.sky : null;
-  lights.__ambient = { ambient: { color: sky ? sky.average : "#e8edff", intensity: (sky ? AMBIENT.sky : AMBIENT.plain) * intensity } };
+  const ambientIntensity = options.film ? 0 : (sky ? AMBIENT.sky : AMBIENT.plain) * intensity;
+  lights.__ambient = { ambient: { color: sky ? sky.average : "#e8edff", intensity: ambientIntensity } };
   if (sky) {
     usedTextures.add(sky.name);
     materials.__sky = {
@@ -449,9 +454,10 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
   }
 
   const effects = shading === "path_trace" && quality === "final";
+  const exposureOffset = options.film ? 0 : EXPOSURE_OFFSET;
   const post: Record<string, unknown> = {
     tone_mapping: doc.post.tonemap === "agx" ? "agx" : "neutral",
-    exposure: Number((doc.post.exposure_ev - EXPOSURE_OFFSET).toFixed(3)),
+    exposure: Number((doc.post.exposure_ev - exposureOffset).toFixed(3)),
     bloom: 0,
     vignette: clay ? 0 : 0.14,
     msaa: quality === "final" ? 4 : 1,
@@ -501,12 +507,30 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     autoplay: false,
     ...(Object.keys(engineTracks).length ? { tracks: engineTracks } : {}),
   };
+  const skyColors = clay ? undefined : environment?.sky;
+  const haze = clay ? undefined : environment?.haze;
+  const skySpec = skyColors
+    ? {
+        zenith: skyColors.zenith,
+        horizon: skyColors.horizon,
+        ground: skyColors.ground,
+        sun: options.film ? (skyColors.sun ?? null) : null,
+        clouds: null,
+        haze: options.film ? (skyColors.haze ?? (haze ? Math.min(1, haze.density * 80) : 0)) : 0,
+      }
+    : null;
   const compiled: Record<string, unknown> = {
     textures,
     materials,
     nodes,
     camera,
-    environment: { background: { solid: clay ? "#2c2e33" : backdrop }, reflections: environment?.reflections ?? "studio" },
+    environment: {
+      background: skySpec ? { sky: skySpec } : { solid: clay ? "#2c2e33" : backdrop },
+      reflections: environment?.reflections ?? (skySpec ? "sky" : "studio"),
+      ...(haze && haze.density > 0 && { fog: { color: haze.color, density: haze.density } }),
+      ...(options.film && environment?.puffs?.length && { puffs: environment.puffs }),
+      ...(options.film && environment?.underwater?.enabled && { underwater: environment.underwater }),
+    },
     lighting: { lights, shadows: { softness: 1.25, strength: 1 } },
     post,
     timeline,

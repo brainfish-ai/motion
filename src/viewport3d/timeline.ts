@@ -76,8 +76,19 @@ function animate(object: SceneObject, material: Material | undefined, property: 
   }
 }
 
+/** The sky and haze the latest cue at or before `frame` sets. */
+function weather(doc: SceneDocument, frame: number): SceneDocument {
+  const environment = doc.environment;
+  if (!environment?.cues?.length) return doc;
+  const cue = environment.cues.filter((c) => c.frame <= frame).sort((a, b) => b.frame - a.frame)[0];
+  if (!cue) return doc;
+  const { sky = environment.sky, haze = environment.haze, puffs = environment.puffs, underwater = environment.underwater } = cue;
+  return { ...doc, environment: { ...environment, sky, haze, ...(puffs ? { puffs } : {}), ...(underwater ? { underwater } : {}) } };
+}
+
 /** The document as it stands at `frame`. Parts without tracks are shared with `doc`. */
-export function evaluate(doc: SceneDocument, frame: number): SceneDocument {
+export function evaluate(source: SceneDocument, frame: number): SceneDocument {
+  const doc = weather(source, frame);
   if (!doc.timeline.tracks.length) return doc;
   const objects = [...doc.objects];
   const materials = [...doc.materials];

@@ -237,6 +237,30 @@ Limits:
 
 The SDK's Rust crates are not on crates.io, so `Cargo.toml` pins them to the `v0.9.0` git tag.
 
+### Wayfarer showcase
+
+**Wayfarer: A Mechanical Evolution** is a 24 second sample made for Film export: a clockwork
+automaton that takes four forms, one every six seconds, in a canyon, on dunes, on a basalt coast
+and under water. It is built by `scripts/wayfarer`; `wayfarer.palette.ts` holds the finishes.
+
+```sh
+node scripts/wayfarer/generate.mjs                  # rewrite the seed after changing the generator
+node scripts/wayfarer/stills.mjs out                # path trace one 960×540 still per act
+```
+
+The stills script sets each act's lens. The Export dialog has one aperture and focus distance for
+a whole export, so set them by hand to match a shot:
+
+| Act | Frame | Aperture | Focus distance |
+| --- | --- | --- | --- |
+| Canyon | 75 | 0.022 | 2.93 |
+| Dunes | 270 | 0.007 | 3.79 |
+| Coast | 450 | 0.006 | 6.94 |
+| Reef | 630 | 0.009 | 3.33 |
+
+Fine sand ripples and brushed metal need Open Image Denoise. The built-in A-Trous filter smooths
+most of that detail away, so install `oidnDenoise`, or turn the denoiser off and use more samples.
+
 ## Limits of the sample viewport
 
 The four older samples keep their pictures until you add 3D geometry to them. Edits change the
