@@ -1,0 +1,17 @@
+[package]
+name = "studio-film"
+description = "Film export: path traces a compiled scene with the Motion SDK tracer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+motion-sdk-render.workspace = true
+motion-sdk-spec.workspace = true
+pollster.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

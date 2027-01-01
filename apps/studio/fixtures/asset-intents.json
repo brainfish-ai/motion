@@ -1,0 +1,18 @@
+[
+  { "prompt": "Generate a walnut albedo texture", "kind": "albedo", "width": 0, "height": 0 },
+  { "prompt": "create a 2k normal map for brushed steel", "kind": "normal", "width": 2048, "height": 2048 },
+  { "prompt": "Make a roughness map for the travertine", "kind": "roughness", "width": 0, "height": 0 },
+  { "prompt": "paint a metalness map with worn edges", "kind": "metallic", "width": 0, "height": 0 },
+  { "prompt": "Generate a detail map of fine pores", "kind": "detail", "width": 0, "height": 0 },
+  { "prompt": "create a tileable linen texture", "kind": "texture", "width": 0, "height": 0 },
+  { "prompt": "Generate an overcast studio HDRI", "kind": "sky", "width": 2048, "height": 1024 },
+  { "prompt": "make me a 4k sky at dusk", "kind": "sky", "width": 4096, "height": 2048 },
+  { "prompt": "design a hazard stripe decal", "kind": "decal", "width": 0, "height": 0 },
+  { "prompt": "draw a concept sheet for a desk lamp", "kind": "concept", "width": 0, "height": 0 },
+  { "prompt": "Make the travertine rougher", "kind": null },
+  { "prompt": "make the sky warmer", "kind": null },
+  { "prompt": "roughness 0.4 on the brass", "kind": null },
+  { "prompt": "create a new branch", "kind": null },
+  { "prompt": "Warmer key light", "kind": null },
+  { "prompt": "the albedo looks flat", "kind": null }
+]

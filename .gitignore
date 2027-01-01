@@ -7,6 +7,11 @@ node_modules/
 /apps/playground/dist/
 /apps/playground/test-results/
 /apps/playground/playwright-report/
+/apps/studio/dist/
+/apps/studio/artifacts/
+/apps/studio/src-tauri/gen/
+/apps/studio/tauri.updater.json
+/apps/studio/target/
 /.web-tools
 tools/scene-model/.work/
 tools/scene-model/__pycache__/

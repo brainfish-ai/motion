@@ -1,0 +1,392 @@
+{
+  "branch": "main",
+  "script_files": [
+    "empty.scene.ts"
+  ],
+  "main_branch_script": null,
+  "document": {
+    "id": "empty-studio",
+    "name": "Empty Studio",
+    "template": "empty",
+    "render_asset": null,
+    "verify_asset": null,
+    "thumb_position": "50% 50%",
+    "updated": "now",
+    "loc": 12,
+    "tris": 0,
+    "default_selection": null,
+    "main_script": "empty.scene.ts",
+    "graph_file": "scene.dag",
+    "objects": [
+      {
+        "id": "scene_root",
+        "name": "Scene Root",
+        "kind": "root",
+        "parent": null,
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "cyclorama_floor",
+        "name": "Cyclorama_Floor",
+        "kind": "floor",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "cyclorama",
+        "geometry": {
+          "type": "cyclorama",
+          "width": 12,
+          "depth": 9,
+          "height": 6,
+          "radius": 1.6
+        }
+      },
+      {
+        "id": "softbox_key",
+        "name": "Softbox_Key",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            -1.5,
+            2.4,
+            1.5
+          ],
+          "rotation": [
+            -48,
+            -32,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 1,
+          "kelvin": 5000,
+          "kind": "area",
+          "target": [
+            0,
+            0.3,
+            0
+          ]
+        },
+        "diff_key": "softboxKey"
+      },
+      {
+        "id": "rim_fill",
+        "name": "Rim_Fill_Cool",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            1.6,
+            1.8,
+            -1.9
+          ],
+          "rotation": [
+            -30,
+            140,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 0.6,
+          "kelvin": 6500,
+          "kind": "spot",
+          "target": [
+            0,
+            0.45,
+            0
+          ],
+          "angle": 30
+        },
+        "diff_key": "rimFillCool"
+      },
+      {
+        "id": "camera_hero",
+        "name": "Camera_Hero_50mm",
+        "kind": "camera",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.72,
+            3.0
+          ],
+          "rotation": [
+            -5,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "camera": {
+          "focal_mm": 50,
+          "aperture": 8,
+          "iso": 100,
+          "target": [
+            0,
+            0.45,
+            0
+          ]
+        }
+      }
+    ],
+    "materials": [
+      {
+        "id": "cyclorama",
+        "name": "Matte Cyclorama",
+        "kind": "matte_backdrop",
+        "base_color": "#35373c",
+        "metallic": 0,
+        "roughness": 0.92,
+        "anisotropy": 0
+      }
+    ],
+    "post": {
+      "ao": 0.4,
+      "ao_enabled": true,
+      "exposure_ev": 0.0,
+      "tonemap": "agx"
+    },
+    "render": {
+      "path_tracer": true,
+      "shading": "path_trace",
+      "spp": 64,
+      "max_spp": 256,
+      "bounces": 4
+    },
+    "timeline": {
+      "fps": 24,
+      "frames": 144,
+      "markers": [
+        0,
+        144
+      ],
+      "tracks": [],
+      "loop": true
+    },
+    "scripts": [],
+    "bindings": [
+      {
+        "script": "empty.scene.ts",
+        "block": "camera:",
+        "key": "focalMm",
+        "min_decimals": 0,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "focal_mm"
+        }
+      },
+      {
+        "script": "empty.scene.ts",
+        "block": "camera:",
+        "key": "aperture",
+        "min_decimals": 1,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "aperture"
+        }
+      },
+      {
+        "script": "empty.scene.ts",
+        "block": "softboxKey:",
+        "key": "pos",
+        "min_decimals": 1,
+        "target": {
+          "kind": "position",
+          "object": "softbox_key"
+        }
+      },
+      {
+        "script": "empty.scene.ts",
+        "block": "softboxKey:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "softbox_key",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "empty.scene.ts",
+        "block": "rimFillCool:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "rim_fill",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "empty.scene.ts",
+        "block": "post:",
+        "key": "ao",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "ao"
+        }
+      },
+      {
+        "script": "empty.scene.ts",
+        "block": "post:",
+        "key": "exposureEv",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "exposure_ev"
+        }
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "scene",
+          "title": "StudioScene",
+          "tag": "rig",
+          "kind": "scene",
+          "x": 60,
+          "y": 140,
+          "w": 170,
+          "block": "export default studioScene",
+          "rows": [
+            {
+              "k": "softbox",
+              "fmt": "vec2",
+              "target": {
+                "kind": "position",
+                "object": "softbox_key"
+              }
+            },
+            {
+              "k": "camera",
+              "fmt": "camera",
+              "target": {
+                "kind": "camera",
+                "camera": "camera_hero",
+                "param": "focal_mm"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "title": "Output \u00b7 AgX",
+          "tag": "out",
+          "kind": "scene",
+          "x": 320,
+          "y": 140,
+          "w": 150,
+          "block": "post:",
+          "rows": [
+            {
+              "k": "spp",
+              "fmt": "spp"
+            },
+            {
+              "k": "exposure",
+              "fmt": "ev",
+              "target": {
+                "kind": "post",
+                "param": "exposure_ev"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "scene.out",
+          "to": "out.in",
+          "kind": "post",
+          "width": 1.6
+        }
+      ]
+    },
+    "active_camera": "camera_hero",
+    "environment": {
+      "intensity": 1,
+      "rotation": 0,
+      "cyclorama_color": "#35373c"
+    }
+  },
+  "threads": [
+    {
+      "id": "thread_main",
+      "title": "New thread"
+    }
+  ],
+  "turns": []
+}

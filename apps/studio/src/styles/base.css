@@ -1,0 +1,825 @@
+/* Motion Studio: design system. A neutral, dark-only studio: flat matte surfaces, no borders, one accent. */
+:root {
+  color-scheme: dark;
+
+  /* Flat matte neutrals. Surfaces are told apart by luminance, never by lines. */
+  --bg-well: #171717; /* code wells and recessed frames */
+  --bg-base: #1e1e1e; /* viewport and canvas backdrop */
+  --bg-panel: #262626; /* docked panels and bars */
+  --bg-elevated: #2e2e2e; /* cards, popovers, dialogs, floating toolbars */
+  --bg-control: #363636; /* inputs, buttons, chips, hover */
+  --bg-active: #3a3a3a; /* selected rows */
+  --bg-control-hover: #404040;
+  --bg-chip: rgba(255, 255, 255, 0.06); /* one step above whatever it sits on */
+  --bg-media: #1e1e1e; /* behind rendered images */
+  --bg-veil: rgba(46, 46, 46, 0.94); /* readouts laid over the viewport */
+  --scrim: rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.4); /* popovers and toasts only */
+
+  /* Viewport cyclorama */
+  --vp-bg: #1e1e1e;
+  --vp-edge: #1b1b1b;
+  --vp-frame: #1e1e1e;
+
+  /* Ink. 3 is for resting surfaces; hovered and selected ones promote it to 2. */
+  --ink-1: #f0f0f0;
+  --ink-2: #b8b8b8;
+  --ink-3: #a3a3a3;
+  --ink-4: #666666; /* dots and ticks only: too faint for text */
+
+  /* Accent: studio blue */
+  --accent: #2b7fff; /* markers, sliders, playhead */
+  --accent-solid: #1a6fe8; /* fill under white text */
+  --accent-solid-hover: #1565d8;
+  --accent-text: #7cc0ff;
+  --accent-ink: #ffffff;
+  --accent-tint: rgba(43, 127, 255, 0.16);
+  --accent-tint-strong: rgba(43, 127, 255, 0.24);
+  --focus: #5c9dff;
+
+  /* Status */
+  --success: #7ac9a0;
+  --success-tint: rgba(122, 201, 160, 0.12);
+  --success-tint-strong: rgba(122, 201, 160, 0.16);
+  --warning: #e6a96d;
+  --danger: #f59c96;
+  --danger-tint: rgba(245, 156, 150, 0.12);
+  --danger-tint-strong: rgba(245, 156, 150, 0.16);
+
+  /* Timeline and graph markers */
+  --keyframe: #dfbd6c;
+  --keyframe-idle: #828282;
+  --kind-geo: #a3a3a3;
+  --kind-mat: #d3a076;
+  --kind-scene: #7ac9a0;
+  --kind-post: #72b5c0;
+
+  /* Code */
+  --code-text: #d4d4d4;
+  --code-kw: #94bdfa;
+  --code-fn: #dcc488;
+  --code-str: #9dcdb0;
+  --code-num: #dfa982;
+  --code-punct: #a3a3a3;
+
+  /* Typography */
+  --font-sans: "Geist Variable", "Geist", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-micro: 10px; /* overlines, badges and secondary metadata */
+  --text-xs: 11px; /* tool chrome, readouts, code */
+  --text-sm: 12px; /* controls and chat */
+  --text-md: 13px; /* titles */
+  --text-lg: 14px;
+  --text-display: 30px;
+
+  /* Radii */
+  --r-win: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--ink-1);
+  background: var(--bg-well);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  /* Code, timecodes and ids read literally. */
+  font-variant-ligatures: none;
+}
+
+/* Outer macOS studio presentation backdrop */
+.desktop-stage {
+  width: 100%;
+  height: 100%;
+  min-width: 1024px;
+  min-height: 640px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-well);
+  position: relative;
+}
+
+/* Authentic rounded macOS Tauri window shell */
+.app-window {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-win);
+  background: var(--bg-base);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* Window Titlebar (44px) */
+.titlebar {
+  height: 44px;
+  min-height: 44px;
+  background: var(--bg-panel);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 14px;
+  gap: 12px;
+  user-select: none;
+  z-index: 20;
+}
+
+.tb-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.traffic-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.traffic-space { width: 62px; align-self: stretch; }
+
+.tl {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #4a4a4a;
+}
+.tl.close { background: #ff5f57; }
+.tl.min { background: #febc2e; }
+.tl.max { background: #28c840; }
+
+.brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--bg-base);
+  flex-shrink: 0;
+}
+
+.project-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.project-crumb .proj {
+  max-width: 260px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-1);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.project-crumb .slash {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.project-crumb .branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--bg-control);
+}
+
+.branch-dot {
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Centered Mode Segmented Switch */
+.mode-switch-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-switch {
+  display: flex;
+  align-items: center;
+  background: var(--bg-base);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 1px;
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 5px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.mode-btn.active {
+  background: var(--bg-active);
+  color: var(--ink-1);
+}
+
+.mode-btn .ico {
+  width: 12px;
+  height: 12px;
+  opacity: 0.72;
+}
+.mode-btn.active .ico {
+  opacity: 1;
+  color: var(--accent-text);
+}
+
+.kbd-hint {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  background: var(--bg-control);
+  border-radius: 4px;
+  padding: 2px 5px;
+  letter-spacing: 0.02em;
+}
+
+/* Titlebar Right */
+.tb-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8.5px;
+  border-radius: 5px;
+  background: var(--bg-control);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.dot-success,
+.dot-accent,
+.dot-warning,
+.dot-danger,
+.dot-muted {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-success { background: var(--success); }
+.dot-accent { background: var(--accent); }
+.dot-warning { background: var(--warning); }
+.dot-danger { background: var(--danger); }
+.dot-muted { background: var(--ink-4); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-1);
+  background: var(--bg-control);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-2);
+}
+
+.btn-icon {
+  width: 26px;
+  padding: 0;
+}
+
+.btn-primary {
+  background: var(--accent-solid);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn-danger {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.btn-subtle {
+  background: var(--bg-control);
+  color: var(--ink-2);
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--text-xs);
+  border-radius: 5px;
+}
+
+/* Tabular numbers for engineering readouts */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Utility icons */
+svg.ico {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+svg.ico-sm { width: 12px; height: 12px; }
+svg.ico-xs { width: 11px; height: 11px; }
+svg.ico-lg { width: 16px; height: 16px; }
+
+/* Seamless Studio Viewport Helpers */
+.vp-stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 90% 80% at 54% 44%, #252525 0%, var(--vp-bg) 55%, var(--vp-edge) 100%);
+}
+
+/* Subtle architectural vignette blending hero-lamp edges cleanly into viewport chrome */
+.vp-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, rgba(23, 23, 23, 0.55) 0%, transparent 10%, transparent 90%, rgba(23, 23, 23, 0.45) 100%),
+    linear-gradient(to bottom, rgba(23, 23, 23, 0.52) 0%, transparent 12%, transparent 82%, rgba(23, 23, 23, 0.65) 100%);
+  z-index: 3;
+}
+
+/* Subtle viewport corner orientation gizmo */
+.axis-widget {
+  position: absolute;
+  width: 58px;
+  height: 58px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* Scrollbar minimalism */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-active); border-radius: 3px; }
+
+/* ---- Interactive layer ------------------------------------------------ */
+
+html, body { overflow: auto; }
+
+.desktop-stage.native { padding: 0; }
+.desktop-stage.native .app-window { border-radius: 0; }
+
+:where(button) {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: default;
+}
+
+:where(input, textarea, select) {
+  appearance: none;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+::placeholder { color: var(--ink-3); opacity: 1; }
+::selection { background: rgba(43, 127, 255, 0.4); }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+textarea:focus-visible, .bare-input:focus-visible { outline: none; }
+.bare-input.card-number:focus-visible { outline: 2px solid var(--focus); }
+/* A field inside a filled box shows its ring around the box. */
+.app-window .composer-box:has(textarea:focus-visible),
+.app-window .hero-composer:has(textarea:focus-visible),
+.app-window .bot-bar-left:has(textarea:focus-visible),
+.app-window .search-input:has(input:focus-visible),
+.app-window .num-box:has(input:focus-visible),
+.app-window .hex-chip:has(input:focus-visible),
+.app-window .f-input:has(select:focus-visible),
+.app-window .code-body:has(.code-input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.app-window .code-body:has(.code-input:focus-visible) { outline-offset: -2px; }
+.app-window .f-input select:focus-visible { outline: none; }
+.app-window .asset-row .bare-input:focus-visible { outline: 2px solid var(--focus); }
+.tree-row:focus-visible, .tl-track-lbl:focus-visible, .menu-item:focus-visible,
+.nav-item:focus-visible, .provider-option:focus-visible { outline-offset: -2px; }
+
+/* Muted text would drop under 4.5:1 on hover and selection fills. */
+:where(button, label, .tree-row, .menu-item, .export-row, .role-card):where(:hover, :focus-visible),
+:where(.active, .selected, .sel, .picked, .current, [aria-selected="true"]) {
+  --ink-3: var(--ink-2);
+}
+.app-content { display: contents; }
+
+button:disabled { opacity: 0.45; }
+
+.traffic-lights button.tl { display: block; }
+
+button.mode-btn:hover:not(.active) { color: var(--ink-1); }
+button.btn:hover:not(:disabled) { background: var(--bg-control-hover); }
+button.btn-ghost:hover:not(:disabled) { background: var(--bg-control); color: var(--ink-1); }
+button.btn-primary:hover:not(:disabled) { background: var(--accent-solid-hover); }
+button.btn-danger:hover:not(:disabled) { background: var(--danger-tint-strong); }
+button.status-pill:hover { background: var(--bg-control-hover); color: var(--ink-1); }
+button.brand-mark:hover { background: var(--bg-control); }
+
+.popover-anchor { position: relative; display: inline-flex; }
+
+.popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  z-index: 60;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  text-align: left;
+}
+.popover.right { right: 0; }
+.popover.left { left: 0; }
+.popover.above { top: auto; bottom: calc(100% + 7px); }
+
+.popover-title {
+  padding: 4px 7px 6px;
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 7px;
+  border-radius: 5px;
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+.menu-item:hover { background: var(--bg-active); }
+.menu-item .meta { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-3); }
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 7px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.kv b { font-weight: 500; color: var(--ink-1); user-select: all; }
+
+.popover-note { padding: 6px 7px 3px; max-width: 250px; line-height: 1.45; font-size: var(--text-xs); }
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.dialog {
+  width: 460px;
+  max-height: calc(100% - 64px);
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+.dialog.wide { width: 620px; }
+.dialog:focus { outline: none; }
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.dialog-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.dialog-note { font-size: var(--text-xs); color: var(--ink-3); line-height: 1.5; }
+
+.export-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: var(--bg-control);
+}
+.export-row:hover:not(:disabled) { background: var(--bg-control-hover); }
+.export-row .grow { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.export-row strong { font-size: var(--text-sm); font-weight: 500; }
+.export-row small { font-size: var(--text-xs); color: var(--ink-3); }
+.export-row .tag { font-family: var(--font-mono); font-size: var(--text-micro); color: var(--ink-3); }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  /* Clears the readouts along the bottom of the Bot viewport, which reach 82px up. */
+  bottom: 92px;
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 560px;
+  padding: 8px 13px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  color: var(--ink-1);
+}
+.toast.error { background: linear-gradient(var(--danger-tint), var(--danger-tint)), var(--bg-elevated); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .popover, .dialog, .toast { animation: rise 140ms ease-out; }
+  @keyframes rise { from { opacity: 0; margin-top: 4px; } }
+}
+
+.scope { display: contents; }
+
+/* ---- Software update ---- */
+.update-banner {
+  position: absolute;
+  z-index: 55;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-sm);
+  color: var(--ink-1);
+}
+.update-banner.launcher { top: 52px; right: 12px; }
+/* Over the viewport, above its readouts, so it covers neither the chat nor the composer. */
+.update-banner.workspace { left: 14px; bottom: 96px; }
+.update-banner strong { font-weight: 600; }
+.update-note { font-size: var(--text-xs); line-height: 1.45; color: var(--ink-2); }
+.update-note.error { color: var(--warning); }
+.update-note.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; }
+.update-actions { display: flex; flex-shrink: 0; justify-content: flex-end; gap: 6px; }
+.update-banner .update-actions { margin-top: 2px; }
+.update-summary { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.update-progress { display: flex; align-items: center; gap: 10px; font-size: var(--text-xs); color: var(--ink-2); }
+
+/* ---- Prompt bar shared by Studio, Nodes and Code ---- */
+.bot-bar { position: relative; flex-shrink: 0; background: var(--bg-panel); }
+.bar-input { flex: 1; min-width: 0; height: 18px; resize: none; overflow: hidden; line-height: 18px; color: var(--ink-1); }
+.bar-reply {
+  position: absolute;
+  left: 14px;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 560px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-float);
+}
+.bar-reply .bot-prose { font-size: var(--text-sm); line-height: 1.5; color: var(--ink-1); }
+.bar-reply .bot-prose code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-1); }
+.bar-reply-actions { display: flex; gap: 4px; }
+.kbd-hint.accent { color: var(--accent-text); background: var(--accent-tint); }
+
+/* ---- Switch and collapsed Bot bar, shared by every screen ---- */
+
+.toggle-sw {
+  width: 28px;
+  height: 16px;
+  border-radius: 99px;
+  background: var(--accent-solid);
+  position: relative;
+}
+.toggle-sw::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-ink);
+}
+.bot-bar {
+  height: 38px;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  gap: 12px;
+}
+.bot-bar-left {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.bot-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.toggle-sw { flex-shrink: 0; }
+.toggle-sw::before { content: ""; position: absolute; inset: -4px 0; }
+.toggle-sw.off { background: var(--bg-control-hover); }
+.toggle-sw.off::after { right: auto; left: 2px; background: var(--ink-2); }
+.bot-bar { flex-shrink: 0; }
+button.toggle-sw { padding: 0; }
+
+/* ---- Dialogs ---- */
+.fourview-frame { align-self: center; width: min(560px, 52vh); aspect-ratio: 1; background: var(--bg-media); border-radius: 8px; overflow: hidden; }
+.fourview-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.check-list { list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: var(--text-sm); color: var(--ink-1); }
+.check-list li { display: flex; align-items: center; gap: 8px; }
+.check-list li .ico { color: var(--success); }
+.check-list li.failed .ico { color: var(--danger); }
+.check-list li .mono { margin-left: auto; font-size: var(--text-xs); color: var(--ink-3); }
+.export-row { text-align: left; color: var(--ink-1); }
+.export-row:disabled { opacity: 0.55; cursor: default; }
+
+/* ---- Narrow windows ---- */
+/* Below the smallest supported window the app scrolls instead of clipping. */
+#root { overflow: auto; }
+
+@media (max-width: 1240px), (max-height: 760px) {
+  .desktop-stage { padding: 0; }
+  .desktop-stage .app-window { border-radius: 0; }
+}
+
+@media (max-width: 1320px) {
+  .models-label { display: none; }
+  .titlebar { gap: 8px; padding: 0 10px; }
+  .project-crumb .proj { max-width: 150px; }
+}
+
+/* Still and video export */
+.video-export {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0 2px;
+}
+
+.film-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.film-group { display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--bg-panel); }
+.film-head { font-size: var(--text-xs); font-weight: 600; color: var(--ink-3); }
+/* The panel's padding plus this label column lines its fields up with the rows above. */
+.video-export .film-panel .seg-row { grid-template-columns: 66px 1fr; }
+.video-export .film-panel .slider-row { grid-template-columns: 66px 1fr 44px; }
+.video-export .film-panel .seg-pills { grid-auto-columns: auto; }
+.film-counts { display: grid; grid-template-columns: 66px 1fr 64px 1fr; align-items: center; gap: 8px; }
+.film-toggle { display: grid; grid-template-columns: 66px auto; justify-content: start; align-items: center; gap: 8px; min-height: 20px; }
+.video-export .sl-lbl { font-size: var(--text-xs); color: var(--ink-2); }
+
+/* Stays in reach however long the settings above it are. */
+.export-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -14px;
+  padding: 8px 14px;
+  background: var(--bg-elevated);
+}
+
+.export-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.export-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.export-length {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.export-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--text-xs);
+}
+
+.export-progress progress,
+.update-progress progress {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+/* A path traced frame has more to report than fits beside its bar. */
+.export-progress.film { flex-wrap: wrap; justify-content: space-between; }
+.export-progress.film progress { flex-basis: 100%; }
+
+/* Plain text and number fields in dialogs */
+.input { width: 100%; min-width: 0; height: 28px; padding: 0 9px; border-radius: 6px; background: var(--bg-control); color: var(--ink-1); font-size: var(--text-sm); }
+
+.export-progress progress,
+.update-progress progress { appearance: none; height: 4px; border-radius: 2px; overflow: hidden; background: var(--bg-control-hover); }
+.export-progress progress::-webkit-progress-bar,
+.update-progress progress::-webkit-progress-bar { background: var(--bg-control-hover); }
+.export-progress progress::-webkit-progress-value,
+.update-progress progress::-webkit-progress-value { background: var(--accent); }
+.export-progress progress::-moz-progress-bar,
+.update-progress progress::-moz-progress-bar { background: var(--accent); }

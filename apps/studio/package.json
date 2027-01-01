@@ -1,0 +1,47 @@
+{
+  "name": "@motion-sdk/studio",
+  "private": true,
+  "version": "0.8.1",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "stub-wasm": "node scripts/stub-missing-wasm.mjs",
+    "typecheck": "npm run stub-wasm && tsc --noEmit",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "screenshots": "node scripts/screenshots.mjs",
+    "icons": "tauri icon src-tauri/app-icon.svg && node -e \"for (const d of ['android', 'ios']) require('fs').rmSync('src-tauri/icons/' + d, { recursive: true, force: true })\"",
+    "licenses": "node scripts/check-licenses.mjs",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "@lobehub/icons-static-svg": "1.107.0",
+    "@motion-sdk/core": "0.10.0",
+    "@motion-sdk/scene": "0.10.0",
+    "@tauri-apps/api": "~2.11",
+    "@tauri-apps/plugin-process": "~2.3.1",
+    "@tauri-apps/plugin-updater": "~2.12.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "^22.19.0",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react-swc": "4.3.3",
+    "playwright": "^1.66.1",
+    "typescript": "7.1.2",
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
+  }
+}

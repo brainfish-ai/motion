@@ -1,0 +1,447 @@
+name: Release Studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        type: string
+        default: main
+      publish:
+        description: Publish a GitHub Release after building
+        type: boolean
+        default: true
+      draft:
+        description: Leave the release as a draft
+        type: boolean
+        default: false
+      releases_repo:
+        description: Releases repo as owner/name (empty uses vars.RELEASES_REPO, then brainfish-ai/motion-studio-releases)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-desktop
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      releases_repo: ${{ steps.version.outputs.releases_repo }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve version, tag and releases repo
+        id: version
+        env:
+          RELEASES_REPO: ${{ inputs.releases_repo || vars.RELEASES_REPO || 'brainfish-ai/motion-studio-releases' }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./apps/studio/package.json").version')
+          tauri_version=$(node -p 'require("./apps/studio/src-tauri/tauri.conf.json").version')
+          if [ "$version" != "$tauri_version" ]; then
+            echo "::error::package.json is $version but src-tauri/tauri.conf.json is $tauri_version"
+            exit 1
+          fi
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          if ! [[ $version =~ $semver ]]; then
+            echo "::error::\"$version\" is not a semver version"
+            exit 1
+          fi
+          if ! [[ $RELEASES_REPO =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::releases repo \"$RELEASES_REPO\" is not owner/name"
+            exit 1
+          fi
+          {
+            echo "sha=$(git rev-parse HEAD)"
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "releases_repo=$RELEASES_REPO"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check the releases repo and tag
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ secrets.ORG_GIT_TOKEN }}
+          REPO: ${{ steps.version.outputs.releases_repo }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Publishing needs the ORG_GIT_TOKEN secret with contents write on $REPO. Turn publish off to only build."
+            exit 1
+          fi
+          if ! visibility=$(gh api "repos/$REPO" --jq .visibility); then
+            echo "::error::Cannot read $REPO. Create it, or give ORG_GIT_TOKEN access to it."
+            exit 1
+          fi
+          if [ "$visibility" != public ]; then
+            echo "::warning::$REPO is $visibility. Installed apps can only download updates from a public repo."
+          fi
+          if out=$(gh release view "$TAG" -R "$REPO" --json isDraft --jq .isDraft 2>&1); then
+            if [ "$out" = false ]; then
+              echo "::error::$TAG is already published in $REPO. Bump the version."
+              exit 1
+            fi
+            echo "$TAG exists as a draft and will be updated."
+          elif ! grep -qi "release not found" <<<"$out"; then
+            echo "::error::Could not check for $TAG: $out"
+            exit 1
+          fi
+
+  build:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos
+          - os: windows-latest
+            name: windows
+          - os: ubuntu-24.04
+            name: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/studio
+    env:
+      RELEASES_REPO: ${{ needs.resolve.outputs.releases_repo }}
+    steps:
+      # The sample scripts are embedded in the binary, so CRLF checkouts would change them.
+      - name: Keep line endings as committed
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false && git config --global core.eol lf
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      - name: Exclude build folders from Defender
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Nested Studio Cargo workspace under apps/studio.
+      - uses: Swatinem/rust-cache@v2
+        if: runner.os != 'macOS'
+        with:
+          workspaces: apps/studio -> apps/studio/target
+
+      - uses: actions/cache@v4
+        if: runner.os == 'Linux'
+        with:
+          path: ~/.cache/tauri
+          key: tauri-tools-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/studio/Cargo.lock') }}
+          restore-keys: tauri-tools-${{ runner.os }}-
+
+      - name: Install Linux packages
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
+            libarchive-tools fakeroot dpkg gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+
+      # The AppImage bundler copies every GStreamer plugin and GTK image loader on the runner.
+      # These three would bring GPL libraries with them, and the app uses none of them.
+      - name: Remove plugins that pull in GPL libraries
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          libs=/usr/lib/x86_64-linux-gnu
+          sudo rm -f "$libs/gstreamer-1.0/libgstaasink.so" "$libs/gstreamer-1.0/libgstcacasink.so" \
+            "$libs/gdk-pixbuf-2.0/2.10.0/loaders/libpixbufloader-tiff.so"
+          sudo "$libs/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders" --update-cache
+
+      - name: Install npm packages
+        working-directory: .
+        run: |
+          npm ci
+          git diff --exit-code -- package.json package-lock.json apps/studio/package.json
+
+      # Workspace @motion-sdk/core needs its WebGL wasm artifact (not committed).
+      - name: Build WebGL wasm for the Studio UI
+        working-directory: .
+        run: scripts/build-wasm.sh webgl
+
+      - name: Prepare macOS signing
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          NOTARY_ID: ${{ secrets.APPLE_ID || vars.APPLE_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          NOTARY_TEAM: ${{ secrets.APPLE_TEAM_ID || vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CERTIFICATE_BASE64" ]; then
+            echo "::warning::APPLE_CERTIFICATE_BASE64 is not set: building an unsigned, un-notarized macOS app."
+            echo "MAC_SIGNING=none" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          certificate=$(printf '%s' "$CERTIFICATE_BASE64" | tr -d '[:space:]')
+          echo "::add-mask::$certificate"
+          {
+            echo "APPLE_CERTIFICATE=$certificate"
+            echo "APPLE_CERTIFICATE_PASSWORD=$CERTIFICATE_PASSWORD"
+            if [ -n "$SIGNING_IDENTITY" ]; then echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY"; fi
+          } >> "$GITHUB_ENV"
+          if [ -n "$NOTARY_ID" ] && [ -n "$NOTARY_PASSWORD" ] && [ -n "$NOTARY_TEAM" ]; then
+            {
+              echo "APPLE_ID=$NOTARY_ID"
+              echo "APPLE_PASSWORD=$NOTARY_PASSWORD"
+              echo "APPLE_TEAM_ID=$NOTARY_TEAM"
+              echo "MAC_SIGNING=notarize"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD or APPLE_TEAM_ID is missing: signing without notarization."
+            echo "MAC_SIGNING=sign" >> "$GITHUB_ENV"
+          fi
+
+      # The CLI refuses to make updater artifacts unless the config names the public key.
+      - name: Write the updater config
+        env:
+          TAURI_UPDATER_PUBLIC_KEY: ${{ vars.TAURI_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret (apps/studio/docs/RELEASING.md)."
+            exit 1
+          fi
+          if [ -z "$TAURI_UPDATER_PUBLIC_KEY" ]; then
+            echo "::error::Set the TAURI_UPDATER_PUBLIC_KEY repository variable (apps/studio/docs/RELEASING.md)."
+            exit 1
+          fi
+          node -e '
+            const config = { plugins: { updater: {
+              pubkey: process.env.TAURI_UPDATER_PUBLIC_KEY.trim(),
+              endpoints: [`https://github.com/${process.env.RELEASES_REPO}/releases/latest/download/latest.json`],
+            } } };
+            require("fs").writeFileSync("tauri.updater.json", JSON.stringify(config, null, 2));
+          '
+
+      - name: Build and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          rm -rf target/release/bundle
+          configs=(--config src-tauri/tauri.conf.release.json --config tauri.updater.json)
+          case "$RUNNER_OS" in
+            macOS)
+              npx tauri build "${configs[@]}" 2>&1 | tee build.log
+              ;;
+            Windows)
+              unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+              npx tauri build --bundles nsis "${configs[@]}" 2>&1 | tee build.log
+              ;;
+            Linux)
+              APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true npx tauri build --bundles deb,appimage --verbose "${configs[@]}" 2>&1 | tee build.log
+              ;;
+          esac
+          # The CLI only warns about this, but installed apps would reject every update.
+          if grep -q "does not match the public key" build.log; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY does not belong to TAURI_UPDATER_PUBLIC_KEY."
+            exit 1
+          fi
+
+      - name: Verify and collect artifacts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          bundle=target/release/bundle
+          case "$RUNNER_OS" in
+            macOS) patterns=("$bundle/dmg/*.dmg" "$bundle/macos/*.app.tar.gz" "$bundle/macos/*.app.tar.gz.sig") ;;
+            Windows) patterns=("$bundle/nsis/*-setup.exe" "$bundle/nsis/*-setup.exe.sig") ;;
+            Linux) patterns=("$bundle/appimage/*.AppImage" "$bundle/appimage/*.AppImage.sig" "$bundle/deb/*.deb") ;;
+          esac
+          mkdir release-assets
+          for pattern in "${patterns[@]}"; do
+            found=($pattern)
+            if [ "${#found[@]}" -ne 1 ] || [ ! -s "${found[0]}" ]; then
+              echo "::error::expected one non-empty file for $pattern, found ${#found[@]}"
+              exit 1
+            fi
+            name=$(basename "${found[0]}")
+            # GitHub replaces spaces in asset names, so do it first and keep the manifest URLs right.
+            cp "${found[0]}" "release-assets/${name// /.}"
+          done
+          ls -l release-assets
+
+      # A runner image with extra packages could put GPL libraries back, so check the result.
+      - name: Verify the media libraries in the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cp release-assets/*.AppImage "$work/app.AppImage"
+          chmod +x "$work/app.AppImage"
+          (cd "$work" && ./app.AppImage --appimage-extract > /dev/null)
+          for plugin in libgstapp.so libgstautodetect.so; do
+            if ! compgen -G "$work/squashfs-root/usr/lib/gstreamer-1.0/$plugin*" > /dev/null; then
+              echo "::error::$plugin is missing from the AppImage"
+              exit 1
+            fi
+          done
+          gpl=$(find "$work/squashfs-root" -name 'libx264.so*' -o -name 'libx265.so*' -o -name 'libpostproc.so*' \
+            -o -name 'libslang.so*' -o -name 'libgpm.so*' -o -name 'libjbig.so*')
+          if [ -n "$gpl" ]; then
+            echo "::error::GPL libraries are in the AppImage: ${gpl//$'\n'/ }"
+            exit 1
+          fi
+
+      # Tauri notarizes the app but not the disk image around it.
+      - name: Notarize the DMG
+        if: runner.os == 'macOS' && env.MAC_SIGNING == 'notarize'
+        run: |
+          set -euo pipefail
+          dmg=(target/release/bundle/dmg/*.dmg)
+          xcrun notarytool submit "${dmg[0]}" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
+          xcrun stapler staple "${dmg[0]}"
+          cp "${dmg[0]}" "release-assets/$(basename "${dmg[0]}" | tr ' ' '.')"
+
+      - name: Verify macOS signing
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          app=(target/release/bundle/macos/*.app)
+          dmg=(target/release/bundle/dmg/*.dmg)
+          info=$(codesign -dv --verbose=2 "${app[0]}" 2>&1 || true)
+          echo "$info"
+          if [ "$MAC_SIGNING" != none ]; then
+            if grep -q "Signature=adhoc" <<<"$info" || ! grep -q "^Authority=" <<<"$info"; then
+              echo "::error::Signing secrets are set but the app is unsigned or ad-hoc signed."
+              exit 1
+            fi
+            codesign --verify --deep --strict "${app[0]}"
+          fi
+          if [ "$MAC_SIGNING" = notarize ]; then
+            spctl --assess --type execute -vv "${app[0]}"
+            spctl --assess --type open --context context:primary-signature -vv "${dmg[0]}"
+            xcrun stapler validate "${dmg[0]}"
+          else
+            spctl --assess --type execute -vv "${app[0]}" || echo "::warning::Gatekeeper rejects this build."
+            xcrun stapler validate "${dmg[0]}" || echo "::warning::The DMG has no notarization ticket."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motion-studio-${{ matrix.name }}
+          path: apps/studio/release-assets/
+          if-no-files-found: error
+
+  publish:
+    needs: [resolve, build]
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.ORG_GIT_TOKEN }}
+      REPO: ${{ needs.resolve.outputs.releases_repo }}
+      TAG: ${{ needs.resolve.outputs.tag }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+      SHA: ${{ needs.resolve.outputs.sha }}
+      DRAFT: ${{ inputs.draft }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: motion-studio-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Write latest.json
+        run: |
+          node apps/studio/scripts/make-updater-manifest.mjs --dir release-assets --version "$VERSION" \
+            --tag "$TAG" --repo "$REPO" --notes "Motion Studio $VERSION"
+
+      - name: Initialize an empty releases repo
+        run: |
+          set -euo pipefail
+          if ! out=$(gh api "repos/$REPO/commits?per_page=1" 2>&1); then
+            if ! grep -qi "repository is empty" <<<"$out"; then
+              echo "::error::Cannot read $REPO: $out"
+              exit 1
+            fi
+            readme=$(printf '# Motion Studio releases\n\nInstallers and update manifests for Motion Studio.\n' | base64 -w0)
+            gh api -X PUT "repos/$REPO/contents/README.md" -f message="Initialize releases repository" -f content="$readme" > /dev/null
+          fi
+
+      # Assets go up while the release is a draft, so "latest" never points at a half-uploaded one.
+      - name: Create or update the release
+        run: |
+          set -euo pipefail
+          title="Motion Studio $VERSION"
+          notes="Built from commit $SHA."
+          if gh release view "$TAG" -R "$REPO" > /dev/null 2>&1; then
+            gh release edit "$TAG" -R "$REPO" --title "$title" --notes "$notes"
+          else
+            gh release create "$TAG" -R "$REPO" --draft --title "$title" --notes "$notes"
+          fi
+          gh release upload "$TAG" release-assets/* -R "$REPO" --clobber
+          if [ "$DRAFT" != true ]; then
+            gh release edit "$TAG" -R "$REPO" --draft=false --latest
+          fi
+
+  verify:
+    needs: [resolve, build, publish]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Summarize the release
+        env:
+          GH_TOKEN: ${{ secrets.ORG_GIT_TOKEN }}
+          REPO: ${{ needs.resolve.outputs.releases_repo }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          PUBLISHED: ${{ needs.publish.result }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Motion Studio $VERSION"
+            echo "- Commit: \`$SHA\`"
+            echo "- Tag: \`$TAG\`"
+            echo "- Releases repo: \`$REPO\`"
+            echo "- Publish job: $PUBLISHED"
+            if [ "$PUBLISHED" = success ]; then
+              gh release view "$TAG" -R "$REPO" --json url,isDraft,assets \
+                --jq '"- Release: \(.url) (draft: \(.isDraft))\n" + ([.assets[] | "  - \(.name) (\(.size) bytes)"] | join("\n"))'
+            else
+              echo "- Installers are attached to this run as workflow artifacts."
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
