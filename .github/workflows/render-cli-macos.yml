@@ -1,0 +1,119 @@
+# Build the headless render CLI (`motion-sdk render ...`) for macOS, so demos can be
+# rendered on a Mac's GPU (Metal, through wgpu) without cloning the repo or installing Rust.
+#
+# Produces one tarball + SHA256 per architecture, uploaded as workflow artifacts:
+#   motion-sdk-render-macos-arm64   (Apple Silicon, built natively on macos-15)
+#   motion-sdk-render-macos-x86_64  (Intel, cross-compiled on the arm64 runner)
+# On a published GitHub Release the same files are also attached to the release.
+#
+# The binary is the `motion-sdk` bin of the `motion-sdk-cli` crate. It uses the default
+# wgpu backends of `motion-sdk-render` (`metal` is always enabled there), so on macOS it
+# renders on Metal. `ffmpeg` (Homebrew) is only needed for `--encoder ffmpeg` and for
+# muxing audio; the built-in OpenH264 encoder needs nothing.
+name: Render CLI (macOS)
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  # Lets the workflow run on its own PR before it exists on main.
+  pull_request:
+    paths:
+      - ".github/workflows/render-cli-macos.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-cli-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: write # attach the tarballs to a published release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: render-cli-${{ matrix.target }}
+
+      - name: Build motion-sdk (release)
+        run: cargo build --release --locked -p motion-sdk-cli --bin motion-sdk --target ${{ matrix.target }}
+
+      - name: Package
+        id: pkg
+        run: |
+          set -euo pipefail
+          name="motion-sdk-render-macos-${{ matrix.arch }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/motion-sdk" "dist/$name/motion-sdk"
+          strip "dist/$name/motion-sdk"
+          cp LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          file "dist/$name/motion-sdk"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+          cat "dist/$name.tar.gz.sha256"
+          ls -lh dist
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test (arm64 runs natively)
+        if: matrix.arch == 'arm64'
+        run: |
+          set -euo pipefail
+          bin="dist/${{ steps.pkg.outputs.name }}/motion-sdk"
+          "$bin" --version
+          "$bin" render --help | head -5
+          otool -L "$bin"
+
+      - name: Render a test frame (best effort; hosted runners may have no GPU)
+        if: matrix.arch == 'arm64'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          bin="dist/${{ steps.pkg.outputs.name }}/motion-sdk"
+          "$bin" render examples/city-block.json -t 1 -o dist/frame.png
+          ls -l dist/frame.png
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.pkg.outputs.name }}
+          path: |
+            dist/${{ steps.pkg.outputs.name }}.tar.gz
+            dist/${{ steps.pkg.outputs.name }}.tar.gz.sha256
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$TAG" \
+            "dist/${{ steps.pkg.outputs.name }}.tar.gz" \
+            "dist/${{ steps.pkg.outputs.name }}.tar.gz.sha256" \
+            --clobber --repo "${{ github.repository }}"
