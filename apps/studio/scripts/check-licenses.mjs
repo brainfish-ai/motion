@@ -3,11 +3,12 @@
 // few named below, which are always printed so they stay visible.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const MONOREPO = join(ROOT, "../..");
 
 const ALLOWED = new Set([
   "MIT",
@@ -31,9 +32,40 @@ const EXCEPTIONS = {
   "dtoa-short": "MPL-2.0, required by tauri-utils",
   selectors: "MPL-2.0, required by tauri-utils",
   "option-ext": "MPL-2.0, required by Tauri's directory lookup",
+  // Vite (and the react-swc plugin's peer vite) pull lightningcss for CSS transforms at build time.
+  lightningcss: "MPL-2.0, required by Vite (build-time CSS)",
   "@fontsource-variable/geist": "OFL-1.1, the Geist font files",
   "@fontsource-variable/jetbrains-mono": "OFL-1.1, the JetBrains Mono font files",
 };
+
+function exceptionFor(name) {
+  if (EXCEPTIONS[name]) return EXCEPTIONS[name];
+  if (name.startsWith("lightningcss-")) return EXCEPTIONS.lightningcss;
+  return null;
+}
+
+/** Workspace packages often omit `license` from the lockfile entry; read package.json. */
+function packageJsonLicense(name) {
+  const candidates = [
+    join(MONOREPO, "node_modules", ...name.split("/"), "package.json"),
+    join(ROOT, "node_modules", ...name.split("/"), "package.json"),
+    join(ROOT, "package.json"),
+  ];
+  if (name.startsWith("@motion-sdk/")) {
+    const folder = name === "@motion-sdk/studio" ? ROOT : join(MONOREPO, "packages", name.slice("@motion-sdk/".length));
+    candidates.unshift(join(folder, "package.json"));
+  }
+  for (const path of candidates) {
+    if (!existsSync(path)) continue;
+    try {
+      const license = JSON.parse(readFileSync(path, "utf8")).license;
+      if (typeof license === "string" && license) return license;
+    } catch {
+      // ignore malformed package.json
+    }
+  }
+  return "";
+}
 
 /** True when the SPDX expression can be satisfied using only allowed licenses. */
 function permitted(expression) {
@@ -72,14 +104,51 @@ function permitted(expression) {
   return tokens.length > 0 && either();
 }
 
+/** Collect every package name that appears under a npm dependency tree node. */
+function walkNpm(node, out, name = node?.name) {
+  if (!node || typeof node !== "object") return;
+  if (typeof name === "string" && name) out.add(name);
+  for (const [childName, child] of Object.entries(node.dependencies ?? {})) {
+    walkNpm(child, out, childName);
+  }
+}
+
 function npmPackages() {
-  const lock = JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8"));
-  return Object.entries(lock.packages)
+  // Prefer the monorepo lockfile; fall back to a local one for standalone checkouts.
+  const lockPath = [
+    join(ROOT, "package-lock.json"),
+    join(MONOREPO, "package-lock.json"),
+  ].find((path) => existsSync(path));
+  if (!lockPath) throw new Error("package-lock.json not found");
+
+  // Only packages reachable from this workspace member (not the whole monorepo).
+  const tree = JSON.parse(
+    execFileSync("npm", ["ls", "--all", "--json", "--package-lock-only"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    }),
+  );
+  const names = new Set();
+  // `npm ls` at a workspace package still roots at the monorepo; walk from our member.
+  const studio = tree.dependencies?.["@motion-sdk/studio"] ?? tree;
+  walkNpm(studio, names, "@motion-sdk/studio");
+
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  const packages = Object.entries(lock.packages)
     .filter(([path]) => path)
-    .map(([path, entry]) => ({
-      name: path.split("node_modules/").at(-1),
-      license: entry.license ?? "",
-    }));
+    .map(([path, entry]) => {
+      const name = path.split("node_modules/").at(-1);
+      return {
+        name,
+        license: entry.license || packageJsonLicense(name),
+      };
+    })
+    .filter((pkg) => names.has(pkg.name));
+  if (packages.length === 0) {
+    throw new Error("npm license check found no packages for @motion-sdk/studio");
+  }
+  return packages;
 }
 
 /** Crates that are actually built for this machine's target. */
@@ -106,7 +175,8 @@ for (const [ecosystem, packages] of [
   const flagged = packages.filter((p) => !permitted(p.license));
   console.log(`${ecosystem}: ${packages.length} packages checked`);
   for (const { name, license } of flagged) {
-    if (EXCEPTIONS[name]) console.log(`  exception  ${name}: ${EXCEPTIONS[name]}`);
+    const exception = exceptionFor(name);
+    if (exception) console.log(`  exception  ${name}: ${exception}`);
     else {
       console.log(`  NOT ALLOWED  ${name}: ${license || "no license field"}`);
       failed++;

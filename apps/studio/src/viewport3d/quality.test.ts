@@ -1,4 +1,6 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rowLabel, rowValue } from "../components/nodes/graph";
 import { Studio } from "../engine/engine";
@@ -178,9 +180,16 @@ describe("grounding see-through objects", () => {
 
 /** The validator of the engine build the app draws with. */
 async function validate(scene: object) {
-  const root = "../../node_modules/@motion-sdk/core/wasm/webgl";
-  const engine = await import("../../node_modules/@motion-sdk/core/wasm/webgl/motion_sdk.js");
-  await engine.default({ module_or_path: await readFile(new URL(`${root}/motion_sdk_bg.wasm`, import.meta.url)) });
+  // Prefer the in-repo package path; fall back to the hoisted workspace install.
+  const candidates = [
+    new URL("../../../../packages/core/wasm/webgl/", import.meta.url),
+    new URL("../../../../node_modules/@motion-sdk/core/wasm/webgl/", import.meta.url),
+    new URL("../../../node_modules/@motion-sdk/core/wasm/webgl/", import.meta.url),
+  ];
+  const root = candidates.find((url) => existsSync(fileURLToPath(new URL("motion_sdk.js", url))));
+  if (!root) throw new Error("WebGL wasm bundle not found; run scripts/build-wasm.sh webgl");
+  const engine = await import(new URL("motion_sdk.js", root).href);
+  await engine.default({ module_or_path: await readFile(new URL("motion_sdk_bg.wasm", root)) });
   return JSON.parse(engine.validate(JSON.stringify(scene), true)) as { issues: { severity: string }[] };
 }
 

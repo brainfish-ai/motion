@@ -1242,7 +1242,7 @@ version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab8ecd87370524b461f8557c119c405552c396ed91fc0a8eec68679eab26f94a"
 dependencies = [
- "libloading 0.8.9",
+ "libloading 0.7.4",
 ]
 
 [[package]]
@@ -1420,7 +1420,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1958,7 +1958,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.24",
- "windows 0.62.2",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -2231,7 +2231,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -2445,7 +2445,7 @@ checksum = "3640c1c38b8e4e43584d8df18be5fc6b0aa314ce6ebf51b53313d4306cca8e46"
 dependencies = [
  "hermit-abi",
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2954,7 +2954,6 @@ dependencies = [
 [[package]]
 name = "motion-sdk-accel"
 version = "0.10.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "bytemuck",
  "glam",
@@ -2965,7 +2964,6 @@ dependencies = [
 [[package]]
 name = "motion-sdk-core"
 version = "0.10.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "glam",
  "motion-sdk-spec",
@@ -2974,7 +2972,6 @@ dependencies = [
 [[package]]
 name = "motion-sdk-render"
 version = "0.10.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -2994,7 +2991,6 @@ dependencies = [
 [[package]]
 name = "motion-sdk-spec"
 version = "0.10.0"
-source = "git+https://github.com/brainfish-ai/motion?tag=v0.10.0#be0749f7186a2c7c421fd22a0c9997cd15185b84"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -3051,7 +3047,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.24",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -4324,7 +4320,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4783,7 +4779,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -5469,7 +5465,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5880,7 +5876,7 @@ dependencies = [
  "png 0.18.1",
  "serde",
  "thiserror 2.0.24",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -5918,7 +5914,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -6534,7 +6530,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -7091,7 +7087,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

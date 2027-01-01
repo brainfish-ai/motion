@@ -1,4 +1,4 @@
-name: Release Desktop
+name: Release Studio
 
 on:
   workflow_dispatch:
@@ -50,8 +50,8 @@ jobs:
           RELEASES_REPO: ${{ inputs.releases_repo || vars.RELEASES_REPO || 'brainfish-ai/motion-studio-releases' }}
         run: |
           set -euo pipefail
-          version=$(node -p 'require("./package.json").version')
-          tauri_version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          version=$(node -p 'require("./apps/studio/package.json").version')
+          tauri_version=$(node -p 'require("./apps/studio/src-tauri/tauri.conf.json").version')
           if [ "$version" != "$tauri_version" ]; then
             echo "::error::package.json is $version but src-tauri/tauri.conf.json is $tauri_version"
             exit 1
@@ -119,6 +119,7 @@ jobs:
     defaults:
       run:
         shell: bash
+        working-directory: apps/studio
     env:
       RELEASES_REPO: ${{ needs.resolve.outputs.releases_repo }}
     steps:
@@ -140,24 +141,26 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
 
-      # The Cargo workspace is the repository root, so build output is in ./target.
+      # Nested Studio Cargo workspace under apps/studio.
       - uses: Swatinem/rust-cache@v2
         if: runner.os != 'macOS'
         with:
-          workspaces: . -> target
+          workspaces: apps/studio -> apps/studio/target
 
       - uses: actions/cache@v4
         if: runner.os == 'Linux'
         with:
           path: ~/.cache/tauri
-          key: tauri-tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: tauri-tools-${{ runner.os }}-${{ hashFiles('package-lock.json', 'apps/studio/Cargo.lock') }}
           restore-keys: tauri-tools-${{ runner.os }}-
 
       - name: Install Linux packages
         if: runner.os == 'Linux'
+        working-directory: .
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
@@ -167,6 +170,7 @@ jobs:
       # These three would bring GPL libraries with them, and the app uses none of them.
       - name: Remove plugins that pull in GPL libraries
         if: runner.os == 'Linux'
+        working-directory: .
         run: |
           set -euo pipefail
           libs=/usr/lib/x86_64-linux-gnu
@@ -175,9 +179,15 @@ jobs:
           sudo "$libs/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders" --update-cache
 
       - name: Install npm packages
+        working-directory: .
         run: |
           npm ci
-          git diff --exit-code -- package.json package-lock.json
+          git diff --exit-code -- package.json package-lock.json apps/studio/package.json
+
+      # Workspace @motion-sdk/core needs its WebGL wasm artifact (not committed).
+      - name: Build WebGL wasm for the Studio UI
+        working-directory: .
+        run: scripts/build-wasm.sh webgl
 
       - name: Prepare macOS signing
         if: runner.os == 'macOS'
@@ -222,11 +232,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret (docs/RELEASING.md)."
+            echo "::error::Set the TAURI_SIGNING_PRIVATE_KEY secret (apps/studio/docs/RELEASING.md)."
             exit 1
           fi
           if [ -z "$TAURI_UPDATER_PUBLIC_KEY" ]; then
-            echo "::error::Set the TAURI_UPDATER_PUBLIC_KEY repository variable (docs/RELEASING.md)."
+            echo "::error::Set the TAURI_UPDATER_PUBLIC_KEY repository variable (apps/studio/docs/RELEASING.md)."
             exit 1
           fi
           node -e '
@@ -345,7 +355,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: motion-studio-${{ matrix.name }}
-          path: release-assets/
+          path: apps/studio/release-assets/
           if-no-files-found: error
 
   publish:
@@ -376,7 +386,7 @@ jobs:
 
       - name: Write latest.json
         run: |
-          node scripts/make-updater-manifest.mjs --dir release-assets --version "$VERSION" \
+          node apps/studio/scripts/make-updater-manifest.mjs --dir release-assets --version "$VERSION" \
             --tag "$TAG" --repo "$REPO" --notes "Motion Studio $VERSION"
 
       - name: Initialize an empty releases repo

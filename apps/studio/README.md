@@ -6,14 +6,29 @@ Nodes or Code view.
 
 ## Run it
 
-Needs Node 20.19 or newer and a stable Rust toolchain (1.89 or newer).
+Motion Studio lives at `apps/studio` in the [Motion SDK](https://github.com/brainfish-ai/motion)
+monorepo. Needs Node 20.19 or newer and a stable Rust toolchain (1.89 or newer).
+
+From the repository root:
 
 ```sh
 npm ci
-npm run dev          # browser preview at http://127.0.0.1:1420
-npm run tauri dev    # desktop app with the Rust core
-npm run tauri build  # release build and installers in target/release/bundle
+npm run build:wasm             # once, so @motion-sdk/core has its WebGL bundle
+npm run dev -w @motion-sdk/studio          # browser preview at http://127.0.0.1:1420
+npm run tauri -w @motion-sdk/studio -- dev # desktop app with the Rust core
+npm run tauri -w @motion-sdk/studio -- build
 ```
+
+Or from this directory after `npm ci` at the repo root:
+
+```sh
+npm run dev
+npm run tauri -- dev
+npm run tauri -- build   # installers under apps/studio/target/release/bundle
+```
+
+The Rust crates are a nested Cargo workspace here (not members of the root
+`crates/*` workspace), so run `cargo` commands from `apps/studio`.
 
 Linux also needs the WebKitGTK and GTK development packages:
 
@@ -23,8 +38,13 @@ sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
 ```
 
 API keys on Linux need a Secret Service provider, such as GNOME Keyring or KWallet.
+Provider keys are never committed: the desktop app stores them in the OS keychain
+(and the browser preview never accepts a key). Defaults talk to public provider
+endpoints such as `api.anthropic.com` only when you supply a key at runtime.
 
 ## Check it
+
+From this directory (or via `npm run … -w @motion-sdk/studio` from the repo root):
 
 ```sh
 npm run build                  # type check and bundle
@@ -37,6 +57,11 @@ cargo fmt --all --check
 cargo test --workspace
 cargo test -p studio-agent --test keychain -- --ignored   # uses the real OS keychain
 ```
+
+Desktop release builds and updater signing are documented in
+[`docs/RELEASING.md`](docs/RELEASING.md). The workflow is
+[`.github/workflows/release-studio.yml`](../../.github/workflows/release-studio.yml)
+at the monorepo root.
 
 ## What is real and what is sample
 
@@ -235,7 +260,8 @@ Limits:
 - On the CPU it is slow. On four cores, a 1280×720 frame of The Lantern Court took about two
   minutes at 32 samples, so use a GPU for video.
 
-The SDK's Rust crates are not on crates.io, so `Cargo.toml` pins them to the `v0.9.0` git tag.
+The SDK's Rust crates are not on crates.io; this nested workspace depends on them via
+in-repo path dependencies under `../../crates/`.
 
 ### Wayfarer showcase
 

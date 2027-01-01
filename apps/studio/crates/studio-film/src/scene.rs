@@ -121,11 +121,11 @@ fn strip_film_extras(json: &str) -> Result<(String, FilmExtras), String> {
             };
             let mut extra = FilmMaterialExtra::default();
             let mut found = false;
-            if let Some(film_val) = obj.remove("film") {
-                if let Ok(parsed) = serde_json::from_value::<FilmMaterialExtra>(film_val) {
-                    extra = parsed;
-                    found = true;
-                }
+            if let Some(film_val) = obj.remove("film")
+                && let Ok(parsed) = serde_json::from_value::<FilmMaterialExtra>(film_val)
+            {
+                extra = parsed;
+                found = true;
             }
             if let Some(preset_str) = obj
                 .get("preset")
@@ -188,30 +188,30 @@ fn strip_film_extras(json: &str) -> Result<(String, FilmExtras), String> {
 }
 
 fn apply_material_extra(mat: &mut FilmMaterial, extra: &FilmMaterialExtra) {
-    if let Some(kind_name) = extra.surface_kind.as_deref() {
-        if let Some(kind) = parse_surface_kind(kind_name) {
-            mat.surface_kind = kind;
-            // Sensible defaults when a caller assigns a surface kind without explicit bump/scale.
-            if mat.bump_strength == 0.0 {
-                mat.bump_strength = match kind {
-                    FilmSurfaceKind::Rock => 0.78,
-                    FilmSurfaceKind::Sand => 0.42,
-                    FilmSurfaceKind::WetBeach => 0.36,
-                    FilmSurfaceKind::Metal => 0.28,
-                    FilmSurfaceKind::Ceramic => 0.18,
-                    FilmSurfaceKind::Panel => 0.32,
-                    FilmSurfaceKind::Coral => 0.65,
-                    FilmSurfaceKind::Kelp => 0.28,
-                    FilmSurfaceKind::Water => 0.22,
-                    FilmSurfaceKind::Standard => 0.0,
-                };
-            }
-            if kind == FilmSurfaceKind::Metal && mat.brushed == 0.0 {
-                mat.brushed = 0.65;
-            }
-            if kind == FilmSurfaceKind::WetBeach || kind == FilmSurfaceKind::Rock {
-                mat.weathering = mat.weathering.max(0.5);
-            }
+    if let Some(kind_name) = extra.surface_kind.as_deref()
+        && let Some(kind) = parse_surface_kind(kind_name)
+    {
+        mat.surface_kind = kind;
+        // Sensible defaults when a caller assigns a surface kind without explicit bump/scale.
+        if mat.bump_strength == 0.0 {
+            mat.bump_strength = match kind {
+                FilmSurfaceKind::Rock => 0.78,
+                FilmSurfaceKind::Sand => 0.42,
+                FilmSurfaceKind::WetBeach => 0.36,
+                FilmSurfaceKind::Metal => 0.28,
+                FilmSurfaceKind::Ceramic => 0.18,
+                FilmSurfaceKind::Panel => 0.32,
+                FilmSurfaceKind::Coral => 0.65,
+                FilmSurfaceKind::Kelp => 0.28,
+                FilmSurfaceKind::Water => 0.22,
+                FilmSurfaceKind::Standard => 0.0,
+            };
+        }
+        if kind == FilmSurfaceKind::Metal && mat.brushed == 0.0 {
+            mat.brushed = 0.65;
+        }
+        if kind == FilmSurfaceKind::WetBeach || kind == FilmSurfaceKind::Rock {
+            mat.weathering = mat.weathering.max(0.5);
         }
     }
     if let Some(s) = extra.pattern_scale {

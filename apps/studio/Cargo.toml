@@ -29,9 +29,9 @@ studio-cmd = { path = "crates/studio-cmd" }
 studio-agent = { path = "crates/studio-agent" }
 studio-mcp = { path = "crates/studio-mcp" }
 studio-film = { path = "crates/studio-film" }
-# The SDK's Rust crates are not on crates.io.
-motion-sdk-render = { git = "https://github.com/brainfish-ai/motion", tag = "v0.10.0", default-features = false, features = ["path-trace", "motion-graphics"] }
-motion-sdk-spec = { git = "https://github.com/brainfish-ai/motion", tag = "v0.10.0", default-features = false, features = ["authoring", "svg"] }
+# In-repo Motion SDK crates (nested workspace; not members of the root Cargo workspace).
+motion-sdk-render = { path = "../../crates/motion-sdk-render", default-features = false, features = ["path-trace", "motion-graphics"] }
+motion-sdk-spec = { path = "../../crates/motion-sdk-spec", default-features = false, features = ["authoring", "svg"] }
 glam = "0.34"
 pollster = "0.4"
 async-trait = "0.1"

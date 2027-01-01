@@ -344,6 +344,7 @@ Next: force-aware fracture, cascaded shadows, shot transitions, 3D and kinetic t
 | `packages/scene` | `@motion-sdk/scene`: typed scene builders, `./verify`, and `./plugin` (`definePlugin`, `registerPlugins`) |
 | `packages/plugin-img2scene` | `@motion-sdk/plugin-img2scene`: the photo-to-scene plugin (skill, helpers, checks, demos) |
 | `apps/playground` | Vite playground and Playwright smoke tests |
+| `apps/studio` | Motion Studio: local-first Tauri desktop app (nested Cargo workspace + Vite UI) on the SDK |
 | `schema/` | Generated JSON Schemas for scenes, patches, reports, checks and verify reports |
 | `examples/` | Example scenes, validated in CI |
 | `skills/` | Agent skills, starting with `skills/motion-sdk` |
@@ -379,6 +380,22 @@ npm run build && npm run test:e2e  # Playwright, headless Chrome (WebGPU on Swif
 Building the export crate compiles OpenH264 from source: it needs a C++ compiler, and `nasm` (optional) for its x86 assembly.
 
 GPU tests skip when no adapter exists; set `MOTION_SDK_REQUIRE_GPU=1` (CI does, on Mesa lavapipe) to make that a failure.
+
+### Motion Studio
+
+The desktop studio is `@motion-sdk/studio` under [`apps/studio`](apps/studio). It keeps its own
+nested Cargo workspace so Tauri and `studio-*` crates stay out of the SDK's `crates/*` workspace
+and published wasm bundles. From the repo root:
+
+```bash
+npm ci
+npm run build:wasm
+npm run dev -w @motion-sdk/studio
+npm run tauri -w @motion-sdk/studio -- dev
+```
+
+Checks (also path-filtered in CI): `npm test -w @motion-sdk/studio`, `npm run licenses -w @motion-sdk/studio`,
+and `cargo test --workspace` from `apps/studio`. See [`apps/studio/README.md`](apps/studio/README.md).
 
 See [AGENTS.md](AGENTS.md) for principles and rules.
 

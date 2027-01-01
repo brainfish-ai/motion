@@ -22,8 +22,8 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # Docs-only changes (apps/docs, docs/, agent notes) skip the Rust and browser
-  # jobs; pushes to main always run everything.
+  # Docs-only or Studio-only changes skip the Rust and browser jobs; pushes to
+  # main always run everything. Studio has its own path-filtered workflow.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -42,6 +42,7 @@ jobs:
             code:
               - '**'
               - '!apps/docs/**'
+              - '!apps/studio/**'
               - '!docs/**'
               - '!AGENTS.md'
               - '!CLAUDE.md'

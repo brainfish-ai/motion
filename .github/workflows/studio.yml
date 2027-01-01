@@ -1,0 +1,91 @@
+name: Studio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/studio/**"
+      - ".github/workflows/studio.yml"
+      - ".github/workflows/release-studio.yml"
+  pull_request:
+    paths:
+      - "apps/studio/**"
+      - ".github/workflows/studio.yml"
+      - ".github/workflows/release-studio.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  CARGO_INCREMENTAL: "0"
+
+defaults:
+  run:
+    working-directory: apps/studio
+
+jobs:
+  studio-fmt:
+    name: studio rustfmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  studio-test:
+    name: studio test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            apps/studio -> apps/studio/target
+            . -> target
+      - name: Install Linux packages for Tauri
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libdbus-1-dev build-essential pkg-config
+      - name: Install npm packages
+        working-directory: .
+        run: npm ci
+      - name: Build WebGL wasm for the Studio UI
+        working-directory: .
+        run: scripts/build-wasm.sh webgl
+      # Library crates first (default-members exclude the Tauri shell).
+      - name: Clippy studio crates
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test studio crates
+        run: cargo test --locked
+      - name: Clippy Tauri shell
+        run: cargo clippy -p motion-studio --all-targets --locked -- -D warnings
+      - name: Typecheck and unit tests
+        run: |
+          npm run typecheck
+          npm test
+      - name: License check
+        run: npm run licenses
+      - name: Frontend production build
+        run: npm run build
+        # typecheck already stubbed missing wasm; build reuses that tree.

@@ -345,3 +345,36 @@ buffers. It is not bundled or linked into any Motion SDK binary or browser
 bundle. Without it, denoising uses the built-in pure-Rust edge-stopping A-Trous
 wavelet filter.
 
+## Motion Studio
+
+Motion Studio (`apps/studio`) is licensed MIT OR Apache-2.0 with the rest of
+this repository. Its JavaScript and Rust dependency licenses are checked by
+`npm run licenses -w @motion-sdk/studio` (permissive SPDX expressions only,
+with named exceptions for Tauri's MPL-2.0 CSS crates, Vite's MPL-2.0
+`lightningcss` build-time CSS engine, and OFL font packages).
+
+### Agent skills
+
+The skills under `apps/studio/skills/` are original text written for Motion
+Studio. No text or code from another project is included in them.
+
+Their folder layout (`<name>/SKILL.md` with `name` and `description`
+frontmatter, plus optional `references/` and `assets/`) follows the open
+[Agent Skills](https://agentskills.io) format. That project licenses its code
+under Apache License 2.0 and its documentation under CC-BY-4.0.
+
+### Bundled fonts (Motion Studio)
+
+The Studio app ships these fonts, all under the SIL Open Font License 1.1. The
+copyright notices and the full license text are in
+[`apps/studio/public/fonts/OFL.txt`](apps/studio/public/fonts/OFL.txt), which
+the build copies into the app bundle as `fonts/OFL.txt`.
+
+| Font | Shipped from | Copyright and source |
+| --- | --- | --- |
+| Geist | `@fontsource-variable/geist` | Copyright 2024 The Geist Project Authors (<https://github.com/vercel/geist-font>) |
+| Inter | `apps/studio/public/fonts/inter-*.ttf` | Copyright 2016 The Inter Project Authors (<https://github.com/rsms/inter>) |
+| JetBrains Mono | `@fontsource-variable/jetbrains-mono`, `apps/studio/public/fonts/jetbrains-mono-regular.ttf` | Copyright 2020 The JetBrains Mono Project Authors (<https://github.com/JetBrains/JetBrainsMono>) |
+| Playfair Display | `apps/studio/public/fonts/playfair-display-bold.ttf` | Copyright 2017 The Playfair Display Project Authors (<https://github.com/clauseggers/Playfair-Display>), with Reserved Font Name "Playfair Display" |
+| Space Grotesk | `apps/studio/public/fonts/space-grotesk-semibold.ttf` | Copyright 2020 The Space Grotesk Project Authors (<https://github.com/floriankarsten/space-grotesk>) |
+

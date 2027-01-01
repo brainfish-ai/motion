@@ -1,16 +1,17 @@
 # Releasing Motion Studio
 
-`.github/workflows/release-desktop.yml` builds signed installers on macOS (Apple silicon), Windows
-(x64) and Linux (x64), writes the updater manifest `latest.json`, and publishes a GitHub Release.
+[`.github/workflows/release-studio.yml`](../../../.github/workflows/release-studio.yml) at the
+Motion SDK monorepo root builds signed installers on macOS (Apple silicon), Windows (x64) and
+Linux (x64), writes the updater manifest `latest.json`, and publishes a GitHub Release.
 
-The workflow runs on GitHub Actions only, so the source has to be in a GitHub repository. It does
-not run from a repository hosted elsewhere.
+The workflow runs on GitHub Actions only. Studio source lives in the public
+[`brainfish-ai/motion`](https://github.com/brainfish-ai/motion) repository under `apps/studio`.
 
 ## One-time setup
 
 ### 1. Two repositories
 
-- **Source**: this code, on GitHub. It can stay private.
+- **Source**: `brainfish-ai/motion` (public). Studio is under `apps/studio`.
 - **Releases**: public, and holds only installers and `latest.json`. The default is
   `brainfish-ai/motion-studio-releases`. It may be empty; the first publish adds a README.
 
@@ -26,7 +27,7 @@ npx tauri signer generate -w ~/.tauri/motion-studio.key
 Store the private key and its password in a password manager. If they are lost, apps already
 installed with this public key can never accept another update.
 
-In the source repository, under **Settings, Secrets and variables, Actions**:
+In the `brainfish-ai/motion` repository, under **Settings, Secrets and variables, Actions**:
 
 | Name | Kind | Value |
 | --- | --- | --- |
