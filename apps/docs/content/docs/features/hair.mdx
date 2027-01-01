@@ -5,6 +5,21 @@ description: Realistic hair - strand grooms drawn as fine tapered ribbons, fibre
 
 Hair comes in two forms that share one material. A **groom** is real strands: `{"hair": {...}}` geometry, polylines from root to tip that the renderer smooths into Catmull-Rom curves and draws as tapered ribbons facing the camera. **Hair cards** are ordinary meshes with an alpha-mapped texture of painted strands. Either one takes a material with `hair`, which shades the fibres the way real hair scatters light: colour from melanin, a white highlight off the cuticle, a coloured one from light that passed through the fibre and bounced back, a glow when lit from behind, and light scattered on through many fibres so thick hair stays full instead of going flat and dark.
 
+<figure className="my-6">
+  <div className="overflow-hidden border border-border bg-black">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src="/renders/hair.jpg"
+      alt="Two close-ups of a realistic woman's head with dark brown hair combed back: front on, showing the hairline, fine baby hairs and strand brows, and turned three-quarters, showing the crown and temples"
+      className="mx-auto block h-auto w-full"
+      loading="lazy"
+    />
+  </div>
+  <figcaption className="text-[13px] text-subtle">
+    A native strand groom. Front on, fine baby hairs soften the hairline and the brows are short strands of their own. In the three-quarter view, tapered ribbons sweep back over the crown and temples, and the fibre shading lays a soft highlight along them.
+  </figcaption>
+</figure>
+
 Hair is native only, in the `face` feature, like [skin](/docs/features/skin) and [eyes](/docs/features/eyes): the CLI, exports and `motion-sdk verify` have it, and the browser bundles don't, so they stay the same size. Validate hair scenes with `motion-sdk validate`.
 
 ```json
