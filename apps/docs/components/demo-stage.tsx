@@ -107,6 +107,8 @@ export interface DemoCard {
   pointer?: boolean
   /** Buttons that patch the scene and ease shape keys (the example's `actions` export). */
   actions?: boolean
+  /** Multi-scene tabs that `player.load` sibling scenes (the example's `scenes` export). */
+  scenes?: boolean
   /** One line beside the controls: what to try. */
   hint?: string
   /** A film made with film(): show its shot and beat strip (the example's `timeline` export). */
@@ -263,11 +265,17 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
   const attractTimer = useRef(0)
   const [actionCfg, setActionCfg] = useState<ActionsConfig | null>(null)
   const [actionAt, setActionAt] = useState(-1)
+  type SceneTab = { id: string; label: string; description?: string; scene: Record<string, unknown> }
+  type ScenesConfig = { default?: string; list: SceneTab[] }
+  const [scenesCfg, setScenesCfg] = useState<ScenesConfig | null>(null)
+  const [sceneAt, setSceneAt] = useState(0)
+  const sceneAtRef = useRef(0)
   const releaseLive = () => {
     follow.current?.(); follow.current = null
     tween.current?.dispose(); tween.current = null
     clearInterval(attractTimer.current); attractTimer.current = 0
     setActionCfg(null); setActionAt(-1)
+    setScenesCfg(null); setSceneAt(0); sceneAtRef.current = 0
   }
   const releaseControls = () => {
     controls.current?.dispose(); controls.current = null
@@ -338,6 +346,35 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     track("demo_action", { demo: shown?.id, action: a.label })
     runAction(player.current, tween.current, a, actionCfg?.ease)
     setActionAt(i)
+  }
+  // Multi-scene demos: keep the GPU device and swap the document via player.load.
+  function pickScene(i: number) {
+    const cfg = scenesCfg
+    const entry = cfg?.list[i]
+    const p = player.current
+    if (!cfg || !entry || !p || i === sceneAtRef.current) return
+    track("demo_action", { demo: shown?.id, action: `scene-${entry.id}` })
+    sceneAtRef.current = i
+    setSceneAt(i)
+    const next = entry.scene
+    sceneRef.current = next as { shots?: Shot[]; timeline?: TimelineLoop }
+    const d = Number((next.timeline as { duration?: number } | undefined)?.duration)
+    setDuration(d > 0 ? d : 6)
+    setSceneBg(backgroundCss((next.environment as { background?: unknown } | undefined)?.background))
+    setStatus(`${entry.label} · ${entry.description ?? "live inverted physics"}`)
+    p.load(next as never)
+    p.seek(0)
+    setTime(0)
+    // Re-apply the active view-mode patch after the document swap.
+    if (actionCfg?.list.length && tween.current) {
+      const ai = actionAt >= 0 ? actionAt : 0
+      runAction(p, tween.current, actionCfg.list[ai], actionCfg.ease)
+    }
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (!reduced) { p.play(); setPlaying(true) }
+    else { p.pause(); setPlaying(false) }
+    // Orbit stays attached; fly back to the demo overview so each vignette starts framed.
+    if (shown?.orbit && shown.views?.[0] && controls.current) controls.current.flyTo(shown.views[0], 0.45)
   }
   useEffect(() => {
     if (!actionCfg) return
@@ -450,6 +487,16 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       if (demo.gaze) void attachGaze(demo)
       if (demo.pointer || demo.actions) void attachLive(demo)
       if (demo.walk) void attachWalk(demo)
+      if (demo.scenes) {
+        const sc: ScenesConfig | null = await fetch(`/demos/${demo.id}.scenes.json`).then((r) => (r.ok ? r.json() : null))
+        if (current === generation.current && sc?.list?.length) {
+          setScenesCfg(sc)
+          const start = Math.max(0, sc.list.findIndex((s) => s.id === sc.default))
+          const at = start >= 0 ? start : 0
+          sceneAtRef.current = at
+          setSceneAt(at)
+        }
+      }
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
       if (!reduced) { instance.play(); setPlaying(true) }
       track("demo_loaded", { demo: demo.id, backend: instance.backend, autoplay: !reduced })
@@ -484,6 +531,25 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
     player.current?.play()
     setPlaying(true)
   }
+  // Short canvas click (no drag) re-triggers the beat on multi-scene demos.
+  useEffect(() => {
+    if (!shown?.scenes || !ready) return
+    const el = canvas.current
+    if (!el) return
+    let down: { x: number; y: number; t: number } | null = null
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY, t: performance.now() } }
+    const onUp = (e: PointerEvent) => {
+      if (!down) return
+      const dt = performance.now() - down.t
+      const dist = Math.hypot(e.clientX - down.x, e.clientY - down.y)
+      down = null
+      if (dt < 350 && dist < 6) replay()
+    }
+    el.addEventListener("pointerdown", onDown)
+    el.addEventListener("pointerup", onUp)
+    return () => { el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointerup", onUp) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown?.scenes, ready, shown?.id])
 
   const categories = [...new Set(demos.map((d) => d.category))]
 
@@ -686,7 +752,7 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
         </div>
         {/* Stage header: floats in the corners, clear of the subject. */}
         <div className="demo-top demo-hud">
-          <span className="demo-pill demo-title">{shown?.title ?? "Demo"}</span>
+          <span className="demo-pill demo-title">{scenesCfg?.list[sceneAt]?.label ?? shown?.title ?? "Demo"}</span>
           <div className="demo-pill demo-top-actions">
             <a className="demo-link" href={shown?.href}>Docs</a>
             <a className="demo-link" href={shown ? `/demos?theater=1#${shown.id}` : "/demos"} target="_blank" rel="noreferrer" aria-label={shown ? `Open ${shown.title} expanded in a new tab` : "Open expanded in a new tab"}>New tab ↗</a>
@@ -699,16 +765,20 @@ export function DemoStage({ demos, initialId }: { demos: DemoCard[]; initialId?:
       </div>
       <div className="demo-bar demo-hud">
         {shown?.video ? <><div className="demo-controls">{shown.source && <a className="button button-primary" href={shown.source} target="_blank" rel="noreferrer">Source on GitHub ↗</a>}</div><span className="muted demo-hint demo-views">Rendered natively by Motion SDK · too heavy for the live stage, so it plays as a film</span></>
-        : <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>Replay</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>}
+        : <div className="demo-controls"><button type="button" className="button button-primary" disabled={!ready} onClick={toggle}>{playing ? "Pause" : "Play"}</button><button type="button" className="button" disabled={!ready} onClick={replay}>{shown?.scenes ? "Trigger / Replay" : "Replay"}</button>{shown?.music && <button type="button" className="button" aria-pressed={soundOn} disabled={!ready} onClick={() => { if (!soundOn) track("demo_sound", { demo: shown.id }); if (!soundOn && music.current) { music.current.currentTime = time; void music.current.play().catch(() => {}) } setSoundOn(!soundOn) }}>{soundOn ? "Sound on" : "Sound off"}</button>}<label><span className="demo-scrub-label">Scrub</span> <input aria-label="Scene time" type="range" min="0" max={duration} step="0.01" value={time} disabled={!ready} onChange={(e) => seek(Number(e.target.value))} /><output>{time.toFixed(2)}s</output></label></div>}
+        {scenesCfg && <div className="demo-views demo-scene-tabs" role="tablist" aria-label="Inverted physics scenes">
+          {scenesCfg.list.map((s, i) => <button key={s.id} type="button" role="tab" aria-selected={sceneAt === i} className="button" disabled={!ready} title={s.description} onClick={() => pickScene(i)}>{s.label}</button>)}
+        </div>}
         {shown?.orbit && <div className="demo-views" role="group" aria-label="Camera">
           {shown.director && <button type="button" className="button" aria-pressed={directing} disabled={!ready} onClick={() => direct(shown)}>Director&apos;s cut</button>}
           {shown.views?.map((v) => <button key={v.label} type="button" className="button" disabled={!ready} onClick={() => { if (controls.current) controls.current.flyTo(v); else void attachControls(shown, shotView(sceneRef.current, player.current?.time ?? 0)).then(() => controls.current?.flyTo(v)) }}>{v.label}</button>)}
+          {shown.scenes && <button type="button" className="button" disabled={!ready || !controls.current} onClick={() => { const v = shown.views?.[0] ?? shown.orbit; if (v && controls.current) controls.current.flyTo(v, 0.5) }}>Reset camera</button>}
         </div>}
         {shown?.triptych && <div className="demo-views" role="group" aria-label="Capture">
           <button type="button" className="button" aria-pressed={recording} aria-keyshortcuts="R" title="Record mode: only the three panels, full screen, 16:9 (R; L hides labels; Esc leaves)" disabled={!ready} onClick={toggleRecord}>{recording ? "Exit record mode" : "Record mode"}</button>
           <button type="button" className="button" aria-pressed={labelsOn} aria-keyshortcuts="L" disabled={!ready} onClick={() => setLabelsOn(!labelsOn)}>{labelsOn ? "Hide labels" : "Show labels"}</button>
         </div>}
-        {actionCfg && <div className="demo-views" role="group" aria-label="Mood">
+        {actionCfg && <div className="demo-views" role="group" aria-label={shown?.scenes ? "View mode" : "Mood"}>
           {actionCfg.list.map((a, i) => <button key={a.label} type="button" className="button" aria-pressed={actionAt === i} aria-keyshortcuts={a.key} title={a.key ? `${a.label} (${a.key})` : a.label} disabled={!ready} onClick={() => pickAction(i)}>{a.label}</button>)}
         </div>}
         {shown?.walk && !touchUi && <div className="demo-views" role="group" aria-label="Walk">
