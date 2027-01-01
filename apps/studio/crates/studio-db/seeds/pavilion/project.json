@@ -1,0 +1,827 @@
+{
+  "branch": "dusk-reflection",
+  "script_files": [
+    "pavilion.scene.ts"
+  ],
+  "main_branch_script": null,
+  "document": {
+    "id": "pavilion-courtyard",
+    "name": "Concrete Pavilion",
+    "template": "architecture",
+    "render_asset": "assets/pavilion.jpg",
+    "verify_asset": null,
+    "thumb_position": "50% 50%",
+    "updated": "5d",
+    "loc": 27,
+    "tris": 128600,
+    "default_selection": "timber_roof",
+    "main_script": "pavilion.scene.ts",
+    "graph_file": "pavilion.dag",
+    "objects": [
+      {
+        "id": "scene_root",
+        "name": "Scene Root",
+        "kind": "root",
+        "parent": null,
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "assembly",
+        "name": "Pavilion_Assembly",
+        "kind": "group",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      {
+        "id": "concrete_volume",
+        "name": "Concrete_Volume",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            -4,
+            1.8,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "concrete",
+        "anchor": [
+          18,
+          40
+        ],
+        "size_mm": {
+          "diameter": 5200,
+          "height": 3600,
+          "rectangular": true
+        }
+      },
+      {
+        "id": "timber_roof",
+        "name": "Timber_Roof",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            1.5,
+            3.4,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "timber",
+        "anchor": [
+          64,
+          24
+        ],
+        "size_mm": {
+          "diameter": 14000,
+          "height": 260,
+          "rectangular": true
+        },
+        "modifiers": [
+          {
+            "id": "bevel",
+            "kind": "bevel",
+            "label": "Bevel",
+            "enabled": true,
+            "params": {
+              "segments": 2,
+              "width_mm": 6
+            }
+          }
+        ]
+      },
+      {
+        "id": "glazing",
+        "name": "Sliding_Glazing",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0.6,
+            1.4,
+            0.2
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "glass",
+        "anchor": [
+          52,
+          48
+        ]
+      },
+      {
+        "id": "reflecting_pool",
+        "name": "Reflecting_Pool",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            -3,
+            0,
+            3
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "water",
+        "anchor": [
+          24,
+          80
+        ]
+      },
+      {
+        "id": "stone_terrace",
+        "name": "Stone_Terrace",
+        "kind": "mesh",
+        "parent": "assembly",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            2,
+            0,
+            2.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "material": "bluestone",
+        "anchor": [
+          74,
+          72
+        ]
+      },
+      {
+        "id": "cyclorama_floor",
+        "name": "Cyclorama_Floor",
+        "kind": "floor",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": true,
+        "transform": {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "scale": [
+            4,
+            1,
+            4
+          ]
+        },
+        "material": "cyclorama",
+        "anchor": [
+          18,
+          86
+        ]
+      },
+      {
+        "id": "softbox_key",
+        "name": "Softbox_Key",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            -6,
+            8,
+            5
+          ],
+          "rotation": [
+            -48,
+            -32,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 1,
+          "kelvin": 7800
+        },
+        "anchor": [
+          26,
+          10
+        ],
+        "diff_key": "softboxKey"
+      },
+      {
+        "id": "rim_fill",
+        "name": "Rim_Fill_Cool",
+        "kind": "light",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            1.6,
+            1.8,
+            -1.9
+          ],
+          "rotation": [
+            -30,
+            140,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "light": {
+          "intensity": 0.6,
+          "kelvin": 2700
+        },
+        "anchor": [
+          82,
+          18
+        ],
+        "diff_key": "rimFillCool"
+      },
+      {
+        "id": "camera_hero",
+        "name": "Camera_Hero_28mm",
+        "kind": "camera",
+        "parent": "scene_root",
+        "visible": true,
+        "locked": false,
+        "transform": {
+          "position": [
+            0,
+            0.45,
+            1.9
+          ],
+          "rotation": [
+            -9,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        "camera": {
+          "focal_mm": 28,
+          "aperture": 8,
+          "iso": 100
+        }
+      }
+    ],
+    "materials": [
+      {
+        "id": "concrete",
+        "name": "Board-formed Concrete",
+        "kind": "concrete",
+        "base_color": "#7b7770",
+        "metallic": 0,
+        "roughness": 0.82,
+        "anisotropy": 0,
+        "bump": 0.5
+      },
+      {
+        "id": "timber",
+        "name": "Oiled Cedar",
+        "kind": "wood",
+        "base_color": "#8a5a32",
+        "metallic": 0,
+        "roughness": 0.6,
+        "anisotropy": 0.2
+      },
+      {
+        "id": "glass",
+        "name": "Low-iron Glass",
+        "kind": "glass",
+        "base_color": "#a8b4b8",
+        "metallic": 0,
+        "roughness": 0.04,
+        "anisotropy": 0
+      },
+      {
+        "id": "water",
+        "name": "Still Water",
+        "kind": "water",
+        "base_color": "#1b2326",
+        "metallic": 0,
+        "roughness": 0.02,
+        "anisotropy": 0
+      },
+      {
+        "id": "bluestone",
+        "name": "Cleft Bluestone",
+        "kind": "natural_stone",
+        "base_color": "#4a4c50",
+        "metallic": 0,
+        "roughness": 0.78,
+        "anisotropy": 0,
+        "bump": 0.6
+      },
+      {
+        "id": "cyclorama",
+        "name": "Dusk Sky",
+        "kind": "sky",
+        "base_color": "#2a3038",
+        "metallic": 0,
+        "roughness": 1,
+        "anisotropy": 0
+      }
+    ],
+    "post": {
+      "ao": 0.4,
+      "ao_enabled": true,
+      "exposure_ev": 0.0,
+      "tonemap": "agx"
+    },
+    "render": {
+      "path_tracer": true,
+      "shading": "path_trace",
+      "spp": 64,
+      "max_spp": 256,
+      "bounces": 4
+    },
+    "timeline": {
+      "fps": 24,
+      "frames": 144,
+      "markers": [
+        0,
+        36,
+        72,
+        108,
+        144
+      ],
+      "tracks": [
+        {
+          "id": "cam",
+          "object": "camera_hero",
+          "property": "dolly",
+          "label": "Camera_Hero_28mm",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 0
+            },
+            {
+              "frame": 72,
+              "value": 0.02
+            },
+            {
+              "frame": 144,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "id": "obj",
+          "object": "softbox_key",
+          "property": "intensity",
+          "label": "Softbox_Key.intensity",
+          "keys": [
+            {
+              "frame": 0,
+              "value": 1
+            },
+            {
+              "frame": 72,
+              "value": 0.6
+            },
+            {
+              "frame": 144,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "scripts": [],
+    "bindings": [
+      {
+        "script": "pavilion.scene.ts",
+        "block": "const concrete ",
+        "key": "albedo",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "concrete",
+          "param": "base_color"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "const concrete ",
+        "key": "roughness",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "concrete",
+          "param": "roughness"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "const cedar ",
+        "key": "albedo",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "timber",
+          "param": "base_color"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "const cedar ",
+        "key": "roughness",
+        "min_decimals": 0,
+        "target": {
+          "kind": "material",
+          "material": "timber",
+          "param": "roughness"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "camera:",
+        "key": "focalMm",
+        "min_decimals": 0,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "focal_mm"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "camera:",
+        "key": "aperture",
+        "min_decimals": 1,
+        "target": {
+          "kind": "camera",
+          "camera": "camera_hero",
+          "param": "aperture"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "softboxKey:",
+        "key": "pos",
+        "min_decimals": 1,
+        "target": {
+          "kind": "position",
+          "object": "softbox_key"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "softboxKey:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "softbox_key",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "rimFillCool:",
+        "key": "kelvin",
+        "min_decimals": 0,
+        "target": {
+          "kind": "light",
+          "light": "rim_fill",
+          "param": "kelvin"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "post:",
+        "key": "ao",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "ao"
+        }
+      },
+      {
+        "script": "pavilion.scene.ts",
+        "block": "post:",
+        "key": "exposureEv",
+        "min_decimals": 0,
+        "target": {
+          "kind": "post",
+          "param": "exposure_ev"
+        }
+      }
+    ],
+    "graph": {
+      "nodes": [
+        {
+          "id": "geo",
+          "title": "RoofSlab",
+          "tag": "geo",
+          "kind": "geo",
+          "x": 24,
+          "y": 92,
+          "w": 160,
+          "block": "const roof ",
+          "rows": [
+            {
+              "k": "width",
+              "v": "14.0 m"
+            },
+            {
+              "k": "depth",
+              "v": "6.2 m"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "geo"
+            }
+          ]
+        },
+        {
+          "id": "mat",
+          "title": "BoardConcrete",
+          "tag": "mat",
+          "kind": "mat",
+          "x": 24,
+          "y": 240,
+          "w": 160,
+          "block": "const concrete ",
+          "rows": [
+            {
+              "k": "albedo",
+              "fmt": "color",
+              "target": {
+                "kind": "material",
+                "material": "concrete",
+                "param": "base_color"
+              }
+            },
+            {
+              "k": "roughness",
+              "fmt": "f2",
+              "target": {
+                "kind": "material",
+                "material": "concrete",
+                "param": "roughness"
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "mat"
+            }
+          ]
+        },
+        {
+          "id": "merge",
+          "title": "MergeGeo",
+          "tag": "asm",
+          "kind": "geo",
+          "x": 220,
+          "y": 166,
+          "w": 150,
+          "block": "parts:",
+          "rows": [
+            {
+              "k": "tris",
+              "fmt": "tris"
+            },
+            {
+              "k": "parts",
+              "v": "assembly"
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "geo"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "scene"
+            }
+          ]
+        },
+        {
+          "id": "scene",
+          "title": "StudioScene",
+          "tag": "rig",
+          "kind": "scene",
+          "x": 404,
+          "y": 166,
+          "w": 170,
+          "block": "export default studioScene",
+          "rows": [
+            {
+              "k": "softbox",
+              "fmt": "vec2",
+              "target": {
+                "kind": "position",
+                "object": "softbox_key"
+              }
+            },
+            {
+              "k": "camera",
+              "fmt": "camera",
+              "target": {
+                "kind": "camera",
+                "camera": "camera_hero",
+                "param": "focal_mm"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "scene"
+            }
+          ],
+          "outputs": [
+            {
+              "id": "out",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        },
+        {
+          "id": "out",
+          "title": "Output \u00b7 AgX",
+          "tag": "out",
+          "kind": "scene",
+          "x": 606,
+          "y": 166,
+          "w": 150,
+          "block": "post:",
+          "rows": [
+            {
+              "k": "spp",
+              "fmt": "spp"
+            },
+            {
+              "k": "exposure",
+              "fmt": "ev",
+              "target": {
+                "kind": "post",
+                "param": "exposure_ev"
+              }
+            }
+          ],
+          "inputs": [
+            {
+              "id": "in",
+              "at": 0.5,
+              "kind": "post"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "geo.out",
+          "to": "merge.in",
+          "kind": "geo",
+          "width": 1.5
+        },
+        {
+          "from": "mat.out",
+          "to": "merge.in",
+          "kind": "mat",
+          "width": 1.5
+        },
+        {
+          "from": "merge.out",
+          "to": "scene.in",
+          "kind": "scene",
+          "width": 1.6
+        },
+        {
+          "from": "scene.out",
+          "to": "out.in",
+          "kind": "post",
+          "width": 1.6
+        }
+      ]
+    }
+  },
+  "threads": [
+    {
+      "id": "thread_main",
+      "title": "Dusk reflection"
+    }
+  ],
+  "turns": []
+}

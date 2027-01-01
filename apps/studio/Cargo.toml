@@ -1,0 +1,68 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/studio-db",
+    "crates/studio-cmd",
+    "crates/studio-agent",
+    "crates/studio-mcp",
+    "crates/studio-film",
+    "src-tauri",
+]
+default-members = [
+    "crates/studio-db",
+    "crates/studio-cmd",
+    "crates/studio-agent",
+    "crates/studio-mcp",
+    "crates/studio-film",
+]
+
+[workspace.package]
+version = "0.8.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.89"
+publish = false
+
+[workspace.dependencies]
+studio-db = { path = "crates/studio-db" }
+studio-cmd = { path = "crates/studio-cmd" }
+studio-agent = { path = "crates/studio-agent" }
+studio-mcp = { path = "crates/studio-mcp" }
+studio-film = { path = "crates/studio-film" }
+# The SDK's Rust crates are not on crates.io.
+motion-sdk-render = { git = "https://github.com/brainfish-ai/motion", tag = "v0.10.0", default-features = false, features = ["path-trace", "motion-graphics"] }
+motion-sdk-spec = { git = "https://github.com/brainfish-ai/motion", tag = "v0.10.0", default-features = false, features = ["authoring", "svg"] }
+glam = "0.34"
+pollster = "0.4"
+async-trait = "0.1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+base64 = "0.22"
+blake3 = "1.8"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+keyring = "4.2"
+quick-xml = "0.42"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json"] }
+rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+schemars = "1.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+slotmap = "1.1"
+thiserror = "2"
+tokio = { version = "1.55", features = ["macros", "rt-multi-thread", "sync", "time", "net", "io-util", "io-std", "signal"] }
+tokio-util = "0.7"
+uuid = { version = "1.30", features = ["v4"] }
+vtracer = "1.0.0"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Path tracing is unusably slow without optimization, so dev builds and tests keep it.
+[profile.dev.package.motion-sdk-render]
+opt-level = 3
+
+[profile.dev.package.glam]
+opt-level = 3

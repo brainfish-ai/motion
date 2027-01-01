@@ -1,0 +1,16 @@
+[package]
+name = "studio-db"
+description = "Typed scene store: slotmap arenas, history, snapshots, schema export and sample projects"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+blake3.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+slotmap.workspace = true
+thiserror.workspace = true
