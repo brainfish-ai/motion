@@ -305,6 +305,17 @@ export interface SkyCue {
   underwater?: FilmUnderwater;
 }
 
+/** What a game reads from an object, edited in the component inspector. */
+export interface Components {
+  rigid_body?: { type: "static" | "kinematic" | "dynamic"; mass?: number; friction?: number; restitution?: number };
+  /** `size` is the full extents in metres before scale; the mesh size when absent. */
+  collider?: { shape: "box" | "sphere" | "capsule" | "plane"; size?: Vec3 };
+  controller?: { type: string; params?: Record<string, number> };
+  script?: { file: string };
+  /** Marks a group as one level of the game. */
+  level?: { order: number };
+}
+
 export interface SceneObject {
   id: string;
   name: string;
@@ -334,6 +345,7 @@ export interface SceneObject {
   /** Copies of the mesh, each placed in the object's own space. */
   instances?: MeshInstance[];
   cast_shadows?: boolean;
+  components?: Components;
 }
 
 export interface MeshInstance {
@@ -595,6 +607,7 @@ export type SceneCommand =
       with?: Record<string, unknown>;
     }
   | { type: "SetShots"; shots: Shot[] }
+  | { type: "SetComponents"; id: string; components: Components | null }
   | ({ type: "AddMaterial"; id: string; label?: string } & MaterialFields)
   | ({ type: "UpdateMaterial"; id: string; label?: string } & MaterialFields)
   | { type: "DeleteMaterial"; id: string }

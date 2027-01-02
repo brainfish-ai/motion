@@ -73,10 +73,54 @@ export interface GameEvent {
   detail?: string;
   /** 0 to 1, for sound and shake. */
   strength?: number;
+  /** A highlight worth showing again, named: play-tests and trailers are cut from these. */
+  moment?: string;
 }
 
 /** Live values a host shows in its physics and game panels. */
 export type Inspect = Record<string, Record<string, string | number>>;
+
+/** How well the agent plays when it is the one pressing the buttons. */
+export type Skill = "beginner" | "intermediate" | "expert";
+export const SKILLS: readonly Skill[] = ["beginner", "intermediate", "expert"];
+
+export interface RigidBody {
+  type: "static" | "kinematic" | "dynamic";
+  mass?: number;
+  friction?: number;
+  restitution?: number;
+}
+
+export interface Collider {
+  shape: "box" | "sphere" | "capsule" | "plane";
+  /** Full extents in metres before the entity's scale; the mesh size when absent. */
+  size?: Vec3;
+}
+
+/** One object of the project's scene, as the game sees it. */
+export interface Entity {
+  id: string;
+  name: string;
+  /** The id of the level group it sits in. */
+  level: string | null;
+  /** Set on a level group itself. */
+  levelOrder?: number;
+  /** World position in metres, rotation in degrees (XYZ) and scale. */
+  position: Vec3;
+  rotation: Vec3;
+  scale: Vec3;
+  /** Full extents of the mesh before scale; `null` for groups, lights and cameras. */
+  size: Vec3 | null;
+  visible: boolean;
+  rigidBody?: RigidBody;
+  collider?: Collider;
+  controller?: { type: string; params: Record<string, number> };
+  script?: string;
+}
+
+/** The level groups of a scene, first level first. */
+export const levelsOf = (entities: readonly Entity[]): Entity[] =>
+  entities.filter((e) => e.levelOrder !== undefined).sort((a, b) => a.levelOrder! - b.levelOrder!);
 
 export interface GameContext {
   physics: Physics;
@@ -85,6 +129,50 @@ export interface GameContext {
   options: Record<string, string>;
   /** The host shows on-screen controls. */
   touch: boolean;
+  /** The skill `autopilot` should play at. */
+  skill: Skill;
+  /** The scene as edited: read bodies, places and tuning from here, not from constants. */
+  entities: readonly Entity[];
+}
+
+/** How one game, match or level attempt ended. */
+export interface RunResult {
+  won: boolean;
+  score: number;
+  /** One short line, such as "Cleared with 2 stones left". */
+  summary: string;
+  /** Numbers a play-test averages, such as shots per rally. */
+  stats?: Record<string, number>;
+}
+
+/** A change to one `key: number,` line in the project's config script. */
+export interface Fix {
+  key: string;
+  by: number;
+}
+
+/** What a play-test expects, and what to try when the game misses it. */
+export interface Goal {
+  /** `winRate.beginner`, `winRate.intermediate`, `winRate.expert`, or a stat from {@link RunResult.stats}. */
+  metric: string;
+  min?: number;
+  max?: number;
+  /** Said when the goal is missed, such as "Beginners rarely win". */
+  label: string;
+  /** Tried when the value is below `min`. */
+  raise?: Fix;
+  /** Tried when the value is above `max`. */
+  lower?: Fix;
+}
+
+export interface PlayTestSpec {
+  /** Runs per skill. */
+  runs: number;
+  /** Simulated seconds before a run counts as lost. */
+  maxSeconds: number;
+  options?: Record<string, string>;
+  /** Most important first. */
+  goals: Goal[];
 }
 
 export interface GameInstance {
@@ -97,6 +185,8 @@ export interface GameInstance {
   inspect(): Inspect;
   /** Drive `input` like a player would. Called before every step in agent modes. */
   autopilot?(input: VirtualInput, dt: number): void;
+  /** How the run ended, or `null` while it is still being played. */
+  result?(): RunResult | null;
   setOptions?(options: Record<string, string>): void;
   dispose?(): void;
 }
@@ -111,8 +201,9 @@ export interface GameDefinition {
   title: string;
   actions: ActionMap;
   /** Scene node ids the game moves. */
-  nodes: readonly string[];
+  nodes: readonly string[] | ((entities: readonly Entity[]) => readonly string[]);
   options?: Record<string, GameOption>;
+  playtest?: PlayTestSpec;
   create(context: GameContext): GameInstance;
 }
 
@@ -141,6 +232,8 @@ export interface SessionOptions {
   options?: Record<string, string>;
   control?: ControlMode;
   step?: number;
+  skill?: Skill;
+  entities?: readonly Entity[];
 }
 
 /** One running game: the fixed loop, input blending and the instance. */
@@ -154,6 +247,8 @@ export class GameSession {
   readonly #physics: Physics;
   readonly #seed: number;
   readonly #touch: boolean;
+  readonly #skill: Skill;
+  readonly #entities: readonly Entity[];
   readonly #you = new VirtualInput();
   readonly #agent = new VirtualInput();
   #events: GameEvent[] = [];
@@ -164,10 +259,12 @@ export class GameSession {
     this.#physics = o.physics;
     this.#seed = o.seed ?? 1;
     this.#touch = o.touch ?? false;
+    this.#skill = o.skill ?? "expert";
+    this.#entities = o.entities ?? [];
     this.#options = { ...defaults(definition), ...o.options };
     this.control = o.control ?? "you";
     this.loop = new FixedLoop(o.step);
-    this.pose = new Pose(definition.nodes);
+    this.pose = new Pose(typeof definition.nodes === "function" ? definition.nodes(this.#entities) : definition.nodes);
     this.#instance = this.#create();
   }
 
@@ -229,7 +326,19 @@ export class GameSession {
   }
 
   #create(): GameInstance {
-    return this.definition.create({ physics: this.#physics, seed: this.#seed, options: { ...this.#options }, touch: this.#touch });
+    return this.definition.create({
+      physics: this.#physics,
+      seed: this.#seed,
+      options: { ...this.#options },
+      touch: this.#touch,
+      skill: this.#skill,
+      entities: this.#entities,
+    });
+  }
+
+  /** How the current run ended, or `null` while it is being played. */
+  result(): RunResult | null {
+    return this.#instance.result?.() ?? null;
   }
 }
 

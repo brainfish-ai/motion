@@ -7,7 +7,7 @@ import { loadPhysics, type WasmSource } from "@motion-sdk/core/physics";
 
 import { fitFov } from "./camera.ts";
 import { createHud, createInput, createSfx, createTouchControls } from "./dom.ts";
-import { GameSession, overrideRecords, type FrameOutput, type GameDefinition } from "./game.ts";
+import { GameSession, overrideRecords, type Entity, type FrameOutput, type GameDefinition } from "./game.ts";
 import type { ControlMode } from "./input.ts";
 
 export interface RunOptions {
@@ -21,6 +21,8 @@ export interface RunOptions {
   options?: Record<string, string>;
   seed?: number;
   physics?: WasmSource;
+  /** The scene as the game reads it (see {@link Entity}). */
+  entities?: readonly Entity[];
   /** Show on-screen controls. Default: on coarse pointers. */
   touch?: boolean;
   onFrame?: (output: FrameOutput, player: Player) => void;
@@ -39,7 +41,7 @@ export interface RunningGame {
 export async function runGame(o: RunOptions): Promise<RunningGame> {
   const physics = await loadPhysics(o.physics);
   const touch = o.touch ?? matchMedia("(pointer: coarse)").matches;
-  const session = new GameSession(o.definition, { physics, control: o.control, options: o.options, seed: o.seed, touch });
+  const session = new GameSession(o.definition, { physics, control: o.control, options: o.options, seed: o.seed, touch, entities: o.entities });
   const input = createInput(o.definition.actions);
   const hud = createHud(o.overlay, (action) => {
     input.press(action);
@@ -51,7 +53,7 @@ export async function runGame(o: RunOptions): Promise<RunningGame> {
   window.addEventListener("keydown", unlock);
   const removeTouch = touch ? createTouchControls(o.overlay, o.definition.actions, input) : undefined;
 
-  const ids = o.definition.nodes;
+  const ids = session.pose.ids;
   let indices: number[] = [];
   const records = new Float32Array(ids.length * 10);
   const player = await createPlayer(o.canvas, typeof o.scene === "string" ? o.scene : JSON.stringify(o.scene), {

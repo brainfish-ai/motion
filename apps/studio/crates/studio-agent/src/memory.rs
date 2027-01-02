@@ -244,7 +244,8 @@ fn touched(scene: &SceneStore, inverse: &[Command], out: &mut Touched) {
             Command::SetGeometry { id, .. }
             | Command::SetSvg { id, .. }
             | Command::SetText { id, .. }
-            | Command::SetNode2d { id, .. } => out.mark("objects", id, Changed),
+            | Command::SetNode2d { id, .. }
+            | Command::SetComponents { id, .. } => out.mark("objects", id, Changed),
             Command::SetShots { .. } => out.mark("scene settings", "shots", Changed),
             Command::MoveLight { light, .. } | Command::SetLightParam { light, .. } => {
                 out.mark("lights", light, Changed);

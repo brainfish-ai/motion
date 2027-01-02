@@ -4,9 +4,9 @@ use crate::apply::{Applied, check_transform, editable, range, unit};
 use crate::command::{Command, CommandError, MaterialFields, RemovedObject, RemovedTrack};
 use crate::format;
 use studio_db::{
-    CameraProps, ClipRect, Environment, Geometry, Keyframe, LightKind, LightProps, Material,
-    ObjectKind, Projection, SceneObject, SceneStore, Shape2d, Shot, ShotCamera, ShotTransition,
-    SvgProps, TextDynamic, TextProps, TextureSet, Track, Transform,
+    CameraProps, ClipRect, Components, Environment, Geometry, Keyframe, LightKind, LightProps,
+    Material, ObjectKind, Projection, SceneObject, SceneStore, Shape2d, Shot, ShotCamera,
+    ShotTransition, SvgProps, TextDynamic, TextProps, TextureSet, Track, Transform,
 };
 
 const MAX_OBJECTS: usize = 500;
@@ -1192,6 +1192,7 @@ fn blank(id: &str, label: Option<&str>, kind: ObjectKind) -> Result<SceneObject,
         baked: false,
         instances: Vec::new(),
         cast_shadows: None,
+        components: None,
     })
 }
 
@@ -1665,6 +1666,30 @@ fn delete_keyframe(
     })
 }
 
+fn check_components(c: &Components) -> Result<(), CommandError> {
+    let range = |v: Option<f64>, name: &str, max: f64| match v {
+        Some(v) if !(0.0..=max).contains(&v) => Err(invalid(format!("{name} is 0 to {max}"))),
+        _ => Ok(()),
+    };
+    if let Some(body) = &c.rigid_body {
+        range(body.mass, "mass", 100_000.0)?;
+        range(body.friction, "friction", 4.0)?;
+        range(body.restitution, "restitution", 1.0)?;
+    }
+    if let Some(size) = c.collider.as_ref().and_then(|c| c.size) {
+        for v in size {
+            range(Some(v), "collider size", 10_000.0)?;
+        }
+    }
+    if c.controller.as_ref().is_some_and(|c| c.kind.is_empty()) {
+        return Err(invalid("a controller needs a type"));
+    }
+    if c.script.as_ref().is_some_and(|s| s.file.is_empty()) {
+        return Err(invalid("a script component needs a file"));
+    }
+    Ok(())
+}
+
 pub(crate) fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, CommandError> {
     Ok(match command {
         Command::AddObject {
@@ -1811,6 +1836,21 @@ pub(crate) fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied
                 inverse: Command::SetGeometry {
                     id: id.clone(),
                     geometry: previous,
+                },
+            }
+        }
+        Command::SetComponents { id, components } => {
+            if let Some(components) = components {
+                check_components(components)?;
+            }
+            let target = editable(store, id)?;
+            let next = components.clone().filter(|c| *c != Components::default());
+            let previous = std::mem::replace(&mut target.components, next);
+            Applied {
+                label: format!("Set {} components", target.name),
+                inverse: Command::SetComponents {
+                    id: id.clone(),
+                    components: previous,
                 },
             }
         }

@@ -23,3 +23,4 @@ export * from "./input.ts";
 export * from "./loop.ts";
 export * from "./machine.ts";
 export * from "./math.ts";
+export * from "./playtest.ts";
