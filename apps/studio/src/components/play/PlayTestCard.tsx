@@ -92,21 +92,6 @@ export function PlayTestCard() {
               </li>
             )}
           </ul>
-          {frames.length > 0 && (
-            <div className="evidence">
-              {frames.map(({ moment, before, after }) => (
-                <figure key={`${moment.seed}-${moment.time}`}>
-                  <div>
-                    <img src={before} alt={`${moment.label}, current build`} />
-                    {after && <img src={after} alt={`${moment.label}, with the change`} />}
-                  </div>
-                  <figcaption>
-                    {moment.label} · {SKILL_LABELS[moment.skill]}, seed {moment.seed}, {moment.time.toFixed(1)} s{after && " · now and with the change"}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-          )}
           {proposal ? (
             <>
               <h4>{kept ? "Kept" : "Proposed change"}</h4>
@@ -122,34 +107,43 @@ export function PlayTestCard() {
                   + {proposal.key}: {proposal.to},
                 </span>
               </pre>
-              <div className="actions">
-                {kept ? (
-                  <button className="btn" onClick={() => void revertProposal()}>
-                    Revert
-                  </button>
-                ) : (
-                  <button className="btn btn-primary" onClick={() => void keepProposal()}>
-                    Keep changes
-                  </button>
-                )}
-                <button className="btn btn-ghost" onClick={cancelPlayTest}>
-                  {kept ? "Close" : "Discard"}
-                </button>
-              </div>
             </>
           ) : (
-            <>
-              <p>{missed.length ? "No single tuning change improved this. The issues above are for you to decide." : "Nothing worth changing."}</p>
-              <div className="actions">
-                <button className="btn" onClick={run}>
-                  Run again
-                </button>
-                <button className="btn btn-ghost" onClick={cancelPlayTest}>
-                  Close
-                </button>
-              </div>
-            </>
+            <p>{missed.length ? "No single tuning change improved this. The issues above are for you to decide." : "Nothing worth changing."}</p>
           )}
+          {frames.length > 0 && (
+            <div className="evidence">
+              {frames.map(({ moment, before, after }) => (
+                <figure key={`${moment.seed}-${moment.time}`}>
+                  <div>
+                    <img src={before} alt={`${moment.label}, current build`} />
+                    {after && <img src={after} alt={`${moment.label}, with the change`} />}
+                  </div>
+                  <figcaption>
+                    {moment.label} · {SKILL_LABELS[moment.skill]}, seed {moment.seed}, {moment.time.toFixed(1)} s{after && " · now and with the change"}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+          <div className="actions">
+            {!proposal ? (
+              <button className="btn" onClick={run}>
+                Run again
+              </button>
+            ) : kept ? (
+              <button className="btn" onClick={() => void revertProposal()}>
+                Revert
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={() => void keepProposal()}>
+                Keep changes
+              </button>
+            )}
+            <button className="btn btn-ghost" onClick={cancelPlayTest}>
+              {proposal && !kept ? "Discard" : "Close"}
+            </button>
+          </div>
         </>
       )}
     </section>

@@ -268,7 +268,16 @@
 .scope-play .diff .del { color: var(--warning); }
 .scope-play .diff .add { color: var(--success); }
 
-.scope-play .actions { display: flex; gap: 6px; }
+/* Keep changes and Revert stay in reach while the report scrolls. */
+.scope-play .actions {
+  position: sticky;
+  bottom: -12px;
+  display: flex;
+  gap: 6px;
+  margin-bottom: -12px;
+  padding: 8px 0 12px;
+  background: var(--bg-elevated);
+}
 
 .scope-play .play-side .chat-rail,
 .scope-studio .studio-side .chat-rail,
