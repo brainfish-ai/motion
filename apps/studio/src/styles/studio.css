@@ -779,3 +779,33 @@
 .scope-studio .insp-head-meta { font-size: var(--text-micro); color: var(--ink-3); }
 
 .scope-studio .asset-row .bare-input { flex: 1; min-width: 0; height: 24px; padding: 0 7px; border-radius: 5px; background: var(--bg-control); }
+
+.scope-studio .studio-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-panel);
+}
+
+.scope-studio .studio-side > .inspector { flex: 1; }
+
+.scope-studio .side-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 6px 6px 0;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--bg-well);
+}
+
+.scope-studio .side-tab {
+  flex: 1;
+  height: 22px;
+  border-radius: 5px;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.scope-studio button.side-tab:hover:not(.active) { color: var(--ink-1); }
+.scope-studio .side-tab.active { background: var(--bg-active); color: var(--ink-1); }

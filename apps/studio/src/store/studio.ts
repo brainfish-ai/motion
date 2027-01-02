@@ -4,9 +4,11 @@ import { applyEvents, frameBatcher, liveTurn, type LiveTurn, type TimedEvent } f
 import type { Template } from "../engine/templates";
 import type { Command, SceneObject, Snapshot } from "../engine/types";
 import { transport } from "../transport";
+import { isGame } from "../play/scripts";
 import { usesLiveViewport } from "../viewport3d/compile";
 
-export type Mode = "bot" | "studio" | "nodes" | "code";
+export type Mode = "play" | "edit" | "code" | "film";
+export type EditTab = "properties" | "agent";
 export type Tool = "select" | "move" | "rotate" | "scale";
 export type Modal = "models" | "export" | "fourview" | null;
 export type Popover = "mcp" | "thread" | "history" | "branch" | null;
@@ -44,8 +46,7 @@ interface State {
   toast: Toast | null;
   inspectorTab: InspectorTab;
   activeScript: string;
-  graphOnly: boolean;
-  botBarOpen: boolean;
+  editTab: EditTab;
   promptFocus: number;
   expandedTurn: string | null;
 
@@ -64,7 +65,8 @@ interface State {
   stop(): Promise<void>;
   newThread(): Promise<void>;
   setMode(mode: Mode): void;
-  toggleStudio(): void;
+  /** Between editing the scene and what the project opens in. */
+  toggleEdit(): void;
   focusPrompt(): void;
   setFrame(frame: number): void;
   notify(text: string, tone?: Toast["tone"]): void;
@@ -76,6 +78,9 @@ let toastId = 0;
 /** The turn whose updates and result are still wanted. */
 let activeRun = 0;
 let runs = 0;
+
+/** A game opens ready to play; any other project opens on its picture and the chat. */
+export const defaultMode = (doc: Snapshot["document"]): Mode => (isGame(doc) ? "play" : "film");
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -95,7 +100,6 @@ function opened(snapshot: Snapshot) {
     modal: null,
     popover: null,
     expandedTurn: null,
-    botBarOpen: false,
     inspectorTab: "material" as const,
     tool: "move" as const,
   };
@@ -130,14 +134,14 @@ export const useStudio = create<State>((set, get) => {
     }
   };
 
-  const open = async (action: () => Promise<Snapshot | null>, mode: Mode) => {
+  const open = async (action: () => Promise<Snapshot | null>, mode?: Mode) => {
     try {
       const snapshot = await action();
       // A turn still running belongs to the project being left, so its result is dropped.
       if (snapshot) {
         await get().stop();
         activeRun = 0;
-        set({ ...opened(snapshot), mode, busy: false, live: null });
+        set({ ...opened(snapshot), mode: mode ?? defaultMode(snapshot.document), busy: false, live: null });
       }
     } catch (error) {
       get().notify(message(error), "error");
@@ -146,7 +150,7 @@ export const useStudio = create<State>((set, get) => {
 
   return {
     screen: "launcher",
-    mode: "bot",
+    mode: "film",
     snapshot: null,
     routing: defaultRouting(),
     keys: {},
@@ -166,8 +170,7 @@ export const useStudio = create<State>((set, get) => {
     toast: null,
     inspectorTab: "material",
     activeScript: "",
-    graphOnly: false,
-    botBarOpen: false,
+    editTab: "properties",
     promptFocus: 0,
     expandedTurn: null,
 
@@ -178,10 +181,10 @@ export const useStudio = create<State>((set, get) => {
         get().notify(message(error), "error");
       }
     },
-    openSample: (id, mode = "bot") => open(() => transport.openSample(id), mode),
-    openFolder: () => open(() => transport.openFolder(), "bot"),
+    openSample: (id, mode) => open(() => transport.openSample(id), mode),
+    openFolder: () => open(() => transport.openFolder()),
     createProject: (template, prompt, name, folder) =>
-      open(() => transport.createProject(template, prompt, name, folder), "bot"),
+      open(() => transport.createProject(template, prompt, name, folder)),
     goHome: () => set({ screen: "launcher", playing: false, modal: null, popover: null }),
     dispatch: (command, coalesce) => guard(() => transport.dispatch(command, coalesce)),
     select: (object) => guard(() => transport.dispatch({ type: "SelectNode", object })),
@@ -245,9 +248,12 @@ export const useStudio = create<State>((set, get) => {
         get().notify(message(error), "error");
       }
     },
-    setMode: (mode) => set({ mode, popover: null, botBarOpen: false }),
-    toggleStudio: () => get().setMode(get().mode === "studio" ? "bot" : "studio"),
-    focusPrompt: () => set((s) => ({ promptFocus: s.promptFocus + 1, botBarOpen: true })),
+    setMode: (mode) => set({ mode, popover: null }),
+    toggleEdit() {
+      const { mode, snapshot } = get();
+      get().setMode(mode !== "edit" ? "edit" : snapshot ? defaultMode(snapshot.document) : "film");
+    },
+    focusPrompt: () => set((s) => ({ promptFocus: s.promptFocus + 1 })),
     setFrame(frame) {
       const frames = get().snapshot?.document.timeline.frames ?? 1;
       set({ frame: Math.max(0, Math.min(frames, Math.round(frame))) });

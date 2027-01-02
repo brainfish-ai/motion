@@ -25,12 +25,14 @@
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@lobehub/icons-static-svg": "1.107.0",
     "@motion-sdk/core": "0.10.0",
+    "@motion-sdk/game": "0.10.0",
     "@motion-sdk/scene": "0.10.0",
     "@tauri-apps/api": "~2.11",
     "@tauri-apps/plugin-process": "~2.3.1",
     "@tauri-apps/plugin-updater": "~2.12.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sucrase": "3.35.1",
     "zustand": "5.1.1"
   },
   "devDependencies": {

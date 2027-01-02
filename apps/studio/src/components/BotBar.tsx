@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSnapshot, useStudio } from "../store/studio";
 import { ConnectButton } from "./bot/ConnectButton";
 import { usePrompt } from "./bot/Composer";
@@ -7,24 +7,19 @@ import { Icon } from "./Icon";
 import { useModelStatus } from "./model-status";
 import { modKey } from "./Titlebar";
 
-/** The slim prompt bar shown outside Bot mode. */
+/** The slim prompt bar under the editor while the agent panel is closed. */
 export function BotBar() {
   const snapshot = useSnapshot();
   const busy = useStudio((s) => s.busy);
   const thread = useStudio((s) => s.thread);
   const working = useStudio((s) => s.busy && s.busyThread === s.thread);
   const stop = useStudio((s) => s.stop);
-  const setMode = useStudio((s) => s.setMode);
+  const set = useStudio((s) => s.set);
   const prompt = usePrompt();
   const turns = snapshot.turns.filter((t) => t.thread === thread);
   const [seen, setSeen] = useState(turns.length);
   const reply = turns.length > seen ? turns[turns.length - 1] : null;
-  const input = prompt.ref;
   const model = useModelStatus();
-
-  useEffect(() => {
-    if (useStudio.getState().botBarOpen) input.current?.focus();
-  }, [input]);
 
   return (
     <footer className="bot-bar">
@@ -33,8 +28,8 @@ export function BotBar() {
           <Prose text={reply.reply} />
           <div className="bar-reply-actions">
             {reply.no_model && <ConnectButton />}
-            <button className="btn btn-subtle" onClick={() => setMode("bot")}>
-              Open in Bot
+            <button className="btn btn-subtle" onClick={() => set({ editTab: "agent" })}>
+              Open in Agent
             </button>
             <button className="btn btn-subtle" aria-label="Dismiss" onClick={() => setSeen(turns.length)}>
               <Icon name="close" />

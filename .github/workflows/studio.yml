@@ -5,11 +5,17 @@ on:
     branches: [main]
     paths:
       - "apps/studio/**"
+      - "packages/game/**"
+      - "packages/core/src/**"
+      - "crates/motion-sdk-live*/**"
       - ".github/workflows/studio.yml"
       - ".github/workflows/release-studio.yml"
   pull_request:
     paths:
       - "apps/studio/**"
+      - "packages/game/**"
+      - "packages/core/src/**"
+      - "crates/motion-sdk-live*/**"
       - ".github/workflows/studio.yml"
       - ".github/workflows/release-studio.yml"
 
@@ -70,9 +76,9 @@ jobs:
       - name: Install npm packages
         working-directory: .
         run: npm ci
-      - name: Build WebGL wasm for the Studio UI
+      - name: Build the wasm bundles Studio ships (editor, play, live physics)
         working-directory: .
-        run: scripts/build-wasm.sh webgl
+        run: scripts/build-wasm.sh webgl webgpu live
       # Library crates first (default-members exclude the Tauri shell).
       - name: Clippy studio crates
         run: cargo clippy --all-targets --locked -- -D warnings

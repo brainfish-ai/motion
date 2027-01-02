@@ -66,7 +66,7 @@ function drawsLine(shadow: string): boolean {
  * Every border or line a stylesheet draws on interface chrome.
  *
  * Intentional exception: the 2.5px coloured change bars in the code gutter
- * (`.scope-nodes .cl .gut.add` and `.gut.mod`) are status markers, not chrome
+ * (`.scope-code .cl .gut.add` and `.gut.mod`) are status markers, not chrome
  * borders. The divider check stops at 1px, so they stay allowed.
  */
 function lines(css: string): string[] {

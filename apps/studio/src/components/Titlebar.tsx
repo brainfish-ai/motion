@@ -33,16 +33,16 @@ export function WindowCorner() {
 }
 
 const MODES: { id: Mode; label: string; icon: IconName }[] = [
-  { id: "bot", label: "Bot", icon: "bot" },
-  { id: "studio", label: "Studio", icon: "cube" },
-  { id: "nodes", label: "Nodes", icon: "nodes" },
+  { id: "play", label: "Play", icon: "play" },
+  { id: "edit", label: "Edit", icon: "cube" },
   { id: "code", label: "Code", icon: "code" },
+  { id: "film", label: "Film", icon: "film" },
 ];
 
 function ModeSwitch() {
   const mode = useStudio((s) => s.mode);
   const setMode = useStudio((s) => s.setMode);
-  const toggle = useStudio((s) => s.toggleStudio);
+  const toggle = useStudio((s) => s.toggleEdit);
   return (
     <div className="mode-switch-wrap">
       <nav className="mode-switch" aria-label="Workspace mode">
@@ -58,7 +58,7 @@ function ModeSwitch() {
           </button>
         ))}
       </nav>
-      <button className="kbd-hint" title={`Toggle Bot and Studio (${modKey}\\)`} onClick={toggle}>
+      <button className="kbd-hint" title={`Switch to Edit and back (${modKey}\\)`} onClick={toggle}>
         {modKey === "⌘" ? "⌘\\" : "Ctrl \\"}
       </button>
     </div>

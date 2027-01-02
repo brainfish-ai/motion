@@ -2,6 +2,7 @@ import { SHADING_LABELS } from "../../engine/format";
 import type { Shading } from "../../engine/types";
 import { selectedObject, useSnapshot, useStudio } from "../../store/studio";
 import { BotBar } from "../BotBar";
+import { ChatRail } from "../bot/ChatRail";
 import { activeCamera } from "../../viewport3d/camera";
 import { usesLiveViewport } from "../../viewport3d/compile";
 import { Scene } from "../viewport/Scene";
@@ -70,7 +71,31 @@ function Viewport() {
   );
 }
 
+function SidePanel() {
+  const tab = useStudio((s) => s.editTab);
+  const set = useStudio((s) => s.set);
+  return (
+    <div className="studio-side">
+      <div className="side-tabs" role="tablist" aria-label="Side panel">
+        {(["properties", "agent"] as const).map((id) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={`side-tab${tab === id ? " active" : ""}`} onClick={() => set({ editTab: id })}>
+            {id === "agent" ? "Agent" : "Properties"}
+          </button>
+        ))}
+      </div>
+      {tab === "properties" ? (
+        <Inspector />
+      ) : (
+        <div className="scope scope-bot">
+          <ChatRail />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function StudioWorkspace() {
+  const tab = useStudio((s) => s.editTab);
   return (
     <div className="scope scope-studio">
       <main className="pro-body">
@@ -79,9 +104,9 @@ export function StudioWorkspace() {
           <Viewport />
           <Dopesheet />
         </section>
-        <Inspector />
+        <SidePanel />
       </main>
-      <BotBar />
+      {tab === "properties" && <BotBar />}
     </div>
   );
 }

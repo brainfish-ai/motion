@@ -88,7 +88,7 @@ const say = async (field, prompt) => {
 
 async function launcher() {
   await open(page);
-  check("launcher lists six recent projects", (await page.locator(".proj-card").count()) === 6);
+  check("launcher lists seven recent projects", (await page.locator(".proj-card").count()) === 7);
   const clipped = await page.locator(".proj-meta").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length);
   check("1440×900 shows every launcher line count", clipped === 0, String(clipped));
   for (const [name, slug] of [
@@ -113,6 +113,30 @@ async function launcher() {
   page.setDefaultTimeout(5000);
   await click(button("Open Desk Lamp"));
   check("opens Desk Lamp", (await text(".project-crumb .proj")) === "architectural-desk-lamp");
+}
+
+/** The seeded game: it runs in the viewport, takes a serve and plays itself. */
+async function play() {
+  // Without a GPU the game draws about a frame a second, and clicks wait on frames.
+  page.setDefaultTimeout(120000);
+  await open(page, "?project=street-tennis");
+  check("a game opens in Play", (await attr(mode("Play"), "aria-pressed")) === "true");
+  // The first frames of a software renderer take a while.
+  const banner = page.locator(".mg-banner");
+  const loaded = await banner.waitFor({ timeout: 120000 }).then(() => true, () => false);
+  check("the game loads and shows its title", loaded && (await banner.textContent()).includes("Street Tennis"));
+  await page.keyboard.press("j");
+  const serve = page.locator(".mg-banner", { hasText: "Your serve" });
+  check("input reaches the game", await serve.waitFor({ timeout: 60000 }).then(() => true, () => false));
+  await click(page.getByRole("radio", { name: "Agent" }));
+  check("the agent takes over", (await attr(page.getByRole("radio", { name: "Agent" }), "aria-checked")) === "true");
+  const served = page.locator(".events li", { hasText: "hit" });
+  check("the agent hits the ball", await served.first().waitFor({ timeout: 180000 }).then(() => true, () => false));
+  await click(button("Pause", { exact: true }));
+  check("pause holds the game", await button("Start", { exact: true }).isVisible());
+  await click(mode("Edit"));
+  check("the same project opens in Edit", (await page.getByRole("treeitem").count()) > 10);
+  page.setDefaultTimeout(5000);
 }
 
 async function bot() {
@@ -148,7 +172,7 @@ async function bot() {
 
   const frame = () => attr(page.getByRole("slider", { name: "Timeline" }), "aria-valuenow");
   const start = await frame();
-  await click(button("Play", { exact: true }));
+  await click(page.locator(".tr-btn.play"));
   await page.waitForTimeout(500);
   await click(button("Pause"));
   check("playback advances", (await frame()) !== start);
@@ -170,7 +194,7 @@ async function bot() {
 async function studio() {
   await page.keyboard.press("Control+\\");
   await wait();
-  check("⌘\\ toggles to Studio", (await attr(mode("Studio"), "aria-pressed")) === "true");
+  check("⌘\\ toggles to Edit", (await attr(mode("Edit"), "aria-pressed")) === "true");
 
   await click(page.getByRole("treeitem", { name: /Travertine_Base/ }));
   check("outliner selection drives the inspector", (await text(".sel-obj-name")) === "Travertine_Base");
@@ -246,26 +270,11 @@ async function studio() {
   check("prompt bar applies a command", (await page.locator(".bar-reply").textContent()).includes("0.7"));
 }
 
-async function nodes() {
-  await click(mode("Nodes"));
-  // The seed's ten steps plus the Mirror added in Studio.
-  check("graph has eleven nodes and ten edges", (await page.locator(".node").count()) === 11 && (await page.locator(".edges-svg path").count()) === 10);
-  check("the added Mirror is a node", (await page.locator(".node", { hasText: "Mirror" }).count()) === 1);
-
-  await click(button("BrushedMetal node"));
-  check("node click highlights its block", (await text(".cl.active-line .tx")).startsWith("const brass"));
-  check("crumb names the synced node", (await text(".ed-crumb")).includes("BrushedMetal"));
+async function code() {
+  await click(mode("Code"));
+  check("the Code view pairs the script with the chat", (await page.locator(".code-pane").count()) === 1 && (await page.getByLabel("Message Motion Bot").count()) === 1);
 
   const editor = page.getByLabel("Edit lamp.scene.ts");
-  await editor.evaluate((el) => {
-    const at = el.value.indexOf("latheBevel({");
-    el.focus();
-    el.setSelectionRange(at, at);
-  });
-  await page.keyboard.press("ArrowRight");
-  await wait();
-  check("cursor in code selects the node", (await page.locator(".node.selected").getAttribute("data-node")) !== "brass");
-
   await editor.evaluate((el) => {
     const at = el.value.indexOf("teeth: ") + 7;
     el.focus();
@@ -273,7 +282,6 @@ async function nodes() {
   });
   await page.keyboard.type("60", { delay: 80 });
   await page.waitForTimeout(700);
-  check("code edit updates the node", (await page.locator('[data-node="knurl"]').textContent()).includes("60"));
   const typed = await editor.evaluate((el) => ({ text: el.value, caret: el.selectionStart }));
   check("the tooth-count comment follows a typed edit", typed.text.includes("60-tooth radial cut"));
   check("syncing the comment leaves the caret in place", typed.caret === typed.text.indexOf("teeth: ") + 9, String(typed.caret));
@@ -333,17 +341,10 @@ async function nodes() {
   await click(page.getByRole("tab", { name: "materials.ts" }));
   check("switches script tabs", await page.getByLabel("Edit materials.ts").isVisible());
 
-  await click(mode("Code"));
-  check("code-only view", (await page.locator(".graph-pane").count()) === 0);
-  await click(mode("Nodes"));
-  await page.locator(".pane-subbar").hover();
-  await click(button("Graph only"));
-  check("graph-only view", (await page.locator(".code-pane").count()) === 0);
-  await click(button("Show code"));
 }
 
 async function models() {
-  await click(mode("Bot"));
+  await click(mode("Film"));
   await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
   const dialog = page.getByRole("dialog", { name: "Models & Providers" });
   check("models dialog opens", await dialog.isVisible());
@@ -377,8 +378,8 @@ async function models() {
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   check("stored routing holds no credentials", !/sk-|api[_-]?key"\s*:/i.test(stored));
 
-  await click(mode("Studio"));
-  check("studio bar labels the fallback", (await text(".bot-bar-right")).includes("Local rules"));
+  await click(mode("Edit"));
+  check("the Edit bar labels the fallback", (await text(".bot-bar-right")).includes("Local rules"));
   await click(button("All projects"));
   check("save updates the launcher pill", (await text(".hc-pill")).includes("Fable 5.2"));
   await page.reload();
@@ -391,7 +392,7 @@ const focused = (selector) => page.evaluate((s) => !!document.activeElement?.clo
 const playing = () => button("Pause").count();
 
 async function keyboard() {
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   await button("Rotate (R)").focus();
   await page.keyboard.press("Space");
   await wait();
@@ -445,7 +446,7 @@ async function keyboard() {
 }
 
 async function viewport() {
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   await click(button("Move (G)"));
   const base = await page.locator(".vp-hit").boundingBox();
   await page.mouse.click(base.x + base.width * 0.6, base.y + base.height * 0.78);
@@ -469,7 +470,7 @@ async function viewport() {
   await page.keyboard.press("Control+z");
   await wait();
 
-  await open(page, "?project=architectural-desk-lamp&mode=studio");
+  await open(page, "?project=architectural-desk-lamp&mode=edit");
   await click(button("Lock Dimmer_Dial_Knurled"));
   const roughness = page.getByRole("slider", { name: "Roughness" });
   check("a locked object's material is read only", (await attr(roughness, "aria-disabled")) === "true");
@@ -496,7 +497,7 @@ async function viewport() {
   await wait();
   check("dragging from a keyframe scrubs", Math.abs(Number(await attr(playhead, "aria-valuenow")) - 72) <= 1, await attr(playhead, "aria-valuenow"));
 
-  await open(page, "?project=chrono-studio-v2&mode=bot");
+  await open(page, "?project=chrono-studio-v2&mode=film");
   await say(page.getByLabel("Message Motion Bot"), "titanium roughness 0.4");
   const card = await page.locator(".verify-split").evaluate((el) => {
     const rows = el.querySelectorAll(".vc-row");
@@ -557,7 +558,7 @@ const reachable = (locator) =>
 
 async function narrow() {
   await page.setViewportSize({ width: 1024, height: 700 });
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   for (const [label, locator] of [
     ["Export", button("Export")],
     ["MCP :7420", page.locator(".status-pill")],
@@ -583,11 +584,11 @@ async function narrow() {
   const clippedMeta = await page.locator(".proj-meta").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length);
   check("1024×700 shows every launcher line count", clippedMeta === 0, String(clippedMeta));
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   check("1280×800 shows the whole project name", await page.locator(".project-crumb .proj").evaluate((e) => e.scrollWidth <= e.clientWidth));
   await page.setViewportSize({ width: 1024, height: 700 });
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
-  await click(mode("Studio"));
+  await open(page, "?project=architectural-desk-lamp&mode=film");
+  await click(mode("Edit"));
   check("1024×700 keeps inspector fields reachable", await reachable(page.getByLabel("Scale Z")));
   await page.setViewportSize({ width: 1440, height: 900 });
 }
@@ -624,7 +625,7 @@ const toastClear = () =>
   });
 
 async function modifiers() {
-  await open(page, "?project=rams-speaker-01&mode=studio");
+  await open(page, "?project=rams-speaker-01&mode=edit");
   await click(page.getByRole("treeitem", { name: /Perforated_Body/ }));
   await click(button("+ Add"));
   await click(page.locator(".menu-item", { hasText: "Mirror" }));
@@ -647,19 +648,16 @@ async function modifiers() {
   await click(mode("Code"));
   const script = page.getByLabel("Edit speaker.scene.ts");
   check("the Mirror is written to the script", (await script.inputValue()).includes('{ type: "mirror", axis: "z" }'));
-  await click(mode("Nodes"));
-  const node = page.locator(".node", { hasText: "Mirror" });
-  check("the Mirror appears in the node graph", (await node.count()) === 1 && (await node.textContent()).includes("Z"));
 
-  await click(mode("Studio"));
+  await click(mode("Edit"));
   await click(block.locator(".mod-item"));
   await click(block.getByRole("button", { name: "Remove" }));
-  await click(mode("Nodes"));
-  check("removing it clears the script and graph", !(await script.inputValue()).includes('"mirror"') && (await node.count()) === 0);
+  await click(mode("Code"));
+  check("removing it clears the script", !(await script.inputValue()).includes('"mirror"'));
 }
 
 async function guards() {
-  await open(page, "?project=architectural-desk-lamp&mode=studio");
+  await open(page, "?project=architectural-desk-lamp&mode=edit");
   await click(page.getByRole("treeitem", { name: /Travertine_Base/ }));
   const disabled = [];
   for (const name of ["Position X", "Position Y", "Position Z", "Rotation X", "Scale Z"]) {
@@ -670,12 +668,12 @@ async function guards() {
   await click(page.getByRole("treeitem", { name: /Dimmer_Dial_Knurled/ }));
   check("the knob keeps numeric transforms", (await page.getByLabel("Position X").isEnabled()) && (await page.getByLabel("Scale Z").isEnabled()));
 
-  await click(mode("Bot"));
+  await click(mode("Film"));
   await say(page.getByLabel("Message Motion Bot"), "move the travertine base left");
   const reply = await page.locator("[data-turn]").last().textContent();
   check("the bot refuses to move a baked-in part", reply.includes("Nothing was changed") && reply.includes("sample image"), reply);
 
-  await click(mode("Studio"));
+  await click(mode("Edit"));
   await click(page.getByRole("treeitem", { name: /Travertine_Base/ }));
   await page.keyboard.press("ArrowDown");
   await wait();
@@ -689,11 +687,11 @@ async function guards() {
   check("ArrowUp selects the row above", (await text(".sel-obj-name")) === "Travertine_Base");
 
   const refuse = async () => {
-    await click(mode("Nodes"));
+    await click(mode("Code"));
     const editor = page.getByLabel("Edit lamp.scene.ts");
     await editor.fill((await editor.inputValue()).replace("roughness: 0.24", "roughness: 0.3"));
     await page.locator(".toast.error").waitFor();
-    await click(mode("Studio"));
+    await click(mode("Edit"));
   };
   await click(button("Lock Dimmer_Dial_Knurled"));
   await refuse();
@@ -707,7 +705,7 @@ async function guards() {
 
   for (const [width, height] of [[1440, 900], [1280, 800], [1024, 700]]) {
     await page.setViewportSize({ width, height });
-    for (const view of ["Bot", "Studio"]) {
+    for (const view of ["Film", "Edit"]) {
       await open(page, `?project=architectural-desk-lamp&mode=${view.toLowerCase()}`);
       await click(button("Export"));
       const [download] = await Promise.all([
@@ -721,7 +719,7 @@ async function guards() {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
   const dialog = page.getByRole("dialog", { name: "Models & Providers" });
   await click(dialog.getByRole("radio", { name: "Code Patch" }));
@@ -767,7 +765,7 @@ async function enter(field, value) {
 }
 
 async function threeD() {
-  await open(page, "?project=empty-studio&mode=studio");
+  await open(page, "?project=empty-studio&mode=edit");
   await settled();
   const view = page.locator('[data-viewport="live"]');
   check("an empty project opens a live 3D viewport", (await view.locator("canvas").count()) === 1);
@@ -867,9 +865,9 @@ async function threeD() {
   check("exports a WebM video", video.suggestedFilename() === "empty-studio.webm" && webm.length > 2000 && webm.readUInt32BE(0) === 0x1a45dfa3, String(webm.length));
   await page.locator(".toast").waitFor();
 
-  await click(mode("Bot"));
+  await click(mode("Film"));
   await settled();
-  check("the Bot view draws the same 3D scene", (await view.locator("canvas").count()) === 1);
+  check("the Film view draws the same 3D scene", (await view.locator("canvas").count()) === 1);
   await say(page.getByLabel("Message Motion Bot"), "exposure 0.3");
   await say(page.getByLabel("Message Motion Bot"), "AO 0.6");
   check("the thread keeps both turns on the 3D scene", (await turns()) === 2);
@@ -940,7 +938,7 @@ async function routingUpgrade() {
       }),
     );
   });
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
   const dialog = page.getByRole("dialog", { name: "Models & Providers" });
   await click(dialog.locator(".role-card", { hasText: "Planner" }));
@@ -957,7 +955,7 @@ async function routingUpgrade() {
 }
 
 async function activeProvider() {
-  await open(page, "?project=architectural-desk-lamp&mode=bot");
+  await open(page, "?project=architectural-desk-lamp&mode=film");
   await click(page.locator(".titlebar").getByRole("button", { name: "Models" }));
   const dialog = page.getByRole("dialog", { name: "Models & Providers" });
   const marks = (where) =>
@@ -1016,7 +1014,7 @@ async function desktopTurns() {
   try {
     core.keys = { ...core.keys, vercel_gateway: false };
     core.routing = { ...core.routing, active_provider: "vercel_gateway" };
-    await open(d, "?project=empty-studio&mode=bot");
+    await open(d, "?project=empty-studio&mode=film");
     await d.locator(".model-pill").waitFor();
     const pill = () => d.locator(".model-pill").textContent();
     check("no key: no green dot and no model name", (await d.locator(".model-pill .dot-success").count()) === 0 && (await pill()).includes("Local rules"), await pill());
@@ -1042,7 +1040,7 @@ async function desktopTurns() {
 
     core.keys = { ...core.keys, vercel_gateway: true };
     core.routing = { ...core.routing, active_provider: null };
-    await open(d, "?project=empty-studio&mode=bot");
+    await open(d, "?project=empty-studio&mode=film");
     await d.getByRole("button", { name: "Models" }).first().click();
     await sheet.getByRole("button", { name: "Active provider", exact: true }).click();
     await sheet.getByRole("option", { name: /Vercel AI Gateway/ }).click();
@@ -1089,7 +1087,7 @@ async function desktopTurns() {
 
 /** Film export: the dialog against the preview, then the desktop transport against a scripted core. */
 async function filmExport() {
-  await open(page, "?project=empty-studio&mode=studio");
+  await open(page, "?project=empty-studio&mode=edit");
   await click(button("Export"));
   const preview = page.getByRole("dialog", { name: /^Export/ });
   check("Fast is the default render mode", (await attr(preview.getByRole("radio", { name: "Fast (WebGL)" }), "aria-checked")) === "true" && (await preview.locator(".film-panel").count()) === 0);
@@ -1103,7 +1101,7 @@ async function filmExport() {
   const d = desk.page;
   d.setDefaultTimeout(8000);
   try {
-    await open(d, "?project=empty-studio&mode=studio");
+    await open(d, "?project=empty-studio&mode=edit");
     await d.getByRole("button", { name: "Export" }).click();
     const dialog = d.getByRole("dialog", { name: /^Export/ });
     const radio = (name) => dialog.getByRole("radio", { name, exact: true });
@@ -1160,7 +1158,7 @@ async function filmExport() {
 }
 
 try {
-  for (const step of [launcher, bot, studio, nodes, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, labelOrientation, routingUpgrade]) {
+  for (const step of [launcher, bot, studio, code, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, labelOrientation, routingUpgrade, play]) {
     try {
       await step();
     } catch (error) {

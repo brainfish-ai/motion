@@ -63,7 +63,7 @@ function Toolbar() {
   );
 }
 
-export function BotWorkspace() {
+export function FilmWorkspace() {
   const { document: doc } = useSnapshot();
   const live = usesLiveViewport(doc);
   const camera = activeCamera(doc);

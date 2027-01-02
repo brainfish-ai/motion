@@ -184,10 +184,10 @@ jobs:
           npm ci
           git diff --exit-code -- package.json package-lock.json apps/studio/package.json
 
-      # Workspace @motion-sdk/core needs its WebGL wasm artifact (not committed).
-      - name: Build WebGL wasm for the Studio UI
+      # Workspace @motion-sdk/core needs these wasm artifacts (not committed).
+      - name: Build the wasm bundles Studio ships (editor, play, live physics)
         working-directory: .
-        run: scripts/build-wasm.sh webgl
+        run: scripts/build-wasm.sh webgl webgpu live
 
       - name: Prepare macOS signing
         if: runner.os == 'macOS'

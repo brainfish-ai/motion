@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { scheduleStartupCheck } from "./app/updater";
-import { BotWorkspace } from "./components/bot/BotWorkspace";
+import { FilmWorkspace } from "./components/bot/FilmWorkspace";
+import { CodeWorkspace } from "./components/code/CodeWorkspace";
 import { ExportDialog, FourViewDialog } from "./components/dialogs/Dialogs";
 import { Launcher } from "./components/launcher/Launcher";
 import { ModelsModal } from "./components/models/ModelsModal";
-import { CodeWorkspace } from "./components/nodes/CodeWorkspace";
+import { PlayWorkspace } from "./components/play/PlayWorkspace";
 import { usePlaybackClock, togglePlayback } from "./components/Playback";
 import { StudioWorkspace } from "./components/studio/StudioWorkspace";
 import { Titlebar } from "./components/Titlebar";
@@ -30,13 +31,16 @@ function useShortcuts() {
       if (state.screen !== "workspace" || state.modal) return;
       if (mod && event.key === "\\") {
         event.preventDefault();
-        state.toggleStudio();
+        state.toggleEdit();
       } else if (mod && key === "j") {
         event.preventDefault();
         state.focusPrompt();
       } else if (mod && key === "z" && !typing) {
         event.preventDefault();
         void (event.shiftKey ? state.redo() : state.undo());
+      } else if (state.mode === "play") {
+        // The game owns the rest of the keyboard.
+        return;
       } else if (!mod && event.key === " " && !target.closest?.(INTERACTIVE)) {
         event.preventDefault();
         togglePlayback();
@@ -57,7 +61,7 @@ function useDeepLink() {
     if (!project) return;
     void useStudio
       .getState()
-      .openSample(project, (query.get("mode") as Mode) ?? "bot")
+      .openSample(project, (query.get("mode") as Mode | null) ?? undefined)
       .then(() => useStudio.setState({ modal: query.get("modal") as Modal }));
   }, []);
 }
@@ -85,9 +89,10 @@ function Workspace() {
   return (
     <>
       <Titlebar />
-      {mode === "bot" && <BotWorkspace key={project} />}
-      {mode === "studio" && <StudioWorkspace key={project} />}
-      {(mode === "nodes" || mode === "code") && <CodeWorkspace key={project} codeOnly={mode === "code"} />}
+      {mode === "play" && <PlayWorkspace key={project} />}
+      {mode === "edit" && <StudioWorkspace key={project} />}
+      {mode === "code" && <CodeWorkspace key={project} />}
+      {mode === "film" && <FilmWorkspace key={project} />}
     </>
   );
 }

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deriveGraph } from "../components/nodes/graph";
 import { screenOffset } from "../components/viewport/appearance";
 import { canDrag, dragTransform } from "../components/viewport/drag";
 import { usesLiveViewport } from "../viewport3d/compile";
@@ -233,36 +232,23 @@ describe("knurl pitch from the bot", () => {
 describe("modifiers added in Studio", () => {
   const speaker = () => new Studio(loadSeed("rams-speaker-01")!);
   const body = (studio: Studio) => studio.document.objects.find((o) => o.name === "Perforated_Body")!;
-  const node = (studio: Studio) => deriveGraph(studio.document).nodes.find((n) => n.title === "Mirror");
 
-  it("reach the script and the graph, and leave both when removed", () => {
+  it("reach the script, and leave it when removed", () => {
     const studio = speaker();
-    const nodes = deriveGraph(studio.document).nodes.length;
     const object = body(studio).id;
 
     studio.dispatch({ type: "AddModifier", object, kind: "mirror" });
     const id = body(studio).modifiers!.at(-1)!.id;
     expect(source(studio)).toContain('{ type: "mirror", axis: "x" },');
-    expect(deriveGraph(studio.document).nodes).toHaveLength(nodes + 1);
-    expect(node(studio)!.rows).toMatchObject([{ k: "axis", v: "X" }]);
 
     studio.dispatch({ type: "SetModifierParam", object, modifier: id, param: "axis", value: 2 });
     expect(source(studio)).toContain('axis: "z"');
-    expect(node(studio)!.rows).toMatchObject([{ v: "Z" }]);
 
     studio.dispatch({ type: "UpdateSceneScript", file: studio.document.main_script, source: source(studio).replace('axis: "z"', 'axis: "y"') });
     expect(body(studio).modifiers!.at(-1)!.params.axis).toBe(1);
 
     studio.dispatch({ type: "RemoveModifier", object, modifier: id });
     expect(source(studio)).not.toContain('type: "mirror"');
-    expect(deriveGraph(studio.document).nodes).toHaveLength(nodes);
-  });
-
-  it("leaves a seed graph as it was", () => {
-    for (const project of PROJECT_IDS) {
-      const { document } = new Studio(loadSeed(project)!);
-      expect(deriveGraph(document), project).toEqual(document.graph);
-    }
   });
 });
 
