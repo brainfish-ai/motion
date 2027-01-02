@@ -27,7 +27,8 @@
     "./xr": "./src/xr.ts",
     "./fur": "./src/fur.ts",
     "./controlnet": "./src/controlnet.ts",
-    "./path-trace": "./src/path-trace.ts"
+    "./path-trace": "./src/path-trace.ts",
+    "./physics": "./src/physics.ts"
   },
   "files": [
     "src",
@@ -42,6 +43,7 @@
   "scripts": {
     "test:validate": "node --test test/validate.test.ts",
     "test:path-trace": "node --test test/path-trace.test.ts",
+    "test:physics": "node --test test/physics.test.ts",
     "test:xr": "node --test test/xr.test.ts",
     "test:controls": "node --test test/controls.test.ts",
     "test:gaze": "node --test test/gaze.test.ts",

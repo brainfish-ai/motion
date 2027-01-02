@@ -48,6 +48,7 @@ for (const [key, bundle] of [
   ["@motion-sdk/core/controlnet (wasm, webgpu controlnet, brotli, opt-in)", "webgpu-controlnet"],
   ["@motion-sdk/core/controlnet (wasm, webgl2 controlnet, brotli, opt-in)", "webgl-controlnet"],
   ["@motion-sdk/core/path-trace (wasm, cpu path tracer, brotli, opt-in)", "path-trace"],
+  ["@motion-sdk/core/physics (wasm, live physics, brotli, opt-in)", "live"],
 ]) {
   if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));
 }
