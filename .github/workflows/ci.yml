@@ -698,6 +698,8 @@ jobs:
         run: npm run test:path-trace -w @motion-sdk/core
       - name: Live physics, wasm replay matches native (@motion-sdk/core/physics)
         run: npm run test:physics -w @motion-sdk/core
+      - name: Game kit (@motion-sdk/game)
+        run: npm test -w @motion-sdk/game
       - name: MCP server (content, wasm validator, tools in memory, over stdio and Streamable HTTP; remote bundle)
         run: |
           npm run build -w @motion-sdk/mcp
