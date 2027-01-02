@@ -52,7 +52,10 @@ describe("project files", () => {
     const files = projectFiles(doc, { version: 1 }, player);
     expect(Object.keys(files)).toEqual(["index.html", "scene.json", "game.js", "entities.json"]);
     expect(JSON.parse(files["scene.json"])).toEqual({ version: 1 });
-    expect((JSON.parse(files["entities.json"]) as unknown[]).length).toBeGreaterThan(10);
+    // Tennis asks for the objects with components only, to keep its page small.
+    const shipped = (JSON.parse(files["entities.json"]) as { id: string }[]).map((e) => e.id);
+    expect(shipped).toEqual(expect.arrayContaining(["ball", "net", "athlete_near", "athlete_far"]));
+    expect(shipped.length).toBeLessThan(doc.objects.length / 10);
   });
 });
 

@@ -1,5 +1,5 @@
-// The two athletes: original stylised characters built from simple solids and
-// posed every frame. Legs and arms use two-bone inverse kinematics, feet stay
+// The two athletes' rig. Their shapes are built into the scene by
+// scripts/street-tennis/parts.ts; here they are posed every frame. Legs and arms use two-bone inverse kinematics, feet stay
 // planted until they have to step, and each stroke is keyframed around the
 // predicted contact point so the string bed meets the ball where it will be.
 //
@@ -15,64 +15,12 @@ export const LEG = { thigh: 0.44, shin: 0.44 };
 /** Grip to the middle of the strings. */
 export const RACKET_REACH = 0.47;
 
-export interface PartSpec {
-  part: string;
-  geometry:
-    | { type: "sphere"; radius: number }
-    | { type: "capsule"; radius: number; length: number }
-    | { type: "cylinder"; radius: number; height: number }
-    | { type: "box"; size: Vec3; bevel?: number }
-    | { type: "torus"; radius: number; tube: number };
-  material: string;
-}
-
 export const athleteId = (side: Side): string => `athlete_${side}`;
 
-/** Every solid of one athlete; the scene builder and the game both read this. */
-export function athleteParts(side: Side): PartSpec[] {
-  const kit = side === "near" ? "teal" : "coral";
-  const skin = side === "near" ? "skin_warm" : "skin_deep";
-  const hair = side === "near" ? "hair_auburn" : "hair_black";
-  const capsule = (radius: number, len: number) => ({ type: "capsule" as const, radius, length: len });
-  const ball = (radius: number) => ({ type: "sphere" as const, radius });
-  const block = (size: Vec3, bevel: number) => ({ type: "box" as const, size, bevel });
-  const parts: PartSpec[] = [
-    { part: "hips", geometry: block([0.3, 0.17, 0.2], 0.07), material: "shorts" },
-    { part: "waist", geometry: capsule(0.125, 0.12), material: `shirt_${kit}` },
-    { part: "chest", geometry: block([0.4, 0.34, 0.24], 0.11), material: `shirt_${kit}` },
-    { part: "stripe", geometry: block([0.41, 0.05, 0.25], 0.02), material: "shirt_trim" },
-    { part: "neck", geometry: { type: "cylinder", radius: 0.052, height: 0.11 }, material: skin },
-    { part: "head", geometry: ball(0.125), material: skin },
-    { part: "hair", geometry: ball(0.131), material: hair },
-    { part: "band", geometry: { type: "torus", radius: 0.119, tube: 0.019 }, material: `shirt_${kit}` },
-    { part: "eye_l", geometry: ball(0.017), material: "eye" },
-    { part: "eye_r", geometry: ball(0.017), material: "eye" },
-  ];
-  if (side === "far") parts.push({ part: "knot", geometry: ball(0.07), material: hair });
-  else parts.push({ part: "fringe", geometry: block([0.17, 0.05, 0.08], 0.022), material: hair });
-  for (const s of ["l", "r"]) {
-    parts.push(
-      { part: `shoulder_${s}`, geometry: ball(0.076), material: `shirt_${kit}` },
-      { part: `arm_up_${s}`, geometry: capsule(0.054, 0.23), material: skin },
-      { part: `arm_lo_${s}`, geometry: capsule(0.044, 0.21), material: skin },
-      { part: `hand_${s}`, geometry: ball(0.052), material: skin },
-      { part: `wrist_${s}`, geometry: { type: "cylinder", radius: 0.052, height: 0.07 }, material: "shirt_trim" },
-      { part: `shorts_${s}`, geometry: capsule(0.094, 0.14), material: "shorts" },
-      { part: `thigh_${s}`, geometry: capsule(0.074, 0.31), material: skin },
-      { part: `shin_${s}`, geometry: capsule(0.056, 0.33), material: skin },
-      { part: `sock_${s}`, geometry: { type: "cylinder", radius: 0.062, height: 0.15 }, material: "sock" },
-      { part: `shoe_${s}`, geometry: block([0.13, 0.085, 0.27], 0.04), material: `shoe_${kit}` },
-      { part: `sole_${s}`, geometry: block([0.14, 0.03, 0.285], 0.012), material: "sole" },
-    );
-  }
-  parts.push(
-    { part: "grip", geometry: capsule(0.021, 0.18), material: "grip_tape" },
-    { part: "throat", geometry: block([0.15, 0.13, 0.016], 0.007), material: `frame_${kit}` },
-    { part: "frame", geometry: { type: "torus", radius: 0.135, tube: 0.015 }, material: `frame_${kit}` },
-    { part: "strings", geometry: { type: "cylinder", radius: 0.128, height: 0.004 }, material: "strings" },
-  );
-  return parts;
-}
+/** Overall height of each player against the rig's own measurements. */
+export const STATURE: Record<Side, number> = { near: 0.98, far: 1.09 };
+/** Head size against the body: she reads younger with a bigger one, he taller with a smaller one. */
+const HEAD: Record<Side, number> = { near: 1.2, far: 1.08 };
 
 export type StrokeKind = "forehand" | "backhand" | "serve" | "volley";
 
@@ -104,6 +52,8 @@ export interface AthleteFrame {
   /** World position the head follows. */
   look: Vec3;
   time: number;
+  /** Between points: let the racket rest. */
+  relaxed?: boolean;
 }
 
 interface Foot {
@@ -147,6 +97,9 @@ const STROKES: Record<StrokeKind, { back: RacketPose; follow: RacketPose; twist:
   },
 };
 
+const REST_HANG = key([-0.25, 0.81, 0.06], [-0.08, -0.9, 0.43], [0.9, 0, 0.4]);
+const REST_SHOULDER = key([-0.25, 1.24, 0.25], [0.04, 0.62, -0.78], [0.1, 0.78, 0.62]);
+
 const blendPose = (a: RacketPose, b: RacketPose, t: number): RacketPose => ({
   grip: mix(a.grip, b.grip, t),
   axis: normalize(mix(a.axis, b.axis, t)),
@@ -166,6 +119,7 @@ export const STROKE_TAIL = 0.52;
 export class AthleteRig {
   readonly side: Side;
   #feet: [Foot, Foot] | null = null;
+  #rest = 0;
 
   constructor(side: Side) {
     this.side = side;
@@ -177,6 +131,8 @@ export class AthleteRig {
 
   /** Move the feet: plant, and step when the body has moved away from them. */
   step(dt: number, frame: AthleteFrame): void {
+    const rest = frame.relaxed && !frame.stroke && !frame.holding ? 1 : 0;
+    this.#rest = this.#feet ? this.#rest + clamp(rest - this.#rest, -dt * 3.5, dt * 3.5) : rest;
     const speed = Math.hypot(frame.velocity[0], frame.velocity[1]);
     const ideal = (left: boolean): Vec3 => {
       const local: Vec3 = [left ? 0.2 : -0.2, 0, left ? 0.08 : -0.04];
@@ -213,20 +169,25 @@ export class AthleteRig {
   }
 
   pose(out: Pose, frame: AthleteFrame): void {
-    const prefix = this.side === "near" ? "near" : "far";
+    const prefix = this.side;
+    const her = this.side === "near";
+    const stature = STATURE[this.side];
     const set = (part: string, position: Vec3, rotation: Vec3 = [0, 0, 0], size: Vec3 | number = 1) =>
       out.set(`${prefix}_${part}`, position, rotation, size);
-    out.set(athleteId(this.side), [frame.x, 0, frame.z], [0, frame.yaw, 0]);
-    const toLocal = (p: Vec3): Vec3 => yawVec(sub(p, [frame.x, 0, frame.z]), -frame.yaw);
+    out.set(athleteId(this.side), [frame.x, 0, frame.z], [0, frame.yaw, 0], stature);
+    // Rig space: the athlete's own, before it is scaled to their height, so the
+    // strings still meet the ball exactly where it is.
+    const toLocal = (p: Vec3): Vec3 => scale(yawVec(sub(p, [frame.x, 0, frame.z]), -frame.yaw), 1 / stature);
     const dirLocal = (d: Vec3): Vec3 => yawVec(d, -frame.yaw);
+    const rest = frame.stroke || frame.holding ? 0 : smooth(this.#rest);
 
     const stroke = frame.stroke;
     const speed = Math.hypot(frame.velocity[0], frame.velocity[1]);
     const vel = dirLocal([frame.velocity[0], 0, frame.velocity[1]]);
     const hop = frame.hop >= 0 && frame.hop < 0.28 ? Math.sin((Math.PI * frame.hop) / 0.28) * 0.09 : 0;
     const landing = frame.hop >= 0.28 && frame.hop < 0.6 ? 0.07 * (1 - (frame.hop - 0.28) / 0.32) : 0;
-    const bounce = speed < 0.4 && !stroke ? Math.sin(frame.time * 11.3) * 0.008 : 0;
-    let hipY = 0.88 - Math.min(0.05, speed * 0.012) - landing + hop + bounce;
+    const bounce = speed < 0.4 && !stroke ? Math.sin(frame.time * 11.3) * 0.008 * (1 - rest) : 0;
+    let hipY = 0.88 - Math.min(0.05, speed * 0.012) - landing + hop + bounce + rest * 0.07;
     if (frame.holding) hipY = 0.92;
 
     // Where the stroke is, and how much the shoulders turn with it.
@@ -262,7 +223,7 @@ export class AthleteRig {
       }
     }
 
-    const lean: Vec3 = [clamp(vel[0] * 0.035, -0.16, 0.16), 1, 0.12 + clamp(vel[2] * 0.03, -0.1, 0.14)];
+    const lean: Vec3 = [clamp(vel[0] * 0.035, -0.16, 0.16), 1, lerp(0.12, 0.01, rest) + clamp(vel[2] * 0.03, -0.1, 0.14)];
     const spine = normalize(lean);
     const pelvis: Vec3 = [lunge[0] * 0.55, hipY, lunge[2] * 0.55];
     const hipYaw = twist * 0.35;
@@ -273,36 +234,35 @@ export class AthleteRig {
       return eulerFromBasis(x, up, cross(x, up));
     };
     set("hips", add(pelvis, [0, 0.02, 0]), [0, hipYaw, 0]);
-    set("waist", add(pelvis, scale(spine, 0.15)), basis(twist * 0.6, spine));
     const chest = add(add(pelvis, scale(spine, 0.34)), [lunge[0] * 0.25, 0, lunge[2] * 0.25]);
-    const chestRot = basis(twist, spine);
-    set("chest", chest, chestRot);
-    set("stripe", add(chest, scale(spine, 0.03)), chestRot);
-    const neck = add(chest, scale(spine, 0.2));
-    set("neck", neck, basis(twist, spine));
+    // Everything above the hips sits on one pelvis-to-chest line, or the shirt's parts slide apart in a lunge.
+    const trunk = normalize(sub(chest, pelvis));
+    set("waist", mix(pelvis, chest, 0.47), basis(twist, trunk));
+    set("chest", chest, basis(twist, trunk));
+    set("neck", add(chest, scale(trunk, 0.22)), basis(twist, trunk));
 
-    const head = add(chest, scale(spine, 0.34));
+    const head = add(chest, scale(trunk, 0.355));
     const look = toLocal(frame.look);
     const toward = sub(look, head);
-    const headYaw = clamp((Math.atan2(toward[0], Math.max(0.2, toward[2])) * 180) / Math.PI, -50, 50);
-    const headPitch = clamp(toward[1] / Math.max(1, Math.hypot(toward[0], toward[2])), -0.3, 0.5);
-    const face = normalize(add(yawVec([0, 0, 1], headYaw), [0, headPitch, 0]));
-    const headSide = normalize(cross([0, 1, 0], face));
-    const headUp = cross(face, headSide);
-    const headRot = eulerFromBasis(headSide, headUp, face);
-    const onHead = (x: number, y: number, z: number): Vec3 =>
-      add(head, add(scale(headSide, x), add(scale(headUp, y), scale(face, z))));
-    set("head", head, headRot);
-    set("hair", onHead(0, 0.035, -0.022), headRot, [1.03, 0.9, 1.03]);
-    set("band", onHead(0, 0.048, 0.002), headRot);
-    set("eye_l", onHead(0.044, 0.004, 0.112), headRot, [0.8, 1.15, 0.6]);
-    set("eye_r", onHead(-0.044, 0.004, 0.112), headRot, [0.8, 1.15, 0.6]);
-    if (this.side === "far") set("knot", onHead(0, 0.13, -0.06), headRot);
-    else set("fringe", onHead(0.02, 0.085, 0.085), headRot);
+    const headYaw = clamp((Math.atan2(toward[0], Math.max(0.2, toward[2])) * 180) / Math.PI, -50, 50) * (1 - rest);
+    const headPitch = clamp(toward[1] / Math.max(1, Math.hypot(toward[0], toward[2])), -0.3, 0.5) * (1 - rest);
+    const gaze = normalize(add(yawVec([0, 0, 1], headYaw), [0, headPitch, 0]));
+    const headSide = normalize(cross([0, 1, 0], gaze));
+    const headUp = cross(gaze, headSide);
+    const headRot = eulerFromBasis(headSide, headUp, gaze);
+    set("head", head, headRot, HEAD[this.side]);
+    if (her) {
+      // The ponytail hangs from its tie and swings with her.
+      const tie = add(head, scale(add(scale(headUp, 0.11), scale(gaze, -0.11)), HEAD.near));
+      const swing = clamp(vel[2] * 7 + speed * 3, -10, 34) + Math.sin(frame.time * 6.3) * (2 + speed);
+      const sway = clamp(-vel[0] * 6, -24, 24) + Math.sin(frame.time * 4.1) * 3 - twist * 0.18;
+      set("pony", tie, [swing - headPitch * 22, headYaw, sway], HEAD.near);
+    }
 
-    const shoulderTop = add(chest, scale(spine, 0.11));
-    const shoulderR = add(shoulderTop, scale(chestRight, 0.235));
-    const shoulderL = add(shoulderTop, scale(chestRight, -0.235));
+    const shoulderTop = add(chest, scale(trunk, 0.1));
+    const width = her ? 0.188 : 0.206;
+    const shoulderR = add(shoulderTop, scale(chestRight, width));
+    const shoulderL = add(shoulderTop, scale(chestRight, -width));
 
     // The racket: keyframes around the contact, which comes from the ball.
     let racket: RacketPose = READY;
@@ -328,28 +288,25 @@ export class AthleteRig {
       twoHands = stroke.kind === "backhand" && t > -0.35 && t < 0.18;
     }
     if (frame.holding && !stroke) racket = key([-0.24, 1.02, 0.34], [0.35, 0.15, 0.9], [1, 0, 0]);
+    // At ease she lets it hang by her side; he rests it over his shoulder.
+    if (rest > 0) racket = blendPose(racket, her ? REST_HANG : REST_SHOULDER, rest);
 
-    const elbowPole = (right: boolean): Vec3 => yawVec([right ? -0.6 : 0.6, -0.75, -0.5], twist);
-    const arm = (s: "l" | "r", shoulder: Vec3, target: Vec3): Vec3 => {
+    const elbowPole = (right: boolean): Vec3 => yawVec([(right ? -0.6 : 0.6) * (1 - rest * 0.8), -0.75, -0.5 - rest * 0.4], twist);
+    const arm = (s: "l" | "r", shoulder: Vec3, target: Vec3): { end: Vec3; along: Vec3 } => {
       const { mid, end } = solveTwoBone(shoulder, target, ARM.upper, ARM.fore, elbowPole(s === "r"));
-      set(`shoulder_${s}`, shoulder);
-      set(`arm_up_${s}`, mix(shoulder, mid, 0.52), alignY(sub(mid, shoulder)));
-      set(`arm_lo_${s}`, mix(mid, end, 0.48), alignY(sub(end, mid)));
-      set(`wrist_${s}`, mix(mid, end, 0.82), alignY(sub(end, mid)));
-      set(`hand_${s}`, end);
-      return end;
+      const along = normalize(sub(end, mid));
+      set(`shoulder_${s}`, shoulder, basis(twist, trunk));
+      set(`arm_up_${s}`, shoulder, alignY(sub(mid, shoulder)));
+      set(`arm_lo_${s}`, mid, alignY(along));
+      return { end, along };
     };
-    const handR = arm("r", shoulderR, racket.grip);
+    const handR = arm("r", shoulderR, racket.grip).end;
 
     const a = racket.axis;
     const n = normalize(sub(racket.normal, scale(a, dot(racket.normal, a))));
-    const along = (d: number): Vec3 => add(handR, scale(a, d));
-    set("grip", along(0.04), alignY(a, n));
-    set("throat", along(0.25), eulerFromBasis(cross(a, n), a, n));
-    // The string bed lies in the torus's XZ plane, long along the handle.
-    const bed = eulerFromBasis(a, n, cross(a, n));
-    set("frame", along(RACKET_REACH), bed, [1.16, 1, 1]);
-    set("strings", along(RACKET_REACH), bed, [1.16, 1, 1]);
+    const bed = eulerFromBasis(cross(a, n), a, n);
+    set("racket", handR, bed);
+    set("hand_r", handR, bed);
 
     let handLTarget: Vec3 = add(handR, scale(a, twoHands ? 0.09 : 0.24));
     if (stroke && !twoHands) {
@@ -363,26 +320,40 @@ export class AthleteRig {
     }
     if (frame.holding) handLTarget = [0.16, 1.0, 0.42];
     if (frame.tossing && (!stroke || stroke.t < -0.25)) handLTarget = [0.12, 2.06, 0.3];
-    arm("l", shoulderL, handLTarget);
+    if (rest > 0) handLTarget = mix(handLTarget, [width + 0.06, 0.8, 0.02], rest);
+    const left = arm("l", shoulderL, handLTarget);
+    set("hand_l", left.end, alignY(left.along));
 
     const feet = this.#feet;
     for (const [i, s] of (["l", "r"] as const).entries()) {
-      const hip = add(pelvis, yawVec([s === "l" ? 0.105 : -0.105, -0.02, 0], hipYaw));
+      const hip = add(pelvis, yawVec([s === "l" ? 0.098 : -0.098, -0.02, 0], hipYaw));
       const planted = feet ? toLocal(feet[i]!.at) : ([s === "l" ? 0.2 : -0.2, 0, 0] as Vec3);
       let ankle: Vec3 = [planted[0] + lunge[0] * (i === (lunge[0] > 0 ? 0 : 1) ? 0.9 : 0.1), 0.085 + planted[1] + hop, planted[2] + lunge[2] * 0.4];
+      ankle[0] = lerp(ankle[0], s === "l" ? 0.14 : -0.14, rest);
       const solved = solveTwoBone(hip, ankle, LEG.thigh, LEG.shin, [s === "l" ? 0.12 : -0.12, 0, 1]);
       ankle = solved.end;
       const knee = solved.mid;
-      set(`shorts_${s}`, mix(hip, knee, 0.22), alignY(sub(knee, hip)));
-      set(`thigh_${s}`, mix(hip, knee, 0.5), alignY(sub(knee, hip)));
-      set(`shin_${s}`, mix(knee, ankle, 0.46), alignY(sub(ankle, knee)));
-      set(`sock_${s}`, mix(knee, ankle, 0.82), alignY(sub(ankle, knee)));
+      set(`thigh_${s}`, hip, alignY(sub(knee, hip)));
+      set(`shin_${s}`, knee, alignY(sub(ankle, knee)));
       const toe = hipYaw * 0.5 + (s === "l" ? 12 : -12);
-      set(`shoe_${s}`, add(ankle, yawVec([0, -0.028, 0.055], toe)), [0, toe, 0]);
-      set(`sole_${s}`, add(ankle, yawVec([0, -0.07, 0.057], toe)), [0, toe, 0]);
+      set(`shoe_${s}`, ankle, [0, toe, 0]);
     }
   }
 }
 
+const LIMB_JOINTS = ["shoulder", "arm_up", "arm_lo", "hand", "thigh", "shin", "shoe"];
+
+/** The posed joints of one athlete, in the order the scene builder hangs them. */
+export const athleteJoints = (side: Side): string[] => [
+  "hips",
+  "waist",
+  "chest",
+  "neck",
+  "head",
+  ...(side === "near" ? ["pony"] : []),
+  ...["l", "r"].flatMap((s) => LIMB_JOINTS.map((joint) => `${joint}_${s}`)),
+  "racket",
+];
+
 /** Node ids the athletes drive. */
-export const athleteNodes = (side: Side): string[] => [athleteId(side), ...athleteParts(side).map((p) => `${side}_${p.part}`)];
+export const athleteNodes = (side: Side): string[] => [athleteId(side), ...athleteJoints(side).map((joint) => `${side}_${joint}`)];

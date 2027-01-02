@@ -3,7 +3,7 @@
 
 import type { HudItem, HudModel } from "@motion-sdk/game";
 
-import { PLAYERS, TUNING } from "./config";
+import { PLAYERS } from "./config";
 import { pointLabel, type Score } from "./rules";
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "accent";
@@ -39,14 +39,13 @@ export function buildHud(s: HudState): HudModel {
       kind: "score",
       id: "score",
       anchor: "top-left",
-      columns: ["GAMES", "PTS"],
+      columns: ["", ""],
       rows: (["near", "far"] as const).map((side) => ({
         name: PLAYERS[side].name,
         color: PLAYERS[side].color,
         serving: score.server === side && !score.winner,
         cells: [String(score.games[side]), pointLabel(score, side)],
       })),
-      note: `First to ${TUNING.gamesToWin} games / ${s.difficulty}`,
     },
   ];
   if (s.call && s.now < s.call.until) {

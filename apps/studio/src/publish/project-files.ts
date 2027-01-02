@@ -81,6 +81,28 @@ ${player.css.map((href) => `    <link rel="stylesheet" href="./${href}" />\n`).j
 `;
 }
 
+/** Transforms at their defaults say nothing; a compiled scene is full of them. */
+function compact(scene: object): string {
+  const defaults: Record<string, string> = { position: "0,0,0", rotation: "0,0,0", scale: "1,1,1" };
+  return JSON.stringify(scene, function (this: unknown, key: string, value: unknown) {
+    if (key !== "transform" || typeof value !== "object" || !value) return value;
+    const kept = Object.entries(value).filter(([k, v]) => String(v) !== defaults[k]);
+    return kept.length ? Object.fromEntries(kept) : undefined;
+  });
+}
+
+/**
+ * The entities the page carries. A game whose main script says `@entities
+ * components` reads only objects that have components and the level groups, so
+ * its scenery and model parts stay out of the download.
+ */
+function shippedEntities(doc: Pick<SceneDocument, "scripts" | "main_script" | "objects">) {
+  const main = doc.scripts.find((s) => s.name === doc.main_script)?.source ?? "";
+  const all = entitiesOf(doc);
+  if (!/^\/\/.*@entities components\b/m.test(main)) return all;
+  return all.filter((e) => e.levelOrder !== undefined || e.rigidBody || e.collider || e.controller || e.script);
+}
+
 export function projectFiles(
   doc: Pick<SceneDocument, "name" | "scripts" | "main_script" | "objects">,
   scene: object,
@@ -88,8 +110,8 @@ export function projectFiles(
 ): ProjectFiles {
   return {
     "index.html": pageHtml(doc.name, player),
-    "scene.json": JSON.stringify(scene),
+    "scene.json": compact(scene),
     "game.js": gameModule(doc.scripts, doc.main_script),
-    "entities.json": JSON.stringify(entitiesOf(doc)),
+    "entities.json": JSON.stringify(shippedEntities(doc)),
   };
 }

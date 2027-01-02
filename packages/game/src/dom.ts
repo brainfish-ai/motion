@@ -125,11 +125,11 @@ const STYLE = `
 .mg-hud{position:absolute;inset:0;pointer-events:none;overflow:hidden;font:500 13px/1.35 Inter,ui-sans-serif,system-ui,sans-serif;color:#f5f5f5;user-select:none;-webkit-user-select:none;container-type:size}
 .mg-slot{position:absolute;display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 24px)}
 .mg-top-left{top:12px;left:12px;align-items:flex-start}
-.mg-top{top:12px;left:50%;transform:translateX(-50%);align-items:center}
+.mg-top{top:12px;left:50%;width:max-content;transform:translateX(-50%);align-items:center}
 .mg-top-right{top:12px;right:12px;align-items:flex-end}
-.mg-center{top:28%;left:50%;transform:translate(-50%,-50%);align-items:center}
+.mg-center{top:28%;left:50%;width:max-content;transform:translate(-50%,-50%);align-items:center}
 .mg-bottom-left{bottom:12px;left:12px;align-items:flex-start}
-.mg-bottom{bottom:16px;left:50%;transform:translateX(-50%);align-items:center}
+.mg-bottom{bottom:16px;left:50%;width:max-content;transform:translateX(-50%);align-items:center}
 .mg-bottom-right{bottom:12px;right:12px;align-items:flex-end}
 .mg-score{background:rgba(22,22,24,.86);border-radius:10px;padding:6px 6px;font-variant-numeric:tabular-nums}
 .mg-score table{border-collapse:separate;border-spacing:2px}
@@ -141,8 +141,19 @@ const STYLE = `
 .mg-chip{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:8px}
 .mg-serve{display:inline-block;width:7px;height:7px;border-radius:50%;background:#d8f34a;margin-left:8px}
 .mg-note{font-size:11px;color:#a3a3a3;padding:4px 6px 0}
+.mg-match{display:flex;flex-direction:column;gap:2px;width:204px;padding:4px;background:rgba(18,18,20,.74)}
+.mg-match>div{display:grid;grid-template-columns:24px minmax(0,1fr) 16px 10px 32px;align-items:center;gap:7px;height:26px;border-radius:6px;background:rgba(255,255,255,.05);overflow:hidden}
+.mg-match i{display:block}
+.mg-face{position:relative;width:24px;height:26px;overflow:hidden}
+.mg-face::before,.mg-face::after{content:"";position:absolute;left:50%;transform:translateX(-50%);background:rgba(18,18,20,.72)}
+.mg-face::before{top:5px;width:9px;height:9px;border-radius:50%}
+.mg-face::after{top:16px;width:18px;height:14px;border-radius:9px 9px 0 0}
+.mg-match span{font-weight:600;font-size:12.5px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.mg-match em{font-style:normal;text-align:center;color:#b8b8bc}
+.mg-tri.mg-on{width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid #f2cc55}
+.mg-match b{align-self:stretch;display:grid;place-items:center;font-size:14px;font-weight:700;background:rgba(255,255,255,.09)}
 .mg-banner{text-align:center;text-shadow:0 2px 18px rgba(0,0,0,.55);animation:mg-pop .22s ease-out}
-.mg-banner b{display:block;font-size:clamp(28px,7cqw,60px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.mg-banner b{display:block;font-size:clamp(18px,min(3.6cqw,6cqh),40px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
 .mg-banner span{display:inline-block;margin-top:6px;padding:4px 10px;border-radius:6px;background:rgba(22,22,24,.78);font-size:13px;text-shadow:none}
 .mg-good{color:#9fe870}.mg-warn{color:#ffd166}.mg-bad{color:#ff8a7a}.mg-accent{color:#8ab8ff}
 .mg-meter{width:min(280px,60cqw);background:rgba(22,22,24,.82);border-radius:10px;padding:8px 10px}
@@ -155,16 +166,20 @@ const STYLE = `
 .mg-keys{display:flex;flex-wrap:wrap;gap:4px;max-width:min(520px,80cqw)}
 .mg-keys div{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;border-radius:7px;background:rgba(22,22,24,.74);font-size:12px;color:#d4d4d4}
 .mg-keys kbd{font:600 11px ui-monospace,SFMono-Regular,Menlo,monospace;background:#3a3a3f;border-radius:4px;padding:2px 6px;color:#fff}
-.mg-button{pointer-events:auto;font:650 13px Inter,system-ui,sans-serif;color:#fff;background:#1a6fe8;border:0;border-radius:8px;padding:9px 18px;cursor:pointer}
+.mg-button{pointer-events:auto;font:650 13px Inter,system-ui,sans-serif;color:#fff;background:#1a6fe8;border:0;border-radius:8px;padding:9px 18px;cursor:pointer;text-align:center}
 .mg-button:hover{background:#2b7fff}
 .mg-button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .mg-touch{position:absolute;inset:0;pointer-events:none;touch-action:none}
 .mg-stick{position:absolute;left:18px;bottom:18px;width:128px;height:128px;border-radius:50%;background:rgba(22,22,24,.46);pointer-events:auto;touch-action:none}
 .mg-knob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:rgba(245,245,245,.5)}
 .mg-pads{position:absolute;right:14px;bottom:14px;display:grid;grid-template-columns:repeat(2,64px);gap:8px}
-.mg-pads button{pointer-events:auto;touch-action:none;width:64px;height:64px;border-radius:50%;border:0;background:rgba(22,22,24,.66);color:#fff;font:700 12px Inter,system-ui,sans-serif}
+.mg-pads button{pointer-events:auto;touch-action:none;width:64px;height:64px;border-radius:50%;border:0;background:rgba(22,22,24,.66);color:#fff;font:700 12px/1.15 Inter,system-ui,sans-serif;display:grid;place-items:center;padding:4px;text-align:center}
 .mg-pads button:active{background:#1a6fe8}
-@container (max-width:560px){.mg-score td.mg-name{min-width:60px}.mg-keys{display:none}}
+@container (max-width:560px){.mg-score td.mg-name{min-width:60px}.mg-keys{display:none}.mg-meter{width:50cqw}}
+/* Too narrow for a title between the corner cards: drop the centred stack under them. */
+@container (max-width:680px){.mg-top{top:26%}.mg-center{top:46%}}
+/* Key hints own the bottom edge; centred and right-hand items sit above them until there is room beside them. */
+@container (min-width:561px) and (max-width:1200px){.mg-hud:has(.mg-keys) :is(.mg-bottom,.mg-bottom-right){bottom:48px}}
 @keyframes mg-pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.mg-banner{animation:none}}
 `;
@@ -188,6 +203,20 @@ function draw(item: HudItem, press: (action: string) => void): HTMLElement {
   switch (item.kind) {
     case "score": {
       const box = el("div", "mg-score");
+      // Unlabelled columns make a match board: games, server marker, points.
+      if (item.columns.every((c) => !c)) {
+        box.classList.add("mg-match");
+        for (const row of item.rows) {
+          const line = el("div");
+          const face = el("i", "mg-face");
+          face.style.background = row.color;
+          const server = el("i", row.serving ? "mg-tri mg-on" : "mg-tri");
+          if (row.serving) server.title = "Serving";
+          line.append(face, el("span", "", row.name), ...row.cells.slice(0, -1).map((c) => el("em", "", c)), server, el("b", "", row.cells.at(-1)));
+          box.append(line);
+        }
+        return box;
+      }
       const table = el("table");
       const head = el("tr");
       for (const c of ["", ...item.columns]) head.append(el("th", "", c));

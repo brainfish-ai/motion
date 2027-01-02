@@ -4,6 +4,10 @@
 // steps: press, measure how far the press was from the ideal moment, solve for
 // the racket that would send the ball to the aim point, then let mistiming turn
 // that racket and the impact model decide where the ball really goes.
+//
+// The published page carries only the entities with components; drop the next
+// line if the game starts reading plain objects.
+// @entities components
 
 import type { Contact, PhysicsWorld } from "@motion-sdk/core/physics";
 import { alignY, clamp, defineGame, FollowCamera, lerp, mix, rng, sub, yawVec, type GameContext, type GameEvent, type GameInstance, type Inspect, type Pose, type RunResult, type StepInput, type VirtualInput, type Vec3 } from "@motion-sdk/game";
@@ -111,11 +115,13 @@ class StreetTennis implements GameInstance {
   #trail: Vec3[] = [];
   #held = true;
   #lastHit = { shot: "-", speed: 0, spin: 0, timing: 0, racket: 0 };
+  // Low behind your shoulder: mostly it slides with you and barely turns,
+  // which keeps the court steady while you run.
   #camera = new FollowCamera({
-    rest: { position: [0, 7.6, 23.4], target: [0, 0.2, 0.8], fov: 38 },
-    follow: [0.32, 0.28],
-    look: [0.22, 0.12],
-    halfLife: 0.22,
+    rest: { position: [2.1, 2.6, 20.5], target: [-0.15, 0.72, 0], fov: 28 },
+    follow: [0.64, 0.52],
+    look: [0.44, 0.34],
+    halfLife: 0.3,
   });
 
   readonly #touch: boolean;
@@ -363,7 +369,9 @@ class StreetTennis implements GameInstance {
         this.#award(this.#bounces > 0 ? hitter : otherSide(hitter), this.#bounces > 0 ? "" : "Out");
       }
     }
-    this.#camera.update([this.#near.x, 0, this.#near.z - COURT.halfLength - 0.5], dt);
+    // Backing off the baseline pulls the camera back with you, so your feet stay in view.
+    const depth = this.#near.z - COURT.halfLength - 0.5;
+    this.#camera.update([this.#near.x, 0, depth > 0 ? depth * 1.8 : depth], dt);
   }
 
   #view(side: Side): Parameters<Brain["think"]>[0] {
@@ -735,6 +743,7 @@ class StreetTennis implements GameInstance {
       tossing: serverNow && this.#phase === "toss",
       look: this.#ballNow,
       time: this.#time,
+      relaxed: (this.#phase === "intro" || this.#phase === "over" || this.#phase === "point") && Math.hypot(a.vx, a.vz) < 0.6,
     };
   }
 
@@ -805,7 +814,7 @@ class StreetTennis implements GameInstance {
   hud() {
     let call = this.#call;
     if (this.#phase === "intro") {
-      call = { text: "Street Tennis", sub: this.#touch ? "Tap Flat to play. Time your swing, aim with the stick." : "Press J to play. Time your swing, aim with the movement keys.", tone: "neutral", until: Infinity };
+      call = { text: "Street Tennis", sub: `First to ${TUNING.gamesToWin} games. ${this.#touch ? "Tap Flat to play, aim with the stick." : "Press J to play, aim with the movement keys."}`, tone: "neutral", until: Infinity };
     } else if (this.#phase === "ready" && (!call || this.#time >= call.until) && this.#score.server === "near" && this.#phaseTime > 0.2) {
       call = { text: this.#score.serveNumber === 2 ? "Second serve" : "Your serve", sub: this.#touch ? "Tap Flat to toss, then hit at the top" : "J to toss, then hit at the top", tone: "neutral", until: this.#time + 0.1 };
     }

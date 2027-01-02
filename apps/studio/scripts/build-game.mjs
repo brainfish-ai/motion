@@ -9,11 +9,12 @@
 // (scripts/build-wasm.sh webgpu webgl live). Writes size.json next to the page:
 // what a WebGPU browser downloads, each file compressed on its own as a server
 // would send it. The WebGL 2 fallback is only fetched without WebGPU.
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
-import { createServer, transformWithEsbuild } from "vite";
+import { build, createServer, transformWithEsbuild } from "vite";
 
 import { buildPlayer } from "./build-player.mjs";
 
@@ -51,16 +52,50 @@ async function projectFiles(player) {
     const scene = compileScene(doc, { aspect: 16 / 9, outputAspect: 16 / 9, library: emptyLibrary() });
     const problems = rendererProblems(doc, JSON.stringify(scene));
     if (problems.length) throw new Error(problems.join(" "));
-    return projectFiles(doc, scene, player);
+    return { files: projectFiles(doc, scene, player), doc };
   } finally {
     await server.close();
   }
 }
 
+/**
+ * The scripts bundled and minified into one module with the same contract as
+ * `gameModule`: smaller than the module-per-script form Studio publishes.
+ */
+async function bundleGame(scripts, main) {
+  const dir = mkdtempSync(join(tmpdir(), "studio-game-"));
+  try {
+    for (const { name, source } of scripts) writeFileSync(join(dir, name), source);
+    const built = await build({
+      configFile: false,
+      root: dir,
+      logLevel: "error",
+      build: {
+        write: false,
+        minify: false,
+        target: "es2022",
+        lib: { entry: join(dir, main), formats: ["cjs"] },
+        rollupOptions: { external: (id) => !/^[./\0]/.test(id), output: { exports: "named" } },
+      },
+    });
+    const code = [built].flat()[0].output[0].code;
+    const wrapped = `export default function (require) {
+const module = { exports: {} };
+const exports = module.exports;
+${code}
+return module.exports.default;
+}
+`;
+    return (await transformWithEsbuild(wrapped, "game.js", { minify: true, format: "esm", sourcemap: false })).code;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const player = await buildPlayer(out);
 rmSync(join(out, "manifest.json"));
-const files = await projectFiles(player);
-files["game.js"] = (await transformWithEsbuild(files["game.js"], "game.js", { minify: true, format: "esm", sourcemap: false })).code;
+const { files, doc } = await projectFiles(player);
+files["game.js"] = await bundleGame(doc.scripts, doc.main_script);
 for (const [name, contents] of Object.entries(files)) writeFileSync(join(out, name), contents);
 
 const total = (names) => {

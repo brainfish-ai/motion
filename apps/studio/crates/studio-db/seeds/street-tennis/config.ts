@@ -51,6 +51,6 @@ export const AGENT_SKILLS: Record<"beginner" | "intermediate" | "expert", Skill>
 };
 
 export const PLAYERS = {
-  near: { name: "Nova", color: "#2bc4b4" },
-  far: { name: "Rook", color: "#ff6b5b" },
+  near: { name: "Nova", color: "#d3a24c" },
+  far: { name: "Rook", color: "#4f9a95" },
 };
