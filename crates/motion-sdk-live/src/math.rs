@@ -3,6 +3,18 @@
 
 use std::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
+/// `x.clamp(-h, h)` without its panic path, which would link float formatting
+/// into the wasm bundle.
+pub(crate) fn within(x: f64, h: f64) -> f64 {
+    if x < -h {
+        -h
+    } else if x > h {
+        h
+    } else {
+        x
+    }
+}
+
 /// A 3D vector in metres, metres per second, or radians per second.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V3 {

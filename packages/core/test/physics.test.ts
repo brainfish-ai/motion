@@ -43,6 +43,44 @@ test("the wasm replay matches the native hash bit for bit", () => {
   world.free();
 });
 
+// crates/motion-sdk-live/tests/boxes.rs replays the same calls natively.
+test("a box replay matches the native hash and reports sleep", () => {
+  const world = physics.createWorld();
+  world.plane([0, 1, 0], 0);
+  const material = { restitution: 0.1, friction: 0.6 };
+  const blocks: number[] = [];
+  for (let level = 0; level < 8; level++) {
+    const y = 0.2 + 0.4 * level;
+    for (const k of [-1, 0, 1]) {
+      const across = level % 2 === 1;
+      blocks.push(
+        world.box([0.6, 0.2, 0.2], {
+          kind: "dynamic",
+          mass: 2,
+          material,
+          position: across ? [0.4 * k, y, 0] : [0, y, 0.4 * k],
+          rotation: across ? [0, 1, 0, 1] : [0, 0, 0, 1],
+        }),
+      );
+    }
+  }
+  let stone = 0;
+  for (let frame = 0; frame < 300; frame++) {
+    if (frame === 60) {
+      assert.ok(
+        blocks.every((id) => world.state(id)!.asleep),
+        "the tower settles",
+      );
+      stone = world.sphere(0.25, { kind: "dynamic", mass: 8, position: [-4, 1.4, 0.1], velocity: [18, 0.5, 0] });
+    }
+    if (frame === 200) world.applyImpulse(stone, [-10, 30, 5], [0, 0, 0]);
+    world.step(1 / 60);
+  }
+  assert.ok(world.contacts().some((c) => c.surface === "sphere" && blocks.includes(c.body)));
+  assert.equal(world.hash(), "ee4dabdcbafe8c85");
+  world.free();
+});
+
 test("contacts, prediction, raycasts and state round trip", () => {
   const world = court();
   const b = ball(world, [0, 1, 8], [0, 3, -20], [-200, 0, 0]);

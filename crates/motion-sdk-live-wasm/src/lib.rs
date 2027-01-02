@@ -131,12 +131,13 @@ impl Live {
         let Some(b) = self.world.body(id) else {
             return Vec::new();
         };
-        let mut out = Vec::with_capacity(16);
+        let mut out = Vec::with_capacity(17);
         push_v(&mut out, b.position);
         push_v(&mut out, b.velocity);
         push_v(&mut out, b.spin);
         out.extend_from_slice(&[b.rotation.x, b.rotation.y, b.rotation.z, b.rotation.w]);
         push_v(&mut out, self.world.interpolated(id));
+        out.push(f64::from(u8::from(self.world.asleep(id))));
         out
     }
 
@@ -356,6 +357,6 @@ mod tests {
         s[1] = 3.0;
         live.set_state(id, &s);
         assert_eq!(&live.state(id)[0..3], &[0.0, 3.0, 0.0]);
-        assert_eq!(live.state(id).len(), 16);
+        assert_eq!(live.state(id).len(), 17);
     }
 }

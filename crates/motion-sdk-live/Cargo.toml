@@ -1,6 +1,6 @@
 [package]
 name = "motion-sdk-live"
-description = "Motion SDK live physics: a small deterministic world of spheres, colliders and aerodynamics stepped every frame."
+description = "Motion SDK live physics: a small deterministic world of spheres, rigid boxes, colliders and aerodynamics stepped every frame."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

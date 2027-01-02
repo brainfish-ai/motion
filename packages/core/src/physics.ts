@@ -14,6 +14,10 @@
  * const state = world.state(ball); // position, velocity, spin, interpolated
  * ```
  *
+ * Spheres and boxes can be dynamic. Dynamic boxes are rigid bodies with
+ * their own box inertia; ones that come to rest fall asleep and stay exactly
+ * still until something moving touches them or you move or push them.
+ *
  * It is a separate wasm bundle (`live`) loaded on first use, so player bundles
  * never include it. The simulation has no clock and no randomness: the same
  * calls in the same order give the same bits, in the browser and natively.
@@ -23,12 +27,17 @@
  * wind tunnel data in Stepanek, Am. J. Phys. 56, 138 (1988), as reviewed by
  * Cross and Lindsey, Sports Engineering 17, 89 (2014). Impacts use the grip
  * and slip model of Brody (Am. J. Phys. 52, 981, 1984) and Cross (Am. J.
- * Phys. 70, 1093, 2002).
+ * Phys. 70, 1093, 2002). Boxes are solved by sequential impulses with warm
+ * starting (Catto, "Iterative dynamics with temporal coherence", 2005).
  */
 
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
+/**
+ * Contacts with a dynamic box use the lower restitution and the geometric mean
+ * of the friction of the two bodies, and ignore the other two fields.
+ */
 export interface Material {
   /** Normal speed kept by a bounce, 0 to 1. */
   restitution?: number;
@@ -52,7 +61,7 @@ export interface BodyOptions {
   /** Angular velocity in rad/s. */
   spin?: Vec3;
   mass?: number;
-  /** I / (m r²): 0.4 solid, 0.55 tennis ball, 0.667 thin shell. */
+  /** I / (m r²) of a sphere: 0.4 solid, 0.55 tennis ball, 0.667 thin shell. Boxes ignore it. */
   inertiaFactor?: number;
   material?: Material;
   drag?: Coefficient;
@@ -79,6 +88,8 @@ export interface BodyState {
   rotation: Quat;
   /** Position between the last two ticks, for smooth rendering. */
   interpolated: Vec3;
+  /** A dynamic box at rest that is no longer simulated. */
+  asleep: boolean;
 }
 
 export type Surface = "plane" | "box" | "capsule" | "sphere" | "net" | "netCord";
@@ -86,7 +97,11 @@ export type Surface = "plane" | "box" | "capsule" | "sphere" | "net" | "netCord"
 export interface Contact {
   /** Simulation time of the contact in seconds. */
   time: number;
-  /** The dynamic body that hit. */
+  /**
+   * The dynamic body that hit. Impacts involving a dynamic box name a box
+   * (the faster of two), and `surface` is the shape of `other`. They are
+   * reported when a contact starts faster than about 0.4 m/s, not while resting.
+   */
   body: number;
   other: number;
   surface: Surface;
@@ -171,14 +186,14 @@ export interface PhysicsWorld {
   setState(id: number, state: Partial<Pick<BodyState, "position" | "velocity" | "spin" | "rotation">>): void;
   /** An impulse in N·s at a world point (default: the centre of mass). */
   applyImpulse(id: number, impulse: Vec3, at?: Vec3): void;
-  /** Hit a body with a moving surface, such as a racket face. */
+  /** Hit a sphere with a moving surface, such as a racket face. */
   strike(id: number, strike: Strike): StrikeResult;
   /** Advance by a frame time; returns the fixed ticks run. */
   step(dt: number): number;
   /** Contacts since the last call. */
   contacts(): Contact[];
   raycast(origin: Vec3, direction: Vec3, maxDistance: number, ignore?: number): RayHit | null;
-  /** Integrate a dynamic body forward against the static colliders, without changing the world. */
+  /** Integrate a dynamic sphere forward against the static colliders, without changing the world. */
   predict(id: number, options?: PredictOptions): Prediction;
   readonly time: number;
   /** Fraction of a tick left over after the last `step`. */
@@ -311,6 +326,7 @@ class World implements PhysicsWorld {
       spin: vec(s, 6),
       rotation: [s[9]!, s[10]!, s[11]!, s[12]!],
       interpolated: vec(s, 13),
+      asleep: s[16] === 1,
     };
   }
   setState(id: number, state: Partial<Pick<BodyState, "position" | "velocity" | "spin" | "rotation">>): void {

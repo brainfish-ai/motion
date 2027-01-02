@@ -1,14 +1,17 @@
 //! The live world: bodies, fixed-step integration, contacts, raycasts and
 //! flight prediction.
 //!
-//! Dynamic bodies are spheres with linear and angular motion. Planes, boxes,
-//! capsules and nets are colliders: static, or kinematic (moved by the host,
-//! pushing dynamic bodies with their velocity). Flat planes and nets are swept,
-//! so a fast ball cannot pass through them between steps.
+//! Dynamic bodies are spheres and boxes. Planes, capsules and nets are
+//! colliders: static, or kinematic (moved by the host, pushing dynamic bodies
+//! with their velocity), and so are boxes that are not dynamic. Flat planes and
+//! nets are swept, so a fast ball cannot pass through them between steps.
+//! Dynamic boxes are solved after the spheres (see [`crate::rigid`]); a world
+//! without one runs the sphere path alone.
 
 use crate::aero::{self, Drag, Lift};
 use crate::impact::{self, Material};
-use crate::math::{Quat, V3};
+use crate::math::{within, Quat, V3};
+use crate::rigid::{self, is_box, Cached, Rest};
 
 /// Stable handle to a body.
 pub type BodyId = u32;
@@ -191,9 +194,11 @@ const NET_CORD: Material = Material {
 #[derive(Debug, Clone, Default)]
 pub struct World {
     pub config: Config,
-    bodies: Vec<Option<Body>>,
-    previous: Vec<V3>,
-    contacts: Vec<Contact>,
+    pub(crate) bodies: Vec<Option<Body>>,
+    pub(crate) previous: Vec<V3>,
+    pub(crate) contacts: Vec<Contact>,
+    pub(crate) rest: Vec<Rest>,
+    pub(crate) cache: Vec<Cached>,
     accumulator: f64,
     ticks: u64,
 }
@@ -215,17 +220,27 @@ impl World {
         self.ticks
     }
 
+    /// Add a body. Only spheres and boxes can be dynamic; other dynamic
+    /// shapes become kinematic.
     pub fn add(&mut self, mut body: Body) -> BodyId {
-        if body.kind == Kind::Dynamic && !matches!(body.shape, Shape::Sphere { .. }) {
+        if body.kind == Kind::Dynamic
+            && !matches!(body.shape, Shape::Sphere { .. } | Shape::Box { .. })
+        {
             body.kind = Kind::Kinematic;
         }
         let id = self.bodies.len() as BodyId;
         self.previous.push(body.position);
         self.bodies.push(Some(body));
+        self.rest.push(Rest {
+            island: id,
+            ..Rest::default()
+        });
+        self.wake_touching(id);
         id
     }
 
     pub fn remove(&mut self, id: BodyId) {
+        self.wake_touching(id);
         if let Some(slot) = self.bodies.get_mut(id as usize) {
             *slot = None;
         }
@@ -237,10 +252,17 @@ impl World {
 
     /// Change a body. Its interpolation starts again from the new position.
     pub fn update(&mut self, id: BodyId, change: impl FnOnce(&mut Body)) {
+        // Wake what it touched before the change and what it touches after.
+        self.wake_touching(id);
         if let Some(Some(body)) = self.bodies.get_mut(id as usize) {
             change(body);
             self.previous[id as usize] = body.position;
+            if body.kind == Kind::Dynamic {
+                // Impulses from where it was would be wrong where it is now.
+                self.cache.retain(|c| !c.involves(id));
+            }
         }
+        self.wake_touching(id);
     }
 
     /// Position blended between the last two ticks by the leftover frame time.
@@ -266,7 +288,13 @@ impl World {
                 return;
             }
             b.velocity += impulse * (1.0 / b.mass);
-            if let Some(p) = at {
+            if is_box(b) {
+                if let Some(p) = at {
+                    let arm = p - b.position;
+                    rigid::twist(b, arm, impulse);
+                }
+                rigid::wake(&mut self.rest, id as usize);
+            } else if let Some(p) = at {
                 let r = b.radius();
                 let inertia = b.inertia_factor * b.mass * r * r;
                 if inertia > 0.0 {
@@ -278,6 +306,7 @@ impl World {
 
     /// Strike a ball with a surface of unit normal `normal` moving at
     /// `surface_velocity`, such as a racket or a bat. Returns the impulse.
+    /// Only spheres can be struck.
     pub fn strike(
         &mut self,
         id: BodyId,
@@ -288,7 +317,7 @@ impl World {
         let Some(Some(b)) = self.bodies.get_mut(id as usize) else {
             return impact::Impulse::default();
         };
-        if b.kind != Kind::Dynamic {
+        if b.kind != Kind::Dynamic || !matches!(b.shape, Shape::Sphere { .. }) {
             return impact::Impulse::default();
         }
         let hit = impact::impulse(
@@ -344,6 +373,9 @@ impl World {
                 self.bodies[i] = Some(b);
                 continue;
             }
+            if matches!(b.shape, Shape::Box { .. }) {
+                continue;
+            }
             let start = b.position;
             self.integrate(&mut b, h);
             let id = i as BodyId;
@@ -365,6 +397,9 @@ impl World {
             self.bodies[i] = Some(b);
         }
         self.collide_dynamic_pairs(time);
+        if self.bodies.iter().flatten().any(is_box) {
+            self.solve_boxes(time);
+        }
     }
 
     fn integrate(&self, b: &mut Body, h: f64) {
@@ -390,7 +425,10 @@ impl World {
                 let (Some(mut a), Some(mut b)) = (self.bodies[i], self.bodies[j]) else {
                     continue;
                 };
-                if !(a.enabled && b.enabled && a.kind == Kind::Dynamic && b.kind == Kind::Dynamic) {
+                if !(a.enabled && b.enabled && a.kind == Kind::Dynamic && b.kind == Kind::Dynamic)
+                    || is_box(&a)
+                    || is_box(&b)
+                {
                     continue;
                 }
                 let d = a.position - b.position;
@@ -468,7 +506,7 @@ impl World {
         best
     }
 
-    /// Where `ball` would go from its current state (or `from`) against the
+    /// Where `ball` (a sphere) would go from its current state (or `from`) against the
     /// static colliders, for up to `max_time` seconds or `max_bounces` plane
     /// contacts, sampling every `every` ticks.
     pub fn predict(
@@ -483,6 +521,9 @@ impl World {
         let Some(&start) = self.body(ball) else {
             return out;
         };
+        if !matches!(start.shape, Shape::Sphere { .. }) {
+            return out;
+        }
         let mut b = start;
         if let Some((p, v, w)) = from {
             b.position = p;
@@ -546,7 +587,7 @@ impl World {
     }
 }
 
-fn push_contact(list: &mut Vec<Contact>, c: Contact) {
+pub(crate) fn push_contact(list: &mut Vec<Contact>, c: Contact) {
     if list.len() < MAX_CONTACTS {
         list.push(c);
     }
@@ -664,9 +705,9 @@ fn collide(
         Shape::Box { half } => {
             let local = other.rotation.unrotate(ball.position - other.position);
             let clamped = V3::new(
-                local.x.clamp(-half.x, half.x),
-                local.y.clamp(-half.y, half.y),
-                local.z.clamp(-half.z, half.z),
+                within(local.x, half.x),
+                within(local.y, half.y),
+                within(local.z, half.z),
             );
             let d = local - clamped;
             let (n_local, depth) = if d.length() > 1e-9 {
@@ -699,9 +740,7 @@ fn collide(
             half_height,
         } => {
             let axis = other.rotation.rotate(V3::Y);
-            let along = (ball.position - other.position)
-                .dot(axis)
-                .clamp(-half_height, half_height);
+            let along = within((ball.position - other.position).dot(axis), half_height);
             let closest = other.position + axis * along;
             sphere_contact(ball, closest, radius, other)
                 .map(|(n, speed)| make(ball, Surface::Capsule, ball.position - n * r, n, speed))
@@ -735,7 +774,7 @@ fn ray_sphere(o: V3, d: V3, c: V3, r: f64) -> Option<(f64, V3)> {
     (t >= 0.0).then(|| (t, (o + d * t - c).unit()))
 }
 
-fn ray_shape(b: &Body, o: V3, d: V3) -> Option<(f64, V3)> {
+pub(crate) fn ray_shape(b: &Body, o: V3, d: V3) -> Option<(f64, V3)> {
     match b.shape {
         Shape::Sphere { radius } => ray_sphere(o, d, b.position, radius),
         Shape::Plane { normal, offset } => {
