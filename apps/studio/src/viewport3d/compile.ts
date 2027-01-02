@@ -382,7 +382,7 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
       node.text = textOut;
     }
     if (shape && !object.svg && !object.text) {
-      const built = engineGeometry(shape);
+      const built = engineGeometry(shape, doc.template === "game");
       const material = doc.materials.find((m) => m.id === object.material);
       let name = "m_default";
       if (!clay && material) {
@@ -399,7 +399,8 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
       node.mesh = {
         geometry: built.geometry,
         material: name,
-        ...(shape.type === "cyclorama" && { cast_shadows: false }),
+        ...((shape.type === "cyclorama" || object.cast_shadows === false) && { cast_shadows: false }),
+        ...(object.instances?.length && { instances: { list: object.instances } }),
       };
       if (object.kind === "floor" && doc.environment?.cyclorama_color && !clay) {
         node.color = doc.environment.cyclorama_color;

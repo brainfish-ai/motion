@@ -19,6 +19,7 @@ const MAX_FIELD_SEGMENTS: f64 = 320.0;
 const MAX_WAVES: usize = 8;
 const MAX_OUTLINE_POINTS: usize = 256;
 const MAX_HOLES: usize = 16;
+const MAX_INSTANCES: usize = 4096;
 const MAX_EXTENT: f64 = 100.0;
 const ROOT_ID: &str = "scene_root";
 
@@ -1189,6 +1190,8 @@ fn blank(id: &str, label: Option<&str>, kind: ObjectKind) -> Result<SceneObject,
         color: None,
         with_overrides: None,
         baked: false,
+        instances: Vec::new(),
+        cast_shadows: None,
     })
 }
 
@@ -1199,6 +1202,14 @@ fn check_object(object: &SceneObject) -> Result<(), CommandError> {
     check_transform(Some(t.position), Some(t.rotation), Some(t.scale))?;
     if let Some(g) = &object.geometry {
         geometry(g)?;
+    }
+    if object.instances.len() > MAX_INSTANCES {
+        return Err(CommandError::Invalid(format!(
+            "an object holds at most {MAX_INSTANCES} instances"
+        )));
+    }
+    for i in &object.instances {
+        check_transform(Some(i.position), i.rotation, i.scale)?;
     }
     if let Some(s) = &object.svg {
         validate_svg(s)?;

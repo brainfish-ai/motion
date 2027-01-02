@@ -260,13 +260,26 @@ function build(shape: Geometry): Built {
   }
 }
 
-export function engineGeometry(shape: Geometry): Built {
-  const key = JSON.stringify(shape);
-  const found = cache.get(key) ?? build(shape);
+export function engineGeometry(shape: Geometry, live = false): Built {
+  const key = `${live ? "live:" : ""}${JSON.stringify(shape)}`;
+  const found = cache.get(key) ?? (live ? lighter(shape, build(shape)) : build(shape));
   cache.delete(key);
   cache.set(key, found);
   if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   return found;
+}
+
+/** A game redraws the scene every frame, so round parts get no more sides than their size shows. */
+function lighter(shape: Geometry, built: Built): Built {
+  if (shape.type === "sphere") {
+    const segments = Math.round(Math.min(48, Math.max(12, shape.radius * 200)));
+    return { ...built, geometry: { sphere: { radius: shape.radius, segments } } };
+  }
+  if (shape.type === "cylinder" || shape.type === "cone") {
+    const segments = shape.radius < 0.1 ? 12 : 24;
+    return { ...built, geometry: { [shape.type]: { radius: shape.radius, height: shape.height, segments } } };
+  }
+  return built;
 }
 
 /** Half extents of a geometry about the object's origin, as `[min, max]`. */

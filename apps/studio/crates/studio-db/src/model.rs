@@ -594,6 +594,20 @@ pub struct SceneObject {
     /// Part of a pre-rendered sample picture, so it cannot be moved on that picture.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub baked: bool,
+    /// Copies of the mesh, each placed in the object's own space.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub instances: Vec<MeshInstance>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cast_shadows: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct MeshInstance {
+    pub position: [f64; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale: Option<[f64; 3]>,
 }
 
 /// Image files under `assets/` bound to a material.

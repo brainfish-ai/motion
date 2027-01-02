@@ -331,6 +331,15 @@ export interface SceneObject {
   with?: Record<string, unknown>;
   /** Part of a pre-rendered sample picture, so it cannot be moved on that picture. */
   baked?: boolean;
+  /** Copies of the mesh, each placed in the object's own space. */
+  instances?: MeshInstance[];
+  cast_shadows?: boolean;
+}
+
+export interface MeshInstance {
+  position: Vec3;
+  rotation?: Vec3;
+  scale?: Vec3;
 }
 
 export interface Material {
