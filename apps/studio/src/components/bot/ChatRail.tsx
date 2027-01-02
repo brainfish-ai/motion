@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { examples } from "../../engine/planner";
+import { requestPlayTest } from "../../play/agent";
+import { isGame } from "../../play/scripts";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { Popover } from "../Popover";
@@ -85,7 +87,20 @@ function Chips() {
   const send = useStudio((s) => s.send);
   const busy = useStudio((s) => s.busy);
   const setMode = useStudio((s) => s.setMode);
-  const isLamp = useSnapshot().document.verify_asset !== null;
+  const doc = useSnapshot().document;
+  const isLamp = doc.verify_asset !== null;
+  if (isGame(doc)) {
+    return (
+      <div className="chips-row">
+        <button className="chip" onClick={() => requestPlayTest("play-test")}>
+          Play-test this game
+        </button>
+        <button className="chip" onClick={() => setMode("code")}>
+          Open Code
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="chips-row">
       {isLamp ? (
@@ -149,7 +164,9 @@ export function ChatRail() {
       <div className="rail-body" ref={body}>
         {count === 0 && !running && (
           <p className="rail-empty">
-            Describe a change to the scene. Without a model connected, the built-in rules handle edits such as {examples(snapshot.document)}.
+            {isGame(snapshot.document)
+              ? "Ask for a play-test to see who wins and what to tune. Changes wait for you to press Keep changes."
+              : `Describe a change to the scene. Without a model connected, the built-in rules handle edits such as ${examples(snapshot.document)}.`}
           </p>
         )}
         {turns.map((turn, i) => (

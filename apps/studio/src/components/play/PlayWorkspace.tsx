@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { isGame } from "../../play/scripts";
-import { cancelPlayTest } from "../../play/agent";
 import { startGame, type GameRuntime } from "../../play/runtime";
 import { usePlay } from "../../play/store";
 import { useSnapshot, useStudio } from "../../store/studio";
@@ -64,8 +63,6 @@ function Game() {
       element.remove();
     };
   }, [revision]);
-
-  useEffect(() => () => cancelPlayTest(), [doc.id]);
 
   const pause = useCallback((paused: boolean) => runtime.current?.setPaused(paused), []);
 

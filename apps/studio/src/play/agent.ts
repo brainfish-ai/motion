@@ -5,6 +5,7 @@ import { readTuning, writeTuning, type Moment, type PlayTestResult, type ReplayF
 import type { SceneDocument } from "../engine/types";
 import { useStudio } from "../store/studio";
 import { renderPosed } from "./posed";
+import { isGame } from "./scripts";
 import type { FromWorker, GameProject, ReplayShot, ToWorker } from "./protocol";
 import { createWorker, gameProject } from "./runtime";
 import { idlePlayTest, usePlay, type PlayTest } from "./store";
@@ -93,6 +94,22 @@ export function cancelPlayTest(): void {
   worker?.terminate();
   worker = null;
   usePlay.setState({ playtest: idlePlayTest });
+}
+
+useStudio.subscribe((next, previous) => {
+  if (next.snapshot?.document.id !== previous.snapshot?.document.id) cancelPlayTest();
+});
+
+const PLAY_TEST = /\bplay[- ]?test|\bbalance\b|\btoo (hard|easy)\b/i;
+
+/** In a game, asking for a play-test runs one here instead of starting a model turn. */
+export function requestPlayTest(prompt: string): boolean {
+  const { snapshot, setMode, notify } = useStudio.getState();
+  if (!snapshot || !isGame(snapshot.document) || !PLAY_TEST.test(prompt)) return false;
+  setMode("play");
+  if (!usePlay.getState().playtest.running) void startPlayTest(snapshot.document);
+  notify("Play-test started. The report appears above the chat.");
+  return true;
 }
 
 const script = (file: string) => useStudio.getState().snapshot!.document.scripts.find((s) => s.name === file)?.source;

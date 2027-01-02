@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { turnEstimate } from "../../agent/routing";
+import { requestPlayTest } from "../../play/agent";
+import { isGame } from "../../play/scripts";
 import { useStudio } from "../../store/studio";
 import { Icon } from "../Icon";
 import { useModelStatus } from "../model-status";
@@ -21,6 +23,7 @@ export function usePrompt() {
     if (!text.trim()) return ref.current?.focus();
     const sent = text;
     setText("");
+    if (requestPlayTest(sent)) return;
     // A note the running turn could not take is handed back.
     void send(sent).then((taken) => {
       if (!taken) setText((now) => now || sent);
@@ -44,6 +47,7 @@ export function Composer() {
   const stop = useStudio((s) => s.stop);
   const prompt = usePrompt();
   const model = useModelStatus();
+  const game = useStudio((s) => !!s.snapshot && isGame(s.snapshot.document));
   return (
     <div className="composer-wrap">
       <div className="composer-box">
@@ -52,7 +56,7 @@ export function Composer() {
           className="composer-input"
           rows={2}
           aria-label="Message Motion Bot"
-          placeholder={busy ? "Add a note for the next step…" : "Ask to modify geometry, lighting, materials, or timeline…"}
+          placeholder={busy ? "Add a note for the next step…" : game ? "Ask to change the game, or to play-test it…" : "Ask to modify geometry, lighting, materials, or timeline…"}
           value={prompt.text}
           onChange={(e) => prompt.setText(e.target.value)}
           onKeyDown={prompt.onKeyDown}
