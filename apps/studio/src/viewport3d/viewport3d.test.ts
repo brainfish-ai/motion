@@ -197,3 +197,11 @@ describe("video timing", () => {
     expect(videoMimeType(() => false)).toBeNull();
   });
 });
+
+describe("game projects", () => {
+  it("keep their own camera when trailer shots are saved", () => {
+    const shot = { name: "Ace", duration: 2, camera: { position: [0, 2, 8] as [number, number, number] } };
+    const doc = { ...new Studio(loadSeed("street-tennis")!).document, shots: [shot] };
+    expect((compileScene(doc, { aspect: 16 / 9 }) as unknown as { shots?: unknown[] }).shots).toBeUndefined();
+  });
+});
