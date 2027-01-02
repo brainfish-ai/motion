@@ -230,7 +230,7 @@ function PlayBar({ runtime }: { runtime: React.RefObject<GameRuntime | null> }) 
       ))}
       <span className="play-spacer" />
       <span className="play-readout num" aria-label="Frames per second">
-        {running && !paused ? `${fps} fps` : "– fps"}
+        {running && !paused ? `${fps} fps` : "- fps"}
       </span>
       {backend === "webgpu" && <span className="play-readout">WebGPU</span>}
       {backend === "webgl2" && (
