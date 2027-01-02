@@ -1,18 +1,30 @@
 // The real-time 3D view of the scene document at the playhead.
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode, type WheelEvent } from "react";
-import type { SceneObject, Vec3 } from "../../engine/types";
+import { isGame } from "../../play/scripts";
+import type { Vec3 } from "../../engine/types";
 import { useSnapshot, useStudio } from "../../store/studio";
-import { cameraPose, fittedFov, orbit, pan, type View } from "../../viewport3d/camera";
+import { add, cameraPose, fittedFov, length, normalize, orbit, pan, project, scale as scaled, sub, type View } from "../../viewport3d/camera";
 import { compileScene, emptyLibrary, geometryOf, type TextureLibrary } from "../../viewport3d/compile";
-import { dragCommands, outline, pick } from "../../viewport3d/interact";
 import { loadAsset } from "../../viewport3d/load";
 import { SceneRenderer } from "../../viewport3d/renderer";
 import { prepareTextures, textureKey } from "../../viewport3d/textures";
 import { evaluate } from "../../viewport3d/timeline";
+import { Icon, type IconName } from "../Icon";
+import { colliderOverlay } from "./collider";
+import { gizmoFor, startDrag, type Handle } from "./gizmo";
+import { GizmoOverlay } from "./GizmoOverlay";
+import { groupOf, pickObject, selectionBounds, selectionRect } from "./pick";
 import type { Framing } from "./Scene";
 
 const OUTPUT_ASPECT = 16 / 9;
+
+const TOOLS: { tool: "select" | "move" | "rotate" | "scale"; label: string; icon: IconName; key: string }[] = [
+  { tool: "select", label: "Select", icon: "pointer", key: "V" },
+  { tool: "move", label: "Move", icon: "move", key: "G" },
+  { tool: "rotate", label: "Rotate", icon: "rotate", key: "R" },
+  { tool: "scale", label: "Scale", icon: "scale", key: "S" },
+];
 
 interface FreeCamera {
   position: Vec3;
@@ -26,6 +38,7 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
   const tool = useStudio((s) => s.tool);
   const select = useStudio((s) => s.select);
   const dispatch = useStudio((s) => s.dispatch);
+  const set = useStudio((s) => s.set);
   const container = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const renderer = useRef<SceneRenderer | null>(null);
@@ -68,14 +81,16 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
   const evaluated = useMemo(() => evaluate(doc, frame), [doc, frame]);
   const scene = useMemo(
     () =>
+      // The engine widens a canvas narrower than 16:9 by itself. Compiling for the
+      // export shape keeps that to once, so the picture lines up with the overlays.
       compileScene(evaluated, {
-        aspect,
+        aspect: OUTPUT_ASPECT,
         outputAspect: OUTPUT_ASPECT,
         quality: software ? "preview" : "final",
         camera: free,
         library,
       }),
-    [evaluated, aspect, software, free, library],
+    [evaluated, software, free, library],
   );
   const latest = useRef(scene);
   latest.current = scene;
@@ -141,10 +156,37 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
   };
 
   const selected = evaluated.objects.find((o) => o.id === snapshot.selection);
-  const box = measured && selected && selected.visible && selected.kind !== "floor" ? outline(evaluated, view, selected) : null;
+  const box = measured && selected && selected.visible && selected.kind !== "floor" ? selectionRect(evaluated, view, selected) : null;
+
+  /** Moves the free camera so the selection, or everything, fills the view. */
+  const frameSelection = () => {
+    const bounds = selected && selectionBounds(evaluated, selected);
+    const root = evaluated.objects.find((o) => o.kind === "root");
+    const all = bounds ?? (root && selectionBounds(evaluated, root));
+    if (!all) return;
+    const centre = all.min.map((v, i) => (v + all.max[i]) / 2) as Vec3;
+    const radius = Math.max(0.15, length(sub(all.max, all.min)) / 2);
+    const distance = Math.max(0.6, (radius / Math.sin((view.fov * Math.PI) / 360)) * 1.45);
+    const from = normalize(sub(camera.position, camera.target));
+    setFree({ position: add(centre, scaled(from, distance)), target: centre });
+  };
+  const framer = useRef(frameSelection);
+  framer.current = frameSelection;
+
+  useEffect(() => {
+    if (framing !== "studio") return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      const typing = target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+      if (typing || event.ctrlKey || event.metaKey || event.altKey || event.key.toLowerCase() !== "f") return;
+      framer.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [framing]);
 
   const press = useRef<{ x: number; y: number; moved: boolean; from: FreeCamera; panning: boolean } | null>(null);
-  const local = (event: PointerEvent | WheelEvent) => {
+  const local = (event: { clientX: number; clientY: number }) => {
     const rect = container.current!.getBoundingClientRect();
     // The preview may sit inside a scaled stage, so convert through the measured rectangle.
     return [((event.clientX - rect.left) / rect.width) * size.w, ((event.clientY - rect.top) / rect.height) * size.h];
@@ -180,7 +222,8 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
       press.current = null;
       if (!start || start.moved || event.button !== 0 || framing === "inset") return;
       const [x, y] = local(event);
-      void select(pick(evaluated, view, x, y));
+      const hit = pickObject(evaluated, view, x, y);
+      void select(hit && event.altKey ? groupOf(evaluated, hit, snapshot.selection) : hit);
     },
     onWheel(event: WheelEvent<HTMLDivElement>) {
       if (framing === "inset") return;
@@ -190,27 +233,49 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
     onContextMenu: (event: React.MouseEvent) => event.preventDefault(),
   };
 
-  const drag = useRef<{ x: number; y: number; from: SceneObject; key: string } | null>(null);
+  const [grabbed, setGrabbed] = useState<string | null>(null);
+  const release = useRef<(() => void) | null>(null);
+  useEffect(() => () => release.current?.(), []);
   const movable = !!selected && !selected.locked && selected.kind !== "root" && !selected.camera && tool !== "select";
-  const gizmoHandlers = {
-    onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      const [x, y] = local(event);
-      drag.current = { x, y, from: structuredClone(selected!), key: `gizmo-${selected!.id}-${Date.now()}` };
-    },
-    async onPointerMove(event: PointerEvent<HTMLButtonElement>) {
-      const start = drag.current;
-      if (!start || tool === "select") return;
-      const [x, y] = local(event);
-      for (const command of dragCommands(doc, view, start.from, tool, x - start.x, y - start.y, frame)) {
-        await dispatch(command, start.key);
-      }
-    },
-    onPointerUp() {
-      drag.current = null;
-    },
+  const gizmo =
+    box && movable && framing !== "inset" && (!selected!.light || tool === "move")
+      ? gizmoFor(evaluated, view, selected!, tool)
+      : null;
+  const knob = gizmo && project(view, gizmo.origin);
+
+  // Listeners live on the window so a handle redrawn mid-drag keeps the pointer.
+  const grab = (handle: Handle, id: string, event: PointerEvent) => {
+    if (event.button !== 0 || !selected || tool === "select") return;
+    event.preventDefault();
+    event.stopPropagation();
+    release.current?.();
+    const drag = startDrag(evaluated, view, structuredClone(selected), tool, handle, local(event) as [number, number], frame);
+    if (!drag) return;
+    const key = `gizmo-${selected.id}-${Date.now()}`;
+    const move = (moved: globalThis.PointerEvent) => {
+      const snap = moved.ctrlKey || moved.metaKey || moved.shiftKey;
+      void (async () => {
+        for (const command of drag.to(local(moved) as [number, number], snap)) await dispatch(command, key);
+      })();
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      release.current = null;
+      setGrabbed(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    release.current = end;
+    setGrabbed(id);
   };
+
+  const collider =
+    measured && framing === "studio" && selected && selected.visible && isGame(doc)
+      ? colliderOverlay(evaluated, view, selected)
+      : null;
 
   const frameWidth = aspect > OUTPUT_ASPECT ? size.h * OUTPUT_ASPECT : size.w;
   const frameHeight = frameWidth / OUTPUT_ASPECT;
@@ -230,6 +295,21 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
       {framing !== "inset" && measured && (
         <div className="export-frame" style={{ width: frameWidth, height: frameHeight }} aria-hidden="true" />
       )}
+      {collider && (
+        <>
+          <svg className="collider-lines" width={size.w} height={size.h} aria-hidden="true">
+            <path d={collider.path} />
+          </svg>
+          {collider.at && (
+            <div
+              className="collider-tag"
+              style={{ left: Math.min(size.w - 130, Math.max(130, collider.at[0])), top: Math.min(size.h - 46, collider.at[1] + 8) }}
+            >
+              {collider.label}
+            </div>
+          )}
+        </>
+      )}
       {box && framing !== "inset" && (
         <>
           <div
@@ -242,16 +322,40 @@ export function LiveViewport({ framing, children }: { framing: Framing; children
             {selected!.name}
             {shape ? ` · ${shape.type}` : ""}
           </div>
-          {movable && (
+        </>
+      )}
+      {gizmo && (
+        <>
+          <GizmoOverlay gizmo={gizmo} view={view} name={selected!.name} active={grabbed} onGrab={grab} />
+          {knob && (
             <button
               className="gizmo-handle live-handle"
-              style={{ left: box.centre[0], top: box.centre[1] }}
+              style={{ left: knob[0], top: knob[1] }}
               aria-label={`${tool} ${selected!.name}`}
-              title={`Drag to ${tool} ${selected!.name}`}
-              {...gizmoHandlers}
+              title={`Drag to ${tool} ${selected!.name} freely. Hold Ctrl or Shift to snap.`}
+              onPointerDown={(event) => grab({ kind: "free" }, "free", event)}
             />
           )}
         </>
+      )}
+      {framing === "studio" && (
+        <div className="vp-tools" role="toolbar" aria-label="Transform tools">
+          {TOOLS.map((t) => (
+            <button
+              key={t.tool}
+              className={`vp-tool${tool === t.tool ? " active" : ""}`}
+              aria-pressed={tool === t.tool}
+              aria-label={t.label}
+              title={`${t.label} (${t.key})`}
+              onClick={() => set({ tool: t.tool })}
+            >
+              <Icon name={t.icon} size="sm" />
+            </button>
+          ))}
+          <button className="vp-tool vp-frame" aria-label="Frame selection" title="Frame selection (F)" onClick={frameSelection}>
+            <Icon name="search" size="sm" />
+          </button>
+        </div>
       )}
       {status === "loading" && <div className="live-status" role="status">Starting the 3D renderer…</div>}
       {status === "failed" && (

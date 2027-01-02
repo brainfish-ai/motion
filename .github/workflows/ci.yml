@@ -111,6 +111,7 @@ jobs:
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgpu,authoring,svg,stylise,controlnet --locked -- -D warnings
           cargo clippy -p motion-sdk-wasm --target wasm32-unknown-unknown --no-default-features --features webgl,authoring,svg,stylise,controlnet,ao --locked -- -D warnings
           cargo clippy -p motion-sdk-path-trace-wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p motion-sdk-live-wasm --target wasm32-unknown-unknown --locked -- -D warnings
 
   # The workspace tests split in three by nextest's hash partition: each part
   # builds every test binary (~1.5 min warm) and runs its third of the tests in
@@ -619,7 +620,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-motion-blur, webgl-motion-blur, webgpu-print, webgl-print, webgpu-fur, webgl-fur, webgpu-controlnet, webgl-controlnet, path-trace]
+        bundle: [webgpu, webgpu-authoring, webgl, webgpu-xr, webgl-xr, webgpu-splat, webgl-splat, webgpu-physics, webgl-physics, webgpu-outdoor, webgl-outdoor, webgpu-motion-blur, webgl-motion-blur, webgpu-print, webgl-print, webgpu-fur, webgl-fur, webgpu-controlnet, webgl-controlnet, path-trace, live]
     env:
       # Pinned wasm-bindgen / binaryen downloads, cached outside target/.
       MOTION_TOOLS: ${{ github.workspace }}/.web-tools
@@ -683,6 +684,8 @@ jobs:
           pattern: wasm-*
           merge-multiple: true
           path: packages/core
+      - name: Build the Studio game page (apps/studio, street tennis)
+        run: node apps/studio/scripts/build-game.mjs
       - name: Bundle sizes vs size-budget.json
         run: npm run size -- --json size-report.json
       - name: Check the e2e shards cover every Playwright test
@@ -695,6 +698,10 @@ jobs:
         run: npm run test:validate -w @motion-sdk/core
       - name: CPU path tracing from Node (@motion-sdk/core/path-trace)
         run: npm run test:path-trace -w @motion-sdk/core
+      - name: Live physics, wasm replay matches native (@motion-sdk/core/physics)
+        run: npm run test:physics -w @motion-sdk/core
+      - name: Game kit (@motion-sdk/game)
+        run: npm test -w @motion-sdk/game
       - name: MCP server (content, wasm validator, tools in memory, over stdio and Streamable HTTP; remote bundle)
         run: |
           npm run build -w @motion-sdk/mcp

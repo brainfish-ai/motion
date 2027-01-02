@@ -1,5 +1,5 @@
-// Browser preview: the whole session lives in memory. Nothing is sent over the network and no
-// API key is ever accepted here.
+// Browser preview: the session lives in memory, apart from copies of the games made here for
+// the recent list. Nothing is sent over the network and no API key is ever accepted here.
 
 import { assetIntent, previewAssetTurn } from "../agent/assets";
 import { defaultRouting, providerOf, restore, validate, type ConnectionReport, type Routing } from "../agent/routing";
@@ -9,6 +9,7 @@ import { plan } from "../engine/planner";
 import { loadSeed } from "../engine/seeds";
 import { fromTemplate, type Template } from "../engine/templates";
 import type { Command, Seed, Snapshot } from "../engine/types";
+import { loadCopy, saveCopy } from "../store/recents";
 import type { ExportFormat, McpInfo, Transport } from "./types";
 
 const ROUTING_KEY = "motion-studio.routing";
@@ -78,12 +79,35 @@ export class PreviewTransport implements Transport {
   private studio = new Studio(loadSeed("architectural-desk-lamp")!);
   private routing: Routing | null = null;
   private files = new Map<string, File>();
+  /** The open project, when it was made here and so is kept for the recent list. */
+  private kept: string | null = null;
   readonly canExportMp4 = false;
 
+  constructor() {
+    if (typeof window !== "undefined") window.addEventListener("pagehide", () => this.keep());
+  }
+
+  private keep() {
+    if (!this.kept) return;
+    const { branch, document, threads, turns } = this.studio.snapshot();
+    saveCopy(this.kept, { branch, document, threads, turns, main_branch_script: null });
+  }
+
   private open(seed: Seed, files = new Map<string, File>()): Snapshot {
+    this.keep();
+    this.kept = null;
     this.studio = new Studio(seed);
     this.files = files;
     return this.studio.snapshot();
+  }
+
+  async reopen(id: string) {
+    this.keep();
+    const seed = loadCopy(id);
+    if (!seed) return null;
+    const snapshot = this.open(seed);
+    this.kept = id;
+    return snapshot;
   }
 
   async openSample(id: string) {
@@ -102,7 +126,10 @@ export class PreviewTransport implements Transport {
   }
 
   async createProject(template: Template, prompt: string, name: string) {
-    return this.open(fromTemplate(template, prompt, name));
+    const snapshot = this.open(fromTemplate(template, prompt, name));
+    this.kept = snapshot.document.id;
+    this.keep();
+    return snapshot;
   }
 
   async dispatch(command: Command, coalesce?: string) {

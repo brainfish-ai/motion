@@ -1,4 +1,4 @@
-// Captures the five reference screens and one live edit at 2880×1800, then the densest
+// Captures the reference screens, the game in Play and one live edit at 2880×1800, then the densest
 // screens in the smallest supported window.
 //   node scripts/screenshots.mjs [output-dir]
 import { mkdir } from "node:fs/promises";
@@ -9,14 +9,15 @@ const out = resolve(process.argv[2] ?? `${ROOT}artifacts/qa`);
 const LAMP = "?project=architectural-desk-lamp";
 
 const SHOTS = [
-  ["01-bot-first-mode", `${LAMP}&mode=bot`],
-  ["02-pro-studio-mode", `${LAMP}&mode=studio`],
-  ["03-nodes-and-code", `${LAMP}&mode=nodes`],
-  ["04-model-config", `${LAMP}&mode=bot&modal=models`],
-  ["05-project-launcher", ""],
+  ["01-film-mode", `${LAMP}&mode=film`],
+  ["02-edit-mode", `${LAMP}&mode=edit`],
+  ["03-code", `${LAMP}&mode=code`],
+  ["04-model-config", `${LAMP}&mode=film&modal=models`],
+  ["05-new-game", ""],
+  ["07-play-street-tennis", "?project=street-tennis", async (page) => page.locator(".mg-banner").waitFor({ timeout: 120000 })],
   [
     "06-live-edit",
-    `${LAMP}&mode=bot`,
+    `${LAMP}&mode=film`,
     async (page) => {
       const input = page.getByLabel("Message Motion Bot");
       await input.fill("Set brass roughness to 0.6, knurl pitch 1.4 mm and move the softbox right");
@@ -25,9 +26,10 @@ const SHOTS = [
       await page.waitForTimeout(900);
     },
   ],
-  ["bot-1024x700", `${LAMP}&mode=bot`, null, { width: 1024, height: 700 }],
-  ["studio-1024x700", `${LAMP}&mode=studio`, null, { width: 1024, height: 700 }],
-  ["models-1024x700", `${LAMP}&mode=bot&modal=models`, null, { width: 1024, height: 700 }],
+  ["new-game-390x844", "", null, { width: 390, height: 844 }],
+  ["film-1024x700", `${LAMP}&mode=film`, null, { width: 1024, height: 700 }],
+  ["edit-1024x700", `${LAMP}&mode=edit`, null, { width: 1024, height: 700 }],
+  ["models-1024x700", `${LAMP}&mode=film&modal=models`, null, { width: 1024, height: 700 }],
 ];
 
 await mkdir(out, { recursive: true });

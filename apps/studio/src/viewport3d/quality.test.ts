@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { rowLabel, rowValue } from "../components/nodes/graph";
 import { Studio } from "../engine/engine";
 import { SHADING_LABELS } from "../engine/format";
 import { loadSeed } from "../engine/seeds";
@@ -299,7 +298,5 @@ describe("viewport mode names", () => {
     ];
     for (const command of commands) studio.dispatch(command);
     expect(studio.snapshot().undo).toContain("Set render shading → Final (raster)");
-    const row = { k: "spp", fmt: "spp" as const };
-    expect([rowLabel(row), rowValue(studio.document, row).text]).toEqual(["mode", "Final (raster)"]);
   });
 });

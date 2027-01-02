@@ -15,7 +15,7 @@
     "dev": "npm run dev -w @motion-sdk/playground",
     "dev:studio": "npm run dev -w @motion-sdk/studio",
     "build": "npm run build -w @motion-sdk/playground && npm run build -w @motion-sdk/city-game",
-    "typecheck": "tsc -p packages/core && tsc -p packages/scene && tsc -p packages/shader && tsc -p packages/mesh-gen && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts && tsc -p examples/ts/prompts && tsc -p examples/ts/browser && tsc -p packages/plugin-img2scene && tsc -p packages/mcp",
+    "typecheck": "tsc -p packages/core && tsc -p packages/game && tsc -p packages/scene && tsc -p packages/shader && tsc -p packages/mesh-gen && tsc -p apps/playground && tsc -p apps/city-game && tsc -p examples/ts && tsc -p examples/ts/prompts && tsc -p examples/ts/browser && tsc -p packages/plugin-img2scene && tsc -p packages/mcp",
     "test:studio": "npm test -w @motion-sdk/studio",
     "test:e2e": "npm exec -w @motion-sdk/playground -- playwright test && npm exec -w @motion-sdk/city-game -- playwright test",
     "size": "node scripts/size-report.mjs",

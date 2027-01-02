@@ -79,6 +79,9 @@ fn stage_camera() -> SceneObject {
         color: None,
         with_overrides: None,
         baked: false,
+        instances: Vec::new(),
+        cast_shadows: None,
+        components: None,
     }
 }
 

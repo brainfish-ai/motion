@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isGame } from "../play/scripts";
 import { useStudio, type Mode } from "../store/studio";
 import { isDesktop, transport } from "../transport";
 import type { McpInfo } from "../transport/types";
@@ -33,16 +34,16 @@ export function WindowCorner() {
 }
 
 const MODES: { id: Mode; label: string; icon: IconName }[] = [
-  { id: "bot", label: "Bot", icon: "bot" },
-  { id: "studio", label: "Studio", icon: "cube" },
-  { id: "nodes", label: "Nodes", icon: "nodes" },
+  { id: "play", label: "Play", icon: "play" },
+  { id: "edit", label: "Edit", icon: "cube" },
   { id: "code", label: "Code", icon: "code" },
+  { id: "film", label: "Film", icon: "film" },
 ];
 
 function ModeSwitch() {
   const mode = useStudio((s) => s.mode);
   const setMode = useStudio((s) => s.setMode);
-  const toggle = useStudio((s) => s.toggleStudio);
+  const toggle = useStudio((s) => s.toggleEdit);
   return (
     <div className="mode-switch-wrap">
       <nav className="mode-switch" aria-label="Workspace mode">
@@ -58,7 +59,7 @@ function ModeSwitch() {
           </button>
         ))}
       </nav>
-      <button className="kbd-hint" title={`Toggle Bot and Studio (${modKey}\\)`} onClick={toggle}>
+      <button className="kbd-hint" title={`Switch to Edit and back (${modKey}\\)`} onClick={toggle}>
         {modKey === "⌘" ? "⌘\\" : "Ctrl \\"}
       </button>
     </div>
@@ -134,6 +135,7 @@ export function Titlebar() {
   const goHome = useStudio((s) => s.goHome);
   const dispatch = useStudio((s) => s.dispatch);
   const close = useCallback(() => set({ popover: null }), [set]);
+  const game = isGame(snapshot.document);
 
   return (
     <header className="titlebar" data-tauri-drag-region>
@@ -193,6 +195,11 @@ export function Titlebar() {
           <Icon name="download" />
           Export
         </button>
+        {game && (
+          <button className="btn btn-primary" onClick={() => set({ modal: "publish", popover: null })}>
+            Publish
+          </button>
+        )}
       </div>
     </header>
   );

@@ -1,0 +1,189 @@
+.scope-code .code-body-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  background: var(--bg-base);
+  gap: 6px;
+}
+
+.scope-code .code-pane {
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.scope-code .editor-tabs {
+  height: 36px;
+  min-height: 36px;
+  background: var(--bg-panel);
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 5px 6px;
+}
+
+.scope-code .ed-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  border-radius: 5px;
+}
+
+.scope-code .ed-tab.active {
+  background: var(--bg-active);
+  color: var(--ink-1);
+}
+
+.scope-code .ed-tab .mod-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.scope-code .ed-crumb {
+  height: 26px;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  background: var(--bg-panel);
+}
+
+.scope-code .code-body {
+  flex: 1;
+  padding: 10px 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.72;
+  overflow: hidden;
+  color: var(--code-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.scope-code .cl {
+  display: grid;
+  grid-template-columns: 38px 6px 1fr;
+  padding-right: 14px;
+  white-space: pre;
+  align-items: center;
+}
+
+.scope-code .cl .ln {
+  text-align: right;
+  padding-right: 10px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  user-select: none;
+}
+
+.scope-code .cl .gut {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 1px;
+}
+
+.scope-code .cl .gut.add { background: var(--success); }
+
+.scope-code .cl .gut.mod { background: var(--accent); }
+
+.scope-code .cl .tx { padding-left: 8px; }
+
+.scope-code .cl.diff-add {
+  background: var(--success-tint);
+}
+
+.scope-code .kw { color: var(--code-kw); }
+
+.scope-code .fn { color: var(--code-fn); }
+
+.scope-code .st { color: var(--code-str); }
+
+.scope-code .nu { color: var(--code-num); }
+
+.scope-code .cm { color: var(--ink-3); font-style: italic; }
+
+.scope-code .pr { color: var(--code-text); }
+
+.scope-code .op { color: var(--code-punct); }
+
+.scope-code .ed-statusbar {
+  height: 28px;
+  min-height: 28px;
+  background: var(--bg-panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.scope-code .ed-status-left,
+.scope-code .ed-status-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.scope-code .sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--success);
+}
+
+/* Only the message gives way when the pane is narrow. */
+.scope-code .ed-statusbar { gap: 8px; white-space: nowrap; }
+.scope-code .ed-status-left { min-width: 0; }
+.scope-code .ed-status-left > :not(.sync-pill), .scope-code .ed-status-right, .scope-code .sync-pill > :not(.sync-text) { flex-shrink: 0; }
+.scope-code .sync-text { overflow: hidden; text-overflow: ellipsis; }
+/* In a narrow pane the line number matters more than restating that the edit was held back. */
+.scope-code .code-pane { container-type: inline-size; }
+@container (max-width: 760px) {
+  .scope-code .ed-statusbar.failed .view-state { display: none; }
+}
+@container (max-width: 520px) {
+  .scope-code .ed-statusbar { gap: 6px; font-size: var(--text-micro); }
+}
+
+/* ---- Interactive states ---- */
+
+
+.scope-code button.ed-tab:hover:not(.active) { color: var(--ink-2); }
+.scope-code .code-body { overflow: auto; }
+.scope-code .code-inner { position: relative; width: max-content; min-width: 100%; }
+.scope-code .cl { height: 19.4px; line-height: 19.4px; }
+.scope-code .cl .gut { height: 19.4px; }
+.scope-code .code-input {
+  position: absolute;
+  top: 0;
+  left: 52px;
+  width: calc(100% - 52px);
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 19.4px;
+  font-variant-numeric: tabular-nums;
+  color: transparent;
+  caret-color: var(--ink-1);
+}
+.scope-code .sync-pill.failed { color: var(--danger); }
+.scope-code .cl.error-line { background: var(--danger-tint-strong); }
+.scope-code .cl.error-line .ln { color: var(--ink-2); }

@@ -36,7 +36,7 @@ const NOTES_CLOSE: &str = "</motion_notes>";
 const SKILL_OPEN: &str = "<motion_skill>";
 const SKILL_CLOSE: &str = "</motion_skill>";
 
-const OP_TYPES: [&str; 31] = [
+const OP_TYPES: [&str; 32] = [
     "SetMaterialParam",
     "SetTransform",
     "MoveLight",
@@ -55,6 +55,7 @@ const OP_TYPES: [&str; 31] = [
     "SetText",
     "SetNode2d",
     "SetShots",
+    "SetComponents",
     "AddMaterial",
     "UpdateMaterial",
     "DeleteMaterial",
@@ -683,7 +684,9 @@ contours, evenodd, morph, taper, pressure, wobble, seed. heightfield takes size 
 segments, waves, noise and slope (terrain, dunes, water); extrude takes points, depth, bevel and \
 holes (gears, feathers, petals). Note: html nodes are not supported by \
 the installed 0.8.0 runtime. SetGeometry, SetSvg, SetText, SetNode2d, DeleteObject, \
-AssignMaterial {object_id, material_id}.
+AssignMaterial {object_id, material_id}. SetComponents {id, components: {rigid_body \
+{type static|kinematic|dynamic, mass, friction, restitution}, collider {shape box|sphere|capsule|plane, \
+size}, controller {type, params}, script {file}, level {order}}} is what a game reads from an object.
 - AddLight: id, kind directional|spot|point|area, position, target, kelvin or color, intensity 0..10. \
 SetLight {id, kind, target, color, angle} re-aims or restyles one. RemoveLight.
 - AddCamera/SetActiveCamera: id, position, target, focal_mm (50..100 for products), aperture \

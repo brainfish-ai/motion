@@ -48,9 +48,15 @@ for (const [key, bundle] of [
   ["@motion-sdk/core/controlnet (wasm, webgpu controlnet, brotli, opt-in)", "webgpu-controlnet"],
   ["@motion-sdk/core/controlnet (wasm, webgl2 controlnet, brotli, opt-in)", "webgl-controlnet"],
   ["@motion-sdk/core/path-trace (wasm, cpu path tracer, brotli, opt-in)", "path-trace"],
+  ["@motion-sdk/core/physics (wasm, live physics, brotli, opt-in)", "live"],
 ]) {
   if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));
 }
+
+// A whole game page built by Studio (apps/studio/scripts/build-game.mjs):
+// everything a WebGPU browser downloads, each file compressed on its own.
+const game = join(root, "apps/studio/dist-game/size.json");
+if (existsSync(game)) measured["studio game (street tennis web page, webgpu, brotli)"] = JSON.parse(readFileSync(game, "utf8")).webgpu;
 
 // The JS a WebGPU page loads: the minified loader plus the WebGPU glue chunk.
 if (existsSync(wasm("webgpu"))) {

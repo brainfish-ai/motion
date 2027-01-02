@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use studio_db::{
-    ClipRect, Easing, Environment, Geometry, LightKind, Material, ModifierKind, Projection,
-    SceneObject, Shot, SvgProps, TextProps, Track,
+    ClipRect, Components, Easing, Environment, Geometry, LightKind, Material, ModifierKind,
+    Projection, SceneObject, Shot, SvgProps, TextProps, Track,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -234,6 +234,11 @@ pub enum Command {
     SetGeometry {
         id: String,
         geometry: Option<Geometry>,
+    },
+    SetComponents {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        components: Option<Components>,
     },
     SetSvg {
         id: String,

@@ -6,6 +6,7 @@ import { activeCamera, cameraPose, fittedFov, isShown, normalize, sub, worldPoin
 import { kelvinHex } from "./color";
 import { engineGeometry } from "./geometry";
 import { contactDiscs } from "./grounding";
+import { isGame } from "../play/scripts";
 
 /** Texture names bound to one material, after compositing. */
 export interface MaterialMaps {
@@ -382,7 +383,7 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
       node.text = textOut;
     }
     if (shape && !object.svg && !object.text) {
-      const built = engineGeometry(shape);
+      const built = engineGeometry(shape, doc.template === "game");
       const material = doc.materials.find((m) => m.id === object.material);
       let name = "m_default";
       if (!clay && material) {
@@ -399,7 +400,8 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
       node.mesh = {
         geometry: built.geometry,
         material: name,
-        ...(shape.type === "cyclorama" && { cast_shadows: false }),
+        ...((shape.type === "cyclorama" || object.cast_shadows === false) && { cast_shadows: false }),
+        ...(object.instances?.length && { instances: { list: object.instances } }),
       };
       if (object.kind === "floor" && doc.environment?.cyclorama_color && !clay) {
         node.color = doc.environment.cyclorama_color;
@@ -535,7 +537,8 @@ export function compileScene(doc: SceneDocument, options: CompileOptions): Scene
     post,
     timeline,
   };
-  if (doc.shots?.length && !options.camera) {
+  // A game frames itself; its shots are only the trailer cut in Film.
+  if (doc.shots?.length && !options.camera && !isGame(doc)) {
     compiled.shots = doc.shots.map((shot) =>
       shot.easing ? { ...shot, easing: mapEasing(shot.easing) } : shot,
     );

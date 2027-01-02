@@ -1,0 +1,22 @@
+[package]
+name = "motion-sdk-live-wasm"
+description = "Motion SDK live physics for JavaScript, loaded by @motion-sdk/core/physics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+motion-sdk-live = { path = "../motion-sdk-live" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true

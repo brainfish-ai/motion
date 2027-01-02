@@ -24,7 +24,11 @@ pub struct Seed {
     pub turns: Vec<serde_json::Value>,
 }
 
-pub const PROJECT_IDS: [&str; 7] = [
+pub const PROJECT_IDS: [&str; 11] = [
+    "street-tennis",
+    "tower-siege",
+    "kart-arena",
+    "domino-puzzler",
     "architectural-desk-lamp",
     "chrono-studio-v2",
     "rams-speaker-01",
@@ -47,6 +51,46 @@ macro_rules! file {
 
 fn raw(id: &str) -> Option<Raw> {
     Some(match id {
+        "street-tennis" => Raw {
+            json: include_str!("../seeds/street-tennis/project.json"),
+            scripts: &[
+                file!("street-tennis", "game.ts"),
+                file!("street-tennis", "config.ts"),
+                file!("street-tennis", "physics.ts"),
+                file!("street-tennis", "characters.ts"),
+                file!("street-tennis", "ai.ts"),
+                file!("street-tennis", "court.ts"),
+                file!("street-tennis", "rules.ts"),
+                file!("street-tennis", "ui.ts"),
+            ],
+        },
+        "tower-siege" => Raw {
+            json: include_str!("../seeds/tower-siege/project.json"),
+            scripts: &[
+                file!("tower-siege", "game.ts"),
+                file!("tower-siege", "config.ts"),
+                file!("tower-siege", "siege.ts"),
+                file!("tower-siege", "ui.ts"),
+            ],
+        },
+        "kart-arena" => Raw {
+            json: include_str!("../seeds/kart-arena/project.json"),
+            scripts: &[
+                file!("kart-arena", "game.ts"),
+                file!("kart-arena", "config.ts"),
+                file!("kart-arena", "track.ts"),
+                file!("kart-arena", "ui.ts"),
+            ],
+        },
+        "domino-puzzler" => Raw {
+            json: include_str!("../seeds/domino-puzzler/project.json"),
+            scripts: &[
+                file!("domino-puzzler", "game.ts"),
+                file!("domino-puzzler", "config.ts"),
+                file!("domino-puzzler", "puzzle.ts"),
+                file!("domino-puzzler", "ui.ts"),
+            ],
+        },
         "architectural-desk-lamp" => Raw {
             json: include_str!("../seeds/desk-lamp/project.json"),
             scripts: &[

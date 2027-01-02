@@ -11,7 +11,8 @@
 #                                    # opt-in physics pair webgpu-physics / webgl-physics, and the
 #                                    # opt-in outdoor pair webgpu-outdoor / webgl-outdoor, and the
 #                                    # opt-in motion-blur pair webgpu-motion-blur / webgl-motion-blur, and the
-#                                    # opt-in CPU path tracer path-trace for @motion-sdk/core/path-trace)
+#                                    # opt-in CPU path tracer path-trace for @motion-sdk/core/path-trace, and
+#                                    # the opt-in live physics bundle live for @motion-sdk/core/physics)
 #   scripts/build-wasm.sh webgpu     # one bundle
 #   PROFILE=dev scripts/build-wasm.sh webgpu   # fast debug build, no wasm-opt
 set -euo pipefail
@@ -24,7 +25,7 @@ target_dir="${CARGO_TARGET_DIR:-$root/target}"
 tools="${MOTION_TOOLS:-$target_dir/web-tools}"
 profile="${PROFILE:-wasm-release}"
 out="$root/packages/core/wasm"
-bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-motion-blur webgl-motion-blur webgpu-print webgl-print webgpu-fur webgl-fur webgpu-controlnet webgl-controlnet path-trace}")
+bundles=("${@:-webgpu webgpu-authoring webgl webgpu-xr webgl-xr webgpu-splat webgl-splat webgpu-physics webgl-physics webgpu-outdoor webgl-outdoor webgpu-motion-blur webgl-motion-blur webgpu-print webgl-print webgpu-fur webgl-fur webgpu-controlnet webgl-controlnet path-trace live}")
 read -r -a bundles <<<"${bundles[*]}"
 
 mkdir -p "$tools"
@@ -126,10 +127,15 @@ for bundle in "${bundles[@]}"; do
     # parses and validates the scene, once per render, so it stays at `z` like
     # in every other bundle (89 kB brotli less, same tracing time).
     path-trace) crate=motion-sdk-path-trace-wasm ;;
-    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet | path-trace)" >&2; exit 1 ;;
+    # Live per-frame physics (opt-in, loaded only by @motion-sdk/core/physics):
+    # its own small crate, so no rendering bundle grows.
+    live) crate=motion-sdk-live-wasm ;;
+    *) echo "unknown bundle $bundle (webgpu | webgpu-authoring | webgl | webgpu-xr | webgl-xr | webgpu-splat | webgl-splat | webgpu-physics | webgl-physics | webgpu-outdoor | webgl-outdoor | webgpu-motion-blur | webgl-motion-blur | webgpu-print | webgl-print | webgpu-fur | webgl-fur | webgpu-controlnet | webgl-controlnet | path-trace | live)" >&2; exit 1 ;;
   esac
   echo "building $bundle ($profile)" >&2
-  if [[ "$crate" == motion-sdk-wasm ]]; then
+  if [[ "$crate" == motion-sdk-live-wasm ]]; then
+    cargo build -p "$crate" --lib --target wasm32-unknown-unknown --profile "$profile" --locked
+  elif [[ "$crate" == motion-sdk-wasm ]]; then
     cargo build -p motion-sdk-wasm --lib --target wasm32-unknown-unknown \
       --profile "$profile" --no-default-features --features "$features" --locked
   else
@@ -153,7 +159,7 @@ for bundle in "${bundles[@]}"; do
     # -Oz repeated to a fixed point suits the player and the authoring
     # bundle; -Os repeated to a fixed point suits the larger WebGL2 bundle.
     level=(-Os --converge)
-    if [[ "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics || "$bundle" == webgpu-outdoor || "$bundle" == webgpu-motion-blur || "$bundle" == webgpu-print || "$bundle" == webgpu-fur ]]; then
+    if [[ "$bundle" == live || "$bundle" == webgpu || "$bundle" == webgpu-authoring || "$bundle" == webgpu-xr || "$bundle" == webgpu-splat || "$bundle" == webgpu-physics || "$bundle" == webgpu-outdoor || "$bundle" == webgpu-motion-blur || "$bundle" == webgpu-print || "$bundle" == webgpu-fur ]]; then
       level=(-Oz --converge)
     fi
     if [[ "$bundle" == path-trace ]]; then

@@ -1,10 +1,14 @@
 import { useEffect } from "react";
 import { scheduleStartupCheck } from "./app/updater";
-import { BotWorkspace } from "./components/bot/BotWorkspace";
+import { FilmWorkspace } from "./components/bot/FilmWorkspace";
+import { CodeWorkspace } from "./components/code/CodeWorkspace";
 import { ExportDialog, FourViewDialog } from "./components/dialogs/Dialogs";
 import { Launcher } from "./components/launcher/Launcher";
 import { ModelsModal } from "./components/models/ModelsModal";
-import { CodeWorkspace } from "./components/nodes/CodeWorkspace";
+import { TrailerWorkspace } from "./components/film/TrailerWorkspace";
+import { PlayWorkspace } from "./components/play/PlayWorkspace";
+import { PublishScreen } from "./components/publish/PublishScreen";
+import { isGame } from "./play/scripts";
 import { usePlaybackClock, togglePlayback } from "./components/Playback";
 import { StudioWorkspace } from "./components/studio/StudioWorkspace";
 import { Titlebar } from "./components/Titlebar";
@@ -30,13 +34,16 @@ function useShortcuts() {
       if (state.screen !== "workspace" || state.modal) return;
       if (mod && event.key === "\\") {
         event.preventDefault();
-        state.toggleStudio();
+        state.toggleEdit();
       } else if (mod && key === "j") {
         event.preventDefault();
         state.focusPrompt();
       } else if (mod && key === "z" && !typing) {
         event.preventDefault();
         void (event.shiftKey ? state.redo() : state.undo());
+      } else if (state.mode === "play") {
+        // The game owns the rest of the keyboard.
+        return;
       } else if (!mod && event.key === " " && !target.closest?.(INTERACTIVE)) {
         event.preventDefault();
         togglePlayback();
@@ -57,7 +64,7 @@ function useDeepLink() {
     if (!project) return;
     void useStudio
       .getState()
-      .openSample(project, (query.get("mode") as Mode) ?? "bot")
+      .openSample(project, (query.get("mode") as Mode | null) ?? undefined)
       .then(() => useStudio.setState({ modal: query.get("modal") as Modal }));
   }, []);
 }
@@ -82,12 +89,14 @@ function Toast() {
 function Workspace() {
   const mode = useStudio((s) => s.mode);
   const project = useStudio((s) => s.snapshot?.document.id);
+  const game = useStudio((s) => !!s.snapshot && isGame(s.snapshot.document));
   return (
     <>
       <Titlebar />
-      {mode === "bot" && <BotWorkspace key={project} />}
-      {mode === "studio" && <StudioWorkspace key={project} />}
-      {(mode === "nodes" || mode === "code") && <CodeWorkspace key={project} codeOnly={mode === "code"} />}
+      {mode === "play" && <PlayWorkspace key={project} />}
+      {mode === "edit" && <StudioWorkspace key={project} />}
+      {mode === "code" && <CodeWorkspace key={project} />}
+      {mode === "film" && (game ? <TrailerWorkspace key={project} /> : <FilmWorkspace key={project} />)}
     </>
   );
 }
@@ -114,6 +123,7 @@ export function App() {
         </div>
         {modal === "models" && <ModelsModal />}
         {modal === "export" && screen === "workspace" && <ExportDialog />}
+        {modal === "publish" && screen === "workspace" && <PublishScreen />}
         {modal === "fourview" && screen === "workspace" && <FourViewDialog />}
         {modal === null && <UpdateBanner place={screen === "workspace" ? "workspace" : "launcher"} />}
         <Toast />

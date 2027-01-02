@@ -12,7 +12,9 @@ import * as fmt from "../../engine/format";
 import type { Material, Modifier, ModifierKind, SceneObject, Vec3 } from "../../engine/types";
 import { selectedObject, useSnapshot, useStudio, type InspectorTab } from "../../store/studio";
 import { NumberBox, Segmented, Slider, Toggle } from "../controls";
+import { Icon } from "../Icon";
 import { Popover } from "../Popover";
+import { isGame } from "../../play/scripts";
 import { usesLiveViewport } from "../../viewport3d/compile";
 import { evaluate } from "../../viewport3d/timeline";
 import {
@@ -28,6 +30,8 @@ import {
   SvgSection,
   TextSection,
 } from "./LiveSections";
+import { ComponentsSection } from "./Components";
+import { canChangeLevel, levelOf, levelsOf, moveToLevel } from "./levels";
 
 const TABS: InspectorTab[] = ["object", "material", "light", "render"];
 const AXES = ["x", "y", "z"] as const;
@@ -100,13 +104,20 @@ function TransformRows({ object: base }: { object: SceneObject }) {
 }
 
 function SelectionSection({ object, children }: { object: SceneObject; children?: React.ReactNode }) {
+  const game = isGame(useSnapshot().document);
   return (
     <div className="insp-sec">
       <div className="sel-obj-head">
         <span className="sel-obj-name">{object.name}</span>
-        <span className="schema-badge" title="Fields follow the schema exported by the core (schemars 1)">
-          schemars v1
-        </span>
+        {game ? (
+          <span className="schema-badge">
+            {object.instances?.length ? `${object.instances.length} copies` : object.components?.level ? "level" : object.kind}
+          </span>
+        ) : (
+          <span className="schema-badge" title="Fields follow the schema exported by the core (schemars 1)">
+            schemars v1
+          </span>
+        )}
       </div>
       <TransformRows object={object} />
       {children}
@@ -459,9 +470,59 @@ function LightSection({ light }: { light: SceneObject }) {
   );
 }
 
+function LevelRow({ object }: { object: SceneObject }) {
+  const dispatch = useStudio((s) => s.dispatch);
+  const select = useStudio((s) => s.select);
+  const doc = useSnapshot().document;
+  const levels = levelsOf(doc);
+  if (!levels.length || !canChangeLevel(doc, object)) return null;
+  const move = async (id: string) => {
+    const group = `level-${object.id}-${Date.now()}`;
+    for (const command of moveToLevel(doc, object, id || null)) {
+      if (await dispatch(command, group)) return;
+    }
+    await select(object.id);
+  };
+  return (
+    <label className="asset-row">
+      <span className="sl-lbl">Level</span>
+      <select
+        aria-label="Level"
+        value={levelOf(doc, object)?.id ?? ""}
+        disabled={object.locked}
+        onChange={(e) => void move(e.target.value)}
+      >
+        <option value="">All levels</option>
+        {levels.map((level) => (
+          <option key={level.object.id} value={level.object.id}>
+            {level.order} · {level.object.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Settings for flat artwork, folded away on a game's 3D objects until asked for. */
+function Layering({ object, folded }: { object: SceneObject; folded: boolean }) {
+  const [open, setOpen] = useState(false);
+  const flat = !!object.svg || !!object.text || object.geometry?.type === "shape";
+  if (!folded || flat || open) return <Node2dSection object={object} />;
+  return (
+    <div className="insp-sec">
+      <button className="insp-more" aria-expanded={false} onClick={() => setOpen(true)}>
+        <span>2D Layer &amp; Mask</span>
+        <Icon name="chevronRight" />
+      </button>
+    </div>
+  );
+}
+
 function ObjectTab({ object }: { object: SceneObject }) {
   const dispatch = useStudio((s) => s.dispatch);
-  const live = usesLiveViewport(useSnapshot().document);
+  const doc = useSnapshot().document;
+  const live = usesLiveViewport(doc);
+  const game = isGame(doc);
   return (
     <>
       <SelectionSection object={object}>
@@ -481,7 +542,9 @@ function ObjectTab({ object }: { object: SceneObject }) {
             onChange={(locked) => void dispatch({ type: "SetLocked", object: object.id, locked })}
           />
         </div>
+        {game && <LevelRow object={object} />}
       </SelectionSection>
+      <ComponentsSection key={`components-${object.id}`} object={object} />
       {object.size_mm && (
         <div className="insp-sec">
           <div className="insp-sec-head">
@@ -529,7 +592,7 @@ function ObjectTab({ object }: { object: SceneObject }) {
         (object.geometry.type === "shape" ? <Shape2dSection object={object} /> : <GeometrySection object={object} />)}
       {object.svg && <SvgSection object={object} />}
       {object.text && <TextSection object={object} />}
-      {live && !object.light && !object.camera && object.kind !== "root" && <Node2dSection object={object} />}
+      {live && !object.light && !object.camera && object.kind !== "root" && <Layering key={`layer-${object.id}`} object={object} folded={game} />}
       {object.kind === "mesh" && !object.geometry && <ModifierSection object={object} />}
       {live && <DeleteSection object={object} />}
     </>

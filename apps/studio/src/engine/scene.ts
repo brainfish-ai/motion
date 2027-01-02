@@ -3,6 +3,7 @@
 import { checkTransform, CommandError, editable, range, unit, type Applied } from "./apply";
 import * as fmt from "./format";
 import type {
+  Components,
   ClipRect,
   FieldNoise,
   Geometry,
@@ -1110,6 +1111,31 @@ function deleteKeyframe(doc: SceneDocument, trackId: string, frame: number): App
   };
 }
 
+const BODY_TYPES = ["static", "kinematic", "dynamic"];
+const COLLIDER_SHAPES = ["box", "sphere", "capsule", "plane"];
+
+function checkComponents(c: Components): void {
+  const positive = (v: number | undefined, name: string, max: number) => {
+    if (v !== undefined && !(Number.isFinite(v) && v >= 0 && v <= max)) throw invalid(`${name} is 0 to ${max}`);
+  };
+  if (c.rigid_body) {
+    if (!BODY_TYPES.includes(c.rigid_body.type)) throw invalid(`rigid body type is ${BODY_TYPES.join(", ")}`);
+    positive(c.rigid_body.mass, "mass", 100000);
+    positive(c.rigid_body.friction, "friction", 4);
+    positive(c.rigid_body.restitution, "restitution", 1);
+  }
+  if (c.collider) {
+    if (!COLLIDER_SHAPES.includes(c.collider.shape)) throw invalid(`collider shape is ${COLLIDER_SHAPES.join(", ")}`);
+    for (const v of c.collider.size ?? []) positive(v, "collider size", 10000);
+  }
+  if (c.controller) {
+    if (!c.controller.type) throw invalid("a controller needs a type");
+    for (const [key, v] of Object.entries(c.controller.params ?? {})) if (!Number.isFinite(v)) throw invalid(`${key} must be a number`);
+  }
+  if (c.script && !c.script.file) throw invalid("a script component needs a file");
+  if (c.level && !Number.isInteger(c.level.order)) throw invalid("level order is a whole number");
+}
+
 export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
   switch (command.type) {
     case "AddObject": {
@@ -1189,6 +1215,14 @@ export function applyScene(doc: SceneDocument, command: SceneCommand): Applied {
         target.kind = kindFor(shape);
       } else delete target.geometry;
       return { label: `Set ${target.name} geometry`, inverse: { type: "SetGeometry", id: command.id, geometry: previous } };
+    }
+    case "SetComponents": {
+      const target = editable(doc, command.id);
+      if (command.components) checkComponents(command.components);
+      const previous = target.components ?? null;
+      if (command.components && Object.keys(command.components).length) target.components = structuredClone(command.components);
+      else delete target.components;
+      return { label: `Set ${target.name} components`, inverse: { type: "SetComponents", id: command.id, components: previous } };
     }
     case "SetSvg": {
       if (command.svg) checkSvg(command.svg);

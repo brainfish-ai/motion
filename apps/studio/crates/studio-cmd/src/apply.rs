@@ -541,6 +541,7 @@ pub fn apply(store: &mut SceneStore, command: &Command) -> Result<Applied, Comma
         | Command::SetText { .. }
         | Command::SetNode2d { .. }
         | Command::SetShots { .. }
+        | Command::SetComponents { .. }
         | Command::AddMaterial { .. }
         | Command::UpdateMaterial { .. }
         | Command::DeleteMaterial { .. }

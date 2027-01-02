@@ -1,8 +1,10 @@
 node_modules/
 dist/
+dist-game/
 target/
 *.tsbuildinfo
 .DS_Store
 artifacts/
 src-tauri/gen/
 tauri.updater.json
+public/player/

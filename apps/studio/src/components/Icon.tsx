@@ -15,6 +15,7 @@ const PATHS = {
   camera: '<path d="M3.5 8.5A2 2 0 0 1 5.5 6.5h2.2l1.4-2h5.8l1.4 2h2.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9z"/><circle cx="12" cy="13" r="3.2"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/>',
   play: '<polygon points="7,5 19,12 7,19" fill="currentColor" stroke="none"/>',
+  film: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 12h17"/>',
   pause: '<rect x="6.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/>',
   repeat: '<path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M4 11V9a3 3 0 0 1 3-3h13.5M7 21.5L3.5 18 7 14.5"/><path d="M20 13v2a3 3 0 0 1-3 3H3.5"/>',
   skipBack: '<path d="M6 5v14M18 6l-9 6 9 6V6z"/>',

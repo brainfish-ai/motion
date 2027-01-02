@@ -1,20 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { rejectedLine } from "../../engine/engine";
-import { findBlock } from "../../engine/script";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { highlight, lineChanges } from "./highlight";
 
 const LINE_HEIGHT = 19.4;
 const APPLY_DELAY = 350;
-
-interface Props {
-  /** Source anchor of the block to mark as active in the main script. */
-  block: string | null;
-  synced: string | null;
-  /** Bumped when the graph asks for the block to be scrolled into view. */
-  reveal: number;
-  onCursor(line: number, lineText: string, offset: number): void;
-}
 
 function firstChangedLine(before: string, after: string): number {
   const old = before.split("\n");
@@ -22,8 +12,6 @@ function firstChangedLine(before: string, after: string): number {
   const at = next.findIndex((line, i) => line !== old[i]);
   return at < 0 ? next.length : at + 1;
 }
-
-const lineAt = (source: string, offset: number) => source.slice(0, offset).split("\n").length;
 
 /** Where a caret in `before` belongs in `after`, which differs from it in one stretch. */
 function carried(before: string, after: string, offset: number): number {
@@ -35,7 +23,7 @@ function carried(before: string, after: string, offset: number): number {
   return offset >= before.length - tail ? offset + after.length - before.length : Math.min(offset, after.length - tail);
 }
 
-export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
+export function CodeEditor() {
   const snapshot = useSnapshot();
   const doc = snapshot.document;
   const dispatch = useStudio((s) => s.dispatch);
@@ -50,7 +38,6 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
   const [rejected, setRejected] = useState<{ file: string; line: number; message: string } | null>(null);
   const sent = useRef(source);
   const pending = useRef<{ timer: number; flush(): void } | null>(null);
-  const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const caret = useRef<[number, number] | null>(null);
 
@@ -106,31 +93,10 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
     () => (file === doc.main_script ? lineChanges(snapshot.base_script, draft) : []),
     [file, doc.main_script, snapshot.base_script, draft],
   );
-  const activeRange = useMemo(() => {
-    if (!block || file !== doc.main_script) return null;
-    const range = findBlock(draft, block);
-    if (!range) return null;
-    const first = lineAt(draft, range[0]);
-    const last = lineAt(draft, range[1]);
-    // The closing brace line stays unmarked, matching the diff gutter.
-    return [first, last > first ? last - 1 : last] as const;
-  }, [draft, block, file, doc.main_script]);
-
-  useEffect(() => {
-    if (!reveal || !activeRange || !body.current) return;
-    const top = (activeRange[0] - 1) * LINE_HEIGHT;
-    const view = body.current;
-    if (top < view.scrollTop || top > view.scrollTop + view.clientHeight - 60) {
-      view.scrollTo({ top: Math.max(0, top - 60), behavior: "smooth" });
-    }
-    // Scroll only when the graph asks, not on every keystroke.
-  }, [reveal]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const track = (element: HTMLTextAreaElement) => {
     const before = element.value.slice(0, element.selectionStart).split("\n");
     const line = before.length;
     setCursor({ line, column: before[line - 1].length + 1 });
-    onCursor(line, element.value.split("\n")[line - 1] ?? "", element.selectionStart);
   };
 
   const diagnostics = snapshot.diagnostics.filter((d) => d.file === file);
@@ -162,19 +128,17 @@ export function CodeEditor({ block, synced, reveal, onCursor }: Props) {
         <span>
           scene / <strong style={{ color: "var(--ink-1)", fontWeight: 500 }}>{file}</strong>
         </span>
-        {synced && file === doc.main_script && <span style={{ color: "var(--accent-text)" }}>Synced: {synced}</span>}
       </div>
 
-      <div className="code-body" ref={body}>
+      <div className="code-body">
         <div className="code-inner">
           {lines.map((tokens, i) => {
             const change = changes[i];
-            const marked = activeRange && i + 1 >= activeRange[0] && i + 1 <= activeRange[1];
             const flagged = problem?.line === i + 1;
             return (
               <div
                 key={i}
-                className={`cl${flagged ? " error-line" : marked ? " active-line" : change ? " diff-add" : ""}`}
+                className={`cl${flagged ? " error-line" : change ? " diff-add" : ""}`}
               >
                 <span className="ln">{i + 1}</span>
                 <span className={`gut${change ? ` ${change}` : ""}`} />
