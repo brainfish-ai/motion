@@ -65,6 +65,10 @@ function Game() {
   }, [revision]);
 
   const pause = useCallback((paused: boolean) => runtime.current?.setPaused(paused), []);
+  const covered = useStudio((s) => s.modal !== null);
+  useEffect(() => {
+    if (covered) pause(true);
+  }, [covered, pause]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
