@@ -24,7 +24,8 @@ pub struct Seed {
     pub turns: Vec<serde_json::Value>,
 }
 
-pub const PROJECT_IDS: [&str; 7] = [
+pub const PROJECT_IDS: [&str; 8] = [
+    "street-tennis",
     "architectural-desk-lamp",
     "chrono-studio-v2",
     "rams-speaker-01",
@@ -47,6 +48,19 @@ macro_rules! file {
 
 fn raw(id: &str) -> Option<Raw> {
     Some(match id {
+        "street-tennis" => Raw {
+            json: include_str!("../seeds/street-tennis/project.json"),
+            scripts: &[
+                file!("street-tennis", "game.ts"),
+                file!("street-tennis", "config.ts"),
+                file!("street-tennis", "physics.ts"),
+                file!("street-tennis", "characters.ts"),
+                file!("street-tennis", "ai.ts"),
+                file!("street-tennis", "court.ts"),
+                file!("street-tennis", "rules.ts"),
+                file!("street-tennis", "ui.ts"),
+            ],
+        },
         "architectural-desk-lamp" => Raw {
             json: include_str!("../seeds/desk-lamp/project.json"),
             scripts: &[

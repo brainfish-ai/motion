@@ -23,14 +23,33 @@ const STUBS = Object.entries({
 
 const TSC = fileURLToPath(new URL("../../node_modules/.bin/tsc", import.meta.url));
 
+// Game projects are checked against the real packages: their scripts depend on the exact types.
+const PATHS = Object.fromEntries(
+  Object.entries({ "@motion-sdk/game": "game/src/index.ts", "@motion-sdk/core/physics": "core/src/physics.ts" }).map(
+    ([name, file]) => [name, [fileURLToPath(new URL(`../../../../packages/${file}`, import.meta.url))]],
+  ),
+);
+
 /** Compiler output for the bundle, empty when it type-checks. */
 function typeCheck(bundle: string): string {
   const dir = mkdtempSync(join(tmpdir(), "scene-bundle-"));
   try {
     writeFileSync(join(dir, "bundle.ts"), bundle);
     writeFileSync(join(dir, "sdk.d.ts"), STUBS);
-    const flags = "--noEmit --ignoreConfig --strict --target es2023 --module esnext --moduleResolution bundler";
-    execFileSync(TSC, [...flags.split(" "), "bundle.ts", "sdk.d.ts"], { cwd: dir, encoding: "utf8" });
+    const compilerOptions = {
+      noEmit: true,
+      strict: true,
+      target: "es2023",
+      lib: ["es2023", "dom"],
+      module: "esnext",
+      moduleResolution: "bundler",
+      allowImportingTsExtensions: true,
+      skipLibCheck: true,
+      types: [],
+      paths: PATHS,
+    };
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({ compilerOptions, files: ["bundle.ts", "sdk.d.ts"] }));
+    execFileSync(TSC, ["-p", "."], { cwd: dir, encoding: "utf8" });
     return "";
   } catch (error) {
     return (error as { stdout?: string }).stdout || String(error);

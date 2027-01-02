@@ -17,12 +17,22 @@ import storybook from "../../crates/studio-db/seeds/storybook/project.json";
 import storybookLanterns from "../../crates/studio-db/seeds/storybook/storybook.lanterns.ts?raw";
 import storybookPalette from "../../crates/studio-db/seeds/storybook/storybook.palette.ts?raw";
 import storybookScript from "../../crates/studio-db/seeds/storybook/storybook.scene.ts?raw";
+import tennisGame from "../../crates/studio-db/seeds/street-tennis/game.ts?raw";
+import tennisConfig from "../../crates/studio-db/seeds/street-tennis/config.ts?raw";
+import tennisPhysics from "../../crates/studio-db/seeds/street-tennis/physics.ts?raw";
+import tennisCharacters from "../../crates/studio-db/seeds/street-tennis/characters.ts?raw";
+import tennisAi from "../../crates/studio-db/seeds/street-tennis/ai.ts?raw";
+import tennisCourt from "../../crates/studio-db/seeds/street-tennis/court.ts?raw";
+import tennisRules from "../../crates/studio-db/seeds/street-tennis/rules.ts?raw";
+import tennisUi from "../../crates/studio-db/seeds/street-tennis/ui.ts?raw";
+import tennis from "../../crates/studio-db/seeds/street-tennis/project.json";
 import wayfarer from "../../crates/studio-db/seeds/wayfarer/project.json";
 import wayfarerPalette from "../../crates/studio-db/seeds/wayfarer/wayfarer.palette.ts?raw";
 import wayfarerScript from "../../crates/studio-db/seeds/wayfarer/wayfarer.scene.ts?raw";
 import type { Seed } from "./types";
 
 export const PROJECT_IDS = [
+  "street-tennis",
   "architectural-desk-lamp",
   "chrono-studio-v2",
   "rams-speaker-01",
@@ -35,6 +45,19 @@ export const PROJECT_IDS = [
 export type ProjectId = (typeof PROJECT_IDS)[number];
 
 const SEEDS: Record<ProjectId, { file: unknown; scripts: Record<string, string> }> = {
+  "street-tennis": {
+    file: tennis,
+    scripts: {
+      "game.ts": tennisGame,
+      "config.ts": tennisConfig,
+      "physics.ts": tennisPhysics,
+      "characters.ts": tennisCharacters,
+      "ai.ts": tennisAi,
+      "court.ts": tennisCourt,
+      "rules.ts": tennisRules,
+      "ui.ts": tennisUi,
+    },
+  },
   "architectural-desk-lamp": {
     file: lamp,
     scripts: {
