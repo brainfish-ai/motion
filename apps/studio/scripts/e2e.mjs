@@ -1028,11 +1028,11 @@ async function activeProvider() {
   await click(options.locator('[data-value="vercel_gateway"]'));
   check("the picker button shows the chosen logo", (await picker.locator('.provider-logo[data-logo="vercel"]').count()) === 1);
   const cards = await dialog.locator(".role-card .rc-model").allTextContents();
-  check("every role is routed through the active provider", cards.length === 4 && cards.every((c) => c.startsWith("Vercel")), cards.join(" | "));
+  check("every role is routed through the active provider", cards.length === 5 && cards.every((c) => c.startsWith("Vercel")), cards.join(" | "));
   await click(dialog.locator(".role-card", { hasText: "Fast Coder" }));
   const endpoint = dialog.getByRole("button", { name: "Provider Endpoint" });
   check("the role's endpoint is locked to it", await endpoint.isDisabled());
-  check("role cards and the endpoint show the logo", (await dialog.locator('.role-card .provider-logo[data-logo="vercel"]').count()) === 4 && (await endpoint.locator('[data-logo="vercel"]').count()) === 1);
+  check("role cards and the endpoint show the logo", (await dialog.locator('.role-card .provider-logo[data-logo="vercel"]').count()) === 5 && (await endpoint.locator('[data-logo="vercel"]').count()) === 1);
   await click(dialog.getByRole("button", { name: "Fallback Chain" }));
   const offered = await dialog.locator(".chain-add option").allTextContents();
   check("fallbacks offered stay on the active provider", offered.length > 1 && offered.slice(1).every((o) => o.startsWith("Vercel")), offered.join(" | "));
