@@ -1,9 +1,9 @@
 # Motion Studio
 
-A local-first desktop 3D studio built on the Motion SDK. You describe a change, it becomes a
-typed, undoable edit to the scene and its TypeScript. Four modes work on the same project: Play
-runs a game live in the viewport, Edit changes the scene by hand, Code shows its scripts and Film
-frames and exports it.
+A local-first desktop game and 3D studio built on the Motion SDK. You describe a change, it
+becomes a typed, undoable edit to the scene and its TypeScript. Four modes work on the same
+project: Play runs a game live in the viewport, Edit changes the scene by hand, Code shows its
+scripts and Film frames and exports it (for games, a trailer).
 
 ## Run it
 
@@ -79,7 +79,8 @@ at the monorepo root.
 | Frame and video export | PNG frames and WebM video; H.264 MP4 in the desktop app when `ffmpeg` is installed |
 | Film (path-traced) export | Real in the desktop app, on the GPU or the CPU; needs no model or key |
 | Play mode and play-test | Real, in the browser preview; **not yet tried in the desktop app** |
-| Publish to a share link | Not implemented |
+| Publish: size budget, checks, web and portal ZIPs | Real; saving files from the desktop app is **not yet tried** |
+| Publish to a share link | A placeholder address only; nothing is hosted or uploaded |
 | GLB and USD export | Not implemented. TypeScript bundle export works |
 
 When no model can be used, prompts are handled by a small set of built-in rules, and the reply
@@ -88,15 +89,24 @@ says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 
 
 ## Games
 
-A project whose main script calls `defineGame` from `@motion-sdk/game` is a game. It opens in
-Play, where it runs live in the viewport: the engine draws the project's scene and the game's
+The New game screen starts from a description or one of four games: Street Tennis, Tower Siege,
+Kart Arena and Domino Puzzler. A project whose main script calls `defineGame` from
+`@motion-sdk/game` is a game. It opens in Play, where it runs live in the viewport: the engine draws the project's scene and the game's
 scripts and physics run in a web worker with network access removed. Take the controls, let the
-built-in agent play, or share them. Play-test runs the game headlessly, proposes one change to
-`config.ts` it measured as better, and applies it only when you press Keep changes.
+built-in agent play, or share them. Play-test runs the game headlessly at three skill levels,
+reports win rates and what it found with before and after frames, and proposes one change to
+`config.ts` it measured as better. It applies only when you press Keep changes, and Revert puts
+it back.
 
-Street Tennis is the seeded example: `crates/studio-db/seeds/street-tennis/`. Edit the scripts
-in Code and Play restarts with them; `node scripts/generate-seed.mjs street-tennis` rebuilds the
-seed's scene after its scripts change.
+In Edit, entities carry components (rigid body, collider, controller, script) that the game reads,
+and the outline groups them by level. Film cuts a trailer shot list from play-test moments and
+renders it with the CPU path tracer (the desktop app uses the GPU). Publish checks secrets,
+licences, download size, an estimated phone frame rate and whether the game can be won, then
+exports a static web build or a portal ZIP.
+
+The games are seeds in `crates/studio-db/seeds/`. Edit the scripts in Code and Play restarts
+with them; `node scripts/generate-seed.mjs <id>` rebuilds a seed's scene after its scripts
+change.
 
 ```sh
 scripts/build-wasm.sh webgpu webgl live path-trace   # from the repository root
@@ -104,8 +114,7 @@ node scripts/build-game.mjs                # a static web page of the game in di
 ```
 
 The build reports what a WebGPU browser downloads (`dist-game/size.json`); without WebGPU the
-page also fetches the WebGL 2 renderer, which takes it well past 500 KB. Publishing to a share
-link is not built yet.
+page also fetches the WebGL 2 renderer, which takes it well past 500 KB.
 
 ## Building a 3D scene
 
