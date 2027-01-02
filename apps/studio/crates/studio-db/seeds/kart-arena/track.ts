@@ -71,7 +71,7 @@ const SMOOTHING = 14;
 type Point = [number, number, number];
 
 /** Centripetal Catmull-Rom, so tight checkpoint spacing never loops the road. */
-function spline(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
+function catmullRom(p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point {
   const knot = (a: Point, b: Point) => Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1e-3;
   const t1 = knot(p0, p1);
   const t2 = t1 + knot(p1, p2);
@@ -99,7 +99,7 @@ export class Circuit {
     const dense: Point[] = [];
     for (let i = 0; i < n; i++) {
       const at = (k: number) => points[(i + k + n) % n]!;
-      for (let j = 0; j < DENSE; j++) dense.push(spline(at(-1), at(0), at(1), at(2), j / DENSE));
+      for (let j = 0; j < DENSE; j++) dense.push(catmullRom(at(-1), at(0), at(1), at(2), j / DENSE));
     }
     const along = [0];
     for (let i = 1; i <= dense.length; i++) {
