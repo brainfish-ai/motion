@@ -769,6 +769,7 @@
 .scope-studio .asset-row select {
   min-width: 0;
   height: 22px;
+  padding: 0 5px;
   border-radius: 5px;
   background: var(--bg-control);
   color: var(--ink-1);
@@ -809,3 +810,44 @@
 
 .scope-studio button.side-tab:hover:not(.active) { color: var(--ink-1); }
 .scope-studio .side-tab.active { background: var(--bg-active); color: var(--ink-1); }
+
+.scope-studio .cmp-block { display: flex; flex-direction: column; gap: 7px; padding: 7px 8px 8px; border-radius: 6px; background: var(--bg-elevated); }
+.scope-studio .cmp-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); font-weight: 600; color: var(--ink-1); }
+.scope-studio .cmp-head > .ico { color: var(--accent-text); }
+.scope-studio .cmp-head .cmp-remove { margin-left: auto; }
+.scope-studio .cmp-remove { display: inline-flex; padding: 3px; border-radius: 4px; color: var(--ink-3); }
+.scope-studio .cmp-remove:hover:not(:disabled) { background: var(--bg-control); color: var(--ink-1); }
+.scope-studio .cmp-remove:disabled { opacity: 0.4; cursor: not-allowed; }
+.scope-studio .cmp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.scope-studio .cmp-param { display: grid; grid-template-columns: 1fr 76px auto; align-items: center; gap: 6px; }
+.scope-studio .cmp-param .sl-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.scope-studio .cmp-add-param { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.scope-studio .cmp-add-param input { min-width: 0; height: 24px; padding: 0 7px; border-radius: 5px; background: var(--bg-control); font-size: var(--text-xs); }
+.scope-studio .cmp-block .asset-row { grid-template-columns: 76px 1fr; }
+.scope-studio .cmp-block .seg-row { grid-template-columns: 44px 1fr; }
+.scope-studio .cmp-block .seg-pills { grid-auto-columns: auto; }
+.scope-studio .cmp-block .asset-row .bare-input,
+.scope-studio .cmp-block .asset-row select { height: 23px; background: var(--bg-control); font-size: var(--text-xs); }
+.scope-studio .insp-more { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.scope-studio .insp-more:hover { color: var(--ink-1); }
+.scope-studio .tree { min-height: 0; overflow-y: auto; }
+.scope-studio .tree-row { flex-shrink: 0; }
+.scope-studio .ind-3 { padding-left: 50px; }
+.scope-studio .ind-4 { padding-left: 62px; }
+.scope-studio .tree-heading { display: flex; align-items: center; justify-content: space-between; height: 26px; padding: 0 10px 0 12px; font-size: var(--text-micro); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
+.scope-studio .tree-heading button { display: inline-flex; align-items: center; gap: 3px; padding: 2px 5px; margin-right: -5px; border-radius: 4px; font-size: var(--text-xs); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.scope-studio .tree-heading button:hover { background: var(--bg-control); color: var(--ink-1); }
+.scope-studio .tree-heading ~ .tree-heading { margin-top: 6px; }
+.scope-studio .tree-row.level-row:not(.selected) { background: var(--bg-elevated); }
+.scope-studio .tree-row .level-chip { min-width: 14px; height: 14px; padding: 0 3px; border-radius: 4px; display: inline-grid; place-items: center; background: var(--bg-control); font-family: var(--font-mono); font-size: var(--text-micro); color: var(--accent-text); }
+.scope-studio .tree-row .level-count { padding-right: 4px; font-family: var(--font-mono); font-size: var(--text-micro); color: var(--ink-3); }
+.scope-studio .tree-row .cmp-badge { display: inline-flex; padding: 0 1px; color: var(--ink-3); }
+.scope-studio .tree-row .cmp-badge.controller { color: var(--warning); }
+.scope-studio .tree-row .cmp-badge.collider { color: var(--success); }
+.scope-studio .tree-row .cmp-badge .ico { width: 11px; height: 11px; }
+.scope-studio .vp-selected { color: var(--accent-text); }
+.scope-studio .vp-selected button { color: var(--ink-2); }
+.scope-studio .vp-selected button:hover { color: var(--ink-1); }
+.scope-studio .timeline-folded { display: flex; flex-shrink: 0; align-items: center; gap: 7px; height: 30px; padding: 0 12px; background: var(--bg-panel); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.scope-studio .timeline-folded:hover { color: var(--ink-1); }
+.scope-studio .timeline-folded .meta { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-3); }

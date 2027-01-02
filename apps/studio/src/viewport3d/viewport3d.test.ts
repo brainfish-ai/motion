@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { Studio } from "../engine/engine";
 import { loadSeed } from "../engine/seeds";
 import type { Command, SceneDocument } from "../engine/types";
-import { cameraPose, fittedFov, project, verticalFov, type View } from "./camera";
+import { cameraPose, fittedFov, verticalFov, type View } from "./camera";
 import { compileScene, emptyLibrary, usesLiveViewport } from "./compile";
 import { kelvinHex } from "./color";
 import { exportFrames, videoMimeType } from "./export";
 import { cleanProfile, revolve } from "./geometry";
-import { dragCommands, pick } from "./interact";
+import { dragCommands } from "./interact";
 import { diffScene } from "./renderer";
 import { addShape } from "./shapes";
 import { ease, evaluate, sampleKeys } from "./timeline";
@@ -158,14 +158,6 @@ describe("scene compilation", () => {
 });
 
 describe("viewport interaction", () => {
-  it("picks the object under the pointer and ignores the floor", () => {
-    const doc = withBottle().document;
-    const camera = view(doc);
-    const centre = project(camera, [0, 0.45, 0])!;
-    expect(pick(doc, camera, centre[0], centre[1])).toBe("bottle_1");
-    expect(pick(doc, camera, 20, 700)).toBeNull();
-  });
-
   it("moves with a drag, and keys the drag when the position is animated", () => {
     const studio = withBottle();
     let doc = studio.document;

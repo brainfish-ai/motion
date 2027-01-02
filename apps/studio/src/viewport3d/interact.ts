@@ -1,82 +1,8 @@
-// Picking, outlines and gizmo drags for the live viewport.
+// Free drags for the live viewport: move, turn or size an object with one handle.
 
 import { xformDir } from "@motion-sdk/scene/model";
 import type { Command, SceneDocument, SceneObject, Vec3 } from "../engine/types";
-import { cross, dot, hitBox, isShown, project, ray, sub, worldMatrix, worldPoint, type View } from "./camera";
-import { geometryOf } from "./compile";
-import { extent } from "./geometry";
-
-/** World-space bounds of an object's drawn geometry, SVG, or text. */
-export function worldBounds(doc: SceneDocument, object: SceneObject): { min: Vec3; max: Vec3; corners: Vec3[] } | null {
-  const shape = geometryOf(object);
-  let lo: Vec3;
-  let hi: Vec3;
-  if (shape) {
-    [lo, hi] = extent(shape);
-  } else if (object.svg) {
-    const w = object.svg.width ?? 2;
-    const h = w;
-    lo = [-w / 2, -h / 2, -0.02];
-    hi = [w / 2, h / 2, 0.02];
-  } else if (object.text) {
-    const size = object.text.size ?? 0.5;
-    const w = object.text.max_width ?? Math.max(1, object.text.content.length) * size * 0.55;
-    const d = (object.text.depth ?? 0.04) / 2;
-    lo = [-w / 2, -size * 0.75, -d];
-    hi = [w / 2, size * 0.75, d];
-  } else {
-    return null;
-  }
-  const corners: Vec3[] = [];
-  for (let i = 0; i < 8; i++) {
-    const local: Vec3 = [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]];
-    corners.push(worldPoint(doc, object, local));
-  }
-  const min = [0, 1, 2].map((a) => Math.min(...corners.map((c) => c[a]))) as Vec3;
-  const max = [0, 1, 2].map((a) => Math.max(...corners.map((c) => c[a]))) as Vec3;
-  return { min, max, corners };
-}
-
-/** The front-most shown, unlocked-or-locked mesh under a viewport pixel. Floors are backdrop. */
-export function pick(doc: SceneDocument, view: View, x: number, y: number): string | null {
-  const { origin, direction } = ray(view, x, y);
-  let best: { id: string; at: number; size: number } | null = null;
-  for (const object of doc.objects) {
-    if (object.kind === "floor" || !isShown(doc, object)) continue;
-    const bounds = worldBounds(doc, object);
-    if (!bounds) continue;
-    const at = hitBox(origin, direction, bounds.min, bounds.max);
-    if (at === null) continue;
-    const size = sub(bounds.max, bounds.min).reduce((s, v) => s * Math.max(v, 1e-3), 1);
-    // A part resting inside a bigger box wins when the two hits are close.
-    if (!best || at < best.at - 0.05 || (at < best.at + 0.05 && size < best.size)) best = { id: object.id, at, size };
-  }
-  return best?.id ?? null;
-}
-
-export interface Outline {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  centre: [number, number];
-}
-
-export function outline(doc: SceneDocument, view: View, object: SceneObject): Outline | null {
-  const bounds = worldBounds(doc, object);
-  if (!bounds) {
-    const at = object.light ? project(view, worldPoint(doc, object)) : null;
-    return at ? { left: at[0] - 12, top: at[1] - 12, width: 24, height: 24, centre: at } : null;
-  }
-  const points = bounds.corners.map((c) => project(view, c));
-  if (points.some((p) => p === null)) return null;
-  const xs = points.map((p) => p![0]);
-  const ys = points.map((p) => p![1]);
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const centre = project(view, bounds.min.map((v, i) => (v + bounds.max[i]) / 2) as Vec3);
-  if (!centre) return null;
-  return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top, centre };
-}
+import { cross, dot, sub, worldMatrix, worldPoint, type View } from "./camera";
 
 /** A world-space offset expressed in the object's parent's coordinates. */
 function toParent(doc: SceneDocument, object: SceneObject, delta: Vec3): Vec3 {

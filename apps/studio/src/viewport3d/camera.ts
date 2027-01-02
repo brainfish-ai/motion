@@ -35,6 +35,9 @@ export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[0] * b[1] - a[1] * b[0],
 ];
 
+/** XYZ Euler degrees as the engine composes them: Rx · Ry · Rz. */
+export const rotationXYZ = ([x, y, z]: Vec3): M4 => mat4Mul(eulerDeg([x, 0, 0]), mat4Mul(eulerDeg([0, y, 0]), eulerDeg([0, 0, z])));
+
 /** The object's transform including every parent's, in document coordinates. */
 export function worldMatrix(doc: SceneDocument, object: SceneObject): M4 {
   const chain: SceneObject[] = [];
@@ -46,7 +49,7 @@ export function worldMatrix(doc: SceneDocument, object: SceneObject): M4 {
   }
   return chain.reduce<M4>(
     (m, o) =>
-      mat4Mul(m, mat4Mul(translation(o.transform.position), mat4Mul(eulerDeg(o.transform.rotation), scaling(o.transform.scale)))),
+      mat4Mul(m, mat4Mul(translation(o.transform.position), mat4Mul(rotationXYZ(o.transform.rotation), scaling(o.transform.scale)))),
     translation([0, 0, 0]),
   );
 }

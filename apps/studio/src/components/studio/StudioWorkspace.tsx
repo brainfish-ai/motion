@@ -1,8 +1,11 @@
+import { useState } from "react";
 import { SHADING_LABELS } from "../../engine/format";
-import type { Shading } from "../../engine/types";
+import type { SceneDocument, SceneObject, Shading } from "../../engine/types";
+import { isGame } from "../../play/scripts";
 import { selectedObject, useSnapshot, useStudio } from "../../store/studio";
 import { BotBar } from "../BotBar";
 import { ChatRail } from "../bot/ChatRail";
+import { Icon } from "../Icon";
 import { activeCamera } from "../../viewport3d/camera";
 import { usesLiveViewport } from "../../viewport3d/compile";
 import { Scene } from "../viewport/Scene";
@@ -12,6 +15,17 @@ import { Outliner } from "./Outliner";
 
 const SHADING: Shading[] = ["solid", "lit", "path_trace"];
 
+/** The selection and the groups holding it, outermost first. */
+function trail(doc: SceneDocument, object: SceneObject): SceneObject[] {
+  const chain: SceneObject[] = [];
+  for (let at: SceneObject | undefined = object; at && at.kind !== "root" && !chain.includes(at); ) {
+    chain.unshift(at);
+    const parent: string | null = at.parent;
+    at = doc.objects.find((o) => o.id === parent);
+  }
+  return chain.length ? chain : [object];
+}
+
 function Viewport() {
   const snapshot = useSnapshot();
   const { render } = snapshot.document;
@@ -19,6 +33,7 @@ function Viewport() {
   const live = usesLiveViewport(snapshot.document);
   const camera = activeCamera(snapshot.document);
   const selected = selectedObject(snapshot);
+  const select = useStudio((s) => s.select);
   return (
     <div className="pro-viewport">
       <Scene framing="studio" />
@@ -65,9 +80,39 @@ function Viewport() {
             <span style={{ color: "var(--ink-3)" }}>·</span>
           </>
         )}
-        <span style={{ color: "var(--accent-text)" }}>Selected: {selected?.name ?? "nothing"}</span>
+        <span className="vp-selected">
+          Selected:{" "}
+          {selected
+            ? trail(snapshot.document, selected).map((object, i, all) =>
+                i === all.length - 1 ? (
+                  <span key={object.id}>{object.name}</span>
+                ) : (
+                  <span key={object.id}>
+                    <button title={`Select ${object.name}`} onClick={() => void select(object.id)}>
+                      {object.name}
+                    </button>
+                    {" / "}
+                  </span>
+                ),
+              )
+            : "nothing"}
+        </span>
       </div>
     </div>
+  );
+}
+
+/** A game with nothing animated keeps the dopesheet folded, leaving room for the scene. */
+function Timeline() {
+  const doc = useSnapshot().document;
+  const [open, setOpen] = useState(false);
+  if (open || doc.timeline.tracks.length || !isGame(doc)) return <Dopesheet />;
+  return (
+    <button className="timeline-folded" aria-expanded={false} onClick={() => setOpen(true)}>
+      <Icon name="chevronRight" />
+      <span>Dopesheet</span>
+      <span className="meta">No keys</span>
+    </button>
   );
 }
 
@@ -102,7 +147,7 @@ export function StudioWorkspace() {
         <Outliner />
         <section className="center-col">
           <Viewport />
-          <Dopesheet />
+          <Timeline />
         </section>
         <SidePanel />
       </main>
