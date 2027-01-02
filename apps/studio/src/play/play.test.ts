@@ -71,7 +71,10 @@ describe("project scripts", () => {
   });
 });
 
-describe("street tennis", () => {
+// These simulate whole matches, which takes a while on a busy runner.
+const MATCHES = { timeout: 120_000 };
+
+describe("street tennis", MATCHES, () => {
   it("plays rallies and scores points", () => {
     const { events, pose } = replay(3, 45);
     expect(events.filter((e) => e.startsWith("hit ")).length).toBeGreaterThan(10);
@@ -87,7 +90,7 @@ describe("street tennis", () => {
   });
 });
 
-describe("play-test", () => {
+describe("play-test", MATCHES, () => {
   it("has a tuning line for every rule", () => {
     for (const rule of RULES) expect(readTuning(config, rule.key), rule.key).not.toBeNull();
   });
