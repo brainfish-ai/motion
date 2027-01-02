@@ -14,6 +14,7 @@ import { usePlay, type LogEntry } from "./store";
 
 /** A script that has not answered for this long is stuck. */
 const STUCK_MS = 4000;
+const STUCK_FRAMES = 3;
 const PANEL_MS = 120;
 const LOG_SIZE = 60;
 
@@ -42,6 +43,7 @@ export function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement, doc: 
   let indices: number[] = [];
   let records = new Float32Array(0);
   let sentAt: number | null = null;
+  let waited = 0;
   let owed = 0;
   let frames = 0;
   let since = performance.now();
@@ -100,7 +102,8 @@ export function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement, doc: 
     if (sentAt !== null) {
       // The worker is behind: keep the time it missed, and notice if it never answers.
       owed = Math.min(0.1, owed + dt);
-      if (now - sentAt > STUCK_MS) {
+      // A slow picture alone can put seconds between frames while the answer sits in the queue.
+      if (++waited >= STUCK_FRAMES && now - sentAt > STUCK_MS) {
         worker?.terminate();
         worker = null;
         fail("The game script stopped responding. Check for a loop that never ends, then restart.");
@@ -108,6 +111,7 @@ export function startGame(canvas: HTMLCanvasElement, overlay: HTMLElement, doc: 
       return;
     }
     sentAt = now;
+    waited = 0;
     send({ type: "frame", dt: Math.min(0.1, dt + owed), input: input.snapshot() });
     owed = 0;
   };
