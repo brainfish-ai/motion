@@ -65,6 +65,11 @@ describe("project scripts", () => {
     expect(script("const n: number = 2; export default n;")()).toBe(2);
   });
 
+  it("never runs a script's name as code", () => {
+    const name = "main.ts\nthrow new Error('the name ran')";
+    expect(loadScripts([{ name, source: "export default 1;" }], name, libraries)).toBe(1);
+  });
+
   it("moves only nodes the scene has", () => {
     const ids = new Set(doc.objects.map((o) => o.id));
     expect(definition().nodes.filter((id) => !ids.has(id))).toEqual([]);

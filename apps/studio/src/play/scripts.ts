@@ -39,7 +39,8 @@ export function loadScripts(scripts: ScriptFile[], main: string, libraries: Reco
       }
       throw new Error(`${name} imports ${from}, which a game cannot use`);
     };
-    new Function("require", "module", "exports", `${code}\n//# sourceURL=studio-project/${name}`)(require, module, module.exports);
+    // The script's name is user text, so it stays out of the code that is evaluated.
+    new Function("require", "module", "exports", `${code}\n//# sourceURL=studio-project/script-${loaded.size}.js`)(require, module, module.exports);
     return module.exports;
   };
 
