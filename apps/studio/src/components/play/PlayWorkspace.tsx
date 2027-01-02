@@ -186,7 +186,6 @@ function PlayBar({ runtime }: { runtime: React.RefObject<GameRuntime | null> }) 
   const status = usePlay((s) => s.status);
   const fps = usePlay((s) => s.fps);
   const backend = usePlay((s) => s.backend);
-  const openPublish = () => useStudio.setState({ modal: "publish", popover: null });
   const running = status === "running";
 
   return (
@@ -234,9 +233,6 @@ function PlayBar({ runtime }: { runtime: React.RefObject<GameRuntime | null> }) 
           WebGL 2 · over 500 KB
         </span>
       )}
-      <button className="btn" onClick={openPublish}>
-        Publish
-      </button>
     </div>
   );
 }
