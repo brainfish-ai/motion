@@ -229,7 +229,8 @@ class StreetTennis implements GameInstance {
     let sub = reason || ace ? `Point ${name}  ${points}` : points;
     if (result.game) sub = `Game ${name}  ${this.#score.games.near} - ${this.#score.games.far}`;
     this.#call = { text: title, sub, tone, until: this.#time + 1.9 };
-    this.#events.push({ time: this.#time, type: "point", detail: `${title}: ${name}`, strength: 0.7 });
+    // "what happened: who won it"; the play-test reads both halves.
+    this.#events.push({ time: this.#time, type: "point", detail: `${ace ? "Ace" : reason || "Point"}: ${name}`, strength: 0.7 });
     this.#go("point");
     if (result.match) {
       this.#call = { text: `${name} wins`, sub: `${this.#score.games.near} - ${this.#score.games.far} games`, tone, until: Infinity };
@@ -777,6 +778,7 @@ class StreetTennis implements GameInstance {
       timing,
       note: this.#note,
       phase: this.#phase,
+      rally: this.#rally,
       yourServe: this.#score.server === "near",
       touch: this.#touch,
     });

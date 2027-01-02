@@ -26,6 +26,8 @@ export interface HudState {
   /** Serve speed or rally length, bottom left. */
   note: string | null;
   phase: "intro" | "ready" | "toss" | "rally" | "point" | "over";
+  /** Shots so far in this point. */
+  rally: number;
   yourServe: boolean;
   touch: boolean;
 }
@@ -69,7 +71,8 @@ export function buildHud(s: HudState): HudModel {
   if (s.note) items.push({ kind: "text", id: "note", anchor: "bottom-right", text: s.note });
   if (s.phase === "over") {
     items.push({ kind: "button", id: "again", anchor: "center", label: "Play again", action: "flat" });
-  } else if (!s.touch) {
+  } else if (!s.touch && !(s.phase === "rally" && s.rally >= 2)) {
+    // Once the return is in play the keys would only hide your player's feet.
     const serving = s.yourServe && (s.phase === "ready" || s.phase === "toss");
     items.push({
       kind: "keys",
