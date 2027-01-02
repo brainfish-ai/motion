@@ -20,5 +20,6 @@
   "@motion-sdk/core/controlnet (wasm, webgpu controlnet, brotli, opt-in)": 505000,
   "@motion-sdk/core/controlnet (wasm, webgl2 controlnet, brotli, opt-in)": 975000,
   "@motion-sdk/core/path-trace (wasm, cpu path tracer, brotli, opt-in)": 345000,
-  "@motion-sdk/core/physics (wasm, live physics, brotli, opt-in)": 32000
+  "@motion-sdk/core/physics (wasm, live physics, brotli, opt-in)": 32000,
+  "studio game (street tennis web page, webgpu, brotli)": 345000
 }

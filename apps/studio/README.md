@@ -1,8 +1,9 @@
 # Motion Studio
 
 A local-first desktop 3D studio built on the Motion SDK. You describe a change, it becomes a
-typed, undoable edit to the scene and its TypeScript, and you can inspect it in Bot, Studio,
-Nodes or Code view.
+typed, undoable edit to the scene and its TypeScript. Four modes work on the same project: Play
+runs a game live in the viewport, Edit changes the scene by hand, Code shows its scripts and Film
+frames and exports it.
 
 ## Run it
 
@@ -77,11 +78,34 @@ at the monorepo root.
 | Four-view sheet | A reference image that is not re-rendered after edits. The checklist beside it is computed from the scene data |
 | Frame and video export | PNG frames and WebM video; H.264 MP4 in the desktop app when `ffmpeg` is installed |
 | Film (path-traced) export | Real in the desktop app, on the GPU or the CPU; needs no model or key |
+| Play mode and play-test | Real, in the browser preview; **not yet tried in the desktop app** |
+| Publish to a share link | Not implemented |
 | GLB and USD export | Not implemented. TypeScript bundle export works |
 
 When no model can be used, prompts are handled by a small set of built-in rules, and the reply
 says why. They understand edits such as "brass roughness 0.4", "knurl pitch 1.2 mm",
 "move the softbox left" and "AO 0.6".
+
+## Games
+
+A project whose main script calls `defineGame` from `@motion-sdk/game` is a game. It opens in
+Play, where it runs live in the viewport: the engine draws the project's scene and the game's
+scripts and physics run in a web worker with network access removed. Take the controls, let the
+built-in agent play, or share them. Play-test runs the game headlessly, proposes one change to
+`config.ts` it measured as better, and applies it only when you press Keep changes.
+
+Street Tennis is the seeded example: `crates/studio-db/seeds/street-tennis/`. Edit the scripts
+in Code and Play restarts with them; `node scripts/street-tennis/generate.mjs` rebuilds the
+seed's scene after its scripts change.
+
+```sh
+scripts/build-wasm.sh webgpu webgl live   # from the repository root
+node scripts/build-game.mjs                # a static web page of the game in dist-game/
+```
+
+The build reports what a WebGPU browser downloads (`dist-game/size.json`); without WebGPU the
+page also fetches the WebGL 2 renderer, which takes it well past 500 KB. Publishing to a share
+link is not built yet.
 
 ## Building a 3D scene
 

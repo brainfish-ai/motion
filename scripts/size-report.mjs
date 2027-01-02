@@ -53,6 +53,11 @@ for (const [key, bundle] of [
   if (existsSync(wasm(bundle))) measured[key] = sizes(readFileSync(wasm(bundle)));
 }
 
+// A whole game page built by Studio (apps/studio/scripts/build-game.mjs):
+// everything a WebGPU browser downloads, each file compressed on its own.
+const game = join(root, "apps/studio/dist-game/size.json");
+if (existsSync(game)) measured["studio game (street tennis web page, webgpu, brotli)"] = JSON.parse(readFileSync(game, "utf8")).webgpu;
+
 // The JS a WebGPU page loads: the minified loader plus the WebGPU glue chunk.
 if (existsSync(wasm("webgpu"))) {
   const out = mkdtempSync(join(tmpdir(), "motion-size-"));

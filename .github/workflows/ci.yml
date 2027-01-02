@@ -684,6 +684,8 @@ jobs:
           pattern: wasm-*
           merge-multiple: true
           path: packages/core
+      - name: Build the Studio game page (apps/studio, street tennis)
+        run: node apps/studio/scripts/build-game.mjs
       - name: Bundle sizes vs size-budget.json
         run: npm run size -- --json size-report.json
       - name: Check the e2e shards cover every Playwright test
