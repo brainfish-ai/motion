@@ -13,7 +13,7 @@ const SHOTS = [
   ["02-edit-mode", `${LAMP}&mode=edit`],
   ["03-code", `${LAMP}&mode=code`],
   ["04-model-config", `${LAMP}&mode=film&modal=models`],
-  ["05-project-launcher", ""],
+  ["05-new-game", ""],
   ["07-play-street-tennis", "?project=street-tennis", async (page) => page.locator(".mg-banner").waitFor({ timeout: 120000 })],
   [
     "06-live-edit",
@@ -26,6 +26,7 @@ const SHOTS = [
       await page.waitForTimeout(900);
     },
   ],
+  ["new-game-390x844", "", null, { width: 390, height: 844 }],
   ["film-1024x700", `${LAMP}&mode=film`, null, { width: 1024, height: 700 }],
   ["edit-1024x700", `${LAMP}&mode=edit`, null, { width: 1024, height: 700 }],
   ["models-1024x700", `${LAMP}&mode=film&modal=models`, null, { width: 1024, height: 700 }],

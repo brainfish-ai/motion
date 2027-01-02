@@ -86,11 +86,27 @@ const say = async (field, prompt) => {
   await wait();
 };
 
+/** Non-game templates and samples sit behind one toggle on the New game screen. */
+const shelf = async () => {
+  const toggle = button("Scenes and samples");
+  if ((await attr(toggle, "aria-expanded")) !== "true") await click(toggle);
+};
+const newScene = async (template) => {
+  await shelf();
+  await click(button(template, { exact: true }));
+};
+/** True when nothing on the screen is wider than the window. */
+const fits = () =>
+  page.evaluate(() => {
+    const main = document.querySelector(".launcher-main");
+    return document.documentElement.scrollWidth <= innerWidth && main.scrollWidth <= main.clientWidth;
+  });
+
 async function launcher() {
   await open(page);
-  check("launcher lists seven recent projects", (await page.locator(".proj-card").count()) === 7);
-  const clipped = await page.locator(".proj-meta").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length);
-  check("1440×900 shows every launcher line count", clipped === 0, String(clipped));
+  check("the New game screen offers four starters", (await page.locator(".starter").count()) === 4);
+  check("a first run has no recent games", await page.locator(".recent-empty").isVisible());
+  check("scenes and samples start tucked away", (await button("Open Desk Lamp").count()) === 0);
   for (const [name, slug] of [
     ["Titanium Chronograph", "chrono-studio-v2"],
     ["Acoustic Speaker", "rams-speaker-01"],
@@ -101,6 +117,7 @@ async function launcher() {
     // Large scenes hold the main thread well past the default timeout on their first draws under software GL.
     const heavy = slug === "storybook-kingdom" || slug === "wayfarer-evolution";
     page.setDefaultTimeout(heavy ? 60000 : 5000);
+    await shelf();
     await click(button(`Open ${name}`));
     check(`opens ${name}`, (await text(".project-crumb .proj")) === slug);
     if (heavy) {
@@ -111,8 +128,35 @@ async function launcher() {
     await click(button("All projects"));
   }
   page.setDefaultTimeout(5000);
+  check("sample scenes are not listed as recent games", await page.locator(".recent-empty").isVisible());
+  await shelf();
   await click(button("Open Desk Lamp"));
   check("opens Desk Lamp", (await text(".project-crumb .proj")) === "architectural-desk-lamp");
+}
+
+/** A description picks a starter, names the game, opens it in Play and starts the conversation. */
+async function newGame() {
+  page.setDefaultTimeout(120000);
+  await open(page);
+  const prompt = page.getByLabel("Describe a game");
+  const words = "A catapult duel in the snow";
+  await prompt.fill(words);
+  check("the description picks its starter", (await text(".ng-note")).includes("Tower Siege starter"));
+  check("and marks it in the gallery", (await text(".starter.current .starter-name")).startsWith("Tower Siege"));
+  await prompt.press("Enter");
+  await page.locator(".project-crumb").waitFor();
+  check("the new game is named from the description", (await text(".project-crumb .proj")) === "catapult-duel-snow");
+  check("and opens in Play", (await attr(mode("Play"), "aria-pressed")) === "true");
+  const said = page.locator(".msg-user", { hasText: words });
+  check("the description starts the agent chat", await said.waitFor().then(() => true, () => false));
+  await click(button("All projects"));
+  check("the game is listed as recent", await button("Reopen Catapult Duel Snow").isVisible());
+  await page.reload();
+  await click(button("Reopen Catapult Duel Snow"));
+  await page.locator(".project-crumb").waitFor();
+  check("it reopens after a reload", (await text(".project-crumb .proj")) === "catapult-duel-snow" && (await said.count()) === 1);
+  await click(button("All projects"));
+  page.setDefaultTimeout(5000);
 }
 
 /** The seeded game: it runs in the viewport, takes a serve and plays itself. */
@@ -527,15 +571,15 @@ async function limits() {
   await writeFile(join(folder, "project.motion.json"), JSON.stringify({ name: "From disk", scripts: file.script_files }));
   await writeFile(join(folder, "scene/scene.json"), JSON.stringify({ ...file.document, id: "speaker-from-disk" }));
   for (const name of file.script_files) await writeFile(join(folder, "scene", name), await readFile(seed + name));
-  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), click(button("Open Folder…"))]);
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), click(button("Open folder"))]);
   await chooser.setFiles(folder);
   await page.locator(".project-crumb").waitFor();
-  check("Open Folder… loads a project", (await text(".project-crumb .proj")) === "speaker-from-disk");
+  check("Open folder loads a project", (await text(".project-crumb .proj")) === "speaker-from-disk");
   await rm(folder, { recursive: true, force: true });
 
   await click(button("All projects"));
-  await page.getByLabel("Describe your project").fill(`Walnut ${"a".repeat(450)}`);
-  await click(button("Create Project"));
+  await page.getByLabel("Describe a game").fill(`Walnut ${"a".repeat(450)}`);
+  await newScene("Product Cyclorama");
   const slug = await text(".project-crumb .proj");
   check("a very long name makes a short slug", slug.length <= 48, String(slug.length));
   await say(page.getByLabel("Message Motion Bot"), "b".repeat(450));
@@ -581,8 +625,10 @@ async function narrow() {
   });
   check("1024×700 keeps the knob label off the move arrow", !covered);
   await open(page);
-  const clippedMeta = await page.locator(".proj-meta").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).length);
-  check("1024×700 shows every launcher line count", clippedMeta === 0, String(clippedMeta));
+  check("1024×700 fits the New game screen", (await fits()) && (await reachable(button("Create", { exact: true }))));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  check("390×844 fits the New game screen", (await fits()) && (await reachable(button("Create", { exact: true }))));
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, "?project=architectural-desk-lamp&mode=film");
   check("1280×800 shows the whole project name", await page.locator(".project-crumb .proj").evaluate((e) => e.scrollWidth <= e.clientWidth));
@@ -594,11 +640,10 @@ async function narrow() {
 }
 
 async function createAndExport() {
-  await click(page.getByRole("radio", { name: "Turntable Rig" }));
-  const prompt = page.getByLabel("Describe your project");
+  const prompt = page.getByLabel("Describe a game");
   await prompt.fill("Titanium watch hero");
   await wait();
-  await click(button("Create Project"));
+  await newScene("Turntable Rig");
   check("creates a project from the prompt", (await text(".project-crumb .proj")) === "titanium-watch-hero");
   check("new project starts on main", (await text(".project-crumb .branch")) === "main");
 
@@ -1158,7 +1203,7 @@ async function filmExport() {
 }
 
 try {
-  for (const step of [launcher, bot, studio, code, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, labelOrientation, routingUpgrade, play]) {
+  for (const step of [launcher, bot, studio, code, models, createAndExport, keyboard, viewport, limits, narrow, modifiers, guards, threeD, labelOrientation, routingUpgrade, newGame, play]) {
     try {
       await step();
     } catch (error) {

@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { chain, connectionKey, defaultRouting, type Role, type Routing } from "../agent/routing";
 import { applyEvents, frameBatcher, liveTurn, type LiveTurn, type TimedEvent } from "../agent/stream";
-import type { Template } from "../engine/templates";
+import { GAME_TEMPLATES, type Template } from "../engine/templates";
 import type { Command, SceneObject, Snapshot } from "../engine/types";
 import { transport } from "../transport";
 import { isGame } from "../play/scripts";
 import { usesLiveViewport } from "../viewport3d/compile";
+import { loadRecents, remember, type RecentGame } from "./recents";
 
 export type Mode = "play" | "edit" | "code" | "film";
 export type EditTab = "properties" | "agent";
@@ -49,11 +50,13 @@ interface State {
   editTab: EditTab;
   promptFocus: number;
   expandedTurn: string | null;
+  recents: RecentGame[];
 
   init(): Promise<void>;
   openSample(id: string, mode?: Mode): Promise<void>;
   openFolder(): Promise<void>;
   createProject(template: Template, prompt: string, name: string, folder: string | null): Promise<void>;
+  openRecent(game: RecentGame): Promise<void>;
   goHome(): void;
   /** Resolves to why the command was rejected, or `null` when it applied. */
   dispatch(command: Command, coalesce?: string): Promise<string | null>;
@@ -100,7 +103,8 @@ function opened(snapshot: Snapshot) {
     modal: null,
     popover: null,
     expandedTurn: null,
-    inspectorTab: "material" as const,
+    // A game is edited through its components, a picture through its materials.
+    inspectorTab: isGame(snapshot.document) ? ("object" as const) : ("material" as const),
     tool: "move" as const,
   };
 }
@@ -134,7 +138,7 @@ export const useStudio = create<State>((set, get) => {
     }
   };
 
-  const open = async (action: () => Promise<Snapshot | null>, mode?: Mode) => {
+  const open = async (action: () => Promise<Snapshot | null>, kind: RecentGame["kind"], mode?: Mode, starter?: Template) => {
     try {
       const snapshot = await action();
       // A turn still running belongs to the project being left, so its result is dropped.
@@ -142,6 +146,11 @@ export const useStudio = create<State>((set, get) => {
         await get().stop();
         activeRun = 0;
         set({ ...opened(snapshot), mode: mode ?? defaultMode(snapshot.document), busy: false, live: null });
+        const { id, name } = snapshot.document;
+        if (isGame(snapshot.document)) {
+          const from = GAME_TEMPLATES.find((t) => t === (starter ?? id)) ?? null;
+          set({ recents: remember(get().recents, { id, name, kind, starter: from, openedAt: Date.now() }) });
+        }
       }
     } catch (error) {
       get().notify(message(error), "error");
@@ -173,6 +182,7 @@ export const useStudio = create<State>((set, get) => {
     editTab: "properties",
     promptFocus: 0,
     expandedTurn: null,
+    recents: loadRecents(),
 
     async init() {
       try {
@@ -181,10 +191,32 @@ export const useStudio = create<State>((set, get) => {
         get().notify(message(error), "error");
       }
     },
-    openSample: (id, mode) => open(() => transport.openSample(id), mode),
-    openFolder: () => open(() => transport.openFolder()),
+    openSample: (id, mode) => open(() => transport.openSample(id), "sample", mode),
+    openFolder: () => open(() => transport.openFolder(), "folder"),
     createProject: (template, prompt, name, folder) =>
-      open(() => transport.createProject(template, prompt, name, folder)),
+      open(() => transport.createProject(template, prompt, name, folder), "created", undefined, template),
+    async openRecent(game) {
+      const starter = game.starter ?? undefined;
+      if (game.kind === "sample") return get().openSample(game.id);
+      // The desktop core has no way to open a folder by path yet, so its games are picked again.
+      if (game.kind === "folder" || !transport.reopen) {
+        get().notify(`Choose the folder that holds ${game.name}`);
+        return get().openFolder();
+      }
+      let fresh = false;
+      await open(
+        async () => {
+          const saved = await transport.reopen!(game.id);
+          if (saved || !starter) return saved;
+          fresh = true;
+          return transport.createProject(starter, "", game.name, null);
+        },
+        "created",
+        undefined,
+        starter,
+      );
+      if (fresh) get().notify("No saved copy in this browser, so it starts from the starter again");
+    },
     goHome: () => set({ screen: "launcher", playing: false, modal: null, popover: null }),
     dispatch: (command, coalesce) => guard(() => transport.dispatch(command, coalesce)),
     select: (object) => guard(() => transport.dispatch({ type: "SelectNode", object })),

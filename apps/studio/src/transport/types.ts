@@ -64,6 +64,8 @@ export interface Transport {
   kind: "preview" | "tauri";
   openSample(id: string): Promise<Snapshot>;
   openFolder(): Promise<Snapshot | null>;
+  /** Reopens a game made in the browser preview, or `null` when no copy was kept. */
+  reopen?(id: string): Promise<Snapshot | null>;
   pickFolder(): Promise<string | null>;
   createProject(template: Template, prompt: string, name: string, folder: string | null): Promise<Snapshot>;
   dispatch(command: Command, coalesce?: string): Promise<Snapshot>;
