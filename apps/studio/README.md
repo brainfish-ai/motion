@@ -95,7 +95,7 @@ built-in agent play, or share them. Play-test runs the game headlessly, proposes
 `config.ts` it measured as better, and applies it only when you press Keep changes.
 
 Street Tennis is the seeded example: `crates/studio-db/seeds/street-tennis/`. Edit the scripts
-in Code and Play restarts with them; `node scripts/street-tennis/generate.mjs` rebuilds the
+in Code and Play restarts with them; `node scripts/generate-seed.mjs street-tennis` rebuilds the
 seed's scene after its scripts change.
 
 ```sh

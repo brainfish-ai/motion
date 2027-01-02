@@ -2,30 +2,26 @@
 // posed by the game's own rig, and the ball. Court sizes come from the game's
 // scripts so the painted lines and the line calls can't drift apart.
 //
-//   node scripts/street-tennis/generate.mjs
+//   node scripts/generate-seed.mjs street-tennis
 
 import { Pose, rng, yawVec, type Vec3 } from "@motion-sdk/game";
 
 import { AthleteRig, athleteId, athleteNodes, athleteParts } from "../../crates/studio-db/seeds/street-tennis/characters.ts";
 import { PLAYERS } from "../../crates/studio-db/seeds/street-tennis/config.ts";
 import { COURT, netHeightAt, receivingSpot, servingSpot, type Side } from "../../crates/studio-db/seeds/street-tennis/court.ts";
-import { lineCount } from "../../src/engine/script.ts";
-import type { Geometry, Material, SceneDocument, SceneObject } from "../../src/engine/types.ts";
-import { triangles } from "../../src/viewport3d/geometry.ts";
+import type { Geometry, SceneObject } from "../../src/engine/types.ts";
+import { at, box, glow, seedBuilder } from "../seed-builder.ts";
 
 export const SEED_ID = "street-tennis";
 export const SCRIPT_FILES = ["game.ts", "config.ts", "physics.ts", "characters.ts", "ai.ts", "court.ts", "rules.ts", "ui.ts"] as const;
 
-const round = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
-const vec = (v: Vec3): Vec3 => [round(v[0]), round(v[1]), round(v[2])];
+let seed = seedBuilder();
+const material: ReturnType<typeof seedBuilder>["material"] = (...args) => seed.material(...args);
+const mesh: ReturnType<typeof seedBuilder>["mesh"] = (...args) => seed.mesh(...args);
+const group: ReturnType<typeof seedBuilder>["group"] = (...args) => seed.group(...args);
+const add: ReturnType<typeof seedBuilder>["add"] = (...args) => seed.add(...args);
 
-const materials: Material[] = [];
-function material(id: string, name: string, color: string, extra: Partial<Material> = {}): string {
-  materials.push({ id, name, kind: "standard", base_color: color, metallic: 0, roughness: 0.8, anisotropy: 0, ...extra });
-  return id;
-}
-const glow = (color: string, intensity: number): Partial<Material> => ({ emissive: color, emissive_intensity: intensity });
-
+function palette() {
 material("asphalt", "Asphalt", "#2f3037", { roughness: 0.94 });
 material("court_out", "Court Surround", "#2f6157", { roughness: 0.86 });
 material("court_in", "Court Paint", "#2d5c8f", { roughness: 0.82 });
@@ -70,53 +66,14 @@ material("ball", "Felt Ball", "#dcf545", { roughness: 0.9, ...glow("#a8c400", 0.
 material("ball_shadow", "Ball Shadow", "#05070a", { unlit: true, opacity: 0.45 });
 material("trail", "Ball Trail", "#eaff8a", { unlit: true, opacity: 0.45 });
 material("ring", "Landing Mark", "#e4ff5c", { unlit: true, opacity: 0.7 });
-
-const objects: SceneObject[] = [];
-
-interface Extra {
-  parent?: string;
-  position?: Vec3;
-  rotation?: Vec3;
-  scale?: Vec3;
-  instances?: SceneObject["instances"];
-  cast?: boolean;
-  components?: SceneObject["components"];
 }
-
-function add(id: string, name: string, kind: SceneObject["kind"], extra: Extra = {}, more: Partial<SceneObject> = {}): SceneObject {
-  const object: SceneObject = {
-    id,
-    name,
-    kind,
-    parent: extra.parent ?? "scene_root",
-    visible: true,
-    locked: false,
-    transform: { position: vec(extra.position ?? [0, 0, 0]), rotation: vec(extra.rotation ?? [0, 0, 0]), scale: vec(extra.scale ?? [1, 1, 1]) },
-    ...(extra.instances && { instances: extra.instances }),
-    ...(extra.cast === false && { cast_shadows: false }),
-    ...(extra.components && { components: extra.components }),
-    ...more,
-  };
-  objects.push(object);
-  return object;
-}
-
-const mesh = (id: string, name: string, geometry: Geometry, mat: string, extra: Extra = {}) =>
-  add(id, name, "mesh", extra, { material: mat, geometry });
-const group = (id: string, name: string, extra: Extra = {}) => add(id, name, "group", extra);
-const box = (size: Vec3, bevel?: number): Geometry => ({ type: "box", size: vec(size), ...(bevel && { bevel }) });
-const at = (position: Vec3, rotation?: Vec3, scale?: Vec3) => ({
-  position: vec(position),
-  ...(rotation && { rotation: vec(rotation) }),
-  ...(scale && { scale: vec(scale) }),
-});
 
 function court() {
   group("court", "Court", { parent: "level_centre" });
   const flat = (id: string, name: string, w: number, d: number, y: number, mat: string, z = 0) =>
     mesh(id, name, box([w, 0.02, d]), mat, { parent: "court", position: [0, y - 0.01, z], cast: false });
   flat("asphalt_slab", "Asphalt", 44, 52, -0.004, "asphalt", -6);
-  objects.find((o) => o.id === "asphalt_slab")!.components = {
+  seed.objects.find((o) => o.id === "asphalt_slab")!.components = {
     rigid_body: { type: "static", friction: 0.6, restitution: 0.75 },
     collider: { shape: "plane" },
     script: { file: "court.ts" },
@@ -368,9 +325,9 @@ function lighting() {
   add("camera_play", "Play Camera", "camera", { position: [0, 7.6, 23.4] }, { camera: { focal_mm: 29.4, aperture: 8, iso: 200, target: [0, 0.2, 0.8] } });
 }
 
-export function buildStreetTennis(scripts: Record<string, string>) {
-  objects.length = 0;
-  add("scene_root", "Scene Root", "root").parent = null;
+export function build(scripts: Record<string, string>) {
+  seed = seedBuilder();
+  palette();
   group("level_centre", "Centre Court", { components: { level: { order: 1 } } });
   court();
   net();
@@ -381,29 +338,13 @@ export function buildStreetTennis(scripts: Record<string, string>) {
   athletes();
   ball();
   lighting();
-
-  const used = new Set(objects.map((o) => o.material));
-  const document: SceneDocument = {
+  return seed.file({
     id: SEED_ID,
     name: "Street Tennis",
-    template: "game",
-    render_asset: null,
-    verify_asset: null,
-    thumb_position: "50% 50%",
-    updated: "now",
-    loc: 0,
-    tris: Math.round(objects.reduce((total, o) => total + (o.geometry ? triangles(o.geometry) * (o.instances?.length ?? 1) : 0), 0)),
-    default_selection: null,
-    main_script: "game.ts",
-    graph_file: "scene.dag",
-    scripts: SCRIPT_FILES.map((name) => ({ name, source: scripts[name]! })),
-    objects,
-    materials: materials.filter((m) => used.has(m.id)),
+    scripts,
+    order: SCRIPT_FILES,
+    activeCamera: "camera_play",
     post: { ao: 0, ao_enabled: false, exposure_ev: 0.72, tonemap: "neutral" },
-    render: { path_tracer: false, shading: "path_trace", spp: 32, max_spp: 128, bounces: 4 },
-    timeline: { fps: 30, frames: 30, markers: [], tracks: [] },
-    bindings: [],
-    graph: { nodes: [], edges: [] },
     environment: {
       intensity: 1,
       rotation: 0,
@@ -411,15 +352,5 @@ export function buildStreetTennis(scripts: Record<string, string>) {
       cyclorama_color: "#2a2740",
       sky: { zenith: "#1c2450", horizon: "#f2936a", ground: "#3a3040" },
     },
-    active_camera: "camera_play",
-  };
-  document.loc = lineCount(document);
-  return {
-    branch: "main",
-    script_files: [...SCRIPT_FILES],
-    main_branch_script: null,
-    document: { ...document, scripts: [] },
-    threads: [{ id: "play", title: "Play-testing" }],
-    turns: [],
-  };
+  });
 }
