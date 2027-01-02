@@ -3,9 +3,6 @@
 
 export const TUNING = {
   gamesToWin: 3,
-  playerSpeed: 5.0,
-  playerAccel: 24,
-  reach: 1.38,
   /** Seconds from a button press to the racket meeting the ball. */
   windup: 0.2,
   perfectWindow: 0.045,
@@ -46,8 +43,12 @@ export const SKILLS: Record<Difficulty, Skill> = {
   pro: { speed: 5.1, reaction: 0.18, timing: 0.022, aim: 0.3, boldness: 0.92, pace: 1.1 },
 };
 
-/** The agent that plays your side in Agent and Together modes. */
-export const AGENT_SKILL: Skill = { speed: 5.4, reaction: 0.16, timing: 0.03, aim: 0.45, boldness: 0.75, pace: 1 };
+/** The agent playing your side: expert in Agent mode, all three in play-tests. */
+export const AGENT_SKILLS: Record<"beginner" | "intermediate" | "expert", Skill> = {
+  beginner: { speed: 4.6, reaction: 0.3, timing: 0.056, aim: 0.75, boldness: 0.5, pace: 0.92 },
+  intermediate: { speed: 4.9, reaction: 0.25, timing: 0.048, aim: 0.6, boldness: 0.6, pace: 0.95 },
+  expert: { speed: 5.4, reaction: 0.16, timing: 0.03, aim: 0.45, boldness: 0.75, pace: 1 },
+};
 
 export const PLAYERS = {
   near: { name: "Nova", color: "#2bc4b4" },

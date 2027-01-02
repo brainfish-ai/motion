@@ -80,6 +80,7 @@ interface Extra {
   scale?: Vec3;
   instances?: SceneObject["instances"];
   cast?: boolean;
+  components?: SceneObject["components"];
 }
 
 function add(id: string, name: string, kind: SceneObject["kind"], extra: Extra = {}, more: Partial<SceneObject> = {}): SceneObject {
@@ -93,6 +94,7 @@ function add(id: string, name: string, kind: SceneObject["kind"], extra: Extra =
     transform: { position: vec(extra.position ?? [0, 0, 0]), rotation: vec(extra.rotation ?? [0, 0, 0]), scale: vec(extra.scale ?? [1, 1, 1]) },
     ...(extra.instances && { instances: extra.instances }),
     ...(extra.cast === false && { cast_shadows: false }),
+    ...(extra.components && { components: extra.components }),
     ...more,
   };
   objects.push(object);
@@ -110,10 +112,15 @@ const at = (position: Vec3, rotation?: Vec3, scale?: Vec3) => ({
 });
 
 function court() {
-  group("court", "Court");
+  group("court", "Court", { parent: "level_centre" });
   const flat = (id: string, name: string, w: number, d: number, y: number, mat: string, z = 0) =>
     mesh(id, name, box([w, 0.02, d]), mat, { parent: "court", position: [0, y - 0.01, z], cast: false });
   flat("asphalt_slab", "Asphalt", 44, 52, -0.004, "asphalt", -6);
+  objects.find((o) => o.id === "asphalt_slab")!.components = {
+    rigid_body: { type: "static", friction: 0.6, restitution: 0.75 },
+    collider: { shape: "plane" },
+    script: { file: "court.ts" },
+  };
   flat("court_surround", "Surround", 16.4, 31, 0.001, "court_out");
   flat("court_paint", "Playing Area", COURT.doublesHalf * 2, COURT.halfLength * 2, 0.003, "court_in");
   const w = COURT.lineWidth * 1.35;
@@ -131,7 +138,7 @@ function court() {
 }
 
 function net() {
-  group("net", "Net");
+  group("net", "Net", { parent: "level_centre", components: { rigid_body: { type: "static" }, collider: { shape: "box", size: [COURT.netHalfWidth * 2, COURT.netPost, 0.04] }, script: { file: "court.ts" } } });
   const half = COURT.netHalfWidth;
   for (const s of [-1, 1]) {
     mesh(`net_post_${s < 0 ? "l" : "r"}`, s < 0 ? "Post Left" : "Post Right", { type: "cylinder", radius: 0.05, height: COURT.netPost + 0.04 }, "steel", {
@@ -180,7 +187,7 @@ function chain(u0: number, u1: number, height: number, spacing: number): { u: nu
 }
 
 function fence() {
-  group("fence", "Fence");
+  group("fence", "Fence", { parent: "level_centre" });
   const height = 3.2;
   const spacing = 0.36;
   const back = -COURT.fenceZ;
@@ -206,7 +213,7 @@ function fence() {
 }
 
 function wall() {
-  group("mural", "Mural Wall");
+  group("mural", "Mural Wall", { parent: "level_centre" });
   const z = -COURT.fenceZ - 0.7;
   mesh("mural_wall", "Wall", box([22, 1.5, 0.4]), "wall", { parent: "mural", position: [0, 0.75, z], cast: false });
   const front = z + 0.215;
@@ -227,7 +234,7 @@ function wall() {
 }
 
 function city() {
-  group("city", "City Backdrop");
+  group("city", "City Backdrop", { parent: "level_centre" });
   const r = rng(41);
   const warm: ReturnType<typeof at>[] = [];
   const cool: ReturnType<typeof at>[] = [];
@@ -258,7 +265,7 @@ function city() {
 }
 
 function street() {
-  group("props", "Courtside");
+  group("props", "Courtside", { parent: "level_centre" });
   const lamps: [number, number][] = [
     [-9.9, -14],
     [9.9, -14],
@@ -315,7 +322,14 @@ function athletes() {
     rig.pose(pose, frame);
     const root = athleteId(side);
     const placed = pose.get(root)!;
-    group(root, PLAYERS[side].name, { position: placed.position, rotation: placed.rotation });
+    group(root, PLAYERS[side].name, {
+      position: placed.position,
+      rotation: placed.rotation,
+      components:
+        side === "near"
+          ? { controller: { type: "player", params: { speed: 5, acceleration: 24, reach: 1.38 } }, script: { file: "game.ts" } }
+          : { controller: { type: "opponent", params: { speed_scale: 1 } }, script: { file: "ai.ts" } },
+    });
     for (const part of athleteParts(side)) {
       const id = `${side}_${part.part}`;
       const t = pose.get(id)!;
@@ -330,7 +344,12 @@ function ball() {
   const server = servingSpot("near", true);
   const hand = yawVec([0.16, 1.02, 0.44], 180);
   const home: Vec3 = [server[0] + hand[0], hand[1], server[1] + hand[2]];
-  mesh("ball", "Ball", { type: "sphere", radius: 0.0335 }, "ball", { parent: "rally", position: home, scale: [2.75, 2.75, 2.75] });
+  mesh("ball", "Ball", { type: "sphere", radius: 0.0335 }, "ball", {
+    parent: "rally",
+    position: home,
+    scale: [2.75, 2.75, 2.75],
+    components: { rigid_body: { type: "dynamic", mass: 0.058, restitution: 0.75 }, collider: { shape: "sphere", size: [0.067, 0.067, 0.067] }, script: { file: "physics.ts" } },
+  });
   mesh("ball_shadow", "Ball Shadow", { type: "cylinder", radius: 0.14, height: 0.004 }, "ball_shadow", { parent: "rally", position: [home[0], 0.012, home[2]], cast: false });
   for (let i = 0; i < 6; i++) {
     mesh(`trail_${i}`, `Trail ${i + 1}`, { type: "capsule", radius: 0.048, length: 0.94 }, "trail", { parent: "rally", position: [0, -2, 0], cast: false });
@@ -352,6 +371,7 @@ function lighting() {
 export function buildStreetTennis(scripts: Record<string, string>) {
   objects.length = 0;
   add("scene_root", "Scene Root", "root").parent = null;
+  group("level_centre", "Centre Court", { components: { level: { order: 1 } } });
   court();
   net();
   fence();

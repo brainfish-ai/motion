@@ -5,6 +5,7 @@ import { createPlayer, type Player } from "@motion-sdk/core";
 import { fitFov, overrideRecords, type ControlMode } from "@motion-sdk/game";
 import { createHud, createInput, createSfx, createTouchControls, type Hud, type InputCollector } from "@motion-sdk/game/dom";
 import type { SceneDocument } from "../engine/types";
+import { entitiesOf } from "./entities";
 import { compileScene } from "../viewport3d/compile";
 import { loadAsset } from "../viewport3d/load";
 import { prepareTextures } from "../viewport3d/textures";
@@ -17,7 +18,7 @@ const PANEL_MS = 120;
 const LOG_SIZE = 60;
 
 export function gameProject(doc: SceneDocument): GameProject {
-  return { scripts: doc.scripts.map(({ name, source }) => ({ name, source })), main: doc.main_script };
+  return { scripts: doc.scripts.map(({ name, source }) => ({ name, source })), main: doc.main_script, entities: entitiesOf(doc) };
 }
 
 export const createWorker = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module", name: "play" });

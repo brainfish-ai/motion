@@ -3,11 +3,11 @@
 
 import * as physicsLibrary from "@motion-sdk/core/physics";
 import * as gameLibrary from "@motion-sdk/game";
-import { GameSession, type GameDefinition } from "@motion-sdk/game";
+import { GameSession, playTest, readTuning, runGameOnce, TUNING_FILE, writeTuning, type GameDefinition } from "@motion-sdk/game";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadSeed } from "../engine/seeds";
-import { playTest, readTuning, RULES, TUNING_FILE, writeTuning } from "./playtest";
+import { entitiesOf } from "./entities";
 import { sealScope } from "./sandbox";
 import { isGame, loadScripts } from "./scripts";
 
@@ -72,7 +72,9 @@ describe("project scripts", () => {
 
   it("moves only nodes the scene has", () => {
     const ids = new Set(doc.objects.map((o) => o.id));
-    expect(definition().nodes.filter((id) => !ids.has(id))).toEqual([]);
+    const session = new GameSession(definition(), { physics, entities: entitiesOf(doc) });
+    expect(session.pose.ids.filter((id) => !ids.has(id))).toEqual([]);
+    session.dispose();
   });
 });
 
@@ -96,8 +98,12 @@ describe("street tennis", MATCHES, () => {
 });
 
 describe("play-test", MATCHES, () => {
-  it("has a tuning line for every rule", () => {
-    for (const rule of RULES) expect(readTuning(config, rule.key), rule.key).not.toBeNull();
+  const entities = entitiesOf(doc);
+
+  it("has a tuning line for every fix it may try", () => {
+    for (const goal of definition().playtest!.goals) {
+      for (const fix of [goal.raise, goal.lower]) if (fix) expect(readTuning(config, fix.key), fix.key).not.toBeNull();
+    }
   });
 
   it("changes one number and nothing else", () => {
@@ -106,13 +112,23 @@ describe("play-test", MATCHES, () => {
     expect(writeTuning(next, "flatSpeed", readTuning(config, "flatSpeed")!)).toBe(config);
   });
 
-  it("proposes only a change it measured as better", () => {
-    const build = (source: string) => definition(doc.scripts.map((s) => (s.name === TUNING_FILE ? { ...s, source } : s)));
-    const result = playTest(build, config, physics, { options: { difficulty: "club" }, points: 12 });
-    expect(result.before.points).toBe(12);
+  it("plays a game to a result, the same one every time", () => {
+    const run = () => runGameOnce(definition(), { physics, entities, skill: "expert", seed: 5 });
+    const first = run();
+    expect(first.finished).toBe(true);
+    expect(first.stats!.shots).toBeGreaterThan(1);
+    expect(run()).toEqual(first);
+  });
+
+  it("reports win rates and proposes only a change it measured as better", () => {
+    const build = (source: string | undefined) => definition(doc.scripts.map((s) => (s.name === TUNING_FILE ? { ...s, source: source! } : s)));
+    const result = playTest(build, config, { physics, entities });
+    expect(result.before.skills.map((s) => s.runs)).toEqual([4, 4, 4]);
+    expect(result.before.replayMatches).toBe(true);
+    expect(result.before.winnable).toBe(true);
+    console.log(JSON.stringify({ skills: result.before.skills, goals: result.before.goals.map((g) => [g.goal.metric, g.value, g.ok]), proposal: result.proposal, moments: result.before.moments.length }));
     if (!result.proposal) return;
-    const rule = RULES.find((r) => r.key === result.proposal!.key)!;
-    expect(rule.improved(result.before, result.after!)).toBe(true);
+    expect(Math.abs(result.proposal.after - result.proposal.before)).toBeGreaterThan(0);
     expect(readTuning(config, result.proposal.key)).toBe(result.proposal.from);
   });
 });

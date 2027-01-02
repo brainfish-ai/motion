@@ -21,16 +21,16 @@ export const BALL = { radius: 0.0335, mass: 0.0577, inertiaFactor: 0.55, spinDec
 
 export const STRINGS = { restitution: 0.45, friction: 0.48, tangentialRestitution: 0.25 };
 
-export function addBall(world: PhysicsWorld): number {
+export function addBall(world: PhysicsWorld, body?: { mass?: number; restitution?: number }): number {
   return world.sphere(BALL.radius, {
     kind: "dynamic",
-    mass: BALL.mass,
+    mass: body?.mass ?? BALL.mass,
     inertiaFactor: BALL.inertiaFactor,
     spinDecay: BALL.spinDecay,
     drag: "tennis",
     lift: "tennis",
     position: [0, 1, 12],
-    material: { restitution: 0.75 },
+    material: { restitution: body?.restitution ?? 0.75 },
   });
 }
 

@@ -3,8 +3,7 @@
 
 import * as physicsLibrary from "@motion-sdk/core/physics";
 import * as gameLibrary from "@motion-sdk/game";
-import { GameSession, type GameDefinition } from "@motion-sdk/game";
-import { playPoints, playTest, TUNING_FILE } from "./playtest";
+import { GameSession, playTest, replayFrames, TUNING_FILE, type GameDefinition } from "@motion-sdk/game";
 import type { FromWorker, GameProject, ToWorker } from "./protocol";
 import { sealScope } from "./sandbox";
 import { loadScripts } from "./scripts";
@@ -34,6 +33,9 @@ function definitionOf(project: GameProject): GameDefinition {
   return definition;
 }
 
+const withConfig = (project: GameProject, source: string | undefined): GameProject =>
+  source === undefined ? project : { ...project, scripts: project.scripts.map((s) => (s.name === TUNING_FILE ? { ...s, source } : s)) };
+
 async function handle(message: ToWorker): Promise<void> {
   switch (message.type) {
     case "load": {
@@ -41,14 +43,23 @@ async function handle(message: ToWorker): Promise<void> {
       session?.dispose();
       session = null;
       const definition = definitionOf(message.project);
-      session = new GameSession(definition, { physics: engine, options: message.options, control: message.control, seed: message.seed, touch: message.touch });
+      session = new GameSession(definition, {
+        physics: engine,
+        options: message.options,
+        control: message.control,
+        seed: message.seed,
+        touch: message.touch,
+        entities: message.project.entities,
+        // Watching the agent should look like good play.
+        skill: "expert",
+      });
       post({
         type: "ready",
         info: {
           title: definition.title,
           actions: definition.actions,
           options: definition.options ?? {},
-          nodes: [...definition.nodes],
+          nodes: [...session.pose.ids],
         },
       });
       break;
@@ -85,25 +96,32 @@ async function handle(message: ToWorker): Promise<void> {
       break;
     case "playtest": {
       const engine = await ready();
-      const config = message.project.scripts.find((s) => s.name === TUNING_FILE)?.source;
-      const total = message.points;
-      let label = "Playing points";
-      const o = {
-        options: message.options,
-        points: total,
-        onPoint: (done: number) => post({ type: "progress", label, done, total }),
-        onPhase: (phase: string) => post({ type: "progress", label: (label = phase), done: 0, total }),
-      };
-      const build = (source: string) =>
-        definitionOf({
-          ...message.project,
-          scripts: message.project.scripts.map((s) => (s.name === TUNING_FILE ? { ...s, source } : s)),
-        });
-      const result =
-        config === undefined
-          ? { before: playPoints(definitionOf(message.project), engine, o), after: null, proposal: null }
-          : playTest(build, config, engine, o);
+      let label = "Playing the game";
+      const result = playTest(
+        (config) => definitionOf(withConfig(message.project, config)),
+        message.project.scripts.find((s) => s.name === TUNING_FILE)?.source,
+        {
+          physics: engine,
+          entities: message.project.entities,
+          options: message.options,
+          onRun: (done, total) => post({ type: "progress", label, done, total }),
+          onPhase: (phase) => post({ type: "progress", label: (label = phase), done: 0, total: 0 }),
+        },
+      );
       post({ type: "playtest", result });
+      break;
+    }
+    case "replay": {
+      const engine = await ready();
+      const definition = definitionOf(message.project);
+      const shots = message.shots.map((shot) =>
+        replayFrames(
+          definition,
+          { physics: engine, entities: message.project.entities, options: message.options, skill: shot.skill, seed: shot.seed },
+          shot.times,
+        ),
+      );
+      post({ type: "replay", shots });
       break;
     }
   }

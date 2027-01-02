@@ -6,11 +6,11 @@
 // that racket and the impact model decide where the ball really goes.
 
 import type { Contact, PhysicsWorld } from "@motion-sdk/core/physics";
-import { alignY, clamp, defineGame, FollowCamera, lerp, mix, rng, sub, yawVec, type GameContext, type GameEvent, type GameInstance, type Inspect, type Pose, type StepInput, type VirtualInput, type Vec3 } from "@motion-sdk/game";
+import { alignY, clamp, defineGame, FollowCamera, lerp, mix, rng, sub, yawVec, type GameContext, type GameEvent, type GameInstance, type Inspect, type Pose, type RunResult, type StepInput, type VirtualInput, type Vec3 } from "@motion-sdk/game";
 
 import { Brain, findIntercept, forehandSign, type Aim, type BallPath, type Button, type Intent } from "./ai";
-import { AthleteRig, athleteNodes, STROKE_TAIL, type AthleteFrame, type Stroke, type StrokeKind } from "./characters";
-import { AGENT_SKILL, PLAYERS, SKILLS, TUNING, type Difficulty, type Skill } from "./config";
+import { AthleteRig, athleteId, athleteNodes, STROKE_TAIL, type AthleteFrame, type Stroke, type StrokeKind } from "./characters";
+import { AGENT_SKILLS, PLAYERS, SKILLS, TUNING, type Difficulty, type Skill } from "./config";
 import {
   addCourtColliders,
   COURT,
@@ -31,6 +31,8 @@ type Phase = "intro" | "ready" | "toss" | "rally" | "point" | "over";
 
 const BUTTONS: Button[] = ["flat", "topspin", "slice", "lob"];
 const TRAIL = 6;
+/** Used when the player object has no controller component. */
+const FOOTWORK = { speed: 5, acceleration: 24, reach: 1.38 };
 /** Drawn radius: well over life size, or the ball is a few pixels across and unreadable. */
 const BALL_DRAW = 0.092;
 
@@ -117,16 +119,29 @@ class StreetTennis implements GameInstance {
   });
 
   readonly #touch: boolean;
+  readonly #agentSkill: Skill;
+  /** Footwork and reach, from the player's controller component. */
+  readonly #player: { speed: number; acceleration: number; reach: number };
+  readonly #opponentPace: number;
+  /** A play-test run is one game rather than the whole match. */
+  readonly #oneGame: boolean;
+  #tally = { points: 0, shots: 0, firstServes: 0, firstFaults: 0, doubleFaults: 0, errors: 0, near: 0, far: 0 };
 
-  constructor({ physics, seed, options, touch }: GameContext) {
+  constructor({ physics, seed, options, touch, skill, entities }: GameContext) {
     this.#touch = touch ?? false;
+    this.#agentSkill = AGENT_SKILLS[skill];
+    const entity = (id: string) => entities.find((e) => e.id === id);
+    const player = entity(athleteId("near"))?.controller?.params ?? {};
+    this.#player = { ...FOOTWORK, ...player };
+    this.#opponentPace = entity(athleteId("far"))?.controller?.params.speed_scale ?? 1;
+    this.#oneGame = options.length === "game";
     this.#world = physics.createWorld();
     addCourtColliders(this.#world);
-    this.#ball = addBall(this.#world);
+    this.#ball = addBall(this.#world, entity("ball")?.rigidBody);
     this.#rng = rng(seed);
     this.#difficulty = (options.difficulty as Difficulty) ?? "club";
     this.#brain = new Brain("far", SKILLS[this.#difficulty], rng(seed + 7));
-    this.#agent = new Brain("near", AGENT_SKILL, rng(seed + 13));
+    this.#agent = new Brain("near", this.#agentSkill, rng(seed + 13));
     this.#setUpPoint();
     this.#phase = "intro";
   }
@@ -173,6 +188,7 @@ class StreetTennis implements GameInstance {
 
   #restartMatch(): void {
     this.#score = newScore("near");
+    this.#tally = { points: 0, shots: 0, firstServes: 0, firstFaults: 0, doubleFaults: 0, errors: 0, near: 0, far: 0 };
     this.#call = null;
     this.#timing = null;
     this.#note = null;
@@ -203,12 +219,12 @@ class StreetTennis implements GameInstance {
     this.#held = false;
     this.#predict();
     const fall = this.#path.samples.find((s) => s.velocity[1] < 0 && s.position[1] < 2.66);
-    const skill = server.side === "far" ? this.#brain.skill : AGENT_SKILL;
+    const skill = server.side === "far" ? this.#brain.skill : this.#agentSkill;
     this.#toss = {
       at: this.#time,
       ideal: this.#time + (fall?.time ?? 0.62),
       jitter: this.#rng.normal() * skill.timing * 0.9,
-      agentJitter: this.#rng.normal() * AGENT_SKILL.timing * 0.7,
+      agentJitter: this.#rng.normal() * this.#agentSkill.timing * 0.7,
     };
     this.#go("toss");
   }
@@ -225,12 +241,19 @@ class StreetTennis implements GameInstance {
     const name = PLAYERS[winner].name;
     const tone: Tone = winner === "near" ? "good" : "bad";
     const points = `${pointLabel(this.#score, "near")} - ${pointLabel(this.#score, "far")}`;
+    const tally = this.#tally;
+    tally.points++;
+    tally.shots += this.#rally;
+    tally[winner]++;
+    if (reason === "Double fault") tally.doubleFaults++;
+    if (reason === "Out" || reason === "Net") tally.errors++;
+    const moment = ace ? `Ace from ${name}` : this.#rally >= 7 ? `${this.#rally} shot rally, point ${name}` : result.game ? `Game ${name}` : undefined;
     const title = ace ? "Ace" : reason || `Point ${name}`;
     let sub = reason || ace ? `Point ${name}  ${points}` : points;
     if (result.game) sub = `Game ${name}  ${this.#score.games.near} - ${this.#score.games.far}`;
     this.#call = { text: title, sub, tone, until: this.#time + 1.9 };
     // "what happened: who won it"; the play-test reads both halves.
-    this.#events.push({ time: this.#time, type: "point", detail: `${ace ? "Ace" : reason || "Point"}: ${name}`, strength: 0.7 });
+    this.#events.push({ time: this.#time, type: "point", detail: `${ace ? "Ace" : reason || "Point"}: ${name}`, strength: 0.7, ...(moment && { moment }) });
     this.#go("point");
     if (result.match) {
       this.#call = { text: `${name} wins`, sub: `${this.#score.games.near} - ${this.#score.games.far} games`, tone, until: Infinity };
@@ -238,8 +261,28 @@ class StreetTennis implements GameInstance {
     }
   }
 
+  result(): RunResult | null {
+    const { games, winner } = this.#score;
+    if (!(winner || (this.#oneGame && games.near + games.far > 0))) return null;
+    const t = this.#tally;
+    const per = (n: number, of: number) => (of ? n / of : 0);
+    const won = games.near > games.far;
+    return {
+      won,
+      score: t.near,
+      summary: `${PLAYERS.near.name} ${won ? "won" : "lost"}, ${t.near} points to ${t.far}`,
+      stats: {
+        shots: per(t.shots, t.points),
+        firstFaults: per(t.firstFaults, t.firstServes),
+        doubleFaults: per(t.doubleFaults, t.points),
+        errors: per(t.errors, t.points),
+      },
+    };
+  }
+
   #fault(reason: string): void {
     if (this.#phase === "point" || this.#phase === "over") return;
+    if (this.#score.serveNumber === 1) this.#tally.firstFaults++;
     this.#events.push({ time: this.#time, type: "fault", detail: reason });
     if (this.#score.serveNumber >= 2) {
       this.#award(otherSide(this.#score.server), "Double fault");
@@ -295,8 +338,8 @@ class StreetTennis implements GameInstance {
     }
 
     const far = this.#thinkFar();
-    this.#move(this.#near, dt, input.axis("x"), input.axis("z"), TUNING.playerSpeed);
-    this.#move(this.#far, dt, far.x, far.z, this.#brain.skill.speed);
+    this.#move(this.#near, dt, input.axis("x"), input.axis("z"), this.#player.speed);
+    this.#move(this.#far, dt, far.x, far.z, this.#brain.skill.speed * this.#opponentPace);
     if (far.press && this.#phase === "rally" && this.#hitter === "near" && !this.#far.swing) {
       this.#swing(this.#far, far.press, far.aim);
     }
@@ -403,7 +446,7 @@ class StreetTennis implements GameInstance {
       tz = tz * 0.2 + (sz / d) * help;
     }
     if (a.side === this.#score.server && this.#phase === "toss") tx = tz = 0;
-    const max = TUNING.playerAccel * dt;
+    const max = this.#player.acceleration * dt;
     a.vx += clamp(tx - a.vx, -max, max);
     a.vz += clamp(tz - a.vz, -max, max);
     a.x += a.vx * dt;
@@ -476,6 +519,7 @@ class StreetTennis implements GameInstance {
   }
 
   #serve(a: Athlete, shot: Button, aim: Aim): void {
+    if (this.#score.serveNumber === 1) this.#tally.firstServes++;
     const at = Math.max(this.#toss.ideal, this.#time + 0.08);
     const sample = this.#path.samples.find((s) => this.#path.start + s.time >= at);
     const kind: ShotKind = shot === "topspin" ? "kick" : shot === "slice" ? "slice" : "serve";
@@ -513,7 +557,7 @@ class StreetTennis implements GameInstance {
 
   #spec(a: Athlete, swing: Swing, quality: "perfect" | "good" | "poor", volley: boolean): ShotSpec {
     const human = a.side === "near";
-    const skill: Skill = human ? AGENT_SKILL : this.#brain.skill;
+    const skill: Skill = human ? this.#agentSkill : this.#brain.skill;
     // Long rallies get faster and wilder, and a stretched player sprays.
     const pressure = clamp((this.#rally - 3) / 9, 0, 1);
     const stretch = swing.kind === "serve" ? 0 : clamp(Math.hypot(a.vx, a.vz) / 5 - 0.25, 0, 0.75) + clamp(Math.hypot(swing.contact[0] - a.x, swing.contact[2] - a.z) - 1, 0, 0.55);
@@ -567,7 +611,7 @@ class StreetTennis implements GameInstance {
     const live = serve ? this.#phase === "toss" : this.#phase === "rally" && this.#hitter !== a.side && this.#bounces < 2;
     const reach = Math.hypot(p[0] - a.x, p[2] - a.z);
     const timed = serve ? abs <= 0.24 : swing.error >= -TUNING.earlyWindow && swing.error <= TUNING.lateWindow;
-    const reachable = serve ? p[1] > 1.6 : reach <= TUNING.reach && p[1] > 0.12 && p[1] < 2.85 && p[2] * halfSign(a.side) > 0;
+    const reachable = serve ? p[1] > 1.6 : reach <= this.#player.reach && p[1] > 0.12 && p[1] < 2.85 && p[2] * halfSign(a.side) > 0;
     const label = (text: string, tone: Tone) => {
       if (a.side === "near") this.#timing = { error: swing.error, label: text, tone, until: this.#time + 1.2 };
     };
@@ -705,7 +749,7 @@ class StreetTennis implements GameInstance {
       a.prepared = false;
       return null;
     }
-    const found = findIntercept(this.#path, a.side, { from: [a.x, a.z], speed: TUNING.playerSpeed, now: this.#time, mustBounce: this.#serving && this.#bounces === 0 });
+    const found = findIntercept(this.#path, a.side, { from: [a.x, a.z], speed: this.#player.speed, now: this.#time, mustBounce: this.#serving && this.#bounces === 0 });
     const ahead = found ? found.time - this.#time : 9;
     if (!found || ahead > 0.55 || Math.hypot(found.position[0] - a.x, found.position[2] - a.z) > 3) {
       a.prepared = false;
@@ -842,5 +886,18 @@ export default defineGame({
     ...athleteNodes("far"),
   ],
   options: { difficulty: { label: "Opponent", values: ["rookie", "club", "pro"], default: "club" } },
+  playtest: {
+    runs: 4,
+    maxSeconds: 240,
+    options: { difficulty: "club", length: "game" },
+    goals: [
+      { metric: "doubleFaults", max: 0.08, label: "Too many points end in a double fault", lower: { key: "secondServeSpeed", by: -2 } },
+      { metric: "winRate.beginner", min: 0.15, label: "Beginners never take a game off the club opponent", raise: { key: "goodWindow", by: 0.02 } },
+      { metric: "winRate.expert", min: 0.5, label: "Strong players cannot beat the club opponent", raise: { key: "goodWindow", by: 0.02 } },
+      { metric: "shots", max: 9, label: "Rallies run long", lower: { key: "goodWindow", by: -0.02 } },
+      { metric: "shots", min: 3.5, label: "Points end early", raise: { key: "goodWindow", by: 0.02 } },
+      { metric: "firstFaults", max: 0.4, label: "Too many first serves miss", lower: { key: "firstServeSpeed", by: -2 } },
+    ],
+  },
   create: (context) => new StreetTennis(context),
 });

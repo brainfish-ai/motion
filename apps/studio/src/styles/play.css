@@ -213,6 +213,9 @@
 }
 
 .scope-play .playtest {
+  flex: 0 1 auto;
+  max-height: 68%;
+  overflow: auto;
   margin: 6px 6px 0;
   padding: 10px 12px 12px;
   border-radius: 8px;
@@ -229,21 +232,41 @@
 .scope-play .progress { height: 4px; border-radius: 2px; background: var(--bg-well); overflow: hidden; }
 .scope-play .progress i { display: block; height: 100%; background: var(--accent); }
 
-.scope-play .stats div { display: flex; justify-content: space-between; gap: 8px; font-size: var(--text-xs); line-height: 1.7; }
-.scope-play .stats dt { color: var(--ink-3); }
-.scope-play .stats dd { font-family: var(--font-mono); }
-.scope-play .stats .hot dt { color: var(--ink-1); }
-.scope-play .stats dd b { color: var(--success); font-weight: 500; }
+.scope-play .playtest h4 { margin-top: 12px; font-size: var(--text-xs); font-weight: 600; color: var(--ink-1); }
+.scope-play .playtest .played { font-size: var(--text-xs); color: var(--ink-3); }
 
-.scope-play .change {
-  display: block;
+.scope-play .rates { width: 100%; border-collapse: collapse; font-size: var(--text-xs); }
+.scope-play .rates caption { text-align: left; color: var(--ink-3); line-height: 1.8; }
+.scope-play .rates th { text-align: left; font-weight: 400; line-height: 1.8; }
+.scope-play .rates td.bar { width: 100%; padding: 0 8px; }
+.scope-play .rates td.bar i { display: block; height: 4px; border-radius: 2px; background: var(--accent); min-width: 2px; }
+.scope-play .rates td.num { font-family: var(--font-mono); white-space: nowrap; text-align: right; }
+.scope-play .rates b { color: var(--success); font-weight: 500; }
+
+.scope-play .issues { list-style: none; font-size: var(--text-xs); }
+.scope-play .issues li { display: flex; justify-content: space-between; gap: 8px; line-height: 1.7; }
+.scope-play .issues .num { font-family: var(--font-mono); color: var(--warning); }
+
+.scope-play .evidence figure + figure { margin-top: 8px; }
+.scope-play .evidence figure > div { display: flex; gap: 4px; }
+.scope-play .evidence img { flex: 1; min-width: 0; width: 0; border-radius: 4px; }
+.scope-play .evidence figcaption { margin-top: 2px; font-size: var(--text-micro); color: var(--ink-3); }
+
+.scope-play .diff {
+  display: flex;
+  flex-direction: column;
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--bg-well);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  color: var(--code-text);
+  line-height: 1.6;
+  white-space: pre-wrap;
 }
+
+.scope-play .diff .file { color: var(--ink-3); }
+.scope-play .diff .del { color: var(--warning); }
+.scope-play .diff .add { color: var(--success); }
 
 .scope-play .actions { display: flex; gap: 6px; }
 

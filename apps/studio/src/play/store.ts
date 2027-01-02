@@ -1,9 +1,8 @@
 // What the Play workspace shows. The runtime writes the live numbers a few times
 // a second, so panels never re-render at frame rate.
 
-import type { ControlMode, InputSnapshot, Inspect } from "@motion-sdk/game";
+import type { ControlMode, InputSnapshot, Inspect, Moment, PlayTestResult, Proposal } from "@motion-sdk/game";
 import { create } from "zustand";
-import type { PlayTestResult } from "./playtest";
 import type { GameInfo } from "./protocol";
 
 export interface LogEntry {
@@ -20,6 +19,10 @@ export interface PlayTest {
   total: number;
   result: PlayTestResult | null;
   error: string | null;
+  /** The same moments before and after the proposed change. */
+  frames: { moment: Moment; before: string; after: string | null }[];
+  /** The proposal once the user kept it, so it can be reverted. */
+  kept: Proposal | null;
 }
 
 export interface PlayState {
@@ -41,7 +44,7 @@ export interface PlayState {
   playtest: PlayTest;
 }
 
-export const idlePlayTest: PlayTest = { running: false, label: "", done: 0, total: 0, result: null, error: null };
+export const idlePlayTest: PlayTest = { running: false, label: "", done: 0, total: 0, result: null, error: null, frames: [], kept: null };
 
 export const usePlay = create<PlayState>(() => ({
   control: "you",

@@ -1,10 +1,10 @@
-import type { ActionMap, CameraPose, ControlMode, GameEvent, HudModel, Inspect, InputSnapshot } from "@motion-sdk/game";
-import type { PlayTestResult } from "./playtest";
+import type { ActionMap, CameraPose, ControlMode, Entity, GameEvent, HudModel, Inspect, InputSnapshot, PlayTestResult, ReplayFrame, Skill } from "@motion-sdk/game";
 import type { ScriptFile } from "./scripts";
 
 export interface GameProject {
   scripts: ScriptFile[];
   main: string;
+  entities: Entity[];
 }
 
 export interface GameInfo {
@@ -20,7 +20,16 @@ export type ToWorker =
   | { type: "control"; control: ControlMode }
   | { type: "options"; options: Record<string, string> }
   | { type: "restart" }
-  | { type: "playtest"; project: GameProject; options: Record<string, string>; points: number };
+  | { type: "playtest"; project: GameProject; options: Record<string, string> }
+  /** Replay runs and return the poses at the given times of each. */
+  | { type: "replay"; project: GameProject; options: Record<string, string>; shots: ReplayShot[] };
+
+export interface ReplayShot {
+  skill: Skill;
+  seed: number;
+  /** Seconds from the start of the run. */
+  times: number[];
+}
 
 export interface FrameMessage {
   type: "frame";
@@ -40,4 +49,5 @@ export type FromWorker =
   | FrameMessage
   | { type: "error"; message: string }
   | { type: "progress"; label: string; done: number; total: number }
-  | { type: "playtest"; result: PlayTestResult };
+  | { type: "playtest"; result: PlayTestResult }
+  | { type: "replay"; shots: ReplayFrame[][] };
