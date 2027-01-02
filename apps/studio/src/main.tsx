@@ -11,6 +11,7 @@ import "./styles/play.css";
 import "./styles/models.css";
 import "./styles/launcher.css";
 import "./styles/viewport.css";
+import "./styles/publish.css";
 
 if (new URLSearchParams(window.location.search).get("harness") === "render") {
   void import("./viewport3d/harness").then(({ installHarness }) => installHarness());

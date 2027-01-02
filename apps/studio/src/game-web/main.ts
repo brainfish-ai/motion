@@ -1,13 +1,32 @@
-// The page a Studio game is built into (scripts/build-game.mjs): the project's
-// compiled scene and its own scripts, with no editor around them.
+// The player every published game runs on (scripts/build-player.mjs). It holds
+// no game: the scene, entities and scripts are the files beside the page.
 
-import type { ControlMode } from "@motion-sdk/game";
+import * as physicsLibrary from "@motion-sdk/core/physics";
+import * as gameLibrary from "@motion-sdk/game";
+import type { ControlMode, Entity, GameDefinition } from "@motion-sdk/game";
 import { runGame } from "@motion-sdk/game/runtime";
 
-import definition from "virtual:game";
-import scene, { title } from "virtual:game-scene";
-
 import "./style.css";
+
+const libraries: Record<string, unknown> = { "@motion-sdk/game": gameLibrary, "@motion-sdk/core/physics": physicsLibrary };
+
+const beside = (path: string) => new URL(path, document.baseURI).href;
+
+async function text(path: string): Promise<string> {
+  const response = await fetch(beside(path));
+  if (!response.ok) throw new Error(`${path} could not be loaded (${response.status})`);
+  return response.text();
+}
+
+async function gameDefinition(): Promise<GameDefinition> {
+  const module = (await import(/* @vite-ignore */ beside("game.js"))) as { default: (packages: (name: string) => unknown) => GameDefinition | undefined };
+  const definition = module.default((name) => {
+    if (name in libraries) return libraries[name];
+    throw new Error(`a game cannot import "${name}"`);
+  });
+  if (!definition?.create || !definition.actions || !definition.nodes) throw new Error("the main script must default export defineGame(...)");
+  return definition;
+}
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = byId<HTMLCanvasElement>("stage");
@@ -38,12 +57,13 @@ function choices<T extends string>(label: string, values: [T, string][], current
 }
 
 async function main(): Promise<void> {
-  document.title = title;
+  const [scene, entities, definition] = await Promise.all([text("scene.json"), text("entities.json"), gameDefinition()]);
   const game = await runGame({
     canvas,
     overlay,
     definition,
     scene,
+    entities: JSON.parse(entities) as Entity[],
     seed: Date.now() % 100_000,
     onError: (message) => {
       status.textContent = message;

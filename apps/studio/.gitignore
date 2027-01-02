@@ -7,3 +7,4 @@ target/
 artifacts/
 src-tauri/gen/
 tauri.updater.json
+public/player/

@@ -8,8 +8,10 @@
     "node": ">=20.19"
   },
   "scripts": {
+    "player": "node scripts/build-player.mjs",
+    "predev": "node scripts/build-player.mjs --optional",
     "dev": "vite",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && npm run player && vite build",
     "preview": "vite preview",
     "stub-wasm": "node scripts/stub-missing-wasm.mjs",
     "typecheck": "npm run stub-wasm && tsc --noEmit",
