@@ -5,7 +5,10 @@ import { CodeWorkspace } from "./components/code/CodeWorkspace";
 import { ExportDialog, FourViewDialog } from "./components/dialogs/Dialogs";
 import { Launcher } from "./components/launcher/Launcher";
 import { ModelsModal } from "./components/models/ModelsModal";
+import { TrailerWorkspace } from "./components/film/TrailerWorkspace";
 import { PlayWorkspace } from "./components/play/PlayWorkspace";
+import { PublishScreen } from "./components/publish/PublishScreen";
+import { isGame } from "./play/scripts";
 import { usePlaybackClock, togglePlayback } from "./components/Playback";
 import { StudioWorkspace } from "./components/studio/StudioWorkspace";
 import { Titlebar } from "./components/Titlebar";
@@ -86,13 +89,14 @@ function Toast() {
 function Workspace() {
   const mode = useStudio((s) => s.mode);
   const project = useStudio((s) => s.snapshot?.document.id);
+  const game = useStudio((s) => !!s.snapshot && isGame(s.snapshot.document));
   return (
     <>
       <Titlebar />
       {mode === "play" && <PlayWorkspace key={project} />}
       {mode === "edit" && <StudioWorkspace key={project} />}
       {mode === "code" && <CodeWorkspace key={project} />}
-      {mode === "film" && <FilmWorkspace key={project} />}
+      {mode === "film" && (game ? <TrailerWorkspace key={project} /> : <FilmWorkspace key={project} />)}
     </>
   );
 }
@@ -119,6 +123,7 @@ export function App() {
         </div>
         {modal === "models" && <ModelsModal />}
         {modal === "export" && screen === "workspace" && <ExportDialog />}
+        {modal === "publish" && screen === "workspace" && <PublishScreen />}
         {modal === "fourview" && screen === "workspace" && <FourViewDialog />}
         {modal === null && <UpdateBanner place={screen === "workspace" ? "workspace" : "launcher"} />}
         <Toast />

@@ -10,7 +10,7 @@ import { usesLiveViewport } from "../viewport3d/compile";
 export type Mode = "play" | "edit" | "code" | "film";
 export type EditTab = "properties" | "agent";
 export type Tool = "select" | "move" | "rotate" | "scale";
-export type Modal = "models" | "export" | "fourview" | null;
+export type Modal = "models" | "export" | "fourview" | "publish" | null;
 export type Popover = "mcp" | "thread" | "history" | "branch" | null;
 export type InspectorTab = "object" | "material" | "light" | "render";
 

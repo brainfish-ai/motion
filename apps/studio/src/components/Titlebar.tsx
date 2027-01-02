@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { isGame } from "../play/scripts";
 import { useStudio, type Mode } from "../store/studio";
 import { isDesktop, transport } from "../transport";
 import type { McpInfo } from "../transport/types";
@@ -134,6 +135,7 @@ export function Titlebar() {
   const goHome = useStudio((s) => s.goHome);
   const dispatch = useStudio((s) => s.dispatch);
   const close = useCallback(() => set({ popover: null }), [set]);
+  const game = isGame(snapshot.document);
 
   return (
     <header className="titlebar" data-tauri-drag-region>
@@ -193,6 +195,11 @@ export function Titlebar() {
           <Icon name="download" />
           Export
         </button>
+        {game && (
+          <button className="btn btn-primary" onClick={() => set({ modal: "publish", popover: null })}>
+            Publish
+          </button>
+        )}
       </div>
     </header>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { isGame } from "../../play/scripts";
 import { cancelPlayTest } from "../../play/agent";
 import { startGame, type GameRuntime } from "../../play/runtime";
@@ -6,7 +6,6 @@ import { usePlay } from "../../play/store";
 import { useSnapshot, useStudio } from "../../store/studio";
 import { ChatRail } from "../bot/ChatRail";
 import { Icon } from "../Icon";
-import { Popover } from "../Popover";
 import { Panels } from "./Panels";
 import { PlayTestCard } from "./PlayTestCard";
 
@@ -190,7 +189,7 @@ function PlayBar({ runtime }: { runtime: React.RefObject<GameRuntime | null> }) 
   const status = usePlay((s) => s.status);
   const fps = usePlay((s) => s.fps);
   const backend = usePlay((s) => s.backend);
-  const [publish, setPublish] = useState(false);
+  const openPublish = () => useStudio.setState({ modal: "publish", popover: null });
   const running = status === "running";
 
   return (
@@ -238,18 +237,9 @@ function PlayBar({ runtime }: { runtime: React.RefObject<GameRuntime | null> }) 
           WebGL 2 · over 500 KB
         </span>
       )}
-      <Popover
-        open={publish}
-        onClose={() => setPublish(false)}
-        trigger={
-          <button className="btn" onClick={() => setPublish(!publish)}>
-            Publish
-          </button>
-        }
-      >
-        <div className="popover-title">Share link</div>
-        <div className="popover-note">Publishing to a share link is not available yet. Nothing leaves your computer.</div>
-      </Popover>
+      <button className="btn" onClick={openPublish}>
+        Publish
+      </button>
     </div>
   );
 }
