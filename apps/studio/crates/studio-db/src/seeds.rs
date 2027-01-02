@@ -24,8 +24,11 @@ pub struct Seed {
     pub turns: Vec<serde_json::Value>,
 }
 
-pub const PROJECT_IDS: [&str; 8] = [
+pub const PROJECT_IDS: [&str; 11] = [
     "street-tennis",
+    "tower-siege",
+    "kart-arena",
+    "domino-puzzler",
     "architectural-desk-lamp",
     "chrono-studio-v2",
     "rams-speaker-01",
@@ -59,6 +62,33 @@ fn raw(id: &str) -> Option<Raw> {
                 file!("street-tennis", "court.ts"),
                 file!("street-tennis", "rules.ts"),
                 file!("street-tennis", "ui.ts"),
+            ],
+        },
+        "tower-siege" => Raw {
+            json: include_str!("../seeds/tower-siege/project.json"),
+            scripts: &[
+                file!("tower-siege", "game.ts"),
+                file!("tower-siege", "config.ts"),
+                file!("tower-siege", "siege.ts"),
+                file!("tower-siege", "ui.ts"),
+            ],
+        },
+        "kart-arena" => Raw {
+            json: include_str!("../seeds/kart-arena/project.json"),
+            scripts: &[
+                file!("kart-arena", "game.ts"),
+                file!("kart-arena", "config.ts"),
+                file!("kart-arena", "track.ts"),
+                file!("kart-arena", "ui.ts"),
+            ],
+        },
+        "domino-puzzler" => Raw {
+            json: include_str!("../seeds/domino-puzzler/project.json"),
+            scripts: &[
+                file!("domino-puzzler", "game.ts"),
+                file!("domino-puzzler", "config.ts"),
+                file!("domino-puzzler", "puzzle.ts"),
+                file!("domino-puzzler", "ui.ts"),
             ],
         },
         "architectural-desk-lamp" => Raw {

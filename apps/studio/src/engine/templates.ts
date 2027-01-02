@@ -3,9 +3,16 @@
 import { loadSeed, type ProjectId } from "./seeds";
 import type { Seed } from "./types";
 
-export type Template = "empty" | "product" | "architecture" | "turntable" | "storybook";
+export const GAME_TEMPLATES = ["street-tennis", "tower-siege", "kart-arena", "domino-puzzler"] as const;
+export type GameTemplate = (typeof GAME_TEMPLATES)[number];
+
+export type Template = GameTemplate | "empty" | "product" | "architecture" | "turntable" | "storybook";
 
 export const TEMPLATE_LABELS: Record<Template, string> = {
+  "street-tennis": "Street Tennis",
+  "tower-siege": "Tower Siege",
+  "kart-arena": "Kart Arena",
+  "domino-puzzler": "Domino Puzzler",
   empty: "Empty Studio",
   product: "Product Cyclorama",
   architecture: "Architecture",
@@ -19,6 +26,11 @@ export function sampleFor(template: Template, prompt: string): ProjectId {
   const watch = mentions("watch", "chrono", "timepiece");
   const speaker = mentions("speaker", "audio", "acoustic");
   switch (template) {
+    case "street-tennis":
+    case "tower-siege":
+    case "kart-arena":
+    case "domino-puzzler":
+      return template;
     case "empty":
       return "empty-studio";
     case "architecture":
@@ -66,7 +78,7 @@ export function fromTemplate(template: Template, prompt: string, name: string): 
   const seed = loadSeed(sampleFor(template, prompt))!;
   seed.document.id = slug(name);
   seed.document.name = name;
-  seed.document.template = template;
+  seed.document.template = (GAME_TEMPLATES as readonly string[]).includes(template) ? "game" : template;
   seed.document.updated = "now";
   seed.branch = "main";
   seed.main_branch_script = null;

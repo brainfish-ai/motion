@@ -2,13 +2,34 @@
 
 use studio_db::seeds::{self, Seed};
 
-pub const TEMPLATES: [&str; 5] = ["empty", "product", "architecture", "turntable", "storybook"];
+/// Templates that are whole games, named after their seed.
+pub const GAME_TEMPLATES: [&str; 4] = [
+    "street-tennis",
+    "tower-siege",
+    "kart-arena",
+    "domino-puzzler",
+];
+
+pub const TEMPLATES: [&str; 9] = [
+    "empty",
+    "product",
+    "architecture",
+    "turntable",
+    "storybook",
+    "street-tennis",
+    "tower-siege",
+    "kart-arena",
+    "domino-puzzler",
+];
 
 fn sample_for(template: &str, prompt: &str) -> Option<&'static str> {
     let prompt = prompt.to_ascii_lowercase();
     let mentions = |words: &[&str]| words.iter().any(|w| prompt.contains(w));
     let watch = mentions(&["watch", "chrono", "timepiece"]);
     let speaker = mentions(&["speaker", "audio", "acoustic"]);
+    if let Some(game) = GAME_TEMPLATES.iter().find(|g| **g == template) {
+        return Some(game);
+    }
     Some(match template {
         "empty" => "empty-studio",
         "architecture" => "pavilion-courtyard",
@@ -52,7 +73,11 @@ pub fn from_template(template: &str, prompt: &str, name: &str) -> Option<Seed> {
     let mut seed = seeds::load(sample_for(template, prompt)?)?;
     seed.document.id = slug(name);
     seed.document.name = name.to_string();
-    seed.document.template = template.to_string();
+    seed.document.template = if GAME_TEMPLATES.contains(&template) {
+        "game".to_string()
+    } else {
+        template.to_string()
+    };
     seed.document.updated = "now".to_string();
     seed.branch = "main".to_string();
     seed.main_branch_script = None;

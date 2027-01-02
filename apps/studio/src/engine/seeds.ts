@@ -29,10 +29,28 @@ import tennis from "../../crates/studio-db/seeds/street-tennis/project.json";
 import wayfarer from "../../crates/studio-db/seeds/wayfarer/project.json";
 import wayfarerPalette from "../../crates/studio-db/seeds/wayfarer/wayfarer.palette.ts?raw";
 import wayfarerScript from "../../crates/studio-db/seeds/wayfarer/wayfarer.scene.ts?raw";
+import towerGame from "../../crates/studio-db/seeds/tower-siege/game.ts?raw";
+import towerConfig from "../../crates/studio-db/seeds/tower-siege/config.ts?raw";
+import towerDomain from "../../crates/studio-db/seeds/tower-siege/siege.ts?raw";
+import towerUi from "../../crates/studio-db/seeds/tower-siege/ui.ts?raw";
+import tower from "../../crates/studio-db/seeds/tower-siege/project.json";
+import kartGame from "../../crates/studio-db/seeds/kart-arena/game.ts?raw";
+import kartConfig from "../../crates/studio-db/seeds/kart-arena/config.ts?raw";
+import kartDomain from "../../crates/studio-db/seeds/kart-arena/track.ts?raw";
+import kartUi from "../../crates/studio-db/seeds/kart-arena/ui.ts?raw";
+import kart from "../../crates/studio-db/seeds/kart-arena/project.json";
+import dominoGame from "../../crates/studio-db/seeds/domino-puzzler/game.ts?raw";
+import dominoConfig from "../../crates/studio-db/seeds/domino-puzzler/config.ts?raw";
+import dominoDomain from "../../crates/studio-db/seeds/domino-puzzler/puzzle.ts?raw";
+import dominoUi from "../../crates/studio-db/seeds/domino-puzzler/ui.ts?raw";
+import domino from "../../crates/studio-db/seeds/domino-puzzler/project.json";
 import type { Seed } from "./types";
 
 export const PROJECT_IDS = [
   "street-tennis",
+  "tower-siege",
+  "kart-arena",
+  "domino-puzzler",
   "architectural-desk-lamp",
   "chrono-studio-v2",
   "rams-speaker-01",
@@ -57,6 +75,18 @@ const SEEDS: Record<ProjectId, { file: unknown; scripts: Record<string, string> 
       "rules.ts": tennisRules,
       "ui.ts": tennisUi,
     },
+  },
+  "tower-siege": {
+    file: tower,
+    scripts: { "game.ts": towerGame, "config.ts": towerConfig, "siege.ts": towerDomain, "ui.ts": towerUi },
+  },
+  "kart-arena": {
+    file: kart,
+    scripts: { "game.ts": kartGame, "config.ts": kartConfig, "track.ts": kartDomain, "ui.ts": kartUi },
+  },
+  "domino-puzzler": {
+    file: domino,
+    scripts: { "game.ts": dominoGame, "config.ts": dominoConfig, "puzzle.ts": dominoDomain, "ui.ts": dominoUi },
   },
   "architectural-desk-lamp": {
     file: lamp,
