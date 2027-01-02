@@ -76,9 +76,9 @@ jobs:
       - name: Install npm packages
         working-directory: .
         run: npm ci
-      - name: Build the wasm bundles Studio ships (editor, play, live physics)
+      - name: Build the wasm bundles Studio ships (editor, play, live physics, trailers)
         working-directory: .
-        run: scripts/build-wasm.sh webgl webgpu live
+        run: scripts/build-wasm.sh webgl webgpu live path-trace
       # Library crates first (default-members exclude the Tauri shell).
       - name: Clippy studio crates
         run: cargo clippy --all-targets --locked -- -D warnings

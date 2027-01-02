@@ -99,7 +99,7 @@ in Code and Play restarts with them; `node scripts/generate-seed.mjs street-tenn
 seed's scene after its scripts change.
 
 ```sh
-scripts/build-wasm.sh webgpu webgl live   # from the repository root
+scripts/build-wasm.sh webgpu webgl live path-trace   # from the repository root
 node scripts/build-game.mjs                # a static web page of the game in dist-game/
 ```
 

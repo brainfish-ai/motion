@@ -185,9 +185,9 @@ jobs:
           git diff --exit-code -- package.json package-lock.json apps/studio/package.json
 
       # Workspace @motion-sdk/core needs these wasm artifacts (not committed).
-      - name: Build the wasm bundles Studio ships (editor, play, live physics)
+      - name: Build the wasm bundles Studio ships (editor, play, live physics, trailers)
         working-directory: .
-        run: scripts/build-wasm.sh webgl webgpu live
+        run: scripts/build-wasm.sh webgl webgpu live path-trace
 
       - name: Prepare macOS signing
         if: runner.os == 'macOS'

@@ -4,8 +4,9 @@ import pkg from "./package.json";
 import { onlyBundles } from "./vite-bundles";
 
 export default defineConfig({
-  // The editor viewport draws with WebGL2; Play adds the lean WebGPU renderer and live physics.
-  plugins: [onlyBundles(["webgl", "webgpu", "live"]), react()],
+  // The editor viewport draws with WebGL2; Play adds the lean WebGPU renderer and live physics;
+  // trailers path trace on the CPU.
+  plugins: [onlyBundles(["webgl", "webgpu", "live", "path-trace"]), react()],
   // The engine ships TypeScript and loads its WebAssembly relative to its own files.
   optimizeDeps: { exclude: ["@motion-sdk/core", "@motion-sdk/scene"] },
   worker: { format: "es" },
