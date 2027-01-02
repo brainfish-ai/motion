@@ -83,6 +83,8 @@ export interface GameContext {
   seed: number;
   /** Values of the definition's options, such as a difficulty. */
   options: Record<string, string>;
+  /** The host shows on-screen controls. */
+  touch: boolean;
 }
 
 export interface GameInstance {
@@ -134,6 +136,8 @@ export interface FrameOutput {
 export interface SessionOptions {
   physics: Physics;
   seed?: number;
+  /** The host shows on-screen controls, so word hints for them. */
+  touch?: boolean;
   options?: Record<string, string>;
   control?: ControlMode;
   step?: number;
@@ -149,6 +153,7 @@ export class GameSession {
   #options: Record<string, string>;
   readonly #physics: Physics;
   readonly #seed: number;
+  readonly #touch: boolean;
   readonly #you = new VirtualInput();
   readonly #agent = new VirtualInput();
   #events: GameEvent[] = [];
@@ -158,6 +163,7 @@ export class GameSession {
     this.definition = definition;
     this.#physics = o.physics;
     this.#seed = o.seed ?? 1;
+    this.#touch = o.touch ?? false;
     this.#options = { ...defaults(definition), ...o.options };
     this.control = o.control ?? "you";
     this.loop = new FixedLoop(o.step);
@@ -223,7 +229,7 @@ export class GameSession {
   }
 
   #create(): GameInstance {
-    return this.definition.create({ physics: this.#physics, seed: this.#seed, options: { ...this.#options } });
+    return this.definition.create({ physics: this.#physics, seed: this.#seed, options: { ...this.#options }, touch: this.#touch });
   }
 }
 

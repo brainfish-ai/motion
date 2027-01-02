@@ -38,7 +38,8 @@ export interface RunningGame {
 
 export async function runGame(o: RunOptions): Promise<RunningGame> {
   const physics = await loadPhysics(o.physics);
-  const session = new GameSession(o.definition, { physics, control: o.control, options: o.options, seed: o.seed });
+  const touch = o.touch ?? matchMedia("(pointer: coarse)").matches;
+  const session = new GameSession(o.definition, { physics, control: o.control, options: o.options, seed: o.seed, touch });
   const input = createInput(o.definition.actions);
   const hud = createHud(o.overlay, (action) => {
     input.press(action);
@@ -48,7 +49,6 @@ export async function runGame(o: RunOptions): Promise<RunningGame> {
   const unlock = () => sfx.unlock();
   window.addEventListener("pointerdown", unlock);
   window.addEventListener("keydown", unlock);
-  const touch = o.touch ?? matchMedia("(pointer: coarse)").matches;
   const removeTouch = touch ? createTouchControls(o.overlay, o.definition.actions, input) : undefined;
 
   const ids = o.definition.nodes;
